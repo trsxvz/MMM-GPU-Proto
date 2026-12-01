@@ -4,6 +4,7 @@ project(UniaxialPolycrystalExample)
 file(COPY
   ${PROJECT_SOURCE_DIR}/law/Mono_UO2_CosH_Jaco.mfront
   ${PROJECT_SOURCE_DIR}/law/Mono_UO2_CosH_Jaco3.mfront
+  ${PROJECT_SOURCE_DIR}/law/Mono_UO2_SaintVenantKirchhoff.mfront
   DESTINATION ${PROJECT_BINARY_DIR})
 
 file(COPY law mesh results plot_polycrystal_results.py check_polycrystal_results.py DESTINATION ${PROJECT_BINARY_DIR})
@@ -12,7 +13,8 @@ file(COPY law mesh results plot_polycrystal_results.py check_polycrystal_results
 # at run time by mfem_mgis::getBehavioursLibrary from the option --execution
 mfem_mgis_add_behaviours_library(BehavioursPolycrystal
   SOURCES ${PROJECT_SOURCE_DIR}/law/Mono_UO2_CosH_Jaco.mfront
-          ${PROJECT_SOURCE_DIR}/law/Mono_UO2_CosH_Jaco3.mfront)
+          ${PROJECT_SOURCE_DIR}/law/Mono_UO2_CosH_Jaco3.mfront
+          ${PROJECT_SOURCE_DIR}/law/Mono_UO2_SaintVenantKirchhoff.mfront)
 
 add_executable(uniaxial-polycrystal UniaxialPolycrystal.cxx)
 target_link_libraries(uniaxial-polycrystal MMOPERAHPC)
@@ -93,6 +95,38 @@ set_tests_properties(UniaxialPolycrystalTest-SingleMaterial
   UniaxialPolycrystalTestPar-SingleMaterial-Comparison PROPERTIES
   PASS_REGULAR_EXPRESSION "Nombre de grains : +5"
   FAIL_REGULAR_EXPRESSION "MISMATCH;run-and-check.py: ;run-and-compare.py: ;no row ;Traceback")
+# elastic behaviour of the crystal (option --behaviour
+# Mono_UO2_SaintVenantKirchhoff): at this time step the crystal plasticity
+# law is in its elastic regime (the slip rates are negligible), and the axial
+# stress is the one computed by Cast3M with it, within the same tolerance;
+# with one material per grain and with one material for all the grains,
+# whose orientations are given point by point
+mm_opera_hpc_add_checked_test(NAME UniaxialPolycrystalTest-SaintVenantKirchhoff
+  FILE polycrystal-test-svk.res ${_polycrystal_checks}
+  COMMAND $<TARGET_FILE:uniaxial-polycrystal> ${_polycrystal_options}
+          --macroscopic-stress-output-file polycrystal-test-svk.res
+          --behaviour Mono_UO2_SaintVenantKirchhoff)
+mm_opera_hpc_add_checked_test(
+  NAME UniaxialPolycrystalTest-SaintVenantKirchhoff-SingleMaterial
+  FILE polycrystal-test-svk-single-material.res ${_polycrystal_checks}
+  COMMAND $<TARGET_FILE:uniaxial-polycrystal> ${_polycrystal_options}
+          --macroscopic-stress-output-file polycrystal-test-svk-single-material.res
+          --behaviour Mono_UO2_SaintVenantKirchhoff --single-material)
+set_tests_properties(UniaxialPolycrystalTest-SaintVenantKirchhoff-SingleMaterial
+  PROPERTIES
+  PASS_REGULAR_EXPRESSION "Nombre de grains : +5"
+  FAIL_REGULAR_EXPRESSION "MISMATCH;run-and-check.py: ;no row ;Traceback")
+if(MM_OPERA_HPC_RUN_GPU_TESTS AND BehavioursPolycrystal_HAVE_GPU_BEHAVIOURS)
+  mm_opera_hpc_add_checked_test(
+    NAME UniaxialPolycrystalTest-SaintVenantKirchhoff-gpu
+    FILE polycrystal-test-svk-gpu.res ${_polycrystal_checks}
+    COMMAND $<TARGET_FILE:uniaxial-polycrystal> ${_polycrystal_options}
+            --macroscopic-stress-output-file polycrystal-test-svk-gpu.res
+            --behaviour Mono_UO2_SaintVenantKirchhoff --single-material
+            --execution gpu)
+  set_tests_properties(UniaxialPolycrystalTest-SaintVenantKirchhoff-gpu
+                       PROPERTIES RESOURCE_LOCK gpu)
+endif()
 if(MM_OPERA_HPC_RUN_GPU_TESTS AND BehavioursPolycrystal_HAVE_GPU_BEHAVIOURS)
   mm_opera_hpc_add_checked_test(NAME UniaxialPolycrystalTest-gpu
     FILE polycrystal-test-gpu.res ${_polycrystal_checks}
