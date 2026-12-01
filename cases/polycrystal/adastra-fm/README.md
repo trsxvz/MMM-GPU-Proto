@@ -334,6 +334,41 @@ All of them run `cases/measure-polycrystal-grains.sh`.
   threads, `GradientsKernelsTest-debug` and `HeatTransferKernelsTest-debug`
   in the component by component layout for the others, the kernel being
   run by one thread per element on the debug device of MFEM).
+- **`rotations-tests.slurm`: rotation matrices in the layout of the
+  materials, post-processings of the polycrystal computed on the GPUs**
+  (mfem-mgis patches 0311 to 0313, mm-opera-hpc patch 0055, 01/12/2026).
+  - Separate build of `FM_FIX/src.tgz`, then the tests `FM_TESTS` of
+    mfem-mgis on the host and on a MI300A (kernels forced, all the
+    materials component by component, arrays padded with NaN), with the
+    sizes of the differences between the sums of the kernels and the loops
+    of the host, and the tests of the polycrystal.
+  - Outputs of the polycrystal bit for bit (100 grains, 3 steps, hypre on
+    the host, ordered assembly): `FM_BEFORE` (sources before the patches),
+    `FM_PREVIOUS` (without the weights of the points computed by a kernel)
+    and the new executable, in both layouts, with the post-processings
+    computed by kernels and on the host; the weights computed by a kernel
+    change the macroscopic stresses by round-off errors, whose largest
+    one is written in the journal.
+  - Timings on one node (600 grains, `FM_BEFORE` and the new executable in
+    turn) and trace of the post-processings of the new executable.
+- **`rotations-mutations.slurm`, `rotations-mutations.py`: mutations of
+  this code.** The Python script holds the mutations (`list`), applies one
+  of them to a copy of the sources (`apply`) and names its tests
+  (`tests`): 22 are detected on the host or on the debug device of MFEM,
+  where they can be run without GPU, and 6 change code which only the
+  kernels of a GPU run (reducer of the sums of the components, threads and
+  binary tree of the sums by group, grains given to the kernels by the
+  polycrystal). The job builds the sources of `FM_FIX` on the local disk
+  and runs the mutations `FM_MUTATIONS` (default: the ones of the GPU;
+  `all`) on the host and on a MI300A; a mutation of the polycrystal must
+  change its outputs (5 grains on the 4 GPUs, reproducible computations).
+- **`post-processings-trace.py <trace of a process>`: post-processings and
+  rotations in a trace of rocprofv3** (tables of the kernels, of the
+  markers and of the memory copies): calls of the macroscopic stresses and
+  of the post-processings (first call, median of the following ones),
+  kernels of the rotations, of the behaviour, of the inner forces and of
+  the sums (number, total, mean), kernels and copies to the host of one
+  call of each section.
 - **`host-threads.slurm`: setup of the host shared between threads**
   (option `enable-openmp` of mfem-mgis, 16/11/2026).
   - `build-perf.sh` builds the variant `umpire` with this option, and the
@@ -419,6 +454,7 @@ All of them run `cases/measure-polycrystal-grains.sh`.
     runtime: these stacks are cut, and gathered under `(cut call stacks)`.
 - **Chains of jobs.** `perf-tests.slurm`, `ls-identity.slurm`,
   `perf-ab.slurm`, `perf-load.slurm`, `perf-mutations.slurm`,
+  `rotations-tests.slurm`, `rotations-mutations.slurm`,
   `host-threads.slurm`, `synchro-identity.slurm`, `export-ab.slurm` and
   `layout-ab.slurm` fail
   when a check fails and write
