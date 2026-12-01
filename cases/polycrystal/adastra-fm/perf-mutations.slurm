@@ -38,7 +38,25 @@
 #   the post-processings, mean values read on the host without
 #   synchronization;
 # - ParaView exports (ParaviewExportResultsTest): parameter SinglePrecision
-#   ignored, field added to the export not written.
+#   ignored, field added to the export not written;
+# - kernel of the stiffness matrices storing the data of the points in the
+#   shared memory of its blocks (2026-12-01; `m0` runs the tests on the
+#   original sources):
+#   - on a MI300A (GradientsKernelsTest), where the kernel is run by blocks
+#     of threads: threads not synchronized after the load, nor before the
+#     next chunk of points, data shared by the elements of a block, more
+#     elements per block than the points of its shared memory;
+#   - on the debug device of MFEM, where a block is one element run by one
+#     thread, in the component by component layout
+#     (GradientsKernelsTest-debug): stride of the components ignored, stride
+#     of the points ignored, sums restarted at each chunk, chunks not loaded
+#     again for the next groups of nodes, weights without the determinants,
+#     vector of the modification of the tangent operator blocks not loaded,
+#     inverses of the jacobians read point by point, groups of nodes beyond
+#     the threads of a block skipped, coefficient of the modification of
+#     another point, last value of a chunk not loaded, shared memory read
+#     with the strides of the material; and derivatives with respect to the
+#     unknowns not loaded (HeatTransferKernelsTest-debug).
 # Separate build on the local disk of the node (build-perf.sh in FM_FIX,
 # variant umpire: the MFEM with Umpire of FM_FIX must exist), in another
 # directory than the one of the executables of the measurements, which are
@@ -64,7 +82,9 @@ source "$SLURM_SUBMIT_DIR/fm-chain/common.sh"
 F=${FM_FIX:?}
 out=$R/perf-mutations-$SLURM_JOB_ID
 mkdir -p "$out"
-B=${TMPDIR:-/tmp}/fix-perf-mutations-$SLURM_JOB_ID
+B=$FM_LOCAL/fix-perf-mutations-$SLURM_JOB_ID
+trap 'rm -rf "$B"' EXIT
+trap 'exit 143' TERM
 # the executables built here are mutated: they are kept on the local disk
 L=$B/fix
 mkdir -p "$L"
@@ -96,9 +116,12 @@ threads=$src/src/Batch/HostThreads.hxx
 integrator=$src/src/BehaviourIntegratorBase.cxx
 problem_ixx=$src/include/MFEMMGIS/NonLinearEvolutionProblemImplementation.ixx
 export_ixx=$src/include/MFEMMGIS/ParaviewExportResults.ixx
+stiffness_kernels=$src/src/Batch/StiffnessMatricesKernels.cxx
+utilities=$src/src/Batch/KernelsUtilities.hxx
 files=("$global" "$global_kernels" "$points_kernels" "$base" "$problem"
   "$solver" "$polycrystal" "$fixed_point" "$newton" "$stiffness" "$threads"
-  "$integrator" "$problem_ixx" "$export_ixx")
+  "$integrator" "$problem_ixx" "$export_ixx" "$stiffness_kernels"
+  "$utilities")
 mkdir -p "$out/original"
 for f in "${files[@]}"; do
   cp "$f" "$out/original/$(basename "$f")"
@@ -226,6 +249,20 @@ copies_tests() {
 export_tests() {
   run_tests "$1" ParaviewExportResultsTest '^ParaviewExportResultsTest' host
 }
+# kernel of the stiffness matrices: on the debug device of MFEM, the kernel
+# is run by one thread per element, here in the component by component
+# layout; on a MI300A, by blocks of threads
+staged_tests() {
+  run_tests "$1" GradientsKernelsTest '^GradientsKernelsTest-debug$' \
+    host+soa "cuda|hip|gpu|GPU"
+}
+staged_thermal_tests() {
+  run_tests "$1" HeatTransferKernelsTest '^HeatTransferKernelsTest-debug$' \
+    host+soa "cuda|hip|gpu|GPU"
+}
+staged_gpu_tests() {
+  run_tests "$1" GradientsKernelsTest '^GradientsKernelsTest$' gpu-kernels
+}
 # usage: mutation name tests file pattern replacement [file pattern
 # replacement...]: applies a mutation, runs its tests, which must fail
 mutation() {
@@ -253,6 +290,14 @@ if selected original; then
   verdict original-copies passed
   export_tests original-export
   verdict original-export passed
+fi
+if selected original || selected m0; then
+  staged_tests original-staged
+  verdict original-staged passed
+  staged_thermal_tests original-staged-thermal
+  verdict original-staged-thermal passed
+  staged_gpu_tests original-staged-gpu
+  verdict original-staged-gpu passed
 fi
 # global matrix
 mutation g1-values-kept-by-hypre-not-freed global_tests "$global" \
@@ -385,6 +430,75 @@ mutation e1-single-precision-ignored export_tests "$export_ixx" \
   '            ? mfem::VTKFormat::BINARY32' '            ? mfem::VTKFormat::BINARY'
 mutation e2-added-field-not-written export_tests "$export_ixx" \
   '          this->exporter.RegisterField(n, g);' ''
+# kernel of the stiffness matrices storing the data of the points in shared
+# memory
+mutation m1-threads-not-synchronized-after-the-load staged_gpu_tests "$stiffness_kernels" \
+  '                  loadStiffnessMatricesPointData<K>(pe, ce, a, k, q0, nc);
+                  MFEM_SYNC_THREAD;' \
+  '                  loadStiffnessMatricesPointData<K>(pe, ce, a, k, q0, nc);'
+mutation m2-threads-not-synchronized-before-the-next-chunk staged_gpu_tests "$stiffness_kernels" \
+  '                  // the next chunk overwrites the shared arrays
+                  MFEM_SYNC_THREAD;' \
+  '                  // the next chunk overwrites the shared arrays'
+mutation m3-data-shared-by-the-elements-of-a-block staged_gpu_tests "$stiffness_kernels" \
+  'const auto first = np * static_cast<std::size_t>(MFEM_THREAD_ID(z));' \
+  'const auto first = 0 * np * static_cast<std::size_t>(MFEM_THREAD_ID(z));'
+mutation m4-stride-of-the-components-ignored staged_tests "$stiffness_kernels" \
+  'a.tangent_operator + o * a.point_stride, a.point_stride,
+                     a.component_stride, n,' \
+  'a.tangent_operator + o * a.point_stride, a.point_stride,
+                     1, n,'
+mutation m5-stride-of-the-points-ignored staged_tests "$stiffness_kernels" \
+  'a.tangent_operator + o * a.point_stride, a.point_stride,
+                     a.component_stride, n,' \
+  'a.tangent_operator + o * a.point_stride,
+                     static_cast<long long>(Data::tangent_operator_size),
+                     a.component_stride, n,'
+mutation m6-sums-restarted-at-each-chunk staged_tests "$stiffness_kernels" \
+  '                const auto nc = (nq - q0) < np ? nq - q0 : np;
+                // points fitting in the block: loaded once for all the' \
+  '                const auto nc = (nq - q0) < np ? nq - q0 : np;
+                for (auto& mg : m) { for (auto& row : mg) { for (auto& v : row) { v = 0; } } }
+                // points fitting in the block: loaded once for all the'
+mutation m7-chunks-not-loaded-again-for-the-next-groups staged_tests "$stiffness_kernels" \
+  'if ((r0 == 0) || (np < nq)) {' 'if (r0 == 0) {'
+mutation m8-weights-without-the-determinants staged_tests "$stiffness_kernels" \
+  '          a.weights[q] * a.determinants[q + nq * e];
+    }
+    if constexpr (Data::modification_vectors_size != 0) {' \
+  '          a.weights[q];
+    }
+    if constexpr (Data::modification_vectors_size != 0) {'
+mutation m9-vector-of-the-modification-not-loaded staged_tests "$stiffness_kernels" \
+  '        loadPointsValues(points + Data::modification_c, Data::size,
+                         a.modification_c + o * ps, ps, cs, n, gs);' ''
+mutation m10-inverses-of-the-jacobians-read-point-by-point staged_tests "$stiffness_kernels" \
+  '        a.inverse_jacobians + q0 + nq * Data::inverse_jacobian_size * e, 1,
+        static_cast<long long>(nq), n,' \
+  '        a.inverse_jacobians + q0 + nq * Data::inverse_jacobian_size * e,
+        static_cast<long long>(Data::inverse_jacobian_size), 1, n,'
+mutation m11-derivatives-with-respect-to-the-unknowns-not-loaded staged_thermal_tests "$utilities" \
+  '    } else if constexpr (hasUnknownsBlock<K>()) {
+      return gs * gs + gs;' \
+  '    } else if constexpr (hasUnknownsBlock<K>()) {
+      return gs * gs;'
+mutation m12-more-elements-per-block-than-the-points-of-its-shared-memory staged_gpu_tests "$utilities" \
+  'const auto by_points = np == 0 ? P : P / np;' \
+  'const auto by_points = maximum_number_of_elements_per_block;'
+mutation m13-groups-beyond-the-threads-of-a-block-skipped staged_tests "$stiffness_kernels" \
+  'for (std::size_t r0 = 0; r0 < nt; r0 += nx) {' \
+  'for (std::size_t r0 = 0; r0 < (nt < nx ? nt : nx); r0 += nx) {'
+mutation m14-coefficient-of-the-modification-of-another-point staged_tests "$stiffness_kernels" \
+  '              a.modification_coefficients[static_cast<std::size_t>(o) +
+                                          static_cast<std::size_t>(iq)];' \
+  '              a.modification_coefficients[static_cast<std::size_t>(o)];'
+mutation m15-last-value-of-a-chunk-not-loaded staged_tests "$utilities" \
+  'MFEM_FOREACH_THREAD(i, x, np * nc) {' \
+  'MFEM_FOREACH_THREAD(i, x, np * nc - 1) {'
+mutation m16-shared-memory-read-with-the-strides-of-the-material staged_tests "$stiffness_kernels" \
+  '    s.component_stride = 1;
+    if constexpr (Data::modification_vectors_size != 0) {' \
+  '    if constexpr (Data::modification_vectors_size != 0) {'
 restore
 rm -rf "$B"
 if [ -z "$undetected" ]; then

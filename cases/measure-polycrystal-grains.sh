@@ -48,7 +48,11 @@
 # - behaviour_library_gpu, behaviour_library_cpu: libraries of the behaviour
 #   (generic-parallel interface on the GPU, generic interface on the CPU)
 #   instead of the ones of the builds, for instance variants of the law
-#   (polycrystal/law-variants/).
+#   (polycrystal/law-variants/);
+# - behaviour: behaviour of these libraries (option --behaviour of the
+#   polycrystal; default: its crystal plasticity law), for instance
+#   Mono_UO2_SaintVenantKirchhoff, the elastic part of this law, whose
+#   integration is bound by the accesses to the data of the points.
 # The GPU computation runs one process per GPU with GPU-aware MPI, the
 # cores of the node being shared between the processes (cores_per_node /
 # gpus_per_node cores each, and as many threads of OpenMP, OMP_NUM_THREADS:
@@ -107,6 +111,7 @@ if [ "${paraview_export:-no}" = yes ]; then
 else
   case_options="$case_options --disable-paraview-export"
 fi
+case_options="$case_options${behaviour:+ --behaviour $behaviour}"
 case_options="$case_options${extra_options:+ $extra_options}"
 batch=MFEM_MGIS_BEHAVIOUR_INTEGRATION=Batch
 kernels=(MFEM_MGIS_GRADIENTS_COMPUTATION=Kernels

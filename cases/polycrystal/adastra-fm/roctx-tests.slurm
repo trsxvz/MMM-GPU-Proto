@@ -32,7 +32,7 @@ F=${FM_FIX:?}
 variants=${FM_BUILD_VARIANTS:-off on}
 out=$R/roctx-tests-$SLURM_JOB_ID
 mkdir -p "$out"
-export FM_BUILD_DIR=${FM_BUILD_DIR:-${TMPDIR:-/tmp}/fix-roctx-$SLURM_JOB_ID}
+export FM_BUILD_DIR=${FM_BUILD_DIR:-$FM_LOCAL/fix-roctx-$SLURM_JOB_ID}
 B=$FM_BUILD_DIR
 log "start, sources $F/src.tgz ($(sha256sum "$F/src.tgz" | cut -c1-16))," \
   "build in $B ($(df -h --output=avail "$(dirname "$B")" | tail -1 | tr -d ' ') available), variants $variants"

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Fragmentation of the GPU work: usage: kernels.py <directory of rocprofv3>
-[Newton iterations]
+[Newton iterations [kernels listed [characters of their names]]]
 
 Reads the kernel traces (*kernel_trace.csv) of all the processes: per GPU
 (agent), kernels launched, time spent in kernels (union of their intervals)
 over the span from the first start to the last end (the rest is time
 during which the GPU waits: launches, host work, MPI), size of the
-kernels (work-items), and the kernels taking the most time."""
+kernels (work-items), and the kernels taking the most time (15 by default),
+gathered by the beginning of their names (90 characters by default: the
+instances of a template are then counted together)."""
 import csv
 import glob
 import os
@@ -15,6 +17,8 @@ from collections import defaultdict
 
 d = sys.argv[1]
 newton = float(sys.argv[2]) if len(sys.argv) > 2 else None
+listed = int(sys.argv[3]) if len(sys.argv) > 3 else 15
+width = int(sys.argv[4]) if len(sys.argv) > 4 else 90
 rows = []
 for path in glob.glob(os.path.join(d, "**", "*kernel_trace.csv"), recursive=True):
     with open(path) as f:
@@ -29,7 +33,7 @@ for path, r in rows:
     key = (os.path.dirname(path), r.get("Agent_Id", "?"))
     grid = int(r.get("Grid_Size", r.get("Grid_Size_X", 0)) or 0)
     by_gpu[key].append((s, e, grid))
-    n = r["Kernel_Name"][:90]
+    n = r["Kernel_Name"][:width]
     names[n][0] += 1
     names[n][1] += (e - s) * 1e-9
     names[n][2] += grid
@@ -57,5 +61,5 @@ for key, ks in sorted(by_gpu.items()):
                            f"iteration" if newton else ""))
 print("\nkernels taking the most time (all GPUs): count, time (s), mean "
       "work-items")
-for n, (c, t, g) in sorted(names.items(), key=lambda x: -x[1][1])[:15]:
+for n, (c, t, g) in sorted(names.items(), key=lambda x: -x[1][1])[:listed]:
     print(f"{c:8d} {t:9.2f} {g / c:12.0f}  {n}")
