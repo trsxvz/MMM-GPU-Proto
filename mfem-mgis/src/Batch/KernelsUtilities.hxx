@@ -132,6 +132,23 @@ namespace mfem_mgis::batch::internals {
   }  // end of hasUnknownsBlock
 
   /*!
+   * \return the number of components of the tangent operator blocks of the
+   * given kind of gradients (see `getTangentOperatorComponent` and
+   * `hasUnknownsBlock`), as `batch::getTangentOperatorBlocksSize`
+   */
+  template <GradientsKind K>
+  MFEM_HOST_DEVICE constexpr int getTangentOperatorBlocksSize() {
+    constexpr auto gs = getGradientsSize<K>();
+    if constexpr (isMicromorphicDamage<K>()) {
+      return 1 + getDimension<K>() * getDimension<K>();
+    } else if constexpr (hasUnknownsBlock<K>()) {
+      return gs * gs + gs;
+    } else {
+      return gs * gs;
+    }
+  }  // end of getTangentOperatorBlocksSize
+
+  /*!
    * \return the derivative of the `r1`-th component of the thermodynamic
    * forces with respect to the `r2`-th component of the gradients at a point
    * \tparam K: kind of the gradients
@@ -215,19 +232,49 @@ namespace mfem_mgis::batch::internals {
   inline constexpr int maximum_number_of_points_per_block = 128;
 
   /*!
-   * \return the number of points of an element processed at once by the
-   * kernels using one thread per point then one thread per node: all the
-   * points if they fit in a block, `maximum_number_of_points_per_block`
-   * otherwise. The chunks of points are then processed one after the other,
-   * the node threads adding the contributions of a chunk to the sums of the
-   * previous chunks, read from and written to the global memory (an exact
-   * operation): the results do not depend on the number of chunks.
-   * \param[in] nq: number of integration points per element
+   * \brief size in bytes of the shared memory that a block of threads may
+   * use for the data of its points, which bounds the points of the blocks
+   * of the kernels storing many values per point (the tangent operator
+   * blocks: 81 values per point for the deformation gradients in 3D; see
+   * `getMaximumNumberOfPointsPerBlock`). A block of CUDA has 48 KiB of
+   * static shared memory; a compute unit of an AMD GPU shares 64 KiB of
+   * local data share between the blocks it runs: with half of it per block,
+   * it runs two of them at a time.
    */
-  MFEM_HOST_DEVICE constexpr std::size_t getNumberOfPointsPerChunk(
-      const std::size_t nq) {
+  inline constexpr std::size_t maximum_shared_memory_size_per_block = 32768;
+
+  /*!
+   * \return the maximum number of integration points of the elements
+   * processed by a block of threads of a kernel storing `n` values per
+   * point in the shared memory of the block:
+   * `maximum_number_of_points_per_block`, or the points whose values fit in
+   * `maximum_shared_memory_size_per_block` if they are fewer (at least one)
+   * \param[in] n: number of values per point
+   */
+  MFEM_HOST_DEVICE constexpr int getMaximumNumberOfPointsPerBlock(
+      const std::size_t n) {
+    const auto p = maximum_shared_memory_size_per_block / (n * sizeof(real));
     constexpr auto P =
         static_cast<std::size_t>(maximum_number_of_points_per_block);
+    return static_cast<int>(p < 1 ? 1 : (p < P ? p : P));
+  }  // end of getMaximumNumberOfPointsPerBlock
+
+  /*!
+   * \return the number of points of an element processed at once by the
+   * kernels storing the data of the points in the shared memory of their
+   * blocks: all the points if they fit in a block, the maximum number of
+   * points of a block otherwise. The chunks of points are then processed
+   * one after the other, the contributions of a chunk being added to the
+   * sums of the previous chunks (kept by the threads, or read from and
+   * written to the global memory, an exact operation): the results do not
+   * depend on the number of chunks.
+   * \param[in] nq: number of integration points per element
+   * \param[in] P: maximum number of points per block
+   */
+  MFEM_HOST_DEVICE constexpr std::size_t getNumberOfPointsPerChunk(
+      const std::size_t nq,
+      const std::size_t P =
+          static_cast<std::size_t>(maximum_number_of_points_per_block)) {
     return nq < P ? nq : P;
   }  // end of getNumberOfPointsPerChunk
 
@@ -241,35 +288,84 @@ namespace mfem_mgis::batch::internals {
   inline constexpr int maximum_number_of_elements_per_block = 64;
 
   /*!
-   * \return the number of threads per element of the kernels using one
-   * thread per point then one thread per node: one thread per point or per
-   * node, within the limit of a block (the threads loop over the points or
-   * the nodes in excess)
+   * \return the number of threads per element of the kernels storing the
+   * data of the points in the shared memory of their blocks, then computing
+   * with one thread per node (or per pair of nodes): one thread per point
+   * or per node (per pair of nodes), within the limit of a block (the
+   * threads loop over the points, the nodes or the pairs in excess)
    * \param[in] nq: number of integration points per element
-   * \param[in] nd: number of nodes per element
+   * \param[in] nd: number of nodes per element, or of threads of the second
+   * phase of the kernel
+   * \param[in] P: maximum number of points per block
    */
-  inline int getNumberOfThreadsPerElement(const int nq, const int nd) {
-    const auto np = static_cast<int>(
-        getNumberOfPointsPerChunk(static_cast<std::size_t>(nq)));
+  inline int getNumberOfThreadsPerElement(
+      const int nq,
+      const int nd,
+      const int P = maximum_number_of_points_per_block) {
+    const auto np = static_cast<int>(getNumberOfPointsPerChunk(
+        static_cast<std::size_t>(nq), static_cast<std::size_t>(P)));
     return std::clamp(std::max(np, nd), 1, maximum_number_of_threads_per_block);
   }  // end of getNumberOfThreadsPerElement
 
   /*!
    * \return the number of elements processed by a block of threads of the
-   * kernels using one thread per point then one thread per node
+   * kernels storing the data of the points in the shared memory of their
+   * blocks
    * \param[in] nq: number of integration points per element
-   * \param[in] nd: number of nodes per element
+   * \param[in] nd: number of nodes per element, or of threads of the second
+   * phase of the kernel
+   * \param[in] P: maximum number of points per block
    */
-  inline int getNumberOfElementsPerBlock(const int nq, const int nd) {
-    const auto np = static_cast<int>(
-        getNumberOfPointsPerChunk(static_cast<std::size_t>(nq)));
-    const auto by_points = np == 0 ? maximum_number_of_points_per_block
-                                   : maximum_number_of_points_per_block / np;
+  inline int getNumberOfElementsPerBlock(
+      const int nq,
+      const int nd,
+      const int P = maximum_number_of_points_per_block) {
+    const auto np = static_cast<int>(getNumberOfPointsPerChunk(
+        static_cast<std::size_t>(nq), static_cast<std::size_t>(P)));
+    const auto by_points = np == 0 ? P : P / np;
     const auto by_threads = maximum_number_of_threads_per_block /
-                            getNumberOfThreadsPerElement(nq, nd);
+                            getNumberOfThreadsPerElement(nq, nd, P);
     return std::max(1, std::min({by_points, by_threads,
                                  maximum_number_of_elements_per_block}));
   }  // end of getNumberOfElementsPerBlock
+
+  /*!
+   * \brief copies values of consecutive points to the shared memory of a
+   * block of threads, each value being read once: the values (points x
+   * components) are shared between the threads of the first dimension of
+   * the block in the order of the memory, a point after the other if its
+   * components are closer than two points (point by point layout), a
+   * component after the other otherwise (component by component layout).
+   * The threads then read contiguous values in both layouts.
+   * \param[out] d: destination, `d[ds * i + c]` being the component `c` of
+   * the point `i`
+   * \param[in] ds: stride between two points of the destination
+   * \param[in] s: values of the first point, `s[ps * i + cs * c]` being the
+   * component `c` of the point `i`
+   * \param[in] ps: stride between two points
+   * \param[in] cs: stride between two components
+   * \param[in] np: number of points
+   * \param[in] nc: number of components
+   */
+  MFEM_HOST_DEVICE inline void loadPointsValues(real* const d,
+                                                const std::size_t ds,
+                                                const real* const s,
+                                                const long long ps,
+                                                const long long cs,
+                                                const int np,
+                                                const int nc) {
+    const auto point_by_point = (cs < 0 ? -cs : cs) <= (ps < 0 ? -ps : ps);
+    const auto unp = static_cast<unsigned int>(np);
+    const auto unc = static_cast<unsigned int>(nc);
+    MFEM_FOREACH_THREAD(i, x, np * nc) {
+      // divisions of 32 bit integers
+      const auto ui = static_cast<unsigned int>(i);
+      const auto p = point_by_point ? ui / unc : ui % unp;
+      const auto c = point_by_point ? ui % unc : ui / unp;
+      d[ds * p + c] =
+          s[static_cast<long long>(p) * ps + static_cast<long long>(c) * cs];
+    }
+  }  // end of loadPointsValues
 
   /*!
    * \brief reads the inverse of the jacobian at a point, computed once by the

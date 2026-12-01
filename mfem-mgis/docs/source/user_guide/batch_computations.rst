@@ -189,8 +189,13 @@ on a GPU). The kernels of the finite elements (gradients, inner forces,
 tangent operator applied without assembly, Faltus correction) use one
 thread per point on a GPU, the contributions of the points to the nodes of
 an element being summed in their order: the results do not depend on the
-layouts, to the last bit. On the host, an element is processed by one
-thread.
+layouts, to the last bit. The kernel of the stiffness matrices, whose
+threads compute the blocks of pairs of nodes of an element, first copies
+the data of the points of the element (tangent operator blocks, inverses of
+the jacobians, weights) to the shared memory of its block of threads: each
+value is read once in the arrays of the material, by contiguous accesses in
+all the layouts, and the contributions of the points to a pair of nodes are
+summed in their order. On the host, an element is processed by one thread.
 
 A material stored component by component requires the integration of its
 behaviour by batches: the integration point by point reads the values of a
@@ -387,7 +392,11 @@ nonlinear form without interior face integrators nor extension of
   this matrix by kernels, without being stored. With a device of
   :code:`MFEM`, the additions are atomic, the elements sharing degrees of
   freedom; without device, the elements are processed one after the other
-  on the host. On a device, each thread computes the blocks
+  on the host. On a device, the threads of an element first copy the
+  tangent operator blocks, the inverses of the jacobians and the weights of
+  its integration points to the shared memory of their block of threads,
+  each value being read once in the arrays of the material; then each
+  thread computes the blocks
   :math:`(a, b)` of a node :math:`b` of an element and of five of its nodes
   :math:`a`, so that the product of the tangent operator by the operator
   :math:`B` of the node :math:`b` is computed once for these five blocks.
