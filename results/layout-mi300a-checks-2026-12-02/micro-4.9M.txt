@@ -1,0 +1,22 @@
+device: AMD Instinct MI300A (gfx942:sramecc+:xnack-), 228 CUs, L2 4096 kB
+G=6 n=4934752 ld=4934752 nq=8 bitwise identical AoS/SoA: yes
+  read  thread/point   AoS static   1.386 ms ( 1368 GB/s) runtime   1.408 ms ( 1346 GB/s) | SoA static   0.663 ms ( 2860 GB/s) runtime   0.688 ms ( 2755 GB/s)
+  read  thread/element AoS static   1.833 ms ( 1034 GB/s) runtime   2.131 ms (  889 GB/s) | SoA static   4.606 ms (  411 GB/s) runtime   4.603 ms (  412 GB/s)
+  write thread/point   AoS static   1.391 ms ( 1192 GB/s) runtime   1.721 ms (  963 GB/s) | SoA static   0.556 ms ( 2983 GB/s) runtime   0.606 ms ( 2738 GB/s)
+G=6 n=4934752 ld=4934768 nq=8 bitwise identical AoS/SoA: yes
+  read  thread/point   AoS static   1.374 ms ( 1380 GB/s) runtime   1.404 ms ( 1350 GB/s) | SoA static   0.669 ms ( 2832 GB/s) runtime   0.696 ms ( 2721 GB/s)
+  read  thread/element AoS static   1.838 ms ( 1031 GB/s) runtime   2.119 ms (  894 GB/s) | SoA static   4.605 ms (  412 GB/s) runtime   4.571 ms (  415 GB/s)
+  write thread/point   AoS static   1.409 ms ( 1177 GB/s) runtime   1.720 ms (  964 GB/s) | SoA static   0.553 ms ( 2999 GB/s) runtime   0.620 ms ( 2675 GB/s)
+G=9 n=4934752 ld=4934752 nq=8 bitwise identical AoS/SoA: yes
+  read  thread/point   AoS static   2.845 ms ( 1374 GB/s) runtime   3.166 ms ( 1235 GB/s) | SoA static   1.394 ms ( 2804 GB/s) runtime   1.463 ms ( 2672 GB/s)
+  read  thread/element AoS static   3.149 ms ( 1241 GB/s) runtime   3.512 ms ( 1113 GB/s) | SoA static  10.377 ms (  377 GB/s) runtime  10.389 ms (  376 GB/s)
+  write thread/point   AoS static   2.934 ms ( 1211 GB/s) runtime   3.775 ms (  941 GB/s) | SoA static   1.304 ms ( 2726 GB/s) runtime   1.294 ms ( 2747 GB/s)
+G=9 n=4934752 ld=4934768 nq=8 bitwise identical AoS/SoA: yes
+  read  thread/point   AoS static   2.842 ms ( 1375 GB/s) runtime   3.169 ms ( 1233 GB/s) | SoA static   1.385 ms ( 2822 GB/s) runtime   1.461 ms ( 2676 GB/s)
+  read  thread/element AoS static   3.139 ms ( 1245 GB/s) runtime   3.532 ms ( 1106 GB/s) | SoA static  10.438 ms (  374 GB/s) runtime  10.430 ms (  375 GB/s)
+  write thread/point   AoS static   2.906 ms ( 1222 GB/s) runtime   3.781 ms (  940 GB/s) | SoA static   1.318 ms ( 2696 GB/s) runtime   1.382 ms ( 2571 GB/s)
+G=9 n=4934752 ld=4934752 nq=27 bitwise identical AoS/SoA: yes
+  read  thread/point   AoS static   2.830 ms ( 1381 GB/s) runtime   3.164 ms ( 1235 GB/s) | SoA static   1.379 ms ( 2835 GB/s) runtime   1.448 ms ( 2700 GB/s)
+  read  thread/element AoS static   3.542 ms ( 1104 GB/s) runtime   4.280 ms (  913 GB/s) | SoA static  20.366 ms (  192 GB/s) runtime  20.347 ms (  192 GB/s)
+  write thread/point   AoS static   2.958 ms ( 1201 GB/s) runtime   3.769 ms (  943 GB/s) | SoA static   1.317 ms ( 2697 GB/s) runtime   1.378 ms ( 2578 GB/s)
+device memcpy (2 GiB): 3432 GB/s
