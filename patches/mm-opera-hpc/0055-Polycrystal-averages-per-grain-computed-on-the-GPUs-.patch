@@ -1,0 +1,230 @@
+From 65a0edbb73e30f44e6e58a3e5b1623a9c26d03c4 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Tue, 1 Dec 2026 21:24:43 +0100
+Subject: [PATCH] Polycrystal: averages per grain computed on the GPUs,
+ macroscopic stresses summed by one reduction of MPI
+
+With one material for all the grains, the post-processing writing the
+averages of the stresses per grain rotated the stresses to the global
+frame on the GPU, copied them to the host (9 values per point) and summed
+them there by a loop on all the points of the process, at each time step.
+
+When the post-processings are computed by kernels on a GPU, the integrals
+of the stresses over the grains and the volumes of the grains are now
+computed there, the grains being groups of integration points of the
+material (`addThermodynamicForcesIntegralsByGroupsByKernels` of
+mfem-mgis): neither the stresses nor the weights of the points are copied
+to the host, and no loop of the host runs over the points. The sums are
+the same at each computation, and the ones of the loop on the points up
+to round-off errors. Otherwise (computations on the cores,
+post-processings computed on the host), the loop on the points is the one
+of before (`addGrainsStressesIntegralsOnHost`): same sums, bit for bit.
+
+The integrals of the stresses and the volume used by the macroscopic
+stresses are summed over the processes by one reduction of MPI instead
+of two: same sums.
+---
+ polycrystal/UniaxialPolycrystal.cxx           | 112 ++++++++++++------
+ ...ialMacroscopicStressPeriodicSimulation.cxx |  33 +++---
+ 2 files changed, 94 insertions(+), 51 deletions(-)
+
+diff --git a/polycrystal/UniaxialPolycrystal.cxx b/polycrystal/UniaxialPolycrystal.cxx
+index d1be328..27e1baa 100644
+--- a/polycrystal/UniaxialPolycrystal.cxx
++++ b/polycrystal/UniaxialPolycrystal.cxx
+@@ -1154,11 +1154,70 @@ static Grains mergeGrains(mfem_mgis::FiniteElementDiscretization &fed) {
+   return grains;
+ }  // end of mergeGrains
+ 
++/*!
++ * \brief adds to `sums` the integrals of the stresses (in the global frame)
++ * over the grains and the volumes of the grains, summed on the host in the
++ * order of the points: for each grain, its integrals then its volume
++ * \param[in, out] ctx: execution context
++ * \param[in, out] p: problem
++ * \param[in] grains: grains of the points of the material
++ * \param[in, out] sums: integrals and volumes of the grains
++ * \param[in, out] rotated: stresses in the global frame, kept between the
++ * time steps
++ * \param[in] nc: number of components of the stresses
++ */
++static void addGrainsStressesIntegralsOnHost(
++    mfem_mgis::attributes::MayAbort,
++    mfem_mgis::Context &ctx,
++    mfem_mgis::PeriodicNonLinearEvolutionProblem &p,
++    const Grains &grains,
++    std::vector<mfem_mgis::real> &sums,
++    mfem::Vector &rotated,
++    const std::size_t nc) {
++  auto or_die = ctx.getFatalFailureHandler();
++  auto &impl = p.getImplementation<true>();
++  const auto &mat = p.getMaterial(ctx, 1, 0) | or_die;
++  const auto &w = impl.getIntegrationPointsWeights(ctx, 1, 0) | or_die;
++  auto add = [&](const mgis::FieldView<const mfem_mgis::real> &values) {
++    for (std::size_t o = 0; o != w.size(); ++o) {
++      const auto g = static_cast<std::size_t>(grains.of_points[o]);
++      auto *const s = sums.data() + g * (nc + 1);
++      for (std::size_t k = 0; k != nc; ++k) {
++        s[k] += w[o] * values(static_cast<mfem_mgis::size_type>(o),
++                              static_cast<mfem_mgis::size_type>(k));
++      }
++      s[nc] += w[o];
++    }
++  };
++  if (mat.b.symmetry == mgis::behaviour::Behaviour::ORTHOTROPIC) {
++    mat.computeThermodynamicForcesInGlobalFrame(rotated);
++    add(mgis::makePointByPointFieldView(
++        std::span<const mfem_mgis::real>(
++            rotated.HostRead(), static_cast<std::size_t>(rotated.Size())),
++        static_cast<mfem_mgis::size_type>(w.size()),
++        static_cast<mfem_mgis::size_type>(nc),
++        static_cast<mfem_mgis::size_type>(nc)));
++  } else {
++    mat.synchronizeOnHostForReading(
++        mfem_mgis::MaterialArrays::StateArray::THERMODYNAMIC_FORCES,
++        mfem_mgis::TimeStepStage::END_OF_TIME_STEP);
++    add(mgis::behaviour::getThermodynamicForcesView(mat.s1));
++  }
++}  // end of addGrainsStressesIntegralsOnHost
++
+ /*!
+  * \brief averages of the stresses (in the global frame) of each grain when
+  * all the grains are one material, written at each step as by the
+  * post-processing MeanThermodynamicForces with one material per grain (same
+- * file, same sums in the order of the elements of each grain)
++ * file, same sums in the order of the elements of each grain).
++ *
++ * When the post-processings are computed by kernels on a GPU, the integrals
++ * of the stresses over the grains are computed there, the grains being
++ * groups of integration points of the material
++ * (`addThermodynamicForcesIntegralsByGroupsByKernels` of mfem-mgis): neither
++ * the stresses nor the weights of the points are copied to the host. The
++ * sums are then the ones of the loop on the points up to round-off errors,
++ * and the same at each computation.
+  * \param[in, out] ctx: execution context
+  * \param[in, out] p: problem
+  * \param[in] grains: grains of the points of the material
+@@ -1190,44 +1249,31 @@ static void addGrainsMeanStresses(
+       }
+     }
+   }
+-  // stresses in the global frame, kept between the time steps: on a GPU, a
+-  // vector created at each step is allocated on the device each time
++  // stresses in the global frame summed on the host, kept between the time
++  // steps
+   auto rotated = std::make_shared<mfem::Vector>();
++  // grains of the points, for the integrals computed by kernels
++  auto groups = std::make_shared<mfem_mgis::batch::PointsGroups>();
++  mfem_mgis::batch::makePointsGroups(ctx, *groups, grains.of_points,
++                                     grains.number) |
++      or_die;
+   p.getImplementation<true>().addPostProcessing(
+       ctx,
+-      [&ctx, &p, &grains, out, rotated, nc, or_die](const mfem_mgis::real t,
+-                                                    const mfem_mgis::real dt) {
++      [&ctx, &p, &grains, out, rotated, groups, nc, or_die](
++          const mfem_mgis::real t, const mfem_mgis::real dt) {
+         auto &impl = p.getImplementation<true>();
+-        const auto &mat = p.getMaterial(ctx, 1, 0) | or_die;
+-        const auto &w = impl.getIntegrationPointsWeights(ctx, 1, 0) | or_die;
+         const auto ng = static_cast<std::size_t>(grains.number);
+-        // integrals of the stresses and volume of each grain
++        // integrals of the stresses and volume of each grain: computed by
++        // kernels on a GPU, nothing being copied to the host, summed on the
++        // host otherwise
+         auto sums = std::vector<mfem_mgis::real>(ng * (nc + 1), 0);
+-        auto add = [&](const mgis::FieldView<const mfem_mgis::real> &values) {
+-          for (std::size_t o = 0; o != w.size(); ++o) {
+-            const auto g = static_cast<std::size_t>(grains.of_points[o]);
+-            auto *const s = sums.data() + g * (nc + 1);
+-            for (std::size_t k = 0; k != nc; ++k) {
+-              s[k] += w[o] * values(static_cast<mfem_mgis::size_type>(o),
+-                                    static_cast<mfem_mgis::size_type>(k));
+-            }
+-            s[nc] += w[o];
+-          }
+-        };
+-        if (mat.b.symmetry == mgis::behaviour::Behaviour::ORTHOTROPIC) {
+-          mat.computeThermodynamicForcesInGlobalFrame(*rotated);
+-          add(mgis::makePointByPointFieldView(
+-              std::span<const mfem_mgis::real>(
+-                  rotated->HostRead(),
+-                  static_cast<std::size_t>(rotated->Size())),
+-              static_cast<mfem_mgis::size_type>(w.size()),
+-              static_cast<mfem_mgis::size_type>(nc),
+-              static_cast<mfem_mgis::size_type>(nc)));
+-        } else {
+-          mat.synchronizeOnHostForReading(
+-              mfem_mgis::MaterialArrays::StateArray::THERMODYNAMIC_FORCES,
+-              mfem_mgis::TimeStepStage::END_OF_TIME_STEP);
+-          add(mgis::behaviour::getThermodynamicForcesView(mat.s1));
++        const bool by_kernels =
++            impl.addThermodynamicForcesIntegralsByGroupsByKernels(ctx, sums, 1,
++                                                                  0, *groups) |
++            or_die;
++        if (!by_kernels) {
++          addGrainsStressesIntegralsOnHost(mfem_mgis::may_abort, ctx, p, grains,
++                                           sums, *rotated, nc);
+         }
+         auto totals = std::vector<mfem_mgis::real>(sums.size(), 0);
+         MPI_Reduce(sums.data(), totals.data(), static_cast<int>(sums.size()),
+diff --git a/src/UniaxialMacroscopicStressPeriodicSimulation.cxx b/src/UniaxialMacroscopicStressPeriodicSimulation.cxx
+index b826c75..b768568 100644
+--- a/src/UniaxialMacroscopicStressPeriodicSimulation.cxx
++++ b/src/UniaxialMacroscopicStressPeriodicSimulation.cxx
+@@ -42,12 +42,13 @@ namespace mm_opera_hpc {
+       mfem_mgis::Context &ctx,
+       mfem_mgis::PeriodicNonLinearEvolutionProblem &problem,
+       const std::array<mfem_mgis::real, 3u> &H) {
+-    // timed: the integrals are computed on the host, after each resolution
++    // timed: the integrals are computed after each resolution, on the host or
++    // by kernels (see `mfem_mgis::computeMeanThermodynamicForcesValues`)
+     CatchTimeSection(ctx, "computeMacroscopicCauchyStress");
+     auto or_die = ctx.getFatalFailureHandler();
+-    // integrals of the diagonal components of the First Piola-Kirchhoff stress
+-    auto pk1_integral = std::array<mfem_mgis::real, 3u>{};
+-    auto volume = mfem_mgis::real{};
++    // integrals of the diagonal components of the First Piola-Kirchhoff
++    // stress, followed by the volume
++    auto sums = std::array<mfem_mgis::real, 4u>{};
+     // get pk1 integral and volume on all materials //
+     const auto [pk1_integrals, volumes] =
+         mfem_mgis::computeMeanThermodynamicForcesValues<true>(
+@@ -56,24 +57,20 @@ namespace mm_opera_hpc {
+     // sum volume of all materials
+     // sum pk1 integrals
+     for (const auto &m : problem.getAssignedMaterialsIdentifiers()) {
+-      volume += volumes[m];
+-      pk1_integral[0] += pk1_integrals[m][0];
+-      pk1_integral[1] += pk1_integrals[m][1];
+-      pk1_integral[2] += pk1_integrals[m][2];
++      sums[3] += volumes[m];
++      sums[0] += pk1_integrals[m][0];
++      sums[1] += pk1_integrals[m][1];
++      sums[2] += pk1_integrals[m][2];
+     }
+-    assert(volume > 0.0);
+-    // -- sum volumes of all processes
+-    MPI_Allreduce(MPI_IN_PLACE, &volume, 1,
+-                  mfem_mgis::mpi_type<mfem_mgis::real>, MPI_SUM,
+-                  MPI_COMM_WORLD);
+-    // -- sum integrals from all processes
+-    MPI_Allreduce(MPI_IN_PLACE, pk1_integral.data(), 3,
++    assert(sums[3] > 0.0);
++    // -- sum integrals and volumes of all processes, by one reduction
++    MPI_Allreduce(MPI_IN_PLACE, sums.data(), 4,
+                   mfem_mgis::mpi_type<mfem_mgis::real>, MPI_SUM,
+                   MPI_COMM_WORLD);
++    const auto volume = sums[3];
+     // macroscopic values of the First Piola-Kirchhoff stress
+-    const auto pk1 = std::array<mfem_mgis::real, 3u>{pk1_integral[0] / volume,
+-                                                     pk1_integral[1] / volume,
+-                                                     pk1_integral[2] / volume};
++    const auto pk1 = std::array<mfem_mgis::real, 3u>{
++        sums[0] / volume, sums[1] / volume, sums[2] / volume};
+     // macroscopic change of volume
+     const auto F = getDeformationGradient(H);
+     const auto det = F[0] * F[1] * F[2];
+-- 
+2.34.1
+

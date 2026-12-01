@@ -42,12 +42,13 @@ namespace mm_opera_hpc {
       mfem_mgis::Context &ctx,
       mfem_mgis::PeriodicNonLinearEvolutionProblem &problem,
       const std::array<mfem_mgis::real, 3u> &H) {
-    // timed: the integrals are computed on the host, after each resolution
+    // timed: the integrals are computed after each resolution, on the host or
+    // by kernels (see `mfem_mgis::computeMeanThermodynamicForcesValues`)
     CatchTimeSection(ctx, "computeMacroscopicCauchyStress");
     auto or_die = ctx.getFatalFailureHandler();
-    // integrals of the diagonal components of the First Piola-Kirchhoff stress
-    auto pk1_integral = std::array<mfem_mgis::real, 3u>{};
-    auto volume = mfem_mgis::real{};
+    // integrals of the diagonal components of the First Piola-Kirchhoff
+    // stress, followed by the volume
+    auto sums = std::array<mfem_mgis::real, 4u>{};
     // get pk1 integral and volume on all materials //
     const auto [pk1_integrals, volumes] =
         mfem_mgis::computeMeanThermodynamicForcesValues<true>(
@@ -56,24 +57,20 @@ namespace mm_opera_hpc {
     // sum volume of all materials
     // sum pk1 integrals
     for (const auto &m : problem.getAssignedMaterialsIdentifiers()) {
-      volume += volumes[m];
-      pk1_integral[0] += pk1_integrals[m][0];
-      pk1_integral[1] += pk1_integrals[m][1];
-      pk1_integral[2] += pk1_integrals[m][2];
+      sums[3] += volumes[m];
+      sums[0] += pk1_integrals[m][0];
+      sums[1] += pk1_integrals[m][1];
+      sums[2] += pk1_integrals[m][2];
     }
-    assert(volume > 0.0);
-    // -- sum volumes of all processes
-    MPI_Allreduce(MPI_IN_PLACE, &volume, 1,
+    assert(sums[3] > 0.0);
+    // -- sum integrals and volumes of all processes, by one reduction
+    MPI_Allreduce(MPI_IN_PLACE, sums.data(), 4,
                   mfem_mgis::mpi_type<mfem_mgis::real>, MPI_SUM,
                   MPI_COMM_WORLD);
-    // -- sum integrals from all processes
-    MPI_Allreduce(MPI_IN_PLACE, pk1_integral.data(), 3,
-                  mfem_mgis::mpi_type<mfem_mgis::real>, MPI_SUM,
-                  MPI_COMM_WORLD);
+    const auto volume = sums[3];
     // macroscopic values of the First Piola-Kirchhoff stress
-    const auto pk1 = std::array<mfem_mgis::real, 3u>{pk1_integral[0] / volume,
-                                                     pk1_integral[1] / volume,
-                                                     pk1_integral[2] / volume};
+    const auto pk1 = std::array<mfem_mgis::real, 3u>{
+        sums[0] / volume, sums[1] / volume, sums[2] / volume};
     // macroscopic change of volume
     const auto F = getDeformationGradient(H);
     const auto det = F[0] * F[1] * F[2];
