@@ -128,8 +128,12 @@ int main(int argc, char** argv) {
                  "newton-k0 method: CGSolver, GMRESSolver, FGMRESSolver, "
                  "BiCGSTABSolver, MINRESSolver or SLISolver.");
   args.AddOption(&acceleration, "-acc", "--acceleration",
-                 "Acceleration of the fixed point solver: none, anderson or "
-                 "cast3m.");
+                 "Acceleration of the fixed point solver: none, anderson, "
+                 "cast3m, or one of the other accelerations of mfem-mgis "
+                 "ported from MTest: UAnderson, FAnderson (depth -ad), "
+                 "Secant, CrossedSecant, AlternateSecant, IronsTuck, "
+                 "CrossedDelta2, Crossed2Delta, Crossed2Deltabis, "
+                 "AlternateDelta2, Alternate2Delta.");
   args.AddOption(&anderson_depth, "-ad", "--anderson-depth",
                  "Depth of Anderson's method.");
   args.AddOption(&elastic_operator_linear_solver, "-els",
@@ -340,6 +344,19 @@ int main(int argc, char** argv) {
             or_die;
       } else if (a == "cast3m") {
         options.insert(ctx, "Acceleration", "Cast3M") | or_die;
+      } else if ((a == "UAnderson") || (a == "FAnderson")) {
+        options.insert(
+            ctx, "Acceleration",
+            Parameters{{a, Parameters{{"Depth", anderson_depth}}}}) |
+            or_die;
+      } else if ((a == "Secant") || (a == "CrossedSecant") ||
+                 (a == "AlternateSecant") || (a == "IronsTuck") ||
+                 (a == "CrossedDelta2") || (a == "Crossed2Delta") ||
+                 (a == "Crossed2Deltabis") || (a == "AlternateDelta2") ||
+                 (a == "Alternate2Delta")) {
+        // accelerations of MTest (Ramière and Helfer, 2015), with their
+        // default options
+        options.insert(ctx, "Acceleration", a) | or_die;
       } else if (a != "none") {
         std::cerr << "invalid acceleration '" << a << "'\n";
         abort(EXIT_FAILURE);
