@@ -1,0 +1,433 @@
+From 0ca35815b1ddbdae7da97c20dd712beb89e5cfac Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Tue, 1 Dec 2026 21:21:28 +0100
+Subject: [PATCH] Rotation matrices of the orthotropic materials stored as
+ their gradients
+
+The rotation matrices kept by a material whose axes are given point by
+point (`Material::getRotationMatrices`, 9 values per point) were stored
+point by point, whatever the layout of the arrays of the material: on a
+GPU, where the arrays of a material integrated by batches are stored
+component by component, the rotation kernels (one thread per point) read
+the values they rotate by coalesced accesses and the matrices of
+neighbouring points 72 bytes apart.
+
+They are now stored as the gradients of the material, which they rotate:
+in the layout of its gradients (component by component for a material
+integrated by batches on a GPU, point by point otherwise), with the
+padding of its arrays, whose unused values are NaN. The matrices are read
+through the view returned with them, which holds their strides: the
+rotations of MGIS already read the matrices through a view (the kernels
+of the `generic-parallel` interface with its strides, the rotations of
+one point by copying the matrix of the point when its components are not
+contiguous), and the copy of the matrices on a device keeps the strides
+(`relocate`). A uniform rotation is still one matrix. Point by point
+without padding, the default without GPU, the array is the one of before.
+
+BatchIntegrationTest (material axes given by partial quadrature
+functions): the kept matrices have the size, the strides and the NaN of
+an array of 9 components in the layout of the gradients with the padding
+of the arrays; the integration by batches component by component and with
+layouts given array by array with a padding gives the stresses and the
+gradients in the global frame of the point by point layout to the last
+bit, with the behaviours of the generic interface and of the
+generic-parallel interface.
+---
+ CHANGELOG.md                                  |   6 +
+ docs/source/user_guide/batch_computations.rst |  10 +-
+ include/MFEMMGIS/Material.hxx                 |  20 ++-
+ include/MFEMMGIS/QuadratureDataLayout.hxx     |   5 +
+ src/Material.cxx                              | 125 +++++++++++++-----
+ tests/BatchIntegrationTest.cxx                |  83 +++++++++++-
+ 6 files changed, 206 insertions(+), 43 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 91a940309f..c4a2ee06dd 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -160,6 +160,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+ - partial quadrature function views can no longer be default constructed nor
+   assigned
+ - `getPartialQuadratureSpacePointer`, replaced by `getPartialQuadratureSpace`
++- the rotation matrices kept by the materials
++  (`Material::getRotationMatrices`, `Material::computeRotationMatrices`) are
++  stored as the gradients of the material: in the layout of its gradients
++  (component by component for a material integrated by batches on a GPU),
++  with the padding of its arrays. They must be read through the returned
++  view, which holds their strides.
+ 
+ ### Fixed
+ 
+diff --git a/docs/source/user_guide/batch_computations.rst b/docs/source/user_guide/batch_computations.rst
+index 0f60a757bf..a8ee598316 100644
+--- a/docs/source/user_guide/batch_computations.rst
++++ b/docs/source/user_guide/batch_computations.rst
+@@ -114,7 +114,11 @@ at all the points after the integration. The behaviour integrators of
+ 
+ The rotation matrices are computed once, on the host, and kept by the
+ material (:code:`Material::getRotationMatrices`), a GPU receiving one copy
+-of them. They are computed again after each call to
++of them. The matrices given point by point are stored as the gradients of
++the material, which they rotate: in the layout of its gradients, with the
++padding of its arrays (see the next section). They are read through the
++view returned with them, by the rotations of :code:`MGIS` and by the
++kernels. They are computed again after each call to
+ :code:`Material::setRotationMatrix`. Material axes given at each integration
+ point by partial quadrature functions are shared with the material: if the
+ values of these functions are modified in place afterwards,
+@@ -182,7 +186,9 @@ rules: the work arrays of a material (deformation gradients and modified
+ tangent operators of the F-bar formulation, thermodynamic forces in the
+ global frame of an orthotropic material, copies on the GPU of its
+ external state variables) are stored in the layout of the array they
+-relate to, and the derivatives of the unknowns at the points of all the
++relate to, the rotation matrices of an orthotropic material whose axes are
++given point by point in the layout of its gradients, with the padding of
++its arrays, and the derivatives of the unknowns at the points of all the
+ elements in the layout of the gradients given to the problem
+ (:code:`Automatic`: :code:`ComponentByComponent` when the kernels compute
+ on a GPU). The kernels of the finite elements (gradients, inner forces,
+diff --git a/include/MFEMMGIS/Material.hxx b/include/MFEMMGIS/Material.hxx
+index 70df888490..282c8bb273 100644
+--- a/include/MFEMMGIS/Material.hxx
++++ b/include/MFEMMGIS/Material.hxx
+@@ -211,6 +211,17 @@ namespace mfem_mgis {
+      * `mgis::behaviour::rotateGradients`): one matrix for a uniform
+      * rotation, one matrix per integration point otherwise, 9 values per
+      * matrix.
++     *
++     * The matrices given point by point are stored as the gradients of the
++     * material, which they rotate: in the layout of its gradients, with the
++     * padding of its arrays (see `quadrature_data_layout_parameter`), the
++     * unused values of a padded array being NaN. Component by component,
++     * the layout of a material integrated by batches on a GPU, the threads
++     * of the rotation kernels, one per point, read each component of the
++     * matrices of neighbouring points at neighbouring addresses, as they
++     * read the values they rotate. The matrices must be read through the
++     * returned view, which holds their strides.
++     *
+      * \return a view of the rotation matrices of all the integration points
+      * (with a null stride between points for a uniform rotation), on the
+      * copy on the host of the given array
+@@ -236,9 +247,12 @@ namespace mfem_mgis {
+      * kept matrices being the ones of the former axes otherwise. The kept
+      * array is copied on the device once, by its first `Read`.
+      *
+-     * \return the kept array of the matrices (9 values per matrix, one matrix
+-     * for a uniform rotation) and a view of the matrices of all the
+-     * integration points on its copy on the host
++     * \return the kept array of the matrices (one matrix for a uniform
++     * rotation, the matrices of the points in the layout of the gradients
++     * of the material otherwise, see `computeRotationMatrices`) and a view
++     * of the matrices of all the integration points on its copy on the
++     * host. A view of its copy on the device has the same strides (see
++     * `relocate`).
+      * \param[in] t: if true, the transposed matrices (see
+      * `computeRotationMatrices`)
+      */
+diff --git a/include/MFEMMGIS/QuadratureDataLayout.hxx b/include/MFEMMGIS/QuadratureDataLayout.hxx
+index e620cd72cb..51d648d28e 100644
+--- a/include/MFEMMGIS/QuadratureDataLayout.hxx
++++ b/include/MFEMMGIS/QuadratureDataLayout.hxx
+@@ -35,6 +35,11 @@ namespace mfem_mgis {
+    * - `Automatic` (default): `ComponentByComponent` if the behaviour of the
+    *   material is integrated by batches on a GPU, `PointByPoint` otherwise.
+    *
++   * The rotation matrices of an orthotropic material whose material axes
++   * are given point by point (9 values per point, see
++   * `Material::getRotationMatrices`) are stored as its gradients: in the
++   * layout of the gradients, with the padding of the arrays.
++   *
+    * It is a parameter of the non linear evolution problems (default layouts
+    * of their materials), of their `addBehaviourIntegrator` method (layouts
+    * of one material) and of the point-wise models (`PointWiseModel`). The
+diff --git a/src/Material.cxx b/src/Material.cxx
+index a3d5ed4914..450c3af24b 100644
+--- a/src/Material.cxx
++++ b/src/Material.cxx
+@@ -264,6 +264,73 @@ namespace mfem_mgis {
+     v.SetSize(static_cast<int>(s));
+   }  // end of resizeArray
+ 
++  /*!
++   * \return true if the rotation of an orthotropic material is uniform, i.e.
++   * described by one matrix. An unset rotation matrix is not uniform: the
++   * first call to `Material::getRotationMatrixAtIntegrationPoint` reports
++   * it.
++   * \param[in] b: behaviour
++   * \param[in] r2D: rotation matrix in 2D
++   * \param[in] r3D: rotation matrix in 3D
++   */
++  static bool isUniformRotation(const Behaviour &b,
++                                const RotationMatrix2D &r2D,
++                                const RotationMatrix3D &r3D) noexcept {
++    if (mgis::behaviour::getSpaceDimension(b.hypothesis) == 2u) {
++      return std::holds_alternative<std::array<real, 9u>>(r2D);
++    }
++    if (std::holds_alternative<std::array<real, 9u>>(r3D)) {
++      return true;
++    }
++    const auto *const axes = std::get_if<std::array<MaterialAxis3D, 2u>>(&r3D);
++    return (axes != nullptr) &&
++           (std::holds_alternative<std::array<real, 3u>>((*axes)[0])) &&
++           (std::holds_alternative<std::array<real, 3u>>((*axes)[1]));
++  }  // end of isUniformRotation
++
++  /*!
++   * \return the number of values of the array of the rotation matrices of a
++   * material (see `Material::computeRotationMatrices`)
++   * \param[in] uniform: true if the rotation is uniform
++   * \param[in] np: number of integration points
++   * \param[in] l: layouts of the arrays of the material
++   */
++  static std::size_t getRotationMatricesArraySize(
++      const bool uniform,
++      const size_type np,
++      const mgis::behaviour::MaterialDataManagerLayout &l) noexcept {
++    if (uniform) {
++      return 9;
++    }
++    return static_cast<std::size_t>(
++        mgis::getFieldArraySize(l.gradients, np, 9, l.padding));
++  }  // end of getRotationMatricesArraySize
++
++  /*!
++   * \return a view of the rotation matrices of all the integration points
++   * of a material (see `Material::computeRotationMatrices`): uniform
++   * values for a uniform rotation, values stored in the layout of the
++   * gradients of the material, with the padding of its arrays, otherwise
++   * \param[in] values: values of the array of the rotation matrices
++   * \param[in] uniform: true if the rotation is uniform
++   * \param[in] np: number of integration points
++   * \param[in] l: layouts of the arrays of the material
++   */
++  template <typename ValueType>
++  static mgis::FieldView<ValueType> makeRotationMatricesView(
++      const std::span<ValueType> values,
++      const bool uniform,
++      const size_type np,
++      const mgis::behaviour::MaterialDataManagerLayout &l) {
++    if (values.empty()) {
++      return mgis::makePointByPointFieldView(values, 0, 9, 9);
++    }
++    if (uniform) {
++      return mgis::makeUniformFieldView(values, np);
++    }
++    return mgis::makeFieldView(values, l.gradients, np, 9, l.padding);
++  }  // end of makeRotationMatricesView
++
+   mgis::FieldView<const real> Material::computeRotationMatrices(
+       mfem::Vector &r, const bool t) const {
+     if (this->b.symmetry != mgis::behaviour::Behaviour::ORTHOTROPIC) {
+@@ -271,43 +338,33 @@ namespace mfem_mgis {
+           "Material::computeRotationMatrices: "
+           "invalid call (behaviour is not orthotropic)");
+     }
+-    // an unset rotation matrix is not uniform: the first call to
+-    // `getRotationMatrixAtIntegrationPoint` reports it
+-    const auto uniform = [this] {
+-      if (mgis::behaviour::getSpaceDimension(this->b.hypothesis) == 2u) {
+-        return std::holds_alternative<std::array<real, 9u>>(this->r2D);
+-      }
+-      if (std::holds_alternative<std::array<real, 9u>>(this->r3D)) {
+-        return true;
+-      }
+-      const auto *const axes =
+-          std::get_if<std::array<MaterialAxis3D, 2u>>(&(this->r3D));
+-      return (axes != nullptr) &&
+-             (std::holds_alternative<std::array<real, 3u>>((*axes)[0])) &&
+-             (std::holds_alternative<std::array<real, 3u>>((*axes)[1]));
+-    }();
++    const auto uniform = isUniformRotation(this->b, this->r2D, this->r3D);
+     const auto np = static_cast<size_type>(this->n);
+-    const auto nm = uniform ? size_type{1} : np;
+-    const auto size = 9 * static_cast<std::size_t>(nm);
++    const auto &l = this->array_layout;
++    const auto size = getRotationMatricesArraySize(uniform, np, l);
+     resizeArray(r, size, "Material::computeRotationMatrices");
+     if (size == 0) {
+-      return mgis::makePointByPointFieldView(std::span<const real>{}, 0, 9, 9);
++      return makeRotationMatricesView(std::span<const real>{}, uniform, np, l);
+     }
+     auto *const values = r.HostWrite();
++    // the unused values of a padded array are NaN, as the ones of the arrays
++    // of the material: a code reading the matrices without their view fails
++    if ((!uniform) && (l.padding != 0)) {
++      std::fill(values, values + size, std::numeric_limits<real>::quiet_NaN());
++    }
++    const auto matrices =
++        makeRotationMatricesView(std::span<real>(values, size), uniform, np, l);
++    const auto nm = uniform ? size_type{1} : np;
+     for (size_type i = 0; i != nm; ++i) {
+       const auto m = this->getRotationMatrixAtIntegrationPoint(i);
+-      auto *const v = values + 9 * static_cast<std::size_t>(i);
+-      for (std::size_t j = 0; j != 3; ++j) {
+-        for (std::size_t k = 0; k != 3; ++k) {
+-          v[3 * j + k] = t ? m[3 * k + j] : m[3 * j + k];
++      for (size_type j = 0; j != 3; ++j) {
++        for (size_type k = 0; k != 3; ++k) {
++          matrices(i, 3 * j + k) = t ? m[static_cast<std::size_t>(3 * k + j)]
++                                     : m[static_cast<std::size_t>(3 * j + k)];
+         }
+       }
+     }
+-    const auto matrices = std::span<const real>(values, size);
+-    if (uniform) {
+-      return mgis::makeUniformFieldView(matrices, np);
+-    }
+-    return mgis::makePointByPointFieldView(matrices, np, 9, 9);
++    return mgis::FieldView<const real>(matrices);
+   }  // end of computeRotationMatrices
+ 
+   std::pair<const mfem::Vector *, mgis::FieldView<const real>>
+@@ -318,18 +375,16 @@ namespace mfem_mgis {
+       std::ignore = this->computeRotationMatrices(r, t);
+       this->kept_rotation_matrices_computed[i] = true;
+     }
++    const auto uniform = isUniformRotation(this->b, this->r2D, this->r3D);
+     const auto np = static_cast<size_type>(this->n);
+     const auto size = static_cast<std::size_t>(r.Size());
+     if (size == 0) {
+-      return {&r, mgis::makePointByPointFieldView(std::span<const real>{}, 0, 9,
+-                                                  9)};
+-    }
+-    const auto matrices = std::span<const real>(r.HostRead(), size);
+-    // one matrix: uniform rotation (or a single point)
+-    if (size == 9) {
+-      return {&r, mgis::makeUniformFieldView(matrices, np)};
++      return {&r, makeRotationMatricesView(std::span<const real>{}, uniform, np,
++                                           this->array_layout)};
+     }
+-    return {&r, mgis::makePointByPointFieldView(matrices, np, 9, 9)};
++    return {&r,
++            makeRotationMatricesView(std::span<const real>(r.HostRead(), size),
++                                     uniform, np, this->array_layout)};
+   }  // end of getRotationMatrices
+ 
+   void Material::computeValuesInGlobalFrame(mfem::Vector& v,
+diff --git a/tests/BatchIntegrationTest.cxx b/tests/BatchIntegrationTest.cxx
+index 58515a73b0..ee30e36f28 100644
+--- a/tests/BatchIntegrationTest.cxx
++++ b/tests/BatchIntegrationTest.cxx
+@@ -2068,6 +2068,15 @@ static void testFailure(mfem_mgis::Context& ctx,
+  * the global frame, rotated back by the transposed matrices, which are
+  * kept too, are then the ones computed with the former axes: they do not
+  * depend on the axes.
++ *
++ * The kept matrices are stored as the gradients of the material: in the
++ * layout of its gradients, with the padding of its arrays, whose unused
++ * values are NaN. The integration by batches is made again component by
++ * component and with layouts given array by array with a padding: the
++ * strides of the kept matrices are the ones of this storage, their values
++ * are the ones computed from the axes, and the stresses and the gradients
++ * in the global frame are the ones of the point by point layout to the
++ * last bit.
+  * \param[in, out] ctx: execution context
+  * \param[in] mesh: mesh of a cube or, in plane strain, of the unit square
+  * \param[in] library: library of the behaviour integrated by batches
+@@ -2098,9 +2107,13 @@ static void testModifiedMaterialAxes(mfem_mgis::Context& ctx,
+     // material after the second integration are the ones of the modified
+     // axes
+     bool matrices = true;
++    // if true, the kept rotation matrices are stored in the layout of the
++    // gradients, with the padding of the arrays, the unused values being NaN
++    bool storage = true;
+   };
+   auto integrate = [&](const char* const mode, const char* const l,
+-                       const bool invalidate) {
++                       const bool invalidate,
++                       const std::optional<Parameter>& layouts = {}) {
+     // the integration point by point requires the point by point layout,
+     // whatever the layout given by the environment
+     auto parameters = Parameters{
+@@ -2112,7 +2125,9 @@ static void testModifiedMaterialAxes(mfem_mgis::Context& ctx,
+         {"Hypothesis", plane_strain ? "PlaneStrain" : "Tridimensional"},
+         {"BehaviourIntegration", mode},
+         {"Parallel", false}};
+-    if (std::string_view{mode} == "PointByPoint") {
++    if (layouts.has_value()) {
++      parameters.insert(throwing, {{"QuadratureDataLayout", *layouts}});
++    } else if (std::string_view{mode} == "PointByPoint") {
+       parameters.insert(throwing, {{"QuadratureDataLayout", "PointByPoint"}});
+     }
+     auto problem =
+@@ -2200,7 +2215,30 @@ static void testModifiedMaterialAxes(mfem_mgis::Context& ctx,
+     // kept matrices, from the global frame to the material frame and
+     // transposed, compared to the ones computed from the current axes
+     for (const auto transposed : {false, true}) {
+-      const auto matrices = m.getRotationMatrices(transposed).second;
++      const auto [array, matrices] = m.getRotationMatrices(transposed);
++      // storage of the kept matrices: the one of an array of 9 components
++      // in the layout of the gradients, with the padding of the arrays
++      const auto& ml = m.getArrays().array_layout;
++      const auto size = static_cast<std::size_t>(array->Size());
++      const auto* const values = array->HostRead();
++      const auto expected_view =
++          mgis::makeFieldView(std::span<const real>(values, size), ml.gradients,
++                              static_cast<mgis::size_type>(np), 9, ml.padding);
++      r.storage =
++          r.storage &&
++          (size == mgis::getFieldArraySize(ml.gradients,
++                                           static_cast<mgis::size_type>(np), 9,
++                                           ml.padding)) &&
++          (matrices.data() == values) &&
++          (matrices.getPointStride() == expected_view.getPointStride()) &&
++          (matrices.getComponentStride() == expected_view.getComponentStride());
++      auto unused = std::size_t{};
++      for (std::size_t i = 0; i != size; ++i) {
++        if (std::isnan(values[i])) {
++          ++unused;
++        }
++      }
++      r.storage = r.storage && (unused == size - 9 * np);
+       for (std::size_t i = 0; i != np; ++i) {
+         const auto expected =
+             m.getRotationMatrixAtIntegrationPoint(static_cast<size_type>(i));
+@@ -2255,6 +2293,45 @@ static void testModifiedMaterialAxes(mfem_mgis::Context& ctx,
+         name +
+             ": gradients in the global frame after the invalidation of "
+             "the rotation matrices");
++  check(reference.storage && kept.storage && invalidated.storage,
++        name + ": storage of the kept rotation matrices");
++  // other layouts of the arrays of the material, which the kept matrices
++  // follow: same results as point by point, to the last bit
++  const auto point_by_point =
++      integrate("Batch", library, true, Parameter{"PointByPoint"});
++  for (const auto& [layouts_name, layouts] :
++       {std::pair<const char*, Parameter>{"component by component",
++                                          "ComponentByComponent"},
++        std::pair<const char*, Parameter>{
++            "gradients component by component with a padding",
++            Parameters{{"Gradients", "ComponentByComponent"},
++                       {"ThermodynamicForces", "PointByPoint"},
++                       {"TangentOperator", "ComponentByComponent"},
++                       {"Padding", 3}}},
++        std::pair<const char*, Parameter>{
++            "gradients point by point with a padding",
++            Parameters{{"Gradients", "PointByPoint"},
++                       {"ThermodynamicForces", "ComponentByComponent"},
++                       {"TangentOperator", "ComponentByComponent"},
++                       {"Padding", 2}}}}) {
++    const auto other = integrate("Batch", library, true, layouts);
++    const auto ds = std::max(
++        getRelativeDifference(point_by_point.stresses[0], other.stresses[0]),
++        getRelativeDifference(point_by_point.stresses[1], other.stresses[1]));
++    const auto dgl = std::max(
++        getRelativeDifference(point_by_point.gradients[0], other.gradients[0]),
++        getRelativeDifference(point_by_point.gradients[1], other.gradients[1]));
++    std::cout << name << ", " << layouts_name
++              << ": relative differences with the point by point layout " << ds
++              << " (stresses), " << dgl << " (gradients in the global frame)\n";
++    check(
++        (!other.stresses[0].empty()) && (ds == 0) && (dgl == 0),
++        name + ", " + layouts_name + ": results of the point by point layout");
++    check(other.matrices && other.storage,
++          name + ", " + layouts_name + ": kept rotation matrices");
++  }
++  check(point_by_point.matrices && point_by_point.storage,
++        name + ", point by point: kept rotation matrices");
+ }  // end of testModifiedMaterialAxes
+ 
+ /*!
+-- 
+2.34.1
+

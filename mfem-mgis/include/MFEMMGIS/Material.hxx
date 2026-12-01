@@ -211,6 +211,17 @@ namespace mfem_mgis {
      * `mgis::behaviour::rotateGradients`): one matrix for a uniform
      * rotation, one matrix per integration point otherwise, 9 values per
      * matrix.
+     *
+     * The matrices given point by point are stored as the gradients of the
+     * material, which they rotate: in the layout of its gradients, with the
+     * padding of its arrays (see `quadrature_data_layout_parameter`), the
+     * unused values of a padded array being NaN. Component by component,
+     * the layout of a material integrated by batches on a GPU, the threads
+     * of the rotation kernels, one per point, read each component of the
+     * matrices of neighbouring points at neighbouring addresses, as they
+     * read the values they rotate. The matrices must be read through the
+     * returned view, which holds their strides.
+     *
      * \return a view of the rotation matrices of all the integration points
      * (with a null stride between points for a uniform rotation), on the
      * copy on the host of the given array
@@ -236,9 +247,12 @@ namespace mfem_mgis {
      * kept matrices being the ones of the former axes otherwise. The kept
      * array is copied on the device once, by its first `Read`.
      *
-     * \return the kept array of the matrices (9 values per matrix, one matrix
-     * for a uniform rotation) and a view of the matrices of all the
-     * integration points on its copy on the host
+     * \return the kept array of the matrices (one matrix for a uniform
+     * rotation, the matrices of the points in the layout of the gradients
+     * of the material otherwise, see `computeRotationMatrices`) and a view
+     * of the matrices of all the integration points on its copy on the
+     * host. A view of its copy on the device has the same strides (see
+     * `relocate`).
      * \param[in] t: if true, the transposed matrices (see
      * `computeRotationMatrices`)
      */
