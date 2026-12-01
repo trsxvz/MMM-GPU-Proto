@@ -35,6 +35,11 @@ namespace mfem_mgis {
    * - `Automatic` (default): `ComponentByComponent` if the behaviour of the
    *   material is integrated by batches on a GPU, `PointByPoint` otherwise.
    *
+   * The rotation matrices of an orthotropic material whose material axes
+   * are given point by point (9 values per point, see
+   * `Material::getRotationMatrices`) are stored as its gradients: in the
+   * layout of the gradients, with the padding of the arrays.
+   *
    * It is a parameter of the non linear evolution problems (default layouts
    * of their materials), of their `addBehaviourIntegrator` method (layouts
    * of one material) and of the point-wise models (`PointWiseModel`). The

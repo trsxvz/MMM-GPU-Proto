@@ -2068,6 +2068,15 @@ static void testFailure(mfem_mgis::Context& ctx,
  * the global frame, rotated back by the transposed matrices, which are
  * kept too, are then the ones computed with the former axes: they do not
  * depend on the axes.
+ *
+ * The kept matrices are stored as the gradients of the material: in the
+ * layout of its gradients, with the padding of its arrays, whose unused
+ * values are NaN. The integration by batches is made again component by
+ * component and with layouts given array by array with a padding: the
+ * strides of the kept matrices are the ones of this storage, their values
+ * are the ones computed from the axes, and the stresses and the gradients
+ * in the global frame are the ones of the point by point layout to the
+ * last bit.
  * \param[in, out] ctx: execution context
  * \param[in] mesh: mesh of a cube or, in plane strain, of the unit square
  * \param[in] library: library of the behaviour integrated by batches
@@ -2098,9 +2107,13 @@ static void testModifiedMaterialAxes(mfem_mgis::Context& ctx,
     // material after the second integration are the ones of the modified
     // axes
     bool matrices = true;
+    // if true, the kept rotation matrices are stored in the layout of the
+    // gradients, with the padding of the arrays, the unused values being NaN
+    bool storage = true;
   };
   auto integrate = [&](const char* const mode, const char* const l,
-                       const bool invalidate) {
+                       const bool invalidate,
+                       const std::optional<Parameter>& layouts = {}) {
     // the integration point by point requires the point by point layout,
     // whatever the layout given by the environment
     auto parameters = Parameters{
@@ -2112,7 +2125,9 @@ static void testModifiedMaterialAxes(mfem_mgis::Context& ctx,
         {"Hypothesis", plane_strain ? "PlaneStrain" : "Tridimensional"},
         {"BehaviourIntegration", mode},
         {"Parallel", false}};
-    if (std::string_view{mode} == "PointByPoint") {
+    if (layouts.has_value()) {
+      parameters.insert(throwing, {{"QuadratureDataLayout", *layouts}});
+    } else if (std::string_view{mode} == "PointByPoint") {
       parameters.insert(throwing, {{"QuadratureDataLayout", "PointByPoint"}});
     }
     auto problem =
@@ -2200,7 +2215,30 @@ static void testModifiedMaterialAxes(mfem_mgis::Context& ctx,
     // kept matrices, from the global frame to the material frame and
     // transposed, compared to the ones computed from the current axes
     for (const auto transposed : {false, true}) {
-      const auto matrices = m.getRotationMatrices(transposed).second;
+      const auto [array, matrices] = m.getRotationMatrices(transposed);
+      // storage of the kept matrices: the one of an array of 9 components
+      // in the layout of the gradients, with the padding of the arrays
+      const auto& ml = m.getArrays().array_layout;
+      const auto size = static_cast<std::size_t>(array->Size());
+      const auto* const values = array->HostRead();
+      const auto expected_view =
+          mgis::makeFieldView(std::span<const real>(values, size), ml.gradients,
+                              static_cast<mgis::size_type>(np), 9, ml.padding);
+      r.storage =
+          r.storage &&
+          (size == mgis::getFieldArraySize(ml.gradients,
+                                           static_cast<mgis::size_type>(np), 9,
+                                           ml.padding)) &&
+          (matrices.data() == values) &&
+          (matrices.getPointStride() == expected_view.getPointStride()) &&
+          (matrices.getComponentStride() == expected_view.getComponentStride());
+      auto unused = std::size_t{};
+      for (std::size_t i = 0; i != size; ++i) {
+        if (std::isnan(values[i])) {
+          ++unused;
+        }
+      }
+      r.storage = r.storage && (unused == size - 9 * np);
       for (std::size_t i = 0; i != np; ++i) {
         const auto expected =
             m.getRotationMatrixAtIntegrationPoint(static_cast<size_type>(i));
@@ -2255,6 +2293,45 @@ static void testModifiedMaterialAxes(mfem_mgis::Context& ctx,
         name +
             ": gradients in the global frame after the invalidation of "
             "the rotation matrices");
+  check(reference.storage && kept.storage && invalidated.storage,
+        name + ": storage of the kept rotation matrices");
+  // other layouts of the arrays of the material, which the kept matrices
+  // follow: same results as point by point, to the last bit
+  const auto point_by_point =
+      integrate("Batch", library, true, Parameter{"PointByPoint"});
+  for (const auto& [layouts_name, layouts] :
+       {std::pair<const char*, Parameter>{"component by component",
+                                          "ComponentByComponent"},
+        std::pair<const char*, Parameter>{
+            "gradients component by component with a padding",
+            Parameters{{"Gradients", "ComponentByComponent"},
+                       {"ThermodynamicForces", "PointByPoint"},
+                       {"TangentOperator", "ComponentByComponent"},
+                       {"Padding", 3}}},
+        std::pair<const char*, Parameter>{
+            "gradients point by point with a padding",
+            Parameters{{"Gradients", "PointByPoint"},
+                       {"ThermodynamicForces", "ComponentByComponent"},
+                       {"TangentOperator", "ComponentByComponent"},
+                       {"Padding", 2}}}}) {
+    const auto other = integrate("Batch", library, true, layouts);
+    const auto ds = std::max(
+        getRelativeDifference(point_by_point.stresses[0], other.stresses[0]),
+        getRelativeDifference(point_by_point.stresses[1], other.stresses[1]));
+    const auto dgl = std::max(
+        getRelativeDifference(point_by_point.gradients[0], other.gradients[0]),
+        getRelativeDifference(point_by_point.gradients[1], other.gradients[1]));
+    std::cout << name << ", " << layouts_name
+              << ": relative differences with the point by point layout " << ds
+              << " (stresses), " << dgl << " (gradients in the global frame)\n";
+    check(
+        (!other.stresses[0].empty()) && (ds == 0) && (dgl == 0),
+        name + ", " + layouts_name + ": results of the point by point layout");
+    check(other.matrices && other.storage,
+          name + ", " + layouts_name + ": kept rotation matrices");
+  }
+  check(point_by_point.matrices && point_by_point.storage,
+        name + ", point by point: kept rotation matrices");
 }  // end of testModifiedMaterialAxes
 
 /*!

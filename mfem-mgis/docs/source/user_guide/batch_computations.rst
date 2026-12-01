@@ -114,7 +114,11 @@ at all the points after the integration. The behaviour integrators of
 
 The rotation matrices are computed once, on the host, and kept by the
 material (:code:`Material::getRotationMatrices`), a GPU receiving one copy
-of them. They are computed again after each call to
+of them. The matrices given point by point are stored as the gradients of
+the material, which they rotate: in the layout of its gradients, with the
+padding of its arrays (see the next section). They are read through the
+view returned with them, by the rotations of :code:`MGIS` and by the
+kernels. They are computed again after each call to
 :code:`Material::setRotationMatrix`. Material axes given at each integration
 point by partial quadrature functions are shared with the material: if the
 values of these functions are modified in place afterwards,
@@ -182,7 +186,9 @@ rules: the work arrays of a material (deformation gradients and modified
 tangent operators of the F-bar formulation, thermodynamic forces in the
 global frame of an orthotropic material, copies on the GPU of its
 external state variables) are stored in the layout of the array they
-relate to, and the derivatives of the unknowns at the points of all the
+relate to, the rotation matrices of an orthotropic material whose axes are
+given point by point in the layout of its gradients, with the padding of
+its arrays, and the derivatives of the unknowns at the points of all the
 elements in the layout of the gradients given to the problem
 (:code:`Automatic`: :code:`ComponentByComponent` when the kernels compute
 on a GPU). The kernels of the finite elements (gradients, inner forces,

@@ -160,6 +160,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - partial quadrature function views can no longer be default constructed nor
   assigned
 - `getPartialQuadratureSpacePointer`, replaced by `getPartialQuadratureSpace`
+- the rotation matrices kept by the materials
+  (`Material::getRotationMatrices`, `Material::computeRotationMatrices`) are
+  stored as the gradients of the material: in the layout of its gradients
+  (component by component for a material integrated by batches on a GPU),
+  with the padding of its arrays. They must be read through the returned
+  view, which holds their strides.
 
 ### Fixed
 

@@ -264,6 +264,73 @@ namespace mfem_mgis {
     v.SetSize(static_cast<int>(s));
   }  // end of resizeArray
 
+  /*!
+   * \return true if the rotation of an orthotropic material is uniform, i.e.
+   * described by one matrix. An unset rotation matrix is not uniform: the
+   * first call to `Material::getRotationMatrixAtIntegrationPoint` reports
+   * it.
+   * \param[in] b: behaviour
+   * \param[in] r2D: rotation matrix in 2D
+   * \param[in] r3D: rotation matrix in 3D
+   */
+  static bool isUniformRotation(const Behaviour &b,
+                                const RotationMatrix2D &r2D,
+                                const RotationMatrix3D &r3D) noexcept {
+    if (mgis::behaviour::getSpaceDimension(b.hypothesis) == 2u) {
+      return std::holds_alternative<std::array<real, 9u>>(r2D);
+    }
+    if (std::holds_alternative<std::array<real, 9u>>(r3D)) {
+      return true;
+    }
+    const auto *const axes = std::get_if<std::array<MaterialAxis3D, 2u>>(&r3D);
+    return (axes != nullptr) &&
+           (std::holds_alternative<std::array<real, 3u>>((*axes)[0])) &&
+           (std::holds_alternative<std::array<real, 3u>>((*axes)[1]));
+  }  // end of isUniformRotation
+
+  /*!
+   * \return the number of values of the array of the rotation matrices of a
+   * material (see `Material::computeRotationMatrices`)
+   * \param[in] uniform: true if the rotation is uniform
+   * \param[in] np: number of integration points
+   * \param[in] l: layouts of the arrays of the material
+   */
+  static std::size_t getRotationMatricesArraySize(
+      const bool uniform,
+      const size_type np,
+      const mgis::behaviour::MaterialDataManagerLayout &l) noexcept {
+    if (uniform) {
+      return 9;
+    }
+    return static_cast<std::size_t>(
+        mgis::getFieldArraySize(l.gradients, np, 9, l.padding));
+  }  // end of getRotationMatricesArraySize
+
+  /*!
+   * \return a view of the rotation matrices of all the integration points
+   * of a material (see `Material::computeRotationMatrices`): uniform
+   * values for a uniform rotation, values stored in the layout of the
+   * gradients of the material, with the padding of its arrays, otherwise
+   * \param[in] values: values of the array of the rotation matrices
+   * \param[in] uniform: true if the rotation is uniform
+   * \param[in] np: number of integration points
+   * \param[in] l: layouts of the arrays of the material
+   */
+  template <typename ValueType>
+  static mgis::FieldView<ValueType> makeRotationMatricesView(
+      const std::span<ValueType> values,
+      const bool uniform,
+      const size_type np,
+      const mgis::behaviour::MaterialDataManagerLayout &l) {
+    if (values.empty()) {
+      return mgis::makePointByPointFieldView(values, 0, 9, 9);
+    }
+    if (uniform) {
+      return mgis::makeUniformFieldView(values, np);
+    }
+    return mgis::makeFieldView(values, l.gradients, np, 9, l.padding);
+  }  // end of makeRotationMatricesView
+
   mgis::FieldView<const real> Material::computeRotationMatrices(
       mfem::Vector &r, const bool t) const {
     if (this->b.symmetry != mgis::behaviour::Behaviour::ORTHOTROPIC) {
@@ -271,43 +338,33 @@ namespace mfem_mgis {
           "Material::computeRotationMatrices: "
           "invalid call (behaviour is not orthotropic)");
     }
-    // an unset rotation matrix is not uniform: the first call to
-    // `getRotationMatrixAtIntegrationPoint` reports it
-    const auto uniform = [this] {
-      if (mgis::behaviour::getSpaceDimension(this->b.hypothesis) == 2u) {
-        return std::holds_alternative<std::array<real, 9u>>(this->r2D);
-      }
-      if (std::holds_alternative<std::array<real, 9u>>(this->r3D)) {
-        return true;
-      }
-      const auto *const axes =
-          std::get_if<std::array<MaterialAxis3D, 2u>>(&(this->r3D));
-      return (axes != nullptr) &&
-             (std::holds_alternative<std::array<real, 3u>>((*axes)[0])) &&
-             (std::holds_alternative<std::array<real, 3u>>((*axes)[1]));
-    }();
+    const auto uniform = isUniformRotation(this->b, this->r2D, this->r3D);
     const auto np = static_cast<size_type>(this->n);
-    const auto nm = uniform ? size_type{1} : np;
-    const auto size = 9 * static_cast<std::size_t>(nm);
+    const auto &l = this->array_layout;
+    const auto size = getRotationMatricesArraySize(uniform, np, l);
     resizeArray(r, size, "Material::computeRotationMatrices");
     if (size == 0) {
-      return mgis::makePointByPointFieldView(std::span<const real>{}, 0, 9, 9);
+      return makeRotationMatricesView(std::span<const real>{}, uniform, np, l);
     }
     auto *const values = r.HostWrite();
+    // the unused values of a padded array are NaN, as the ones of the arrays
+    // of the material: a code reading the matrices without their view fails
+    if ((!uniform) && (l.padding != 0)) {
+      std::fill(values, values + size, std::numeric_limits<real>::quiet_NaN());
+    }
+    const auto matrices =
+        makeRotationMatricesView(std::span<real>(values, size), uniform, np, l);
+    const auto nm = uniform ? size_type{1} : np;
     for (size_type i = 0; i != nm; ++i) {
       const auto m = this->getRotationMatrixAtIntegrationPoint(i);
-      auto *const v = values + 9 * static_cast<std::size_t>(i);
-      for (std::size_t j = 0; j != 3; ++j) {
-        for (std::size_t k = 0; k != 3; ++k) {
-          v[3 * j + k] = t ? m[3 * k + j] : m[3 * j + k];
+      for (size_type j = 0; j != 3; ++j) {
+        for (size_type k = 0; k != 3; ++k) {
+          matrices(i, 3 * j + k) = t ? m[static_cast<std::size_t>(3 * k + j)]
+                                     : m[static_cast<std::size_t>(3 * j + k)];
         }
       }
     }
-    const auto matrices = std::span<const real>(values, size);
-    if (uniform) {
-      return mgis::makeUniformFieldView(matrices, np);
-    }
-    return mgis::makePointByPointFieldView(matrices, np, 9, 9);
+    return mgis::FieldView<const real>(matrices);
   }  // end of computeRotationMatrices
 
   std::pair<const mfem::Vector *, mgis::FieldView<const real>>
@@ -318,18 +375,16 @@ namespace mfem_mgis {
       std::ignore = this->computeRotationMatrices(r, t);
       this->kept_rotation_matrices_computed[i] = true;
     }
+    const auto uniform = isUniformRotation(this->b, this->r2D, this->r3D);
     const auto np = static_cast<size_type>(this->n);
     const auto size = static_cast<std::size_t>(r.Size());
     if (size == 0) {
-      return {&r, mgis::makePointByPointFieldView(std::span<const real>{}, 0, 9,
-                                                  9)};
+      return {&r, makeRotationMatricesView(std::span<const real>{}, uniform, np,
+                                           this->array_layout)};
     }
-    const auto matrices = std::span<const real>(r.HostRead(), size);
-    // one matrix: uniform rotation (or a single point)
-    if (size == 9) {
-      return {&r, mgis::makeUniformFieldView(matrices, np)};
-    }
-    return {&r, mgis::makePointByPointFieldView(matrices, np, 9, 9)};
+    return {&r,
+            makeRotationMatricesView(std::span<const real>(r.HostRead(), size),
+                                     uniform, np, this->array_layout)};
   }  // end of getRotationMatrices
 
   void Material::computeValuesInGlobalFrame(mfem::Vector& v,
