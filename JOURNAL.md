@@ -9161,3 +9161,225 @@ variant of the headers), H100 and MI300A (static resources only).
   - `TwoLayerCube-1-PreconditionerOverrideP` does not converge on Adastra
     component by component with the kernels forced, before the patch as
     after: criterion of the test to be reviewed.
+
+### 2026-12-01, rotation matrices in the layout of the materials, post-processings of the polycrystal on the GPUs
+
+- Context: on the GPUs, the arrays of a material integrated by batches are
+  stored component by component (automatic layout, 10/11), and two parts of
+  the polycrystal (one orthotropic material for all the grains, in finite
+  strain) did not follow this choice: the rotation matrices of the points
+  were stored point by point, and the post-processings changed the layout
+  of the stresses or left the GPU (stresses in the global frame written
+  point by point for the macroscopic stresses, copied to the host for the
+  averages per grain).
+- Where the time goes, from the trace of the FM (64 nodes, job 5994342 of
+  15/11, process 0, 4.98 M points per GPU, loop over the steps of 178 s;
+  `cases/polycrystal/adastra-fm/post-processings-trace.py`):
+  - rotation kernels of TFEL: 0.83 s per GPU (0.47 % of the loop), of
+    which the tangent operator blocks 0.62 s (198 launches of 3.15 ms),
+    the stresses 0.12 s (284 launches of 0.43 ms) and the gradients 0.09 s
+    (217 launches of 0.41 ms);
+  - `computeMacroscopicCauchyStress`: 47 calls, 2.65 s, of which 2.56 s for
+    the first one (2.29 s before its first kernel: the weights of the 4.98 M
+    points, computed on one core from the element transformations of MFEM)
+    and 2.0 ms for each of the 46 others (one rotation kernel of 0.5 ms
+    and 9 reductions of 0.13 ms). The mean of 52 ms per call is the first
+    call;
+  - averages per grain (`common::post_processing_step`), measured on `main`
+    with 600 grains on one node (same number of points per GPU): 116 ms for
+    the first call and 41 ms for the following ones (one rotation kernel
+    of 0.5 ms, 11 copies to the host, among which the 355 MB of the
+    stresses in the global frame, and one loop over the points on one
+    core).
+- mfem-mgis, patch 0311: the rotation matrices kept by a material
+  (`Material::getRotationMatrices`) are stored as its gradients, which they
+  rotate: in the layout of its gradients, with the padding of its arrays,
+  whose unused values are NaN. A uniform rotation stays one matrix. They
+  are read through the view returned with them. Nothing to change in MGIS
+  nor in TFEL, which already read the matrices through strides: the batch
+  rotations of MGIS give TFEL the strides of the view
+  (`submitBatchRotation`), the rotation kernel of the `generic-parallel`
+  interface gathers the 9 values of a point with them
+  (`RotationExecutor`), the rotations of one point copy the matrix when its
+  components are not contiguous, and `GenericParallelIntegrateTest` of MGIS
+  already rotates with matrices stored component by component with a
+  leading dimension (`testRotationsOnViews`).
+- mfem-mgis, patch 0312:
+  - the stresses in the global frame of the integrals computed by kernels
+    are written in the layout of the thermodynamic forces of the material:
+    no array changes layout any more. They are still rotated at each call
+    (0.4 ms): the forces of a material may be modified between an
+    integration and a post-processing, which only the integrator could
+    know;
+  - `batch::addWeightedSums` sums all the components by one reduction of
+    MFEM over sums of at most ten values (`batch::PointsSums`): one kernel
+    instead of nine. The points are shared between the threads and the
+    blocks as before and the products are the same: same sums to the last
+    bit;
+  - integrals over groups of points of a material, here the grains
+    (`addThermodynamicForcesIntegralsByGroupsByKernels`,
+    `batch::makePointsGroups`, `batch::addWeightedSumsByGroups`). The points
+    are sorted by group once; the sorted points of a group are split in
+    chunks of at most 4096 points; on a GPU, one block of 256 threads sums
+    a chunk (each thread the points whose rank is its index modulo 256, in
+    their order, then a binary tree), the kernel writes the sums of the
+    chunks in a memory of the host which the GPU accesses, as `mfem::reduce`
+    does, and the host adds the chunks of each group in their order.
+    Deterministic, without atomic operation: the sums only depend on the
+    values and on the groups. Chosen against atomic additions per grain
+    (not reproducible) and against one thread per grain (a grain has
+    thousands of points per process, summed one after the other). The
+    method only computes on a GPU and says so otherwise: on the host, the
+    loop of the caller is as fast and keeps its sums.
+- mfem-mgis, patch 0313: on a device, the weights of the points read by
+  these kernels are computed there by a kernel when the behaviour
+  integrator supports the kernels of the finite elements (`w det J` of
+  their geometric data, the product of the kernel of the inner forces:
+  `batch::computePointsWeights`), and their sum by a reduction. They are
+  the weights of `getIntegrationPointsWeights` up to round-off errors (the
+  determinants are not computed by the same operations). Without device,
+  nothing changes. Sections `NLEPIB::computeIntegrationPointsWeights` and
+  `NLEPIB::computeIntegrationPointsWeightsByKernels`.
+- mm-opera-hpc, patch 0055: the averages per grain use these integrals over
+  groups when they are computed on a GPU; otherwise the loop on the points
+  is the one of before (`addGrainsStressesIntegralsOnHost`). The integrals
+  and the volume of the macroscopic stresses are summed over the processes
+  by one `MPI_Allreduce` instead of two.
+- Passes left as they are, each with the measurement which decides it
+  (trace of the FM above, times per GPU for a loop of 178 s; none of these
+  fusions was written, the times of the kernels bound what they could
+  save):
+  - the kernel of the inner forces rotating the stresses itself (no array
+    of the stresses in the global frame, one kernel less per residual): at
+    most 0.12 s (0.07 % of the loop), for the rotation of a tensor written
+    a second time in mfem-mgis, beside the one of TFEL, and residuals which
+    change by round-off errors;
+  - one kernel rotating the stresses and the tangent operator blocks,
+    which read the same matrices: the stresses are rotated at each
+    integration and at each post-processing, the blocks at each
+    integration computing them (284 and 198 launches), so that at most
+    198 launches of 0.43 ms would lose the reading of their matrices and
+    their launch, less than 0.09 s, for a new entry point in the interface
+    of TFEL and in MGIS;
+  - the rotations made by the kernel of the behaviour (gradients before
+    the integration, stresses and blocks after it): at most the 0.83 s,
+    in the kernel whose registers and local memory were analysed on 22/11,
+    a work which is postponed;
+  - the stresses in the global frame of the last residual read again by
+    the post-processings instead of being rotated again: 0.4 ms per call
+    (0.03 s per computation), and a code modifying the forces of a
+    material between an integration and a post-processing (the tests do
+    it) would get the former ones.
+  What is removed is what was written to be read once or computed on one
+  core: eight of the nine reductions of the macroscopic stresses, the
+  array of 9 values per point of the averages per grain with its copy to
+  the host and the loop of the host, and the weights of the points
+  computed on the host.
+- Same results?
+  - Without device (computations on the cores), nothing changes: the
+    rotation matrices are stored as before in the default layout (point by
+    point) and give the same stresses to the last bit in the others, the
+    sums of the components add the same products in the same order, the
+    weights of the points and the loop of the averages per grain are the
+    ones of before, and the reduction of MPI over four values gives the
+    sums of the two reductions. Outputs of 100 grains on 96 cores bit for
+    bit before and after (job 6135190), outputs of 5 grains on the laptop
+    bit for bit in six configurations.
+  - On the GPUs, patches 0311, 0312 and 0055: macroscopic stresses,
+    iterations and files of the averages per grain bit for bit before and
+    after, in all the layouts (automatic, point by point, component by
+    component, padding of 3; 100 grains on 4 MI300A, 3 steps, hypre on the
+    host and ordered assembly, which make a computation on the GPUs
+    reproducible; job 6135053). The macroscopic stresses are the same by
+    construction (same sums). The integrals over the grains are summed in
+    another order (chunks and threads instead of the order of the points)
+    and differ from the loop on the points by round-off errors: at most
+    2.6e-15 of the sum of the absolute values of their terms on a MI300A
+    (`IntegrationPointsWeightsTest`, 3.0e-15 in `WeightedSumsTest`); the
+    file of the averages, written with 6 significant digits, does not show
+    them.
+  - On the GPUs, patch 0313: the weights computed by the kernel replace
+    the ones of the element transformations in the macroscopic stresses
+    and in the averages per grain. They are the same on the affine
+    elements of the tests. On the polycrystal (job 6135152, same
+    reproducible computation), the lines of the iterations (residuals,
+    numbers of iterations), the deformation gradients (14 digits) and the
+    file of the averages per grain are the ones of before, and the
+    macroscopic stresses differ by at most 2.0e-5 Pa for an axial stress
+    of 7.35e7 Pa (2.8e-13; 1e-10 Pa at the first step). Two computations,
+    and the point by point and automatic layouts, give the same outputs
+    bit for bit; with the post-processings computed on the host, the
+    outputs are the ones of before bit for bit.
+- Validation (`docs/validation.md`): suites of mfem-mgis on the laptop
+  before and after in three modes (default, kernels forced with the
+  materials component by component, padding of 3 NaN: same results, 2 new
+  tests), tests of mm-opera-hpc, tests on a MI300A in four modes (job
+  6135152, `rotations-tests.slurm`), outputs bit for bit above, 28
+  mutations out of 28 detected (22 without GPU, 6 by the kernels of a
+  MI300A, job 6135127). Not done: the CI (nothing is pushed), a build with
+  CUDA.
+- Measurements (`results/rotations-postprocessings-mi300a-2026-12-01`),
+  20 steps, means:
+  - 2400 grains on 4 nodes (79 M unknowns), the executable of 18/11 and
+    the new one in turn, three computations each (job 6135333): macroscopic
+    stresses 0.039 s against 2.52 s, averages per grain 0.206 s against
+    1.035 s, that is 3.31 s of a total going from 126.4 s to 105.4 s; the
+    other 17.7 s are the tangent operator, changed by `main` since 18/11
+    (patch 0310 among others), not by this work. `FPS::integrate` 25.14 s
+    against 25.44 s, `PRED::integrate` 3.417 s against 3.421 s,
+    `NS::computeResidual` 0.450 s against 0.465 s;
+  - 600 grains on one node (19.7 M unknowns), `main` and `main` with the
+    four patches in turn, two computations each (job 6135152): macroscopic
+    stresses 0.039 s against 2.46 s, averages per grain 0.069 s against
+    0.868 s, total 99.7 s against 103.2 s (3.4 %);
+  - in the same job, the sections of the integration are a little longer
+    after than before: `PRED::integrate` 3.443 s against 3.359 s (2.5 %),
+    first assembly of the elastic operator 5.20 s against 5.07 s. The same
+    comparison under rocprofv3 on another node (job 6135457, two
+    computations each): 3.468 s against 3.449 s (0.6 %) and 5.71 s against
+    5.65 s, rotation kernels 2.53 s against 2.54 s for the 4 GPUs, kernel
+    of the behaviour 115.8 ms per launch against 115.0 ms with one or two
+    launches more per GPU; on 4 nodes against the executable of 18/11,
+    `PRED::integrate` is the same. The code of these sections is not
+    changed, apart from the storage of the rotation matrices (read by
+    kernels whose times are the same, written once on the host in the same
+    time in both layouts). Cause not found: at most 0.3 s for 100 s,
+    against 3.2 s gained;
+  - per call (trace of the process 0, 4.9 M points): macroscopic stresses
+    2.4 ms for the first call against 2348 ms, then 0.72 ms against 1.98
+    ms (one rotation of 0.39 ms and one reduction of 0.23 ms against one
+    rotation of 0.53 ms and nine reductions of 0.12 ms); averages per
+    grain 3.1 ms against 40.7 ms (one rotation of 0.41 ms, the sums by
+    chunks 0.21 ms, no copy to the host; the rest is the writing of the
+    averages); weights of the points: one kernel of 0.06 ms;
+  - what remains of the averages per grain on 4 nodes (10 ms per call) is
+    the writing of the averages of the 2400 grains by the first process.
+- Traps:
+  - the mean time per call of the macroscopic stresses (52 ms) hid its
+    cause: one call of 2.6 s, without any kernel during 2.3 s, and 46
+    calls of 2 ms. The change of layout cost 0.1 s per computation, the
+    weights computed on one core 2.3 s;
+  - the layout of the rotation matrices does not change the time of the
+    rotation kernels of TFEL on the MI300A (3.11 ms for the tangent
+    operator blocks and 0.37 ms for the gradients, point by point as
+    component by component): they are bound by the values they rotate (81
+    components read and written per point for the blocks). The storage
+    follows the layout of the material for the consistency of the arrays,
+    not for a gain;
+  - mfem-mgis is compiled with `-march=native` and mm-opera-hpc is not:
+    the loop of the averages per grain moved into the library would
+    contract its products and sums (FMA) and change the last bits of the
+    computations on the cores. It stays in the application, and the
+    kernels only replace it on a GPU;
+  - `mfem::Device::IsEnabled()` is true on the debug device of MFEM, which
+    runs the kernels on the host: the weights computed by kernel are
+    tested there, while the integrals over groups ask for a GPU
+    (`mfem::Device::Allows(CUDA_MASK | HIP_MASK)`);
+  - a process owning no element of a material has no integration rule for
+    it: the test of the weights failed in parallel before accepting it;
+  - `sort -g` reads the decimal point of the locale: with a French locale
+    it sorted 7.8e-16 above 2.6e-15 (`LC_ALL=C` in
+    `rotations-tests.slurm`);
+  - a job of 55 minutes ended 76 s before its limit: the tests of a MI300A
+    with the arrays padded take twice the time of the other modes (10
+    minutes against 5).

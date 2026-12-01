@@ -452,6 +452,17 @@ an environment variable.
   kernels of the finite elements, which use one thread per point on the
   GPU (sums in the order of the points: same results in all the layouts).
   Only the integration point by point requires the point by point layout.
+  The rotation matrices of the orthotropic materials are stored as the
+  gradients they rotate (same layout, same padding), and the mean
+  thermodynamic forces computed by kernels keep the layout of the forces
+  (01/12/2026).
+- **Sums over the integration points on the GPU** (01/12/2026): the
+  integrals of the thermodynamic forces of a material are computed by one
+  reduction for all the components, and its integrals over groups of
+  points (the grains of a polycrystal made of one material) by blocks of
+  threads summing chunks of the sorted points, without atomic operation:
+  same sums at each computation. The weights of the points are computed
+  by a kernel on the GPU.
 - **Documentation** in the tree of mfem-mgis, for example
   `docs/source/user_guide/batch_computations.rst`.
 

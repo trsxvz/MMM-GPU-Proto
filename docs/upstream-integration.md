@@ -268,7 +268,8 @@ The overall plan is in [plan-mfem-mgis.md](plan-mfem-mgis.md).
    contribution 2), elastic prediction, iterative solvers of the factory.
 10. **Post-processings by kernels** (variable
     `MFEM_MGIS_POST_PROCESSINGS_COMPUTATION`): integrals, L2 projections,
-    values at the nodes.
+    values at the nodes; integrals over groups of integration points on a
+    GPU, weights of the points computed by a kernel on a device.
 11. **Execution settings** (see [plan-execution.md](plan-execution.md)):
     option `--execution cpu|gpu|mixed` and placement of each phase in
     `mixed` mode (`--finite-elements-execution`, `--behaviours-execution`,

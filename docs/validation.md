@@ -1117,6 +1117,99 @@ and 0055, results in `fm/2026-11-18-synchro` on the scratch of Adastra):
   the end of the first step to the end of the last one 82.1 and 82.2 s
   against 88.1 and 85.1 s.
 
+Rotation matrices of the orthotropic materials in the layout of their
+gradients, mean thermodynamic forces summed by one reduction in the layout
+of the material, integrals over groups of points and weights of the points
+computed by kernels, averages per grain of the polycrystal computed on the
+GPUs (01/12/2026, mfem-mgis patches 0311 to 0313, mm-opera-hpc patch 0055,
+results in `fm/2026-12-01-rotations` on the scratch of Adastra and in
+`results/rotations-postprocessings-mi300a-2026-12-01/README.md`):
+
+- on the laptop (gcc 11, without GPU, a build of the sources before the
+  patches and a build after them), suites of mfem-mgis without the tests of
+  the GPUs: 269 out of 269 before and 271 out of 271 after by default; 267
+  out of 269 and 269 out of 271 with the kernels forced and all the
+  materials stored component by component
+  (`TwoLayerCube-1-PreconditionerOverrideP` and
+  `TwoLayerCube-1-MatrixFreeExecution` fail before and after); 269 out of
+  269 and 271 out of 271 with the arrays of the materials padded with 3
+  NaN; tests of mm-opera-hpc: 23 out of 23 before and after;
+- new tests: `WeightedSumsTest` (sums of fields of 1, 9, 12 and 21
+  components in all the layouts against a loop on the points, and against
+  the reductions over each component to the last bit; sums by group: 9
+  groups, among which a group of three chunks, a group of one point and
+  an empty one, same sums at a second computation; refusals), with its
+  `-debug` and `-cuda` variants; `IntegrationPointsWeightsTest` now runs
+  in four layouts, compares the integrals over groups of points of each
+  material with a loop on the points and the weights computed by the
+  kernel with the kept ones; `BatchIntegrationTest` checks the storage of
+  the rotation matrices (size, strides, NaN of the padding) and the
+  integration with modified material axes in four layouts, to the last bit;
+- outputs of the polycrystal on the laptop (5 grains, 2 processes, 3 steps,
+  options of the FM), before and after: macroscopic stresses and averages
+  per grain bit for bit by default, with the kernels forced, with the
+  post-processings computed by kernels, and with them in the layouts
+  component by component, component by component with a padding of 3 and
+  point by point with a padding of 2 (the same outputs in all the layouts);
+  on the debug device of MFEM, where the weights are computed by the
+  kernel, the lateral stresses differ by at most 1.5e-10 Pa, the axial
+  stress (4.9e7 Pa at the last step) and the deformation gradients being
+  the same at the 14 digits written;
+- tests on Adastra (job 6135152, `rotations-tests.slurm`, 8 test
+  programs): 55 out of 55 on the host, 41 out of 41 on a MI300A with the
+  kernels forced, 41 out of 41 with all the materials component by
+  component and 41 out of 41 with the arrays padded with NaN; 17 tests of
+  the polycrystal;
+- sizes of the differences on a MI300A (same job): integrals over groups
+  of points against a loop on the points, at most 2.6e-15 of the sum of
+  the absolute values of their terms (`IntegrationPointsWeightsTest`) and
+  3.0e-15 (`WeightedSumsTest`); sums of the components against a loop on
+  the points, at most 4.2e-17; weights computed by the kernel: the ones of
+  the host on the meshes of the tests (affine elements);
+- outputs of 100 grains on the 4 GPUs of a node (3 steps, hypre on the
+  host, ordered assembly: reproducible computations; jobs 6135053 and
+  6135152): with the patches 0311 and 0312 of mfem-mgis and 0055 of
+  mm-opera-hpc, macroscopic stresses, iterations and averages per grain of
+  before bit for bit, in the automatic layout, point by point, component
+  by component and with a padding of 3; with the four patches, same
+  outputs bit for bit for two computations and for the point by point and
+  automatic layouts, outputs of before bit for bit with the
+  post-processings computed on the host, and, with the post-processings
+  computed by kernels (weights of the points computed by the kernel), same
+  lines of iterations, deformation gradients and file of the averages per
+  grain as before, macroscopic stresses differing by at most 2.0e-5 Pa for
+  7.35e7 Pa (2.8e-13);
+- outputs of 100 grains on 96 cores (3.3 million unknowns, 3 steps,
+  post-processings computed by kernels on the host; job 6135190,
+  `synchro-identity.slurm`): the ones of before bit for bit (macroscopic
+  stresses, averages per grain, 152 lines of iterations);
+- mutations (`rotations-mutations.py`): 28 out of 28 detected, the 22
+  mutations of the host on the laptop (tests on the host and on the debug
+  device of MFEM, outputs of the polycrystal for `p1` and `p2`) and the 6
+  mutations of the code which only the kernels of a GPU run on a MI300A
+  (job 6135127, `rotations-mutations.slurm`: `c3`, `c4`, `d5`, `d6`,
+  `d10`, `p3`); the mutations `k1` to `k5` of `perf-mutations.slurm`,
+  whose patterns follow the new code, are detected on the laptop;
+- 2400 grains on 4 nodes, 20 steps, the executable of 18/11 and the new one
+  in turn, three computations each (job 6135333, `layout-ab.slurm`):
+  macroscopic stresses 0.039 s against 2.52 s, averages per grain 0.206 s
+  against 1.035 s, total 105.4 s against 126.4 s, of which 17.7 s for the
+  tangent operator changed by `main` since 18/11; 600 grains on one node,
+  `main` and `main` with the patches in turn, two computations each (job
+  6135152): macroscopic stresses 0.039 s against 2.46 s, averages per
+  grain 0.069 s against 0.868 s, total 99.7 s against 103.2 s;
+- not explained: on one node, `PRED::integrate` and the first assembly of
+  the elastic operator are longer with the patches than with `main`, by
+  2.5 % and 2.4 % in the job 6135152 and by 0.6 % and 1.1 % under rocprofv3
+  in the job 6135457 (at most 0.3 s for 100 s), the rotation kernels
+  taking the same time and `PRED::integrate` being the same on 4 nodes as
+  with the executable of 18/11; the patches do not change the code of
+  these sections;
+- not done: the CI (nothing is pushed), a build with CUDA (the laptop of
+  this work has no GPU; `WeightedSumsTest-cuda` is declared), the whole
+  suite of mfem-mgis on a MI300A (the job runs the tests of the changed
+  code and of its users).
+
 The examples of mfem-mgis-examples and the cases of mm-opera-hpc are validated
 in `cases/` (build `build/cases-post`, linked to an installation of
 mfem-mgis and to the builds of the examples and of mm-opera-hpc): each
