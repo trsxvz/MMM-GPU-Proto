@@ -63,11 +63,12 @@ load_build_environment() {
 }
 # usage: behaviour_targets <build directory of mfem-mgis>
 # targets of the behaviours of the tests, which the executables of the
-# tests do not build
+# tests do not build (the ones of ExecutionSettingsTest included)
 behaviour_targets() {
   echo BehaviourTest
   cmake --build "$1" --target help |
-    sed -n 's/^\.\.\. \(GenericParallelBehaviour-[a-z]*\)$/\1/p'
+    sed -n -e 's/^\.\.\. \(GenericParallelBehaviour-[a-z]*\)$/\1/p' \
+      -e 's/^\.\.\. \(ExecutionSettingsBehaviours\)$/\1/p'
 }
 # usage: test_settings mode
 # variables of a run of the tests of mfem-mgis by ctest, one per line:
