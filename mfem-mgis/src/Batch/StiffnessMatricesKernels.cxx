@@ -420,14 +420,15 @@ namespace mfem_mgis::batch::internals {
    * operations, are computed once for these blocks, whose sums take
    * `nodes_per_thread * V * V` registers. Measured on quadratic tetrahedra
    * in finite strain (single precision, four points per element, NVIDIA
-   * GPU): assembly 2.2 times faster than with one thread per pair of nodes,
-   * against 1.8 times with two nodes and 1.7 times with ten. One node on
-   * AMD GPUs: the kernels of MFEM are compiled there for blocks of 1024
-   * threads, which leaves 128 registers of 32 bits to a thread, and groups
-   * of five nodes spill 296 of them in finite strain in double precision on
-   * a MI300A (`gfx942`), against 32 with one node (no spill on NVIDIA GPUs,
-   * which give 255 registers to a thread). A variable of the namespace, and
-   * not of the function launching the kernel: clang can't use the latter as
+   * GPU, the threads reading the arrays of the material): assembly 2.2
+   * times faster than with one thread per pair of nodes, against 1.8 times
+   * with two nodes and 1.7 times with ten. One node on AMD GPUs: the
+   * kernels of MFEM are compiled there for blocks of 1024 threads, which
+   * leaves 128 registers of 32 bits to a thread, and groups of five nodes
+   * spill 296 of them in finite strain in double precision on a MI300A
+   * (`gfx942`), against 32 with one node (no spill on NVIDIA GPUs, which
+   * give 255 registers to a thread). A variable of the namespace, and not
+   * of the function launching the kernel: clang can't use the latter as
    * the size of an array in the kernel without capturing it.
    * \tparam blocks: blocks computed
    */
@@ -440,17 +441,284 @@ namespace mfem_mgis::batch::internals {
 #endif
 
   /*!
+   * \brief adds the contribution of an integration point to the blocks
+   * `(a, b)` of the stiffness matrix of an element, for a node `b` and a
+   * group of consecutive nodes `a` (see `nodes_per_thread`): `B_aᵀ K B_b w
+   * det J` (plus the contribution of the derivatives with respect to the
+   * unknowns, see `addUnknownsBlock`), the products `K B_b` being computed
+   * once for the group. The operations on each block are made in the same
+   * order as without groups.
+   * \tparam K: kind of the gradients
+   * \tparam blocks: blocks computed
+   * \param[in, out] m: blocks of the group
+   * \param[in] a: arguments of the kernels
+   * \param[in] o: offset of the point in the tangent operator blocks (in
+   * the material, or in their copy, see
+   * `getStiffnessMatricesSharedMemoryArguments`)
+   * \param[in] iJ: inverse of the jacobian at the point (see
+   * `loadInverseJacobian`)
+   * \param[in] w: weight of the point multiplied by the determinant of the
+   * jacobian
+   * \param[in] q: point of the element
+   * \param[in] na0: first node `a` of the group
+   * \param[in] nb: node `b`
+   */
+  template <GradientsKind K, StiffnessBlocks blocks>
+  MFEM_HOST_DEVICE inline void addStiffnessBlocksAtPoint(
+      real (&m)[nodes_per_thread<blocks>][getUnknownsSize<K>()]
+               [getUnknownsSize<K>()],
+      const StiffnessMatricesKernelArguments& a,
+      const long long o,
+      const real* const iJ,
+      const real w,
+      const std::size_t q,
+      const std::size_t na0,
+      const std::size_t nb) {
+    // dimension, number of components of the unknowns and number of nodes
+    // `a` of the group
+    constexpr auto N = getDimension<K>();
+    constexpr auto V = getUnknownsSize<K>();
+    constexpr auto G = nodes_per_thread<blocks>;
+    const auto nd = static_cast<std::size_t>(a.nd);
+    const auto nq = static_cast<std::size_t>(a.nq);
+    // derivatives of the shape functions in the physical frame, followed
+    // by their values (see `getBOperatorEntries`)
+    real xa[G][N + 1];
+    real xb[N + 1];
+    MFEM_MGIS_UNROLL
+    for (std::size_t g = 0; g != G; ++g) {
+      if (na0 + g < nd) {
+        computePhysicalDerivatives<N>(xa[g], a.shape_functions_gradients, q, nq,
+                                      na0 + g, iJ);
+        xa[g][N] = getShapeFunctionValue<K>(a.shape_functions, q, nq, na0 + g);
+      }
+    }
+    computePhysicalDerivatives<N>(xb, a.shape_functions_gradients, q, nq, nb,
+                                  iJ);
+    xb[N] = getShapeFunctionValue<K>(a.shape_functions, q, nq, nb);
+    // tangent operator blocks of the point, read by `addUnknownsBlock`
+    [[maybe_unused]] const auto* const t =
+        a.tangent_operator + o * a.point_stride;
+    [[maybe_unused]] const auto cs = a.component_stride;
+    // K B_b, then B_aᵀ (K B_b), column by column, without forming B
+    MFEM_MGIS_UNROLL
+    for (std::size_t d = 0; d != V; ++d) {
+      real KB[getGradientsSize<K>()];
+      multiplyByTangentOperatorAndB<K>(KB, a, o, xb, d);
+      MFEM_MGIS_UNROLL
+      for (std::size_t g = 0; g != G; ++g) {
+        if (na0 + g >= nd) {
+          continue;
+        }
+        if constexpr (blocks == StiffnessBlocks::DIAGONAL) {
+          // only the diagonal of the block is used
+          m[g][d][d] += w * multiplyByTransposedB<K>(xa[g], d, KB);
+        } else {
+          MFEM_MGIS_UNROLL
+          for (std::size_t c = 0; c != V; ++c) {
+            m[g][c][d] += w * multiplyByTransposedB<K>(xa[g], c, KB);
+          }
+        }
+      }
+    }
+    if constexpr (hasUnknownsBlock<K>()) {
+      MFEM_MGIS_UNROLL
+      for (std::size_t g = 0; g != G; ++g) {
+        if (na0 + g < nd) {
+          addUnknownsBlock<K>(m[g], xa[g], t, cs,
+                              a.shape_functions[q + nq * nb], w);
+        }
+      }
+    }
+  }  // end of addStiffnessBlocksAtPoint
+
+  /*!
+   * \brief data of an integration point copied by the kernel of the
+   * stiffness matrices to the shared memory of its block of threads, a
+   * point after the other: the tangent operator blocks, the inverse of the
+   * jacobian (see `loadInverseJacobian`), the weight of the point
+   * multiplied by the determinant of the jacobian and, for the deformation
+   * gradients, the vectors `v` and `c` of the modification of the tangent
+   * operator blocks (see `TangentOperatorModification`; not set if the
+   * blocks are not modified). The coefficients `α` of the modification are
+   * copied in an array of their own, as they are stored.
+   * \tparam K: kind of the gradients
+   */
+  template <GradientsKind K>
+  struct StiffnessMatricesPointData {
+    //! \brief number of components of the tangent operator blocks, stored
+    //! first
+    static constexpr auto tangent_operator_size =
+        static_cast<std::size_t>(getTangentOperatorBlocksSize<K>());
+    //! \brief number of components of the inverse of the jacobian
+    static constexpr auto inverse_jacobian_size =
+        static_cast<std::size_t>(getDimension<K>() * getDimension<K>());
+    //! \brief number of components of the vectors of the modification
+    static constexpr auto modification_vectors_size =
+        ((K == GradientsKind::DEFORMATION_GRADIENT_3D) ||
+         (K == GradientsKind::DEFORMATION_GRADIENT_2D))
+            ? static_cast<std::size_t>(getGradientsSize<K>())
+            : std::size_t{};
+    //! \brief position of the inverse of the jacobian
+    static constexpr auto inverse_jacobian = tangent_operator_size;
+    //! \brief position of the weight
+    static constexpr auto weight = inverse_jacobian + inverse_jacobian_size;
+    //! \brief position of the vector `v` of the modification
+    static constexpr auto modification_v = weight + 1;
+    //! \brief position of the vector `c` of the modification
+    static constexpr auto modification_c =
+        modification_v + modification_vectors_size;
+    //! \brief number of values of a point
+    static constexpr auto size = modification_c + modification_vectors_size;
+    //! \brief maximum number of points of a block of threads (the
+    //! coefficient of the modification included)
+    static constexpr auto maximum_number_of_points =
+        getMaximumNumberOfPointsPerBlock(
+            size + (modification_vectors_size == 0 ? 0 : 1));
+  };
+
+  /*!
+   * \brief copies the data of consecutive integration points of an element
+   * to the shared memory of the block of threads (see
+   * `StiffnessMatricesPointData`): the threads of the element share the
+   * values of the points, each one being read once, through the strides of
+   * the arrays of the material (contiguous values for the threads in all
+   * the layouts, see `loadPointsValues`). The threads are synchronized by
+   * the caller.
+   * \tparam K: kind of the gradients
+   * \param[out] points: data of the points
+   * \param[out] coefficients: coefficients of the modification of the
+   * tangent operator blocks of the points
+   * \param[in] a: arguments of the kernels
+   * \param[in] k: element of the material
+   * \param[in] q0: first point
+   * \param[in] nc: number of points
+   */
+  template <GradientsKind K>
+  MFEM_HOST_DEVICE inline void loadStiffnessMatricesPointData(
+      real* const points,
+      real* const coefficients,
+      const StiffnessMatricesKernelArguments& a,
+      const int k,
+      const std::size_t q0,
+      const std::size_t nc) {
+    using Data = StiffnessMatricesPointData<K>;
+    const auto nq = static_cast<std::size_t>(a.nq);
+    const auto e = static_cast<std::size_t>(a.elements[k]);
+    const auto o =
+        static_cast<long long>(a.offsets[k]) + static_cast<long long>(q0);
+    const auto n = static_cast<int>(nc);
+    loadPointsValues(points, Data::size,
+                     a.tangent_operator + o * a.point_stride, a.point_stride,
+                     a.component_stride, n,
+                     static_cast<int>(Data::tangent_operator_size));
+    // the inverses of the jacobians of an element are stored component by
+    // component (see `loadInverseJacobian`)
+    loadPointsValues(
+        points + Data::inverse_jacobian, Data::size,
+        a.inverse_jacobians + q0 + nq * Data::inverse_jacobian_size * e, 1,
+        static_cast<long long>(nq), n,
+        static_cast<int>(Data::inverse_jacobian_size));
+    MFEM_FOREACH_THREAD(iq, x, n) {
+      const auto q = q0 + static_cast<std::size_t>(iq);
+      points[Data::size * static_cast<std::size_t>(iq) + Data::weight] =
+          a.weights[q] * a.determinants[q + nq * e];
+    }
+    if constexpr (Data::modification_vectors_size != 0) {
+      if (a.modification_coefficients != nullptr) {
+        MFEM_FOREACH_THREAD(iq, x, n) {
+          coefficients[iq] =
+              a.modification_coefficients[static_cast<std::size_t>(o) +
+                                          static_cast<std::size_t>(iq)];
+        }
+        const auto ps = a.modification_point_stride;
+        const auto cs = a.modification_component_stride;
+        const auto gs = static_cast<int>(Data::modification_vectors_size);
+        loadPointsValues(points + Data::modification_v, Data::size,
+                         a.modification_v + o * ps, ps, cs, n, gs);
+        loadPointsValues(points + Data::modification_c, Data::size,
+                         a.modification_c + o * ps, ps, cs, n, gs);
+      }
+    }
+  }  // end of loadStiffnessMatricesPointData
+
+  /*!
+   * \return the arguments of the kernels whose tangent operator blocks, and
+   * their modification, are the ones copied in shared memory by
+   * `loadStiffnessMatricesPointData`: the products by the tangent operator
+   * blocks then read the blocks of the `i`-th copied point at the offset
+   * `i`
+   * \tparam K: kind of the gradients
+   * \param[in] a: arguments of the kernels
+   * \param[in] points: data of the points
+   * \param[in] coefficients: coefficients of the modification of the tangent
+   * operator blocks of the points
+   */
+  template <GradientsKind K>
+  MFEM_HOST_DEVICE inline StiffnessMatricesKernelArguments
+  getStiffnessMatricesSharedMemoryArguments(
+      const StiffnessMatricesKernelArguments& a,
+      const real* const points,
+      const real* const coefficients) {
+    using Data = StiffnessMatricesPointData<K>;
+    auto s = a;
+    s.tangent_operator = points;
+    s.point_stride = static_cast<long long>(Data::size);
+    s.component_stride = 1;
+    if constexpr (Data::modification_vectors_size != 0) {
+      // the vectors are only read if the coefficients are given
+      if (a.modification_coefficients != nullptr) {
+        s.modification_coefficients = coefficients;
+      }
+      s.modification_v = points + Data::modification_v;
+      s.modification_c = points + Data::modification_c;
+      s.modification_point_stride = static_cast<long long>(Data::size);
+      s.modification_component_stride = 1;
+    }
+    return s;
+  }  // end of getStiffnessMatricesSharedMemoryArguments
+
+  /*!
    * \brief launches the kernel adding the stiffness matrices of the
    * elements of a material, computing the `V x V` blocks `Σ B_aᵀ K B_b w det
    * J` (plus the contribution of the derivatives with respect to the
    * unknowns, see `addUnknownsBlock`), `V` being the number of components of
-   * the unknowns: one thread per node `b` of an element and per group of
-   * `nodes_per_thread` consecutive nodes `a`, so that the products `K B_b`
-   * are computed once for the blocks of the group (one thread per node for
-   * the blocks of the pairs of a node with itself). The operations on each
-   * block are made in the same order as without groups. Without device, one
-   * iteration per element (see `computeStiffnessMatricesOnHost`); the
-   * devices of MFEM computing on the host (`omp`, `debug`) use the kernel.
+   * the unknowns.
+   *
+   * When all the blocks are computed, the threads of an element first copy
+   * the data of its points to the shared memory of the block of threads
+   * (see `loadStiffnessMatricesPointData`): each value of the tangent
+   * operator blocks is read once in the arrays of the material, through
+   * their strides, instead of once per thread. Then one thread per node `b`
+   * of the element and per group of `nodes_per_thread` consecutive nodes
+   * `a` computes its blocks from the shared memory, the products `K B_b`
+   * being computed once for the blocks of the group and the contributions
+   * of the points being summed in their order (the operations of
+   * `computeStiffnessMatricesOnHost`, in the same order): the results do
+   * not depend on the layout of the arrays, on the number of threads nor on
+   * the groups. A block of threads holds the points whose data fit in its
+   * shared memory (see `StiffnessMatricesPointData` and
+   * `getNumberOfElementsPerBlock`). The points of an element having more
+   * points are processed by chunks, in their order, and the groups of nodes
+   * of an element having more groups than the threads of a block one set of
+   * groups after the other, one group per thread: each thread keeps the
+   * sums of its blocks over the chunks, which are then loaded again for
+   * each set of groups.
+   *
+   * The blocks of the pairs of a node with itself and their diagonals are
+   * computed by one thread per node reading the arrays of the material:
+   * each value is then read by the nodes of the element, not by its pairs
+   * of nodes, a diagonal only reads the components of the tangent operator
+   * blocks coupling the gradients of one component of the unknowns (27 of
+   * the 81 components of the deformation gradients in 3D), and the shared
+   * memory of a block of threads would hold few elements for few threads.
+   * On a MI300A, for quadratic tetrahedra in finite strain, the copy to the
+   * shared memory took 1.9 times the time of the kernel of the nodal
+   * blocks and 2.9 times the one of the kernel of the diagonals.
+   *
+   * Without device, one iteration per element (see
+   * `computeStiffnessMatricesOnHost`); the devices of MFEM computing on the
+   * host (`omp`, `debug`) use the kernel.
    * \tparam K: kind of the gradients
    * \tparam Output: destination of the blocks
    * \tparam blocks: blocks computed
@@ -469,95 +737,110 @@ namespace mfem_mgis::batch::internals {
       computeStiffnessMatricesOnHost<K, Output, blocks>(a, o);
       return;
     }
-    constexpr auto all = blocks == StiffnessBlocks::ALL;
-    // groups of nodes `a` and threads per element
-    const auto ng =
-        all ? (static_cast<std::size_t>(a.nd) + nodes_per_thread<blocks> - 1) /
-                  nodes_per_thread<blocks>
-            : 1;
-    const auto nt = static_cast<std::size_t>(a.nd) * ng;
-    const auto n = a.number_of_elements * static_cast<int>(nt);
-    mfem::forall_switch(use_device, n, [a, o, ng, nt] MFEM_HOST_DEVICE(int i) {
-      // dimension, number of components of the unknowns and number of
-      // nodes `a` per thread
-      constexpr auto N = getDimension<K>();
-      constexpr auto V = getUnknownsSize<K>();
-      constexpr auto G = nodes_per_thread<blocks>;
-      const auto nd = static_cast<std::size_t>(a.nd);
-      const auto nq = static_cast<std::size_t>(a.nq);
-      const auto k = static_cast<std::size_t>(i) / nt;
-      const auto r = static_cast<std::size_t>(i) - k * nt;
-      // node `b`, then first node `a` of the group
-      const auto nb = r / ng;
-      const auto na0 = all ? (r % ng) * G : nb;
-      const auto e = static_cast<std::size_t>(a.elements[k]);
-      real m[G][V][V] = {};
-      for (std::size_t q = 0; q != nq; ++q) {
-        const auto detJ = a.determinants[q + nq * e];
-        real iJ[N * N];
-        loadInverseJacobian<N>(iJ, a.inverse_jacobians + q + nq * N * N * e,
-                               nq);
-        // derivatives of the shape functions in the physical frame, followed
-        // by their values (see `getBOperatorEntries`)
-        real xa[G][N + 1];
-        real xb[N + 1];
-        MFEM_MGIS_UNROLL
-        for (std::size_t g = 0; g != G; ++g) {
-          if (na0 + g < nd) {
-            computePhysicalDerivatives<N>(xa[g], a.shape_functions_gradients, q,
-                                          nq, na0 + g, iJ);
-            xa[g][N] =
-                getShapeFunctionValue<K>(a.shape_functions, q, nq, na0 + g);
-          }
+    if constexpr (blocks != StiffnessBlocks::ALL) {
+      const auto n = a.number_of_elements * a.nd;
+      mfem::forall_switch(use_device, n, [a, o] MFEM_HOST_DEVICE(int i) {
+        // dimension and number of components of the unknowns
+        constexpr auto N = getDimension<K>();
+        constexpr auto V = getUnknownsSize<K>();
+        const auto nd = static_cast<std::size_t>(a.nd);
+        const auto nq = static_cast<std::size_t>(a.nq);
+        const auto k = static_cast<std::size_t>(i) / nd;
+        const auto node = static_cast<std::size_t>(i) - k * nd;
+        const auto e = static_cast<std::size_t>(a.elements[k]);
+        real m[1][V][V] = {};
+        for (std::size_t q = 0; q != nq; ++q) {
+          const auto detJ = a.determinants[q + nq * e];
+          real iJ[N * N];
+          loadInverseJacobian<N>(iJ, a.inverse_jacobians + q + nq * N * N * e,
+                                 nq);
+          const auto o2 =
+              static_cast<long long>(a.offsets[k]) + static_cast<long long>(q);
+          addStiffnessBlocksAtPoint<K, blocks>(
+              m, a, o2, iJ, a.weights[q] * detJ, q, node, node);
         }
-        computePhysicalDerivatives<N>(xb, a.shape_functions_gradients, q, nq,
-                                      nb, iJ);
-        xb[N] = getShapeFunctionValue<K>(a.shape_functions, q, nq, nb);
-        const auto o2 =
-            static_cast<long long>(a.offsets[k]) + static_cast<long long>(q);
-        // tangent operator blocks of the point, read by `addUnknownsBlock`
-        [[maybe_unused]] const auto* const t =
-            a.tangent_operator + o2 * a.point_stride;
-        [[maybe_unused]] const auto cs = a.component_stride;
-        const auto w = a.weights[q] * detJ;
-        // K B_b, then B_aᵀ (K B_b), column by column, without forming B
-        MFEM_MGIS_UNROLL
-        for (std::size_t d = 0; d != V; ++d) {
-          real KB[getGradientsSize<K>()];
-          multiplyByTangentOperatorAndB<K>(KB, a, o2, xb, d);
-          MFEM_MGIS_UNROLL
-          for (std::size_t g = 0; g != G; ++g) {
-            if (na0 + g >= nd) {
-              continue;
-            }
-            if constexpr (blocks == StiffnessBlocks::DIAGONAL) {
-              // only the diagonal of the block is used
-              m[g][d][d] += w * multiplyByTransposedB<K>(xa[g], d, KB);
-            } else {
-              MFEM_MGIS_UNROLL
-              for (std::size_t c = 0; c != V; ++c) {
-                m[g][c][d] += w * multiplyByTransposedB<K>(xa[g], c, KB);
+        o.template add<V>(e, nd, node, node, m[0]);
+      });
+    } else {
+      // groups of nodes `a` of a node `b`, and threads per element: one
+      // per node `b` and per group
+      const auto ng = (a.nd + static_cast<int>(nodes_per_thread<blocks>) - 1) /
+                      static_cast<int>(nodes_per_thread<blocks>);
+      const auto nt = a.nd * ng;
+      const auto bz = getNumberOfElementsPerBlock(
+          a.nq, nt, StiffnessMatricesPointData<K>::maximum_number_of_points);
+      const auto bx = getNumberOfThreadsPerElement(
+          a.nq, nt, StiffnessMatricesPointData<K>::maximum_number_of_points);
+      mfem::ForallWrap<2>(
+          use_device, a.number_of_elements,
+          [a, o, ng] MFEM_HOST_DEVICE(int k) {
+            // number of components of the unknowns, nodes `a` per thread,
+            // values per point and points per block (declared in the
+            // kernel: the lambda captures no constant of the host function)
+            using Data = StiffnessMatricesPointData<K>;
+            constexpr auto V = getUnknownsSize<K>();
+            constexpr auto G = nodes_per_thread<blocks>;
+            constexpr auto C = Data::size;
+            constexpr auto P =
+                static_cast<std::size_t>(Data::maximum_number_of_points);
+            MFEM_SHARED real points[P * C];
+            MFEM_SHARED real coefficients[P];
+            const auto nd = static_cast<std::size_t>(a.nd);
+            const auto nq = static_cast<std::size_t>(a.nq);
+            const auto e = static_cast<std::size_t>(a.elements[k]);
+            const auto sng = static_cast<std::size_t>(ng);
+            const auto nt = nd * sng;
+            // points processed at once, and data of the first of them in
+            // the shared arrays
+            const auto np = getNumberOfPointsPerChunk(nq, P);
+            const auto first = np * static_cast<std::size_t>(MFEM_THREAD_ID(z));
+            auto* const pe = points + C * first;
+            auto* const ce = coefficients + first;
+            // arguments reading the tangent operator blocks of these points
+            const auto s =
+                getStiffnessMatricesSharedMemoryArguments<K>(a, pe, ce);
+            // groups of nodes processed at once: one per thread
+            const auto nx = static_cast<std::size_t>(MFEM_THREAD_SIZE(x));
+            for (std::size_t r0 = 0; r0 < nt; r0 += nx) {
+              const auto r = r0 + static_cast<std::size_t>(MFEM_THREAD_ID(x));
+              // node `b`, then first node `a` of the group
+              const auto nb = r / sng;
+              const auto na0 = (r % sng) * G;
+              real m[G][V][V] = {};
+              for (std::size_t q0 = 0; q0 < nq; q0 += np) {
+                const auto nc = (nq - q0) < np ? nq - q0 : np;
+                // points fitting in the block: loaded once for all the
+                // groups
+                if ((r0 == 0) || (np < nq)) {
+                  loadStiffnessMatricesPointData<K>(pe, ce, a, k, q0, nc);
+                  MFEM_SYNC_THREAD;
+                }
+                if (r < nt) {
+                  for (std::size_t iq = 0; iq != nc; ++iq) {
+                    const auto* const p = pe + C * iq;
+                    addStiffnessBlocksAtPoint<K, blocks>(
+                        m, s, static_cast<long long>(iq),
+                        p + Data::inverse_jacobian, p[Data::weight], q0 + iq,
+                        na0, nb);
+                  }
+                }
+                if ((q0 + np < nq) || ((np < nq) && (r0 + nx < nt))) {
+                  // the next chunk overwrites the shared arrays
+                  MFEM_SYNC_THREAD;
+                }
+              }
+              if (r < nt) {
+                MFEM_MGIS_UNROLL
+                for (std::size_t g = 0; g != G; ++g) {
+                  if (na0 + g < nd) {
+                    o.template add<V>(e, nd, na0 + g, nb, m[g]);
+                  }
+                }
               }
             }
-          }
-        }
-        if constexpr (hasUnknownsBlock<K>()) {
-          MFEM_MGIS_UNROLL
-          for (std::size_t g = 0; g != G; ++g) {
-            if (na0 + g < nd) {
-              addUnknownsBlock<K>(m[g], xa[g], t, cs,
-                                  a.shape_functions[q + nq * nb], w);
-            }
-          }
-        }
-      }
-      MFEM_MGIS_UNROLL
-      for (std::size_t g = 0; g != G; ++g) {
-        if (na0 + g < nd) {
-          o.template add<V>(e, nd, na0 + g, nb, m[g]);
-        }
-      }
-    });
+          },
+          bx, 1, bz);
+    }
   }  // end of launchStiffnessMatricesKernel
 
   /*!

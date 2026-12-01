@@ -22,6 +22,10 @@
  * the `--device` option. The pattern of the sparse matrix, built for the
  * nodes then expanded to their components, is the one of MFEM for one, two
  * and three components, numbered node by node or component by component.
+ * Checksums of the stiffness matrices, of the action and of the diagonal of
+ * the tangent operator computed by kernels are written: two builds, or the
+ * layouts of the data at the integration points, are compared bit for bit
+ * with them.
  * \date   09/10/2026
  */
 
@@ -92,6 +96,28 @@ static void check(const bool b, const std::string& msg) {
     ++failures;
   }
 }  // end of check
+
+/*!
+ * \brief writes a checksum of values computed by kernels (FNV-1a hash of
+ * their bytes): two computations write the same checksum if their values
+ * are the same bit for bit
+ * \param[in] name: name of the case
+ * \param[in] what: values
+ * \param[in] v: values, read on the host
+ */
+static void writeChecksum(const std::string& name,
+                          const char* const what,
+                          const mfem::Vector& v) {
+  const auto* const p = reinterpret_cast<const unsigned char*>(v.HostRead());
+  const auto n = static_cast<std::size_t>(v.Size()) * sizeof(mfem_mgis::real);
+  auto h = std::uint64_t{14695981039346656037ull};
+  for (std::size_t i = 0; i != n; ++i) {
+    h = (h ^ p[i]) * std::uint64_t{1099511628211ull};
+  }
+  const auto flags = std::cout.flags();
+  std::cout << name << ": " << what << ", checksum " << std::hex << h << '\n';
+  std::cout.flags(flags);
+}  // end of writeChecksum
 
 //! \brief description of a case
 struct Case {
@@ -507,6 +533,7 @@ static void testCase(mfem_mgis::Context& ctx,
           name + ": computation of the stiffness matrices by kernels (" +
               ctx.getErrorMessage() + ")");
     const auto* const kv = ke.HostRead();
+    writeChecksum(name, "stiffness matrices", ke);
     mat.synchronizeOnHostForReading();
     auto dk = real{};
     auto kmax = real{};
@@ -834,6 +861,7 @@ static void testCase(mfem_mgis::Context& ctx,
       check(bi.addTangentOperatorActionByKernels(ctx, ye, xe, geometry),
             name + ": action of the tangent operator (" +
                 ctx.getErrorMessage() + ")");
+      writeChecksum(name, "action of the tangent operator", ye);
       auto y = mfem::Vector(fes.GetVSize());
       y.UseDevice(true);
       y = real{0};
@@ -844,6 +872,7 @@ static void testCase(mfem_mgis::Context& ctx,
       check(bi.addTangentOperatorDiagonalByKernels(ctx, de, geometry),
             name + ": diagonal of the tangent operator (" +
                 ctx.getErrorMessage() + ")");
+      writeChecksum(name, "diagonal of the tangent operator", de);
       auto diag = mfem::Vector(fes.GetVSize());
       diag.UseDevice(true);
       diag = real{0};
@@ -1139,6 +1168,16 @@ int main(int argc, char** argv) {
                      .order = order,
                      .refinement = 0});
   }
+  // hexahedra of order 3: 64 nodes, that is 4096 pairs of nodes, more than
+  // the threads of a block of the kernel of the stiffness matrices when a
+  // thread computes the block of one pair, and more points than the ones
+  // whose tangent operator blocks fit in its shared memory (pairs processed
+  // by sets of one group per thread, points by chunks)
+  cases.push_back({.name = "hexahedra, finite strain, order 3",
+                   .mesh = cube,
+                   .hypothesis = "Tridimensional",
+                   .materials = {{1, svk}},
+                   .order = 3});
   cases.push_back({.name = "two materials, macroscopic gradients",
                    .mesh = two_materials,
                    .hypothesis = "Tridimensional",
