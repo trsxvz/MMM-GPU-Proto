@@ -15,7 +15,10 @@
 #   test_settings in common.sh), for instance "host host-kernels+soa
 #   host+padding gpu-kernels gpu-kernels+soa gpu-default+padding device".
 #   With the kernels forced, TwoLayerCube-1-MatrixFreeExecution, which
-#   checks that --execution gives no warning, is not run;
+#   checks that --execution gives no warning, is not run. FM_TEST_REGEX
+#   gives the tests run among the ones of the executables FM_TESTS (regular
+#   expression of ctest; default: the tests whose names begin with the
+#   names of the executables);
 # - the tests FM_DEPLOYED_TESTS for the other variants (deployed: MFEM
 #   without Umpire; umpire-serial: mfem-mgis without the option
 #   enable-openmp), in the modes FM_OTHER_MODES (default gpu-kernels: on a
@@ -71,7 +74,7 @@ deployed_tests=${FM_DEPLOYED_TESTS:-GlobalStiffnessMatrixTest IntegrationPointsW
 # points (see test_settings in common.sh), or device (tests selecting a
 # device)
 run_ctest() {
-  local v=$1 mode=$2 regex="^(${3// /|})" settings select summary
+  local v=$1 mode=$2 regex=${FM_TEST_REGEX:-^(${3// /|})} settings select summary
   case ${mode%%+*} in
     host) select=(-j 8 -R "$regex" -E "cuda|hip|gpu|GPU") ;;
     host-kernels) select=(-j 8 -R "$regex"

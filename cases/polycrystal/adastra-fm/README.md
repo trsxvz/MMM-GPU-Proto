@@ -277,7 +277,12 @@ All of them run `cases/measure-polycrystal-grains.sh`.
     mode followed by `+soa` stores all the materials component by
     component, by `+padding` pads their arrays with 3 NaNs
     (`host-kernels+soa`, `host+padding`, `gpu-kernels+soa`,
-    `gpu-default+padding`).
+    `gpu-default+padding`). `FM_TESTS` names executables: the tests of
+    another executable whose names begin with one of them are selected
+    without being built (`MicromorphicDamage2DTest2` with
+    `MicromorphicDamage2DTest`) and fail. `FM_TEST_REGEX` runs some of the
+    tests of these executables only (one test on the sources of before a
+    change, for instance).
 - **`perf-ab.slurm`: the changes measured on an RVE.**
   - The final computation in the variants `ref` (executable of the
     measurements of the FM), `deployed`, `umpire`, `umpire-kernels` (the
