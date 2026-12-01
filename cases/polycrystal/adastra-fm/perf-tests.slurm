@@ -9,12 +9,20 @@
 #   the ones using the non linear solvers), for the variant umpire: on the
 #   host, then on a MI300A with the settings of
 #   scripts/mfem-mgis-gpu-suite.sh (modes gpu-kernels and gpu-default of
-#   common.sh), then the tests whose name selects a device;
+#   common.sh), then the tests whose name selects a device. FM_MODES gives
+#   other modes (default "host gpu-kernels gpu-default device"), among them
+#   the ones of the layouts of the data at the integration points (see
+#   test_settings in common.sh), for instance "host host-kernels+soa
+#   host+padding gpu-kernels gpu-kernels+soa gpu-default+padding device".
+#   With the kernels forced, TwoLayerCube-1-MatrixFreeExecution, which
+#   checks that --execution gives no warning, is not run;
 # - the tests FM_DEPLOYED_TESTS for the other variants (deployed: MFEM
 #   without Umpire; umpire-serial: mfem-mgis without the option
 #   enable-openmp), in the modes FM_OTHER_MODES (default gpu-kernels: on a
 #   MI300A, the computations forced to the kernels);
-# - the tests of the polycrystal by ctest (host), variant umpire;
+# - the tests of the polycrystal by ctest (host), variant umpire
+#   (FM_POLYCRYSTAL=0: neither these tests nor the computations below, for a
+#   job which only runs other modes of the tests of mfem-mgis);
 # - the polycrystal of the tests (5 grains, 2 steps, final options) on the 4
 #   GPUs with the variant umpire: each process seeing its GPU; all the
 #   processes seeing the 4 GPUs (mfem-mgis then creates the allocators of
@@ -41,8 +49,10 @@ F=${FM_FIX:?}
 variants=${FM_BUILD_VARIANTS:-umpire deployed}
 out=$R/perf-tests-$SLURM_JOB_ID
 mkdir -p "$out"
-export FM_BUILD_DIR=${FM_BUILD_DIR:-${TMPDIR:-/tmp}/fix-perf-$SLURM_JOB_ID}
+export FM_BUILD_DIR=${FM_BUILD_DIR:-$FM_LOCAL/fix-perf-$SLURM_JOB_ID}
 B=$FM_BUILD_DIR
+trap 'rm -rf "$B"' EXIT
+trap 'exit 143' TERM
 failed=0
 log "start, sources $F/src.tgz ($(sha256sum "$F/src.tgz" | cut -c1-16))," \
   "build in $B, variants $variants"
@@ -56,12 +66,16 @@ load_build_environment
 tests=${FM_TESTS:-GlobalStiffnessMatrixTest IntegrationPointsWeightsTest PostProcessingsKernelsTest MaterialArraysTest LineSearchTest NewtonLineSearchTest AdaptiveLinearSolverToleranceTest FixedPointSolverTest LinearExtrapolationPredictionTest UniaxialTensileTest PredictionTest PredictionTest2 ImposedPressureTest ImposedPressureTest2 TwoLayerCube StationaryNonLinearHeatTransferTest BatchIntegrationTest MicromorphicKernelsTest HeatTransferKernelsTest SubSteppingMessageTest}
 deployed_tests=${FM_DEPLOYED_TESTS:-GlobalStiffnessMatrixTest IntegrationPointsWeightsTest FixedPointSolverTest NewtonLineSearchTest LinearExtrapolationPredictionTest}
 # usage: run_ctest variant mode tests
-# runs the tests of a variant in a mode: host, gpu-kernels, gpu-default (see
-# test_settings in common.sh) or device (tests selecting a device)
+# runs the tests of a variant in a mode: host, host-kernels, gpu-kernels,
+# gpu-default, with or without a layout of the data at the integration
+# points (see test_settings in common.sh), or device (tests selecting a
+# device)
 run_ctest() {
   local v=$1 mode=$2 regex="^(${3// /|})" settings select summary
-  case $mode in
+  case ${mode%%+*} in
     host) select=(-j 8 -R "$regex" -E "cuda|hip|gpu|GPU") ;;
+    host-kernels) select=(-j 8 -R "$regex"
+      -E "cuda|hip|gpu|GPU|^TwoLayerCube-1-MatrixFreeExecution$") ;;
     device) select=(-j 1 -R "${regex}.*(hip|gpu|GPU)") ;;
     *) select=(-j 1 -R "$regex"
       -E "cuda|hip|gpu|GPU|debug|^TwoLayerCube-1-MatrixFreeExecution$") ;;
@@ -86,7 +100,7 @@ for v in $variants; do
     continue
   fi
   if [ "$v" = umpire ]; then
-    for mode in host gpu-kernels gpu-default device; do
+    for mode in ${FM_MODES:-host gpu-kernels gpu-default device}; do
       run_ctest "$v" "$mode" "$selected"
     done
   else
@@ -97,7 +111,7 @@ for v in $variants; do
 done
 # tests of the polycrystal by ctest (polycrystal/CMakeLists.txt of
 # mm-opera-hpc), with the behaviours of this build
-if [ -d "$B/build/mm-opera-hpc-umpire" ]; then
+if [ "${FM_POLYCRYSTAL:-1}" = 1 ] && [ -d "$B/build/mm-opera-hpc-umpire" ]; then
   cd "$B/build/mm-opera-hpc-umpire" || exit 1
   if cmake --build . --target BehavioursPolycrystal -j 16 > "$out/build-behaviours.log" 2>&1; then
     (cd polycrystal && ctest -R '^UniaxialPolycrystal' -E "gpu" --output-on-failure) \
@@ -126,7 +140,7 @@ g5() {
   # status 0 and the two steps
   [ "$(awk '{print $5, $9}' <<< "$line")" = "0 2" ] || failed=1
 }
-if [ -x "$F/bin/uniaxial-polycrystal-umpire" ]; then
+if [ "${FM_POLYCRYSTAL:-1}" = 1 ] && [ -x "$F/bin/uniaxial-polycrystal-umpire" ]; then
   g5 g5-gpu-per-rank
   MFEM_MGIS_POST_PROCESSINGS_COMPUTATION=Kernels g5 g5-kernels
   # all the GPUs seen by all the processes: memory used on each GPU, read

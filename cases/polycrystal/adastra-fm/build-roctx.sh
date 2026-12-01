@@ -33,7 +33,7 @@ MFEM=$PROTO_MFEM
 MPI_CC=${PROTO_MPI_CC:-cc}
 MPI_CXX=${PROTO_MPI_CXX:-CC}
 J=${JOBS:-48}
-B=${FM_BUILD_DIR:-${TMPDIR:-/tmp}/fix-roctx-${SLURM_JOB_ID:-$$}}
+B=${FM_BUILD_DIR:-${FM_LOCAL:-${TMPDIR:-/tmp}}/fix-roctx-${SLURM_JOB_ID:-$$}}
 echo "MFEM $MFEM, MPI $MPI_CC $MPI_CXX, compilers $PROTO_CC $PROTO_CXX"
 echo "start $(date +%T) on $(hostname), build in $B"
 rm -rf "$B" "$F/bin" "$F/lib"

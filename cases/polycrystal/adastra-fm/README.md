@@ -13,6 +13,11 @@ results, the meshes and the versions of the scripts are therefore on
 
 - `common.sh`: environment of the prototype, results directory
   `fm/$FM_RUN`, journal `chain.log`, and the function `energy` (`sacct`).
+  `FM_LOCAL` is the local directory of the node where the jobs build
+  (`TMPDIR`, or `/var/tmp` when programs can't be executed there: `/tmp`
+  of the nodes is mounted `noexec` since 01/12/2026, and the checks of
+  CMake and the tests could not run there); the jobs remove what they
+  write there.
   For the jobs which build or run tests: `load_build_environment`
   (compilers and `mpirun` of the machine profile), `behaviour_targets` and
   `test_settings` (variables of the runs of the tests by `ctest`: host or
@@ -267,6 +272,12 @@ All of them run `cases/measure-polycrystal-grains.sh`.
     device), tests of the polycrystal, then the polycrystal of the tests on
     4 GPUs: each process seeing its GPU, all the processes seeing the 4
     GPUs (allocators of Umpire `DEVICE::<id>`), mean stresses by kernels.
+  - `FM_MODES` gives other modes, for the layouts of the data at the
+    integration points (01/12/2026, `test_settings` of `common.sh`): a
+    mode followed by `+soa` stores all the materials component by
+    component, by `+padding` pads their arrays with 3 NaNs
+    (`host-kernels+soa`, `host+padding`, `gpu-kernels+soa`,
+    `gpu-default+padding`).
 - **`perf-ab.slurm`: the changes measured on an RVE.**
   - The final computation in the variants `ref` (executable of the
     measurements of the FM), `deployed`, `umpire`, `umpire-kernels` (the
@@ -277,6 +288,24 @@ All of them run `cases/measure-polycrystal-grains.sh`.
     `FM_TOLERANCE` on the GPUs, output file bit for bit on the cores.
   - `sections.txt`: times of the main sections and levels of the multigrid
     of each computation.
+- **`layout-ab.slurm`: layouts of the data at the integration points
+  measured on an RVE** (01/12/2026).
+  - The final computation in the layouts `FM_LAYOUTS` (point by point and
+    component by component by default), one after the other at each
+    repetition, on the same nodes: two jobs do not get the same nodes, and
+    the time of the linear solver depends on them more than on the layout.
+  - `FM_EXECUTABLES` (`<name>=<path>`) runs each layout with several
+    executables, before and after a change; `FM_BEHAVIOUR`,
+    `FM_LIBRARY_GPU` and `FM_LIBRARY_CPU` select another behaviour of the
+    polycrystal, for instance its elastic part
+    (`Mono_UO2_SaintVenantKirchhoff`, libraries of `build-laws.slurm`);
+    `FM_CPU_REPS` adds computations on the cores.
+  - `FM_TRACE=1` runs the GPU computations under `rocprofv3` (table of the
+    kernels of the processes of the first node):
+    `kernels-<computation>.txt` gives the time of each kernel
+    (`kernels.py`), among them the kernel of the stiffness matrices and the
+    one of the integration of the behaviour.
+  - `sections.txt`: mean times of the main sections of each computation.
 - **`perf-load.slurm`: more unknowns per GPU than the series** (1600 grains
   on 2 nodes: 6.6 M per GPU), with the memory of the first node read every
   2 s.
@@ -293,7 +322,13 @@ All of them run `cases/measure-polycrystal-grains.sh`.
   `c1` to `c4`, tested by `BatchIntegrationTest` and `MaterialArraysTest`,
   also on the debug device of MFEM, which protects the copies on the host
   which are not valid) and of the ParaView exports (`e1 e2`, tested by
-  `ParaviewExportResultsTest`).
+  `ParaviewExportResultsTest`); and the ones of the kernel of the stiffness
+  matrices storing the data of the points in shared memory (01/12/2026,
+  `m1` to `m16`, `m0` for their tests on the original sources:
+  `GradientsKernelsTest` on a MI300A for the mutations of the blocks of
+  threads, `GradientsKernelsTest-debug` and `HeatTransferKernelsTest-debug`
+  in the component by component layout for the others, the kernel being
+  run by one thread per element on the debug device of MFEM).
 - **`host-threads.slurm`: setup of the host shared between threads**
   (option `enable-openmp` of mfem-mgis, 16/11/2026).
   - `build-perf.sh` builds the variant `umpire` with this option, and the
@@ -337,7 +372,11 @@ All of them run `cases/measure-polycrystal-grains.sh`.
   computations, with `FM_GPU_PROCESSES=24` (24 processes per GPU, variable
   `gpu_processes` of `cases/measure-polycrystal-grains.sh`) for hypre to
   use all the cores, and `FM_MESH_GPU` for a mesh partitioned by the
-  program.
+  program. `FM_ENVIRONMENT_A` and `FM_ENVIRONMENT_B` give variables to the
+  computations of A and of B, for instance the two layouts of the data at
+  the integration points with the same executable (01/12/2026), and
+  `FM_BEHAVIOUR`, `FM_LIBRARY_GPU` and `FM_LIBRARY_CPU` another behaviour of
+  the polycrystal.
 - **`export-ab.slurm`: ParaView export before and after the patches of the
   exports** (mfem-mgis 0302 to 0305, mm-opera-hpc 0054 and 0055,
   18/11/2026). The displacement and the von Mises stress written at each
@@ -375,7 +414,8 @@ All of them run `cases/measure-polycrystal-grains.sh`.
     runtime: these stacks are cut, and gathered under `(cut call stacks)`.
 - **Chains of jobs.** `perf-tests.slurm`, `ls-identity.slurm`,
   `perf-ab.slurm`, `perf-load.slurm`, `perf-mutations.slurm`,
-  `host-threads.slurm`, `synchro-identity.slurm` and `export-ab.slurm` fail
+  `host-threads.slurm`, `synchro-identity.slurm`, `export-ab.slurm` and
+  `layout-ab.slurm` fail
   when a check fails and write
   the file `passed` in their results directory otherwise: the next job is
   submitted with `--dependency=afterok:<job>` and

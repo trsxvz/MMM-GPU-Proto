@@ -25,6 +25,12 @@
 # instance a smaller RVE), FM_GPU_PROCESSES (processes per GPU, default 1;
 # with 24, the GPU computation has as many processes as the CPU one, which
 # makes hypre on the host fast enough) and FM_GPU_RUNS (default "A1 B A2").
+# FM_ENVIRONMENT_A and FM_ENVIRONMENT_B are variables given to the
+# computations of A and of B, for instance the two layouts of the data at
+# the integration points with the same executable
+# (MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint and ComponentByComponent);
+# FM_BEHAVIOUR, FM_LIBRARY_GPU and FM_LIBRARY_CPU select another behaviour
+# of the polycrystal and its libraries (see fm-chain/layout-ab.slurm).
 # The job fails if a computation fails or if outputs differ; otherwise the
 # file <results>/passed is written.
 #SBATCH --job-name=fm-synchro-identity
@@ -43,10 +49,17 @@ B=${FM_EXECUTABLE_B:?}
 n=${FM_GRAINS:-600}
 out=$R/synchro-identity-g$n-$SLURM_JOB_ID
 mkdir -p "$out"
-log "start, $n grains, A $A, B $B, GPU ${FM_GPU_STEPS:-20} steps (ordered" \
+log "start, $n grains, A $A${FM_ENVIRONMENT_A:+ ($FM_ENVIRONMENT_A)}," \
+  "B $B${FM_ENVIRONMENT_B:+ ($FM_ENVIRONMENT_B)}," \
+  "behaviour ${FM_BEHAVIOUR:-default}, GPU ${FM_GPU_STEPS:-20} steps (ordered" \
   "assembly${FM_GPU_OPTIONS:+, $FM_GPU_OPTIONS}${FM_MESH_GPU:+, $FM_MESH_GPU}," \
   "${FM_GPU_PROCESSES:-1} processes per GPU)," \
   "CPU ${FM_CPU_STEPS:-3} steps, scripts $P"
+export behaviour=${FM_BEHAVIOUR:-}
+export behaviour_library_gpu=${FM_LIBRARY_GPU:-}
+export behaviour_library_cpu=${FM_LIBRARY_CPU:-}
+read -r -a environment_a <<< "${FM_ENVIRONMENT_A:-}"
+read -r -a environment_b <<< "${FM_ENVIRONMENT_B:-}"
 export vectors=$MESHES/v$n/vectors_${n}crystals.txt refinement=0
 export solver_label=best run_timeout_gpu=${FM_TIMEOUT_GPU:-2400} run_timeout_cpu=5400
 solver="--non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01"
@@ -100,17 +113,19 @@ compare() {
 steps=${FM_GPU_STEPS:-20}
 ordered=MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered
 for r in ${FM_GPU_RUNS:-A1 B A2}; do
-  e=$A
-  [ "${r:0:1}" = B ] && e=$B
-  run "gpu-$r" "$e" gpu "$steps" "$ordered"
+  if [ "${r:0:1}" = B ]; then
+    run "gpu-$r" "$B" gpu "$steps" "$ordered" "${environment_b[@]}"
+  else
+    run "gpu-$r" "$A" gpu "$steps" "$ordered" "${environment_a[@]}"
+  fi
 done
 for r in ${FM_GPU_RUNS:-A1 B A2}; do
   [ "$r" = A1 ] || compare gpu-A1-r0-gpu-n1-best "gpu-$r-r0-gpu-n1-best"
 done
 steps=${FM_CPU_STEPS:-3}
 if [ "$steps" -gt 0 ]; then
-  run cpu-A "$A" cpu "$steps"
-  run cpu-B "$B" cpu "$steps"
+  run cpu-A "$A" cpu "$steps" "${environment_a[@]}"
+  run cpu-B "$B" cpu "$steps" "${environment_b[@]}"
   compare cpu-A-r0-cpu-n1-best cpu-B-r0-cpu-n1-best
 fi
 energy "$out/energy.txt"

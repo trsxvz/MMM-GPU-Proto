@@ -19,9 +19,10 @@
 # - deployed: the MFEM of the deployed prototype (built without Umpire on
 #   14/11/2026).
 # The sources and the builds are in FM_BUILD_DIR, by default a directory of
-# the local disk of the node, lost at the end of the job (quota of files of
-# the project on /lus/scratch); a second call in the same directory only
-# builds what changed. Kept in FM_FIX: the installation of MFEM, the
+# the local disk of the node (FM_LOCAL of fm-chain/common.sh: programs must
+# be executable there, which /tmp no longer allows since 12/2026), lost at
+# the end of the job (quota of files of the project on /lus/scratch); a
+# second call in the same directory only builds what changed. Kept in FM_FIX: the installation of MFEM, the
 # executables (bin/uniaxial-polycrystal-<variant>) and the library of MGIS
 # which they load (lib/). The run path of the executables only names
 # FM_FIX/lib and the installations of TFEL and of MFEM, not the build
@@ -42,7 +43,7 @@ set +u
 source "$D/MMM-GPU-Proto/scripts/env.sh" > /dev/null
 set -u
 J=${JOBS:-48}
-B=${FM_BUILD_DIR:-${TMPDIR:-/tmp}/fix-perf-${SLURM_JOB_ID:-$$}}
+B=${FM_BUILD_DIR:-${FM_LOCAL:-${TMPDIR:-/tmp}}/fix-perf-${SLURM_JOB_ID:-$$}}
 echo "start $(date +%T) on $(hostname), build in $B"
 mkdir -p "$B/src" "$F/bin" "$F/lib"
 sources=$(sha256sum "$F/src.tgz" | cut -d' ' -f1)

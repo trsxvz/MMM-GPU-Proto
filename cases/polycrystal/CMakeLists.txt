@@ -3,11 +3,17 @@
 # generic-parallel interface, for the measurements of the integration by
 # batches. The executable is the one of mm-opera-hpc, run in its build
 # directory; the mode of integration is given by the environment variable
-# MFEM_MGIS_BEHAVIOUR_INTEGRATION.
+# MFEM_MGIS_BEHAVIOUR_INTEGRATION. The libraries also hold the elastic part
+# of this behaviour (Mono_UO2_SaintVenantKirchhoff, option --behaviour of
+# the polycrystal, variable behaviour of measure-polycrystal-grains.sh),
+# whose integration is bound by the accesses to the data of the points.
 set(MM_OPERA_HPC_POLYCRYSTAL_DIR "${MM_OPERA_HPC_BINARY_DIR}/polycrystal"
   CACHE PATH "build directory of the polycrystal of mm-opera-hpc")
+set(_polycrystal_laws
+  "${MM_OPERA_HPC_SOURCE_DIR}/polycrystal/law/Mono_UO2_CosH_Jaco3.mfront"
+  "${MM_OPERA_HPC_SOURCE_DIR}/polycrystal/law/Mono_UO2_SaintVenantKirchhoff.mfront")
 add_generic_parallel_mfront_libraries(polycrystal-behaviours CUDA
-  "${MM_OPERA_HPC_SOURCE_DIR}/polycrystal/law/Mono_UO2_CosH_Jaco3.mfront")
+  ${_polycrystal_laws})
 # backends and suffixes of their libraries, with the other backends for the
 # GPU which work in mfem-mgis without change of the program of mm-opera-hpc
 # (see cases/measure-backends-gpu.sh): cuda by clang, hip by clang and by
@@ -32,8 +38,7 @@ foreach(_gpu_backend ${_gpu_backends})
   list(GET _gb 0 _name)
   list(GET _gb 1 _suffix)
   add_generic_parallel_mfront_library(polycrystal-behaviours ${_name}
-    config-${_name}.json ${_suffix}
-    "${MM_OPERA_HPC_SOURCE_DIR}/polycrystal/law/Mono_UO2_CosH_Jaco3.mfront")
+    config-${_name}.json ${_suffix} ${_polycrystal_laws})
   if(polycrystal-behaviours_${_name}_FOUND)
     list(APPEND _backends_suffixes ${_gpu_backend})
   endif()

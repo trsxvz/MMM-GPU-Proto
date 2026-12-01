@@ -13,6 +13,22 @@ W=/lus/scratch/RES1/genden15/tchenaille
 R=$W/fm/${FM_RUN:?FM_RUN required}
 MESHES=$W/meshes/series
 mkdir -p "$R"
+# local directory of the node for the builds of the jobs, lost at their end
+# (a build tree holds thousands of files, and the quota of files of the
+# project is nearly reached): TMPDIR, or /var/tmp (memory of the node) when
+# programs can't be executed in TMPDIR. On 01/12/2026, /tmp was mounted
+# noexec on the nodes: the checks of CMake (try_run) and the tests could not
+# run there. A job removes what it writes there before its end, also when it
+# is stopped at its time limit (signal TERM).
+FM_LOCAL=${TMPDIR:-/tmp}
+_probe=$(mktemp -p "$FM_LOCAL" 2> /dev/null) || _probe=
+if [ -z "$_probe" ] || ! { printf '#!/bin/sh\n' > "$_probe" &&
+  chmod +x "$_probe" && "$_probe"; } 2> /dev/null; then
+  FM_LOCAL=/var/tmp
+fi
+rm -f "$_probe"
+unset _probe
+export FM_LOCAL
 # journal of the jobs: chain.log of the results directory and, if given, a
 # second journal FM_CHAIN_LOG (for instance the one of the campaign)
 log() {
@@ -60,7 +76,12 @@ behaviour_targets() {
 # - gpu-kernels, gpu-default: on a GPU, with the settings of
 #   scripts/mfem-mgis-gpu-suite.sh (device of the machine profile, one GiB
 #   for the pool of hypre, stiffness matrices added in a fixed order), the
-#   computations being forced to the kernels or chosen by each test
+#   computations being forced to the kernels or chosen by each test.
+# A mode may be followed by the layout of the data at the integration
+# points: `+soa` (all the materials stored component by component,
+# MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent) or `+padding`
+# (arrays of the materials padded with 3 NaNs,
+# MFEM_MGIS_QUADRATURE_DATA_PADDING=3), for instance host-kernels+soa
 test_settings() {
   local kernels="MFEM_MGIS_BEHAVIOUR_INTEGRATION=Batch
 MFEM_MGIS_GRADIENTS_COMPUTATION=Kernels
@@ -69,12 +90,17 @@ MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION=Kernels"
   local gpu="MFEM_MGIS_DEVICE=${PROTO_GPU_DEVICE:-cuda}
 MFEM_MGIS_HYPRE_DEVICE_POOL_SIZE=1
 MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered"
-  case $1 in
+  case ${1%%+*} in
     host) echo OMP_NUM_THREADS=1 ;;
     host-kernels) printf '%s\n' OMP_NUM_THREADS=1 "$kernels" ;;
     gpu-kernels) printf '%s\n' "$gpu" "$kernels" ;;
     gpu-default) echo "$gpu" ;;
     *) return 1 ;;
+  esac
+  case $1 in
+    *+soa) echo MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent ;;
+    *+padding) echo MFEM_MGIS_QUADRATURE_DATA_PADDING=3 ;;
+    *+*) return 1 ;;
   esac
 }
 # energy and time of the steps of this job (one step per computation)
