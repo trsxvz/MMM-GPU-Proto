@@ -314,28 +314,26 @@ mutation g4-transposed-blocks-not-freed global_tests "$global" \
   '      this->matrix->ResetTranspose();' ''
 # mean thermodynamic forces computed by kernels
 mutation k1-weights-ignored means_tests "$points_kernels" \
-  '          s += weights[i] * v[i * stride];' \
-  '          s += v[i * stride];'
+  '            s.values[c] += wi * v[c * a.component_stride];' \
+  '            s.values[c] += v[c * a.component_stride];'
 mutation k2-stride-of-the-points-ignored means_tests "$points_kernels" \
-  '          s += weights[i] * v[i * stride];' \
-  '          s += weights[i] * v[i];'
+  '          const auto* const v = a.values + i * a.point_stride;' \
+  '          const auto* const v = a.values + i;'
 mutation k3-kernels-never-selected means_tests "$base" \
   '      if (!internals::usePostProcessingsKernels(may_throw)) {
         return false;
-      }
-      const auto ow = this->getIntegrationPointsWeights(ctx, m, b);' \
+      }' \
   '      if (true || (!internals::usePostProcessingsKernels(may_throw))) {
         return false;
-      }
-      const auto ow = this->getIntegrationPointsWeights(ctx, m, b);'
+      }'
 mutation k4-measure-doubled means_tests "$base" \
   '      measure = workspace.measure;' \
   '      measure = 2 * workspace.measure;'
 mutation k5-thermodynamic-forces-not-rotated means_tests "$base" \
-  '      auto forces = mgis::FieldView<const real>{};
-      if (om->b.symmetry == mgis::behaviour::Behaviour::ORTHOTROPIC) {' \
-  '      auto forces = mgis::FieldView<const real>{};
-      if (false && (om->b.symmetry == mgis::behaviour::Behaviour::ORTHOTROPIC)) {'
+  '    if (om->b.symmetry == mgis::behaviour::Behaviour::ORTHOTROPIC) {
+      // thermodynamic forces in the global frame, computed at all the points' \
+  '    if (false && (om->b.symmetry == mgis::behaviour::Behaviour::ORTHOTROPIC)) {
+      // thermodynamic forces in the global frame, computed at all the points'
 # work vectors
 mutation v1-same-work-vector solvers_tests "$solver" \
   '    auto &w = this->work_vectors[static_cast<std::size_t>(v)];' \
