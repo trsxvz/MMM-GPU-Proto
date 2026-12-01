@@ -1,0 +1,66 @@
+date: 2026-12-01 21:20:22
+case: polycrystal
+machine: 192 cores, 501 GB
+load: 3.46 5.09 5.40
+mfem-mgis: cf977dec1b
+mesh: /lus/scratch/RES1/genden15/tchenaille/meshes/part/v2400-np16/mesh., refinement 0, order 2
+steps: 20 over 20 s, nodes: 4
+solvers-best: GPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01; CPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01
+== g2400c-new-aos-rep1-r0-gpu-n4-best: 16 processes, 24 threads, hip, MFEM_MGIS_BEHAVIOUR_INTEGRATION=Batch MFEM_MGIS_GRADIENTS_COMPUTATION=Kernels MFEM_MGIS_INNER_FORCES_COMPUTATION=Kernels MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION=Kernels
+   status 0
+Info problem: number of finite element unknowns:  79080090
+date: 2026-12-01 21:21:43
+case: polycrystal
+machine: 192 cores, 501 GB
+load: 10.00 6.83 5.98
+mfem-mgis: cf977dec1b
+mesh: /lus/scratch/RES1/genden15/tchenaille/meshes/part/v2400-np16/mesh., refinement 0, order 2
+steps: 20 over 20 s, nodes: 4
+solvers-best: GPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01; CPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01
+== g2400c-new-soa-rep1-r0-gpu-n4-best: 16 processes, 24 threads, hip, MFEM_MGIS_BEHAVIOUR_INTEGRATION=Batch MFEM_MGIS_GRADIENTS_COMPUTATION=Kernels MFEM_MGIS_INNER_FORCES_COMPUTATION=Kernels MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION=Kernels
+   status 0
+Info problem: number of finite element unknowns:  79080090
+date: 2026-12-01 21:22:47
+case: polycrystal
+machine: 192 cores, 501 GB
+load: 7.67 6.66 5.97
+mfem-mgis: cf977dec1b
+mesh: /lus/scratch/RES1/genden15/tchenaille/meshes/part/v2400-np16/mesh., refinement 0, order 2
+steps: 20 over 20 s, nodes: 4
+solvers-best: GPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01; CPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01
+== g2400c-new-aos-rep2-r0-gpu-n4-best: 16 processes, 24 threads, hip, MFEM_MGIS_BEHAVIOUR_INTEGRATION=Batch MFEM_MGIS_GRADIENTS_COMPUTATION=Kernels MFEM_MGIS_INNER_FORCES_COMPUTATION=Kernels MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION=Kernels
+   status 0
+Info problem: number of finite element unknowns:  79080090
+date: 2026-12-01 21:23:53
+case: polycrystal
+machine: 192 cores, 501 GB
+load: 6.58 6.46 5.94
+mfem-mgis: cf977dec1b
+mesh: /lus/scratch/RES1/genden15/tchenaille/meshes/part/v2400-np16/mesh., refinement 0, order 2
+steps: 20 over 20 s, nodes: 4
+solvers-best: GPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01; CPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01
+== g2400c-new-soa-rep2-r0-gpu-n4-best: 16 processes, 24 threads, hip, MFEM_MGIS_BEHAVIOUR_INTEGRATION=Batch MFEM_MGIS_GRADIENTS_COMPUTATION=Kernels MFEM_MGIS_INNER_FORCES_COMPUTATION=Kernels MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION=Kernels
+   status 0
+Info problem: number of finite element unknowns:  79080090
+date: 2026-12-01 21:24:58
+case: polycrystal
+machine: 192 cores, 501 GB
+load: 6.53 6.39 5.95
+mfem-mgis: cf977dec1b
+mesh: /lus/scratch/RES1/genden15/tchenaille/meshes/part/v2400-np16/mesh., refinement 0, order 2
+steps: 20 over 20 s, nodes: 4
+solvers-best: GPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01; CPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01
+== g2400c-new-aos-rep3-r0-gpu-n4-best: 16 processes, 24 threads, hip, MFEM_MGIS_BEHAVIOUR_INTEGRATION=Batch MFEM_MGIS_GRADIENTS_COMPUTATION=Kernels MFEM_MGIS_INNER_FORCES_COMPUTATION=Kernels MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION=Kernels
+   status 0
+Info problem: number of finite element unknowns:  79080090
+date: 2026-12-01 21:26:03
+case: polycrystal
+machine: 192 cores, 501 GB
+load: 7.59 6.77 6.11
+mfem-mgis: cf977dec1b
+mesh: /lus/scratch/RES1/genden15/tchenaille/meshes/part/v2400-np16/mesh., refinement 0, order 2
+steps: 20 over 20 s, nodes: 4
+solvers-best: GPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01; CPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01
+== g2400c-new-soa-rep3-r0-gpu-n4-best: 16 processes, 24 threads, hip, MFEM_MGIS_BEHAVIOUR_INTEGRATION=Batch MFEM_MGIS_GRADIENTS_COMPUTATION=Kernels MFEM_MGIS_INNER_FORCES_COMPUTATION=Kernels MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION=Kernels
+   status 0
+Info problem: number of finite element unknowns:  79080090

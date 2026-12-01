@@ -1,0 +1,55 @@
+Test project /var/tmp/fix-perf-6134978/build/mfem-mgis-umpire
+      Start 124: PointWiseModelTest-2
+      Start 125: PointWiseModelTest-2P
+      Start 165: MicromorphicDamage2DTest2-0
+      Start 166: MicromorphicDamage2DTest2-0P
+      Start 220: ExecutionSettingsTest
+      Start 221: ExecutionSettingsTest-cpu
+      Start 222: ExecutionSettingsTest-cpu-environment
+      Start 223: ExecutionSettingsTest-cpu-debug
+ 1/25 Test #124: PointWiseModelTest-2 ...............................................   Passed   17.77 sec
+      Start 224: ExecutionSettingsTest-refused-location
+ 2/25 Test #220: ExecutionSettingsTest ..............................................   Passed   17.75 sec
+      Start 225: ExecutionSettingsTest-refused-linear-solver-override
+ 3/25 Test #222: ExecutionSettingsTest-cpu-environment ..............................   Passed   17.75 sec
+      Start 226: ExecutionSettingsTest-refused-linear-solver-override-twice
+ 4/25 Test #223: ExecutionSettingsTest-cpu-debug ....................................   Passed   17.75 sec
+      Start 227: ExecutionSettingsTest-refused-preconditioner-override
+ 5/25 Test #221: ExecutionSettingsTest-cpu ..........................................   Passed   17.80 sec
+      Start 228: ExecutionSettingsTest-refused-preconditioner-override-unknown
+ 6/25 Test #225: ExecutionSettingsTest-refused-linear-solver-override ...............   Passed    0.18 sec
+      Start 229: ExecutionSettingsTest-refused-preconditioner-override-none
+ 7/25 Test #228: ExecutionSettingsTest-refused-preconditioner-override-unknown ......   Passed    0.15 sec
+      Start 230: ExecutionSettingsTest-refused-non-linear-solver-override-unknown
+ 8/25 Test #226: ExecutionSettingsTest-refused-linear-solver-override-twice .........   Passed    0.21 sec
+      Start 231: ExecutionSettingsTest-refused-non-linear-solver-override
+ 9/25 Test #227: ExecutionSettingsTest-refused-preconditioner-override ..............   Passed    0.22 sec
+      Start 232: ExecutionSettingsTest-refused-mode
+10/25 Test #224: ExecutionSettingsTest-refused-location .............................   Passed    0.24 sec
+      Start 233: ExecutionSettingsTest-refused-twice
+11/25 Test #229: ExecutionSettingsTest-refused-preconditioner-override-none .........   Passed    0.17 sec
+      Start 234: ExecutionSettingsTest-refused-cpu-device
+12/25 Test #230: ExecutionSettingsTest-refused-non-linear-solver-override-unknown ...   Passed    0.18 sec
+      Start 235: ExecutionSettingsTest-refused-missing-value
+13/25 Test #231: ExecutionSettingsTest-refused-non-linear-solver-override ...........   Passed    0.17 sec
+      Start 236: ExecutionSettingsTest-refused-cpu-pool-size
+14/25 Test #232: ExecutionSettingsTest-refused-mode .................................   Passed    0.17 sec
+      Start 237: ExecutionSettingsTest-refused-location-value
+15/25 Test #233: ExecutionSettingsTest-refused-twice ................................   Passed    0.19 sec
+      Start 238: ExecutionSettingsTest-refused-host-device
+16/25 Test #125: PointWiseModelTest-2P ..............................................   Passed   18.23 sec
+      Start 239: ExecutionSettingsTest-refused-hypre-on-host
+17/25 Test #165: MicromorphicDamage2DTest2-0 ........................................   Passed   18.26 sec
+      Start 240: ExecutionSettingsTest-refused-no-hypre-on-host
+18/25 Test #235: ExecutionSettingsTest-refused-missing-value ........................   Passed    0.18 sec
+19/25 Test #237: ExecutionSettingsTest-refused-location-value .......................   Passed    0.16 sec
+20/25 Test #166: MicromorphicDamage2DTest2-0P .......................................   Passed   22.35 sec
+21/25 Test #236: ExecutionSettingsTest-refused-cpu-pool-size ........................   Passed    6.43 sec
+22/25 Test #234: ExecutionSettingsTest-refused-cpu-device ...........................   Passed    6.55 sec
+23/25 Test #240: ExecutionSettingsTest-refused-no-hypre-on-host .....................   Passed    6.57 sec
+24/25 Test #239: ExecutionSettingsTest-refused-hypre-on-host ........................   Passed    6.65 sec
+25/25 Test #238: ExecutionSettingsTest-refused-host-device ..........................   Passed    7.04 sec
+
+100% tests passed, 0 tests failed out of 25
+
+Total Test time (real) =  25.24 sec

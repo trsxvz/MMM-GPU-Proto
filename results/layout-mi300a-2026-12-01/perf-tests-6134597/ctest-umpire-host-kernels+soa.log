@@ -1,0 +1,479 @@
+Test project /var/tmp/fix-perf-6134597/build/mfem-mgis-umpire
+        Start 124: PointWiseModelTest-2
+Could not find executable ./PointWiseModelTest-2
+Looked in the following places:
+./PointWiseModelTest-2
+./PointWiseModelTest-2
+./Release/PointWiseModelTest-2
+./Release/PointWiseModelTest-2
+./Debug/PointWiseModelTest-2
+./Debug/PointWiseModelTest-2
+./MinSizeRel/PointWiseModelTest-2
+./MinSizeRel/PointWiseModelTest-2
+./RelWithDebInfo/PointWiseModelTest-2
+./RelWithDebInfo/PointWiseModelTest-2
+./Deployment/PointWiseModelTest-2
+./Deployment/PointWiseModelTest-2
+./Development/PointWiseModelTest-2
+./Development/PointWiseModelTest-2
+Unable to find executable: ./PointWiseModelTest-2
+  1/146 Test #124: PointWiseModelTest-2 ..................................................................***Not Run   0.00 sec
+        Start 125: PointWiseModelTest-2P
+        Start 165: MicromorphicDamage2DTest2-0
+Could not find executable ./MicromorphicDamage2DTest2
+Looked in the following places:
+./MicromorphicDamage2DTest2
+./MicromorphicDamage2DTest2
+./Release/MicromorphicDamage2DTest2
+./Release/MicromorphicDamage2DTest2
+./Debug/MicromorphicDamage2DTest2
+./Debug/MicromorphicDamage2DTest2
+./MinSizeRel/MicromorphicDamage2DTest2
+./MinSizeRel/MicromorphicDamage2DTest2
+./RelWithDebInfo/MicromorphicDamage2DTest2
+./RelWithDebInfo/MicromorphicDamage2DTest2
+./Deployment/MicromorphicDamage2DTest2
+./Deployment/MicromorphicDamage2DTest2
+./Development/MicromorphicDamage2DTest2
+./Development/MicromorphicDamage2DTest2
+Unable to find executable: ./MicromorphicDamage2DTest2
+  2/146 Test #165: MicromorphicDamage2DTest2-0 ...........................................................***Not Run   0.00 sec
+        Start 166: MicromorphicDamage2DTest2-0P
+        Start 220: ExecutionSettingsTest
+        Start 221: ExecutionSettingsTest-cpu
+        Start 222: ExecutionSettingsTest-cpu-environment
+        Start 223: ExecutionSettingsTest-cpu-debug
+        Start  67: UniaxialTensileTest-SaintVenantKirchhoffElasticityP
+        Start  61: UniaxialTensileTest-OrthotropicElasticityP
+  3/146 Test #125: PointWiseModelTest-2P .................................................................***Failed    0.57 sec
+mpirun-srun: line 5: /var/tmp/fix-perf-6134597/build/mfem-mgis-umpire/tests/PointWiseModelTest-2: No such file or directory
+mpirun-srun: line 5: /var/tmp/fix-perf-6134597/build/mfem-mgis-umpire/tests/PointWiseModelTest-2: No such file or directory
+srun: error: a1086: tasks 0-1: Exited with exit code 127
+srun: Terminating StepId=6134597.66
+
+        Start  41: TwoLayerCube-4-HyprePCGP
+  4/146 Test #166: MicromorphicDamage2DTest2-0P ..........................................................***Failed    0.62 sec
+mpirun-srun: line 5: /var/tmp/fix-perf-6134597/build/mfem-mgis-umpire/tests/MicromorphicDamage2DTest2: No such file or directory
+mpirun-srun: line 5: /var/tmp/fix-perf-6134597/build/mfem-mgis-umpire/tests/MicromorphicDamage2DTest2: No such file or directory
+srun: error: a1086: tasks 0-1: Exited with exit code 127
+srun: Terminating StepId=6134597.67
+
+        Start  47: TwoLayerCube-5-HypreFGMRESP
+  5/146 Test #220: ExecutionSettingsTest .................................................................Subprocess aborted***Exception:   8.39 sec
+mgis default terminate handler called
+LibrariesManager::loadLibrary: library '/var/tmp/fix-perf-6134597/build/mfem-mgis-umpire/tests/ExecutionSettingsBehaviours/cpu/libBehaviour.so' could not be loaded, (/var/tmp/fix-perf-6134597/build/mfem-mgis-umpire/tests/ExecutionSettingsBehaviours/cpu/libBehaviour.so: cannot open shared object file: No such file or directory)
+terminate called without an active exception
+
+        Start  21: TwoLayerCube-1-HypreGMRESP
+  6/146 Test #222: ExecutionSettingsTest-cpu-environment .................................................Subprocess aborted***Exception:   8.46 sec
+warning: the environment variable MFEM_MGIS_HYPRE_ON_HOST is ignored, the computations being placed by the option '--execution'
+warning: the environment variable MFEM_MGIS_DEVICE is ignored, the computations being placed by the option '--execution'
+warning: the environment variable MFEM_MGIS_POST_PROCESSINGS_COMPUTATION is ignored, the computations being placed by the option '--execution'
+warning: the environment variable MFEM_MGIS_BEHAVIOUR_INTEGRATION is ignored, the computations being placed by the option '--execution'
+warning: the environment variable MFEM_MGIS_GRADIENTS_COMPUTATION is ignored, the computations being placed by the option '--execution'
+warning: the environment variable MFEM_MGIS_INNER_FORCES_COMPUTATION is ignored, the computations being placed by the option '--execution'
+warning: the environment variable MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION is ignored, the computations being placed by the option '--execution'
+mgis default terminate handler called
+LibrariesManager::loadLibrary: library '/var/tmp/fix-perf-6134597/build/mfem-mgis-umpire/tests/ExecutionSettingsBehaviours/cpu/libBehaviour.so' could not be loaded, (/var/tmp/fix-perf-6134597/build/mfem-mgis-umpire/tests/ExecutionSettingsBehaviours/cpu/libBehaviour.so: cannot open shared object file: No such file or directory)
+terminate called without an active exception
+
+        Start  11: TwoLayerCube-0-GMRESSolverP
+  7/146 Test #221: ExecutionSettingsTest-cpu .............................................................Subprocess aborted***Exception:   8.97 sec
+warning: the environment variable MFEM_MGIS_BEHAVIOUR_INTEGRATION is ignored, the computations being placed by the option '--execution'
+warning: the environment variable MFEM_MGIS_GRADIENTS_COMPUTATION is ignored, the computations being placed by the option '--execution'
+warning: the environment variable MFEM_MGIS_INNER_FORCES_COMPUTATION is ignored, the computations being placed by the option '--execution'
+warning: the environment variable MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION is ignored, the computations being placed by the option '--execution'
+mgis default terminate handler called
+LibrariesManager::loadLibrary: library '/var/tmp/fix-perf-6134597/build/mfem-mgis-umpire/tests/ExecutionSettingsBehaviours/cpu/libBehaviour.so' could not be loaded, (/var/tmp/fix-perf-6134597/build/mfem-mgis-umpire/tests/ExecutionSettingsBehaviours/cpu/libBehaviour.so: cannot open shared object file: No such file or directory)
+terminate called without an active exception
+
+        Start  69: UniaxialTensileTest-LogarithmicStrainElasticityP
+  8/146 Test #223: ExecutionSettingsTest-cpu-debug .......................................................Subprocess aborted***Exception:   9.23 sec
+warning: the environment variable MFEM_MGIS_BEHAVIOUR_INTEGRATION is ignored, the computations being placed by the option '--execution'
+warning: the environment variable MFEM_MGIS_GRADIENTS_COMPUTATION is ignored, the computations being placed by the option '--execution'
+warning: the environment variable MFEM_MGIS_INNER_FORCES_COMPUTATION is ignored, the computations being placed by the option '--execution'
+warning: the environment variable MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION is ignored, the computations being placed by the option '--execution'
+mgis default terminate handler called
+LibrariesManager::loadLibrary: library '/var/tmp/fix-perf-6134597/build/mfem-mgis-umpire/tests/ExecutionSettingsBehaviours/cpu/libBehaviour.so' could not be loaded, (/var/tmp/fix-perf-6134597/build/mfem-mgis-umpire/tests/ExecutionSettingsBehaviours/cpu/libBehaviour.so: cannot open shared object file: No such file or directory)
+terminate called without an active exception
+
+        Start  25: TwoLayerCube-2-GMRESSolverP
+  9/146 Test  #41: TwoLayerCube-4-HyprePCGP ..............................................................   Passed   58.82 sec
+        Start  71: UniaxialTensileTest-SaintVenantKirchhoffElasticity-DisplacementGradientP
+ 10/146 Test  #67: UniaxialTensileTest-SaintVenantKirchhoffElasticityP ...................................   Passed   64.02 sec
+        Start  35: TwoLayerCube-3-HypreGMRESP
+ 11/146 Test  #21: TwoLayerCube-1-HypreGMRESP ............................................................   Passed   65.95 sec
+        Start  19: TwoLayerCube-1-HypreFGMRESP
+ 12/146 Test  #11: TwoLayerCube-0-GMRESSolverP ...........................................................   Passed   67.80 sec
+        Start  83: ImposedPressureTest2-IsotropicLinearElasticityP
+ 13/146 Test  #25: TwoLayerCube-2-GMRESSolverP ...........................................................   Passed   68.24 sec
+        Start 119: StationaryNonLinearHeatTransferTest-1P
+ 14/146 Test  #69: UniaxialTensileTest-LogarithmicStrainElasticityP ......................................   Passed   70.36 sec
+        Start  27: TwoLayerCube-2-HyprePCGP
+ 15/146 Test  #35: TwoLayerCube-3-HypreGMRESP ............................................................   Passed   61.16 sec
+        Start 215: GlobalStiffnessMatrixTest-np4-threads
+ 16/146 Test  #47: TwoLayerCube-5-HypreFGMRESP ...........................................................   Passed  128.12 sec
+        Start 211: GlobalStiffnessMatrixTest-np2-threads
+ 17/146 Test  #19: TwoLayerCube-1-HypreFGMRESP ...........................................................   Passed   56.17 sec
+        Start  46: TwoLayerCube-5-GMRESSolverP
+ 18/146 Test  #83: ImposedPressureTest2-IsotropicLinearElasticityP .......................................   Passed   62.01 sec
+        Start 121: StationaryNonLinearHeatTransferTest-2P
+ 19/146 Test  #27: TwoLayerCube-2-HyprePCGP ..............................................................   Passed   65.77 sec
+        Start  73: UniaxialTensileTest-LogarithmicStrainElasticity-DisplacementGradientP
+ 20/146 Test #119: StationaryNonLinearHeatTransferTest-1P ................................................   Passed   90.39 sec
+        Start  28: TwoLayerCube-2-HypreGMRESP
+ 21/146 Test  #61: UniaxialTensileTest-OrthotropicElasticityP ............................................   Passed  186.89 sec
+        Start  14: TwoLayerCube-0-HypreGMRESP
+ 22/146 Test  #46: TwoLayerCube-5-GMRESSolverP ...........................................................   Passed   57.21 sec
+        Start  18: TwoLayerCube-1-GMRESSolverP
+ 23/146 Test #121: StationaryNonLinearHeatTransferTest-2P ................................................   Passed   80.47 sec
+        Start  12: TwoLayerCube-0-HypreFGMRESP
+ 24/146 Test  #71: UniaxialTensileTest-SaintVenantKirchhoffElasticity-DisplacementGradientP ..............   Passed  174.37 sec
+        Start   9: TwoLayerCube-0-CGSolverP
+ 25/146 Test  #18: TwoLayerCube-1-GMRESSolverP ...........................................................   Passed   49.32 sec
+        Start  63: UniaxialTensileTest-IsotropicLinearHardeningPlasticityP
+ 26/146 Test  #14: TwoLayerCube-0-HypreGMRESP ............................................................   Passed   50.87 sec
+        Start  48: TwoLayerCube-5-HyprePCGP
+ 27/146 Test #211: GlobalStiffnessMatrixTest-np2-threads .................................................   Passed  110.08 sec
+        Start 170: MicromorphicDamage3DTest-0P
+ 28/146 Test  #12: TwoLayerCube-0-HypreFGMRESP ...........................................................   Passed   62.83 sec
+        Start  32: TwoLayerCube-3-GMRESSolverP
+ 29/146 Test   #9: TwoLayerCube-0-CGSolverP ..............................................................   Passed   50.99 sec
+        Start  40: TwoLayerCube-4-HypreFGMRESP
+ 30/146 Test  #73: UniaxialTensileTest-LogarithmicStrainElasticity-DisplacementGradientP .................   Passed  153.40 sec
+        Start 214: GlobalStiffnessMatrixTest-np4
+ 31/146 Test  #28: TwoLayerCube-2-HypreGMRESP ............................................................   Passed  138.32 sec
+        Start  39: TwoLayerCube-4-GMRESSolverP
+ 32/146 Test #170: MicromorphicDamage3DTest-0P ...........................................................   Passed   69.50 sec
+        Start  13: TwoLayerCube-0-HyprePCGP
+ 33/146 Test  #63: UniaxialTensileTest-IsotropicLinearHardeningPlasticityP ...............................   Passed   92.00 sec
+        Start  16: TwoLayerCube-1-CGSolverP
+ 34/146 Test #215: GlobalStiffnessMatrixTest-np4-threads .................................................   Passed  215.97 sec
+        Start  49: TwoLayerCube-5-HypreGMRESP
+ 35/146 Test  #32: TwoLayerCube-3-GMRESSolverP ...........................................................   Passed   79.31 sec
+        Start  37: TwoLayerCube-4-CGSolverP
+ 36/146 Test  #40: TwoLayerCube-4-HypreFGMRESP ...........................................................   Passed   81.50 sec
+        Start  52: TwoLayerCube-1-LinearSolverOverrideP
+ 37/146 Test  #39: TwoLayerCube-4-GMRESSolverP ...........................................................   Passed   78.20 sec
+        Start  65: UniaxialTensileTest-MazarsP
+ 38/146 Test  #13: TwoLayerCube-0-HyprePCGP ..............................................................   Passed   76.89 sec
+        Start  53: TwoLayerCube-1-PreconditionerOverrideP
+ 39/146 Test  #48: TwoLayerCube-5-HyprePCGP ..............................................................   Passed  150.64 sec
+        Start  42: TwoLayerCube-4-HypreGMRESP
+ 40/146 Test  #49: TwoLayerCube-5-HypreGMRESP ............................................................   Passed   69.96 sec
+        Start  44: TwoLayerCube-5-CGSolverP
+ 41/146 Test #214: GlobalStiffnessMatrixTest-np4 .........................................................   Passed  114.19 sec
+        Start  30: TwoLayerCube-3-CGSolverP
+ 42/146 Test  #16: TwoLayerCube-1-CGSolverP ..............................................................   Passed   86.67 sec
+        Start 123: PointWiseModelTestP
+ 43/146 Test  #37: TwoLayerCube-4-CGSolverP ..............................................................   Passed   77.62 sec
+        Start 168: MicromorphicDamage2DTest-0P
+ 44/146 Test  #52: TwoLayerCube-1-LinearSolverOverrideP ..................................................   Passed   78.11 sec
+        Start  33: TwoLayerCube-3-HypreFGMRESP
+ 45/146 Test  #44: TwoLayerCube-5-CGSolverP ..............................................................   Passed   57.36 sec
+        Start  20: TwoLayerCube-1-HyprePCGP
+ 46/146 Test #123: PointWiseModelTestP ...................................................................   Passed   55.42 sec
+        Start  54: TwoLayerCube-1-PreconditionerOverrideReplacementP
+ 47/146 Test  #65: UniaxialTensileTest-MazarsP ...........................................................   Passed   89.84 sec
+        Start  77: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticity-DisplacementGradientP
+ 48/146 Test  #33: TwoLayerCube-3-HypreFGMRESP ...........................................................   Passed   63.54 sec
+        Start  34: TwoLayerCube-3-HyprePCGP
+ 49/146 Test  #53: TwoLayerCube-1-PreconditionerOverrideP ................................................***Failed  Error regular expression found in output. Regex=[terminate called]127.09 sec
+Options used:
+   --mesh /var/tmp/fix-perf-6134597/src/mfem-mgis/tests/cube_2mat_per.mesh
+   --library /var/tmp/fix-perf-6134597/build/mfem-mgis-umpire/tests/libBehaviourTest.so
+   --order 1
+   --refinement 0
+   --xmax 1
+   --ymax 1
+   --zmax 1
+   --test-case 1
+   --linearsolver GMRESSolver
+   --parallel
+   --check
+   --post-processing
+   --no-profiling
+   --execution 
+   --finite-elements-execution 
+   --behaviours-execution 
+   --linear-solvers-execution 
+   --post-processings-execution 
+   --linear-solver-override 
+   --preconditioner-override HypreDiagScale
+   --non-linear-solver-override 
+   --device 
+   --hypre-device-pool-size 
+   --no-hypre-on-host
+   --no-kokkos
+   --no-gpu-aware-mpi
+mfem-mgis: the preconditioner override 'HypreDiagScale' is given to the linear solver 'GMRESSolver'
+Newton iteration  0 : ||r|| = 34.7985, ||r||/||r_0|| = 1
+   Pass :  1   Iteration :   0  ||B r|| = 0.260989
+   Pass :  1   Iteration :   1  ||B r|| = 0.0174989
+   Pass :  1   Iteration :   2  ||B r|| = 0.00713083
+   Pass :  1   Iteration :   3  ||B r|| = 0.0043245
+   Pass :  1   Iteration :   4  ||B r|| = 0.00349232
+   Pass :  1   Iteration :   5  ||B r|| = 0.00326385
+   Pass :  1   Iteration :   6  ||B r|| = 0.00315628
+   Pass :  1   Iteration :   7  ||B r|| = 0.00300214
+   Pass :  1   Iteration :   8  ||B r|| = 0.00236355
+   Pass :  1   Iteration :   9  ||B r|| = 0.00130095
+   Pass :  1   Iteration :  10  ||B r|| = 0.000469192
+   Pass :  1   Iteration :  11  ||B r|| = 0.000132007
+   Pass :  1   Iteration :  12  ||B r|| = 4.07225e-05
+   Pass :  1   Iteration :  13  ||B r|| = 1.30951e-05
+   Pass :  1   Iteration :  14  ||B r|| = 2.87417e-06
+   Pass :  1   Iteration :  15  ||B r|| = 1.15187e-06
+   Pass :  1   Iteration :  16  ||B r|| = 3.3627e-07
+   Pass :  1   Iteration :  17  ||B r|| = 3.76719e-08
+   Pass :  1   Iteration :  18  ||B r|| = 1.55655e-08
+   Pass :  1   Iteration :  19  ||B r|| = 3.47071e-09
+   Pass :  1   Iteration :  20  ||B r|| = 1.12988e-09
+   Pass :  1   Iteration :  21  ||B r|| = 2.74633e-10
+   Pass :  1   Iteration :  22  ||B r|| = 3.68294e-11
+   Pass :  1   Iteration :  23  ||B r|| = 6.75359e-12
+   Pass :  1   Iteration :  24  ||B r|| = 1.46294e-12
+   Pass :  1   Iteration :  25  ||B r|| = 7.80181e-13
+Newton iteration  0 : 25 iterations of the linear solver
+Newton iteration  1 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  1 : 0 iterations of the linear solver
+Newton iteration  2 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  2 : 0 iterations of the linear solver
+Newton iteration  3 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  3 : 0 iterations of the linear solver
+Newton iteration  4 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  4 : 0 iterations of the linear solver
+Newton iteration  5 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  5 : 0 iterations of the linear solver
+Newton iteration  6 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  6 : 0 iterations of the linear solver
+Newton iteration  7 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  7 : 0 iterations of the linear solver
+Newton iteration  8 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  8 : 0 iterations of the linear solver
+Newton iteration  9 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  9 : 0 iterations of the linear solver
+Newton iteration 10 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+mgis default terminate handler called
+solve: the non linear solver did not converge
+terminate called without an active exception
+mgis default terminate handler called
+solve: the non linear solver did not converge
+terminate called without an active exception
+srun: error: a1086: task 1: Aborted (core dumped)
+srun: Terminating StepId=6134597.107
+[2026-12-01T20:44:37.492] error: *** STEP 6134597.107 ON a1086 CANCELLED AT 2026-12-01T20:44:37 DUE TO TASK FAILURE ***
+srun: error: a1086: task 0: Aborted (core dumped)
+
+        Start  75: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticityP
+ 50/146 Test  #42: TwoLayerCube-4-HypreGMRESP ............................................................   Passed  125.30 sec
+        Start  26: TwoLayerCube-2-HypreFGMRESP
+ 51/146 Test  #54: TwoLayerCube-1-PreconditionerOverrideReplacementP .....................................   Passed   48.31 sec
+        Start 207: GlobalStiffnessMatrixTest-np1-threads
+ 52/146 Test  #77: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticity-DisplacementGradientP ...   Passed   72.47 sec
+        Start 210: GlobalStiffnessMatrixTest-np2
+ 53/146 Test  #30: TwoLayerCube-3-CGSolverP ..............................................................   Passed  138.62 sec
+        Start  23: TwoLayerCube-2-CGSolverP
+ 54/146 Test #168: MicromorphicDamage2DTest-0P ...........................................................   Passed  130.66 sec
+        Start  57: TwoLayerCube-1-NonLinearSolverOverrideP
+ 55/146 Test #207: GlobalStiffnessMatrixTest-np1-threads .................................................   Passed   51.81 sec
+        Start 172: PredictionTestP
+ 56/146 Test  #75: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticityP ........................   Passed   66.61 sec
+        Start  80: ImposedPressureTest-IsotropicLinearElasticityP
+ 57/146 Test  #20: TwoLayerCube-1-HyprePCGP ..............................................................   Passed  112.48 sec
+        Start 179: BatchIntegrationTest-debug
+ 58/146 Test  #26: TwoLayerCube-2-HypreFGMRESP ...........................................................   Passed   99.02 sec
+        Start 206: GlobalStiffnessMatrixTest-np1
+ 59/146 Test  #57: TwoLayerCube-1-NonLinearSolverOverrideP ...............................................   Passed   46.96 sec
+        Start 174: PredictionTest2P
+ 60/146 Test #172: PredictionTestP .......................................................................   Passed   48.57 sec
+        Start 181: HeatTransferKernelsTest-debug
+ 61/146 Test  #80: ImposedPressureTest-IsotropicLinearElasticityP ........................................   Passed   42.44 sec
+        Start 180: HeatTransferKernelsTest
+ 62/146 Test  #34: TwoLayerCube-3-HyprePCGP ..............................................................   Passed  117.62 sec
+        Start 178: BatchIntegrationTest
+ 63/146 Test #179: BatchIntegrationTest-debug ............................................................   Passed   46.67 sec
+        Start 204: GradientsKernelsTest-debug
+ 64/146 Test #206: GlobalStiffnessMatrixTest-np1 .........................................................   Passed   21.86 sec
+        Start 280: NodalBlockJacobiTestP
+ 65/146 Test  #23: TwoLayerCube-2-CGSolverP ..............................................................   Passed   83.35 sec
+        Start 182: MicromorphicKernelsTest
+ 66/146 Test #210: GlobalStiffnessMatrixTest-np2 .........................................................   Passed   88.44 sec
+        Start 183: MicromorphicKernelsTest-debug
+ 67/146 Test #174: PredictionTest2P ......................................................................   Passed   24.97 sec
+        Start 193: LinearExtrapolationPredictionTestP
+ 68/146 Test #204: GradientsKernelsTest-debug ............................................................   Passed   19.87 sec
+        Start 197: MaterialArraysTest-debug
+ 69/146 Test #178: BatchIntegrationTest ..................................................................   Passed   23.12 sec
+        Start 189: NewtonLineSearchTestP
+ 70/146 Test #280: NodalBlockJacobiTestP .................................................................   Passed   15.19 sec
+        Start   8: TwoLayerCube-0-CGSolver
+ 71/146 Test #183: MicromorphicKernelsTest-debug .........................................................   Passed   15.47 sec
+        Start  10: TwoLayerCube-0-GMRESSolver
+ 72/146 Test #182: MicromorphicKernelsTest ...............................................................   Passed   17.33 sec
+        Start  15: TwoLayerCube-1-CGSolver
+ 73/146 Test #180: HeatTransferKernelsTest ...............................................................   Passed   31.34 sec
+        Start 203: GradientsKernelsTest
+ 74/146 Test #181: HeatTransferKernelsTest-debug .........................................................   Passed   33.31 sec
+        Start 205: GradientsKernelsTest-threads
+ 75/146 Test   #8: TwoLayerCube-0-CGSolver ...............................................................   Passed    6.78 sec
+        Start 186: FixedPointSolverTest-kernels-debug
+ 76/146 Test  #10: TwoLayerCube-0-GMRESSolver ............................................................   Passed    6.40 sec
+        Start 169: MicromorphicDamage3DTest-0
+ 77/146 Test #193: LinearExtrapolationPredictionTestP ....................................................   Passed   17.43 sec
+        Start 184: FixedPointSolverTest
+ 78/146 Test  #15: TwoLayerCube-1-CGSolver ...............................................................   Passed    6.83 sec
+        Start 219: IntegrationRuleOrderTest-debug
+ 79/146 Test #203: GradientsKernelsTest ..................................................................   Passed    8.22 sec
+        Start 188: NewtonLineSearchTest
+ 80/146 Test #205: GradientsKernelsTest-threads ..........................................................   Passed    8.29 sec
+        Start 185: FixedPointSolverTest-kernels-cpu
+ 81/146 Test #189: NewtonLineSearchTestP .................................................................   Passed   12.81 sec
+        Start 187: FixedPointSolverTest-kernels-ordered-cpu
+ 82/146 Test #197: MaterialArraysTest-debug ..............................................................   Passed   15.31 sec
+        Start 191: NewtonLineSearchTest-kernels-debug
+ 83/146 Test #186: FixedPointSolverTest-kernels-debug ....................................................   Passed    7.55 sec
+        Start  62: UniaxialTensileTest-IsotropicLinearHardeningPlasticity
+ 84/146 Test #169: MicromorphicDamage3DTest-0 ............................................................   Passed    7.56 sec
+        Start 196: MaterialArraysTest
+ 85/146 Test #184: FixedPointSolverTest ..................................................................   Passed    6.85 sec
+        Start 192: LinearExtrapolationPredictionTest
+ 86/146 Test #219: IntegrationRuleOrderTest-debug ........................................................   Passed    6.97 sec
+        Start  70: UniaxialTensileTest-SaintVenantKirchhoffElasticity-DisplacementGradient
+ 87/146 Test #188: NewtonLineSearchTest ..................................................................   Passed    7.25 sec
+        Start  17: TwoLayerCube-1-GMRESSolver
+ 88/146 Test #185: FixedPointSolverTest-kernels-cpu ......................................................   Passed    7.12 sec
+        Start  64: UniaxialTensileTest-Mazars
+ 89/146 Test #187: FixedPointSolverTest-kernels-ordered-cpu ..............................................   Passed    7.48 sec
+        Start  82: ImposedPressureTest2-IsotropicLinearElasticity
+ 90/146 Test #191: NewtonLineSearchTest-kernels-debug ....................................................   Passed    6.94 sec
+        Start  38: TwoLayerCube-4-GMRESSolver
+ 91/146 Test  #62: UniaxialTensileTest-IsotropicLinearHardeningPlasticity ................................   Passed    6.36 sec
+        Start  68: UniaxialTensileTest-LogarithmicStrainElasticity
+ 92/146 Test #196: MaterialArraysTest ....................................................................   Passed    6.73 sec
+        Start  31: TwoLayerCube-3-GMRESSolver
+ 93/146 Test #192: LinearExtrapolationPredictionTest .....................................................   Passed    6.54 sec
+        Start  43: TwoLayerCube-5-CGSolver
+ 94/146 Test  #70: UniaxialTensileTest-SaintVenantKirchhoffElasticity-DisplacementGradient ...............   Passed    6.88 sec
+        Start  24: TwoLayerCube-2-GMRESSolver
+ 95/146 Test  #64: UniaxialTensileTest-Mazars ............................................................   Passed    6.38 sec
+        Start  72: UniaxialTensileTest-LogarithmicStrainElasticity-DisplacementGradient
+ 96/146 Test  #17: TwoLayerCube-1-GMRESSolver ............................................................   Passed    6.86 sec
+        Start 194: LinearExtrapolationPredictionTest-kernels-cpu
+ 97/146 Test  #82: ImposedPressureTest2-IsotropicLinearElasticity ........................................   Passed    6.64 sec
+        Start 122: PointWiseModelTest
+ 98/146 Test  #38: TwoLayerCube-4-GMRESSolver ............................................................   Passed    6.38 sec
+        Start 218: IntegrationRuleOrderTest
+ 99/146 Test  #68: UniaxialTensileTest-LogarithmicStrainElasticity .......................................   Passed    6.48 sec
+        Start 167: MicromorphicDamage2DTest-0
+100/146 Test  #31: TwoLayerCube-3-GMRESSolver ............................................................   Passed    6.36 sec
+        Start  29: TwoLayerCube-3-CGSolver
+101/146 Test  #43: TwoLayerCube-5-CGSolver ...............................................................   Passed    6.74 sec
+        Start 171: PredictionTest
+102/146 Test  #24: TwoLayerCube-2-GMRESSolver ............................................................   Passed    6.87 sec
+        Start 238: ExecutionSettingsTest-refused-host-device
+103/146 Test  #72: UniaxialTensileTest-LogarithmicStrainElasticity-DisplacementGradient ..................   Passed    6.59 sec
+        Start  78: UniaxialTensileTest-NonLinearSolverOverride-OrthotropicElasticity
+104/146 Test #194: LinearExtrapolationPredictionTest-kernels-cpu .........................................   Passed    6.93 sec
+        Start 118: StationaryNonLinearHeatTransferTest-1
+105/146 Test #122: PointWiseModelTest ....................................................................   Passed    6.70 sec
+        Start 195: LinearExtrapolationPredictionTest-kernels-debug
+106/146 Test #218: IntegrationRuleOrderTest ..............................................................   Passed    6.49 sec
+        Start 190: NewtonLineSearchTest-kernels-cpu
+107/146 Test #167: MicromorphicDamage2DTest-0 ............................................................   Passed    6.84 sec
+        Start  74: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticity
+108/146 Test  #29: TwoLayerCube-3-CGSolver ...............................................................   Passed    6.54 sec
+        Start  55: TwoLayerCube-1-LinearSolverAndPreconditionerOverrides
+109/146 Test #171: PredictionTest ........................................................................   Passed    6.25 sec
+        Start  66: UniaxialTensileTest-SaintVenantKirchhoffElasticity
+110/146 Test #238: ExecutionSettingsTest-refused-host-device .............................................   Passed    6.51 sec
+        Start  76: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticity-DisplacementGradient
+111/146 Test  #78: UniaxialTensileTest-NonLinearSolverOverride-OrthotropicElasticity .....................   Passed    6.46 sec
+        Start  81: ImposedPressureTest-IsotropicLinearElasticity-LinearSolverOverride
+112/146 Test #118: StationaryNonLinearHeatTransferTest-1 .................................................   Passed    6.74 sec
+        Start 173: PredictionTest2
+113/146 Test #190: NewtonLineSearchTest-kernels-cpu ......................................................   Passed    6.77 sec
+        Start  79: ImposedPressureTest-IsotropicLinearElasticity
+114/146 Test #195: LinearExtrapolationPredictionTest-kernels-debug .......................................   Passed    7.17 sec
+        Start  56: TwoLayerCube-1-NonLinearSolverOverride
+115/146 Test  #74: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticity .........................   Passed    6.32 sec
+        Start  22: TwoLayerCube-2-CGSolver
+116/146 Test  #55: TwoLayerCube-1-LinearSolverAndPreconditionerOverrides .................................   Passed    6.76 sec
+        Start 120: StationaryNonLinearHeatTransferTest-2
+117/146 Test  #66: UniaxialTensileTest-SaintVenantKirchhoffElasticity ....................................   Passed    6.38 sec
+        Start 240: ExecutionSettingsTest-refused-no-hypre-on-host
+118/146 Test  #76: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticity-DisplacementGradient ....   Passed    6.87 sec
+        Start  60: UniaxialTensileTest-OrthotropicElasticity
+119/146 Test  #81: ImposedPressureTest-IsotropicLinearElasticity-LinearSolverOverride ....................   Passed    6.45 sec
+        Start  51: TwoLayerCube-1-LinearSolverOverride
+120/146 Test #173: PredictionTest2 .......................................................................   Passed    6.79 sec
+        Start  36: TwoLayerCube-4-CGSolver
+121/146 Test  #79: ImposedPressureTest-IsotropicLinearElasticity .........................................   Passed    6.89 sec
+        Start 234: ExecutionSettingsTest-refused-cpu-device
+122/146 Test  #56: TwoLayerCube-1-NonLinearSolverOverride ................................................   Passed    7.03 sec
+        Start  59: TwoLayerCube-1-MatrixFreeExecution-UMFPack
+123/146 Test  #22: TwoLayerCube-2-CGSolver ...............................................................   Passed    6.60 sec
+        Start 279: NodalBlockJacobiTest
+124/146 Test #240: ExecutionSettingsTest-refused-no-hypre-on-host ........................................   Passed    6.19 sec
+        Start  45: TwoLayerCube-5-GMRESSolver
+125/146 Test #120: StationaryNonLinearHeatTransferTest-2 .................................................   Passed    6.70 sec
+        Start 239: ExecutionSettingsTest-refused-hypre-on-host
+126/146 Test  #60: UniaxialTensileTest-OrthotropicElasticity .............................................   Passed    6.82 sec
+        Start 236: ExecutionSettingsTest-refused-cpu-pool-size
+127/146 Test  #51: TwoLayerCube-1-LinearSolverOverride ...................................................   Passed    6.50 sec
+        Start 227: ExecutionSettingsTest-refused-preconditioner-override
+128/146 Test #227: ExecutionSettingsTest-refused-preconditioner-override .................................   Passed    0.16 sec
+        Start 237: ExecutionSettingsTest-refused-location-value
+129/146 Test #237: ExecutionSettingsTest-refused-location-value ..........................................   Passed    0.16 sec
+        Start 229: ExecutionSettingsTest-refused-preconditioner-override-none
+130/146 Test #229: ExecutionSettingsTest-refused-preconditioner-override-none ............................   Passed    0.15 sec
+        Start 224: ExecutionSettingsTest-refused-location
+131/146 Test #224: ExecutionSettingsTest-refused-location ................................................   Passed    0.15 sec
+        Start 231: ExecutionSettingsTest-refused-non-linear-solver-override
+132/146 Test #231: ExecutionSettingsTest-refused-non-linear-solver-override ..............................   Passed    0.18 sec
+        Start 228: ExecutionSettingsTest-refused-preconditioner-override-unknown
+133/146 Test #228: ExecutionSettingsTest-refused-preconditioner-override-unknown .........................   Passed    0.15 sec
+        Start 235: ExecutionSettingsTest-refused-missing-value
+134/146 Test #235: ExecutionSettingsTest-refused-missing-value ...........................................   Passed    0.15 sec
+        Start 232: ExecutionSettingsTest-refused-mode
+135/146 Test  #36: TwoLayerCube-4-CGSolver ...............................................................   Passed    6.56 sec
+        Start 230: ExecutionSettingsTest-refused-non-linear-solver-override-unknown
+136/146 Test #232: ExecutionSettingsTest-refused-mode ....................................................   Passed    0.15 sec
+        Start 233: ExecutionSettingsTest-refused-twice
+137/146 Test #230: ExecutionSettingsTest-refused-non-linear-solver-override-unknown ......................   Passed    0.16 sec
+        Start 226: ExecutionSettingsTest-refused-linear-solver-override-twice
+138/146 Test #233: ExecutionSettingsTest-refused-twice ...................................................   Passed    0.16 sec
+        Start 225: ExecutionSettingsTest-refused-linear-solver-override
+139/146 Test #226: ExecutionSettingsTest-refused-linear-solver-override-twice ............................   Passed    0.17 sec
+140/146 Test #234: ExecutionSettingsTest-refused-cpu-device ..............................................   Passed    6.21 sec
+141/146 Test #225: ExecutionSettingsTest-refused-linear-solver-override ..................................   Passed    0.16 sec
+142/146 Test #279: NodalBlockJacobiTest ..................................................................   Passed    6.56 sec
+143/146 Test  #59: TwoLayerCube-1-MatrixFreeExecution-UMFPack ............................................   Passed    6.86 sec
+144/146 Test  #45: TwoLayerCube-5-GMRESSolver ............................................................   Passed    6.15 sec
+145/146 Test #239: ExecutionSettingsTest-refused-hypre-on-host ...........................................   Passed    6.38 sec
+146/146 Test #236: ExecutionSettingsTest-refused-cpu-pool-size ...........................................   Passed    6.52 sec
+
+94% tests passed, 9 tests failed out of 146
+
+Total Test time (real) = 706.28 sec
+
+The following tests FAILED:
+	 53 - TwoLayerCube-1-PreconditionerOverrideP (Failed)
+	124 - PointWiseModelTest-2 (Not Run)
+	125 - PointWiseModelTest-2P (Failed)
+	165 - MicromorphicDamage2DTest2-0 (Not Run)
+	166 - MicromorphicDamage2DTest2-0P (Failed)
+	220 - ExecutionSettingsTest (Subprocess aborted)
+	221 - ExecutionSettingsTest-cpu (Subprocess aborted)
+	222 - ExecutionSettingsTest-cpu-environment (Subprocess aborted)
+	223 - ExecutionSettingsTest-cpu-debug (Subprocess aborted)
+Errors while running CTest

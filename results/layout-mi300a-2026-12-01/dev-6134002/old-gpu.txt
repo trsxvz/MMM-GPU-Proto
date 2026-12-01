@@ -1,0 +1,275 @@
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: 1296 values, maximum difference 5.35325e-19 (maximum value 0.0015)
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: inner forces, maximum difference 1.12757e-17 (maximum value 0.0215279)
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: stiffness matrices, checksum 5ad62c56d1a36e7b
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: stiffness matrices, maximum difference 1.73472e-17 (maximum value 0.0233865)
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, 3087 values, maximum difference 2.08167e-17 (maximum value 0.0348661)
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: assembly value by value, maximum difference to the atomic additions 6.93889e-18, same values at each assembly: yes (atomic additions: no)
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, positions of the matrix, maximum difference 2.08167e-17, 0 entries searched
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, positions of another matrix, maximum difference 2.08167e-17, 4529 entries searched
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, wrong positions, maximum difference 2.08167e-17, 4511 entries searched
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, no positions, maximum difference 2.08167e-17, 0 entries searched
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: action of the tangent operator, checksum eeb0471ddebadba8
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: diagonal of the tangent operator, checksum 73ee8f17f7cfa590
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: action of the tangent operator, maximum difference 4.85723e-17 (maximum value 0.0384387), diagonal, maximum difference 1.38778e-17 (maximum value 0.0348661)
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: 1944 values, maximum difference 4.44089e-16 (maximum value 1.0015)
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: inner forces, maximum difference 7.37257e-18 (maximum value 0.00951912)
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum a834659422299b42
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, maximum difference 4.16334e-17 (maximum value 0.116517)
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: assembled matrix, 3087 values, maximum difference 5.55112e-17 (maximum value 0.211958)
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: assembly value by value, maximum difference to the atomic additions 2.77556e-17, same values at each assembly: yes (atomic additions: no)
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of the matrix, maximum difference 4.51028e-17, 0 entries searched
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of another matrix, maximum difference 5.55112e-17, 4529 entries searched
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: assembled matrix, wrong positions, maximum difference 5.55112e-17, 4511 entries searched
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: assembled matrix, no positions, maximum difference 5.55112e-17, 0 entries searched
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 4ca3175daccc6ff5
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 6659755794e06075
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, maximum difference 1.11022e-16 (maximum value 0.400154), diagonal, maximum difference 2.77556e-17 (maximum value 0.16171)
+tetrahedra, order 1, material 1, OrthotropicElasticity: 144 values, maximum difference 1.13841e-18 (maximum value 0.007)
+tetrahedra, order 1, material 1, OrthotropicElasticity: inner forces, maximum difference 5.55112e-17 (maximum value 0.286591)
+tetrahedra, order 1, material 1, OrthotropicElasticity: stiffness matrices, checksum 91c0ac477eab4dfa
+tetrahedra, order 1, material 1, OrthotropicElasticity: stiffness matrices, maximum difference 6.554e-17 (maximum value 0.283797)
+tetrahedra, order 1, material 1, OrthotropicElasticity: assembled matrix, 1278 values, maximum difference 1.11022e-16 (maximum value 0.613339)
+tetrahedra, order 1, material 1, OrthotropicElasticity: assembly value by value, maximum difference to the atomic additions 1.11022e-16, same values at each assembly: yes (atomic additions: no)
+tetrahedra, order 1, material 1, OrthotropicElasticity: assembled matrix, positions of the matrix, maximum difference 1.11022e-16, 0 entries searched
+tetrahedra, order 1, material 1, OrthotropicElasticity: assembled matrix, positions of another matrix, maximum difference 1.11022e-16, 3402 entries searched
+tetrahedra, order 1, material 1, OrthotropicElasticity: assembled matrix, wrong positions, maximum difference 1.11022e-16, 3335 entries searched
+tetrahedra, order 1, material 1, OrthotropicElasticity: assembled matrix, no positions, maximum difference 1.249e-16, 0 entries searched
+tetrahedra, order 1, material 1, OrthotropicElasticity: action of the tangent operator, checksum c3e417389a55b322
+tetrahedra, order 1, material 1, OrthotropicElasticity: diagonal of the tangent operator, checksum cb0c036f93461cf5
+tetrahedra, order 1, material 1, OrthotropicElasticity: action of the tangent operator, maximum difference 2.08167e-16 (maximum value 0.183262), diagonal, maximum difference 1.11022e-16 (maximum value 0.504711)
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: 14400 values, maximum difference 9.48677e-18 (maximum value 0.00196667)
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: inner forces, maximum difference 5.20417e-18 (maximum value 0.010828)
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: stiffness matrices, checksum 8eab37f082057b5f
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: stiffness matrices, maximum difference 2.37657e-16 (maximum value 0.388797)
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, 33124 values, maximum difference 3.33067e-16 (maximum value 0.793287)
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: assembly value by value, maximum difference to the atomic additions 2.22045e-16, same values at each assembly: yes (atomic additions: no)
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, positions of the matrix, maximum difference 3.33067e-16, 0 entries searched
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, positions of another matrix, maximum difference 3.33067e-16, 55679 entries searched
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, wrong positions, maximum difference 3.33067e-16, 54462 entries searched
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, no positions, maximum difference 3.33067e-16, 0 entries searched
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: action of the tangent operator, checksum 9322aaffae34345e
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: diagonal of the tangent operator, checksum 291c445d4da2ba87
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: action of the tangent operator, maximum difference 6.10623e-16 (maximum value 0.714993), diagonal, maximum difference 3.33067e-16 (maximum value 0.793287)
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: 3072 values, maximum difference 2.49366e-18 (maximum value 0.00193057)
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: inner forces, maximum difference 2.77556e-17 (maximum value 0.161381)
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: stiffness matrices, checksum d6064388dcee6454
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: stiffness matrices, maximum difference 1.11022e-16 (maximum value 0.365046)
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, 44217 values, maximum difference 1.11022e-16 (maximum value 0.365046)
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: assembly value by value, maximum difference to the atomic additions 1.38778e-17, same values at each assembly: yes (atomic additions: no)
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, positions of the matrix, maximum difference 1.11022e-16, 0 entries searched
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, positions of another matrix, maximum difference 1.11022e-16, 52193 entries searched
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, wrong positions, maximum difference 1.11022e-16, 52111 entries searched
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, no positions, maximum difference 1.11022e-16, 0 entries searched
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: action of the tangent operator, checksum 37e6facb41a483d2
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: diagonal of the tangent operator, checksum 59543e97627ec2a9
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: action of the tangent operator, maximum difference 2.91434e-16 (maximum value 0.681866), diagonal, maximum difference 1.11022e-16 (maximum value 0.365046)
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: 4608 values, maximum difference 8.88178e-16 (maximum value 1.00193)
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: inner forces, maximum difference 1.12757e-17 (maximum value 0.0222454)
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum d88b368e37b47827
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, maximum difference 1.249e-16 (maximum value 0.323455)
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, 44217 values, maximum difference 1.249e-16 (maximum value 0.323455)
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: assembly value by value, maximum difference to the atomic additions 2.77556e-17, same values at each assembly: yes (atomic additions: no)
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of the matrix, maximum difference 1.249e-16, 0 entries searched
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of another matrix, maximum difference 1.249e-16, 52193 entries searched
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, wrong positions, maximum difference 1.249e-16, 52111 entries searched
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, no positions, maximum difference 1.249e-16, 0 entries searched
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 4b72824c0017cc24
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum af77275557e5e9a6
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, maximum difference 4.44089e-16 (maximum value 0.906137), diagonal, maximum difference 1.249e-16 (maximum value 0.200121)
+tetrahedra, order 2, material 1, OrthotropicElasticity: 576 values, maximum difference 7.80626e-18 (maximum value 0.00772361)
+tetrahedra, order 2, material 1, OrthotropicElasticity: inner forces, maximum difference 5.55112e-17 (maximum value 0.344061)
+tetrahedra, order 2, material 1, OrthotropicElasticity: stiffness matrices, checksum acc3757644a70bd
+tetrahedra, order 2, material 1, OrthotropicElasticity: stiffness matrices, maximum difference 1.66533e-16 (maximum value 0.385615)
+tetrahedra, order 2, material 1, OrthotropicElasticity: assembled matrix, 12447 values, maximum difference 2.22045e-16 (maximum value 0.725225)
+tetrahedra, order 2, material 1, OrthotropicElasticity: assembly value by value, maximum difference to the atomic additions 1.11022e-16, same values at each assembly: yes (atomic additions: no)
+tetrahedra, order 2, material 1, OrthotropicElasticity: assembled matrix, positions of the matrix, maximum difference 2.22045e-16, 0 entries searched
+tetrahedra, order 2, material 1, OrthotropicElasticity: assembled matrix, positions of another matrix, maximum difference 2.22045e-16, 21337 entries searched
+tetrahedra, order 2, material 1, OrthotropicElasticity: assembled matrix, wrong positions, maximum difference 2.22045e-16, 21318 entries searched
+tetrahedra, order 2, material 1, OrthotropicElasticity: assembled matrix, no positions, maximum difference 2.22045e-16, 0 entries searched
+tetrahedra, order 2, material 1, OrthotropicElasticity: action of the tangent operator, checksum 7ca450f6af2dd34b
+tetrahedra, order 2, material 1, OrthotropicElasticity: diagonal of the tangent operator, checksum 70bd2ab4c32a92ee
+tetrahedra, order 2, material 1, OrthotropicElasticity: action of the tangent operator, maximum difference 6.66134e-16 (maximum value 1.10455), diagonal, maximum difference 1.38778e-16 (maximum value 0.602782)
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: 32400 values, maximum difference 3.29597e-17 (maximum value 0.00199249)
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: inner forces, maximum difference 8.67362e-18 (maximum value 0.0210142)
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: stiffness matrices, checksum bf7147f5977e229d
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: stiffness matrices, maximum difference 1.55431e-15 (maximum value 1.74146)
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, 232324 values, maximum difference 1.55431e-15 (maximum value 1.74146)
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: assembly value by value, maximum difference to the atomic additions 2.22045e-16, same values at each assembly: yes (atomic additions: no)
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, positions of the matrix, maximum difference 1.55431e-15, 0 entries searched
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, positions of another matrix, maximum difference 1.55431e-15, 281115 entries searched
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, wrong positions, maximum difference 1.55431e-15, 284023 entries searched
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, no positions, maximum difference 1.55431e-15, 0 entries searched
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: action of the tangent operator, checksum 9828f8c3c58a2329
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: diagonal of the tangent operator, checksum bc33e718a65b24fd
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: action of the tangent operator, maximum difference 2.66454e-15 (maximum value 5.02238), diagonal, maximum difference 1.55431e-15 (maximum value 1.54735)
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: 9000 values, maximum difference 1.77636e-15 (maximum value 1.00195)
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: inner forces, maximum difference 1.56125e-17 (maximum value 0.0229801)
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum 66298af54bac5af9
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, maximum difference 2.22045e-16 (maximum value 0.464864)
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: assembled matrix, 268119 values, maximum difference 2.22045e-16 (maximum value 0.464864)
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: assembly value by value, maximum difference to the atomic additions 2.77556e-17, same values at each assembly: yes (atomic additions: no)
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of the matrix, maximum difference 2.22045e-16, 0 entries searched
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of another matrix, maximum difference 2.22045e-16, 294620 entries searched
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: assembled matrix, wrong positions, maximum difference 2.22045e-16, 293873 entries searched
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: assembled matrix, no positions, maximum difference 2.22045e-16, 0 entries searched
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum d62518f32a77b3b3
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum ee4dc31cda078eeb
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, maximum difference 8.88178e-16 (maximum value 1.2744), diagonal, maximum difference 2.22045e-16 (maximum value 0.355676)
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: 5184 values, maximum difference 2.60209e-18 (maximum value 0.00659506)
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: inner forces, maximum difference 4.33681e-18 (maximum value 0.00538198)
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: stiffness matrices, checksum 61a942d6b87c88a
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: stiffness matrices, maximum difference 8.67362e-18 (maximum value 0.0116933)
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, 9072 values, maximum difference 1.73472e-17 (maximum value 0.0309835)
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: assembly value by value, maximum difference to the atomic additions 3.46945e-18, same values at each assembly: yes (atomic additions: no)
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, positions of the matrix, maximum difference 1.56125e-17, 0 entries searched
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, positions of another matrix, maximum difference 1.73472e-17, 18329 entries searched
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, wrong positions, maximum difference 1.73472e-17, 18211 entries searched
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: assembled matrix, no positions, maximum difference 1.73472e-17, 0 entries searched
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: action of the tangent operator, checksum a01cf95571a0928a
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: diagonal of the tangent operator, checksum 1e0e225ff4f8ae68
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: action of the tangent operator, maximum difference 4.85723e-17 (maximum value 0.0476047), diagonal, maximum difference 1.12757e-17 (maximum value 0.0309835)
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: 5184 values, maximum difference 2.60209e-18 (maximum value 0.00659905)
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: inner forces, maximum difference 3.68629e-18 (maximum value 0.00538198)
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: stiffness matrices, checksum e506178f937719e9
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: stiffness matrices, maximum difference 8.67362e-18 (maximum value 0.0116933)
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: assembled matrix, 9072 values, maximum difference 1.73472e-17 (maximum value 0.0309835)
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: assembly value by value, maximum difference to the atomic additions 3.46945e-18, same values at each assembly: yes (atomic additions: no)
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: assembled matrix, positions of the matrix, maximum difference 1.73472e-17, 0 entries searched
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: assembled matrix, positions of another matrix, maximum difference 1.73472e-17, 18149 entries searched
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: assembled matrix, wrong positions, maximum difference 1.73472e-17, 18265 entries searched
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: assembled matrix, no positions, maximum difference 1.73472e-17, 0 entries searched
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: action of the tangent operator, checksum 7cc8be406211fd34
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: diagonal of the tangent operator, checksum 112cb3c8fd991b4d
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: action of the tangent operator, maximum difference 4.16334e-17 (maximum value 0.0368202), diagonal, maximum difference 1.38778e-17 (maximum value 0.0309835)
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: 1944 values, maximum difference 4.44089e-16 (maximum value 1.00298)
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: inner forces, maximum difference 7.37257e-18 (maximum value 0.00951912)
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum a834659422299b42
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, maximum difference 4.16334e-17 (maximum value 0.116517)
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: assembled matrix, 3087 values, maximum difference 5.55112e-17 (maximum value 0.211958)
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: assembly value by value, maximum difference to the atomic additions 2.77556e-17, same values at each assembly: yes (atomic additions: no)
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of the matrix, maximum difference 5.55112e-17, 0 entries searched
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of another matrix, maximum difference 5.55112e-17, 4529 entries searched
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: assembled matrix, wrong positions, maximum difference 5.55112e-17, 4511 entries searched
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: assembled matrix, no positions, maximum difference 5.55112e-17, 0 entries searched
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 4ca3175daccc6ff5
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 6659755794e06075
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, maximum difference 1.11022e-16 (maximum value 0.400154), diagonal, maximum difference 2.77556e-17 (maximum value 0.16171)
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: 18000 values, maximum difference 4.44089e-16 (maximum value 1.00197)
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: inner forces, maximum difference 6.07153e-18 (maximum value 0.0100073)
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum e14cf4398c7d32a2
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, maximum difference 4.44089e-16 (maximum value 1.10151)
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: assembled matrix, 33124 values, maximum difference 8.60423e-16 (maximum value 1.2668)
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: assembly value by value, maximum difference to the atomic additions 3.05311e-16, same values at each assembly: yes (atomic additions: no)
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of the matrix, maximum difference 8.60423e-16, 0 entries searched
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of another matrix, maximum difference 8.60423e-16, 55679 entries searched
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: assembled matrix, wrong positions, maximum difference 8.60423e-16, 54462 entries searched
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: assembled matrix, no positions, maximum difference 8.60423e-16, 0 entries searched
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum be10e70c52bc2cd2
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 86f36900403186c9
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, maximum difference 6.66134e-16 (maximum value 2.15569), diagonal, maximum difference 6.93889e-16 (maximum value 1.21618)
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: 1944 values, maximum difference 6.66134e-16 (maximum value 1.00154)
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: inner forces, maximum difference 1.04083e-17 (maximum value 0.00966449)
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum 42b4bbb1dc4bdd9a
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, maximum difference 9.71445e-17 (maximum value 0.126533)
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: assembled matrix, 3087 values, maximum difference 9.71445e-17 (maximum value 0.207315)
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: assembly value by value, maximum difference to the atomic additions 5.55112e-17, same values at each assembly: yes (atomic additions: no)
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of the matrix, maximum difference 1.04083e-16, 0 entries searched
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of another matrix, maximum difference 9.71445e-17, 9058 entries searched
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: assembled matrix, wrong positions, maximum difference 9.71445e-17, 9022 entries searched
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: assembled matrix, no positions, maximum difference 9.71445e-17, 0 entries searched
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum a2033db432afd880
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 5b346806c85e66f8
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, maximum difference 2.77556e-16 (maximum value 0.551402), diagonal, maximum difference 9.71445e-17 (maximum value 0.137838)
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: 4608 values, maximum difference 8.88178e-16 (maximum value 1.00182)
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: inner forces, maximum difference 2.77556e-17 (maximum value 0.0222982)
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum 3c121aea794ba707
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, maximum difference 3.46945e-16 (maximum value 0.356605)
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, 44217 values, maximum difference 3.46945e-16 (maximum value 0.356605)
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: assembly value by value, maximum difference to the atomic additions 2.77556e-17, same values at each assembly: yes (atomic additions: no)
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of the matrix, maximum difference 3.46945e-16, 0 entries searched
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of another matrix, maximum difference 3.46945e-16, 104386 entries searched
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, wrong positions, maximum difference 3.46945e-16, 104222 entries searched
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, no positions, maximum difference 3.46945e-16, 0 entries searched
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 993c404587dd135d
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 127f7893b53894ef
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, maximum difference 5.68989e-16 (maximum value 0.739591), diagonal, maximum difference 3.46945e-16 (maximum value 0.198216)
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: 864 values, maximum difference 4.44089e-16 (maximum value 1.00769)
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: inner forces, maximum difference 8.32667e-17 (maximum value 0.28135)
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum e78ad97a9b760467
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, maximum difference 4.44089e-16 (maximum value 1.09866)
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, 12447 values, maximum difference 5.55112e-16 (maximum value 1.471)
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: assembly value by value, maximum difference to the atomic additions 3.33067e-16, same values at each assembly: yes (atomic additions: no)
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of the matrix, maximum difference 5.55112e-16, 0 entries searched
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of another matrix, maximum difference 5.55112e-16, 42674 entries searched
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, wrong positions, maximum difference 6.66134e-16, 42636 entries searched
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, no positions, maximum difference 5.55112e-16, 0 entries searched
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum cf24281a46fdcfe5
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 636f2bbace408f87
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, maximum difference 1.33227e-15 (maximum value 4.34515), diagonal, maximum difference 6.66134e-16 (maximum value 1.02594)
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: 18000 values, maximum difference 4.44089e-16 (maximum value 1.00197)
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: inner forces, maximum difference 6.93889e-18 (maximum value 0.0103707)
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum 5fa5b707d176ee86
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, maximum difference 6.66134e-16 (maximum value 1.0749)
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: assembled matrix, 33124 values, maximum difference 1.1241e-15 (maximum value 1.17918)
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: assembly value by value, maximum difference to the atomic additions 3.33067e-16, same values at each assembly: yes (atomic additions: no)
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of the matrix, maximum difference 1.1241e-15, 0 entries searched
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of another matrix, maximum difference 1.1241e-15, 111358 entries searched
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: assembled matrix, wrong positions, maximum difference 1.1241e-15, 108924 entries searched
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: assembled matrix, no positions, maximum difference 1.1241e-15, 0 entries searched
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 17c4e57598be2064
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 76574742542c9698
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, maximum difference 1.6237e-15 (maximum value 2.22821), diagonal, maximum difference 1.16573e-15 (maximum value 1.16975)
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: 1944 values, maximum difference 5.55112e-16 (maximum value 1.00154)
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: inner forces, maximum difference 2.08167e-17 (maximum value 0.00966848)
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum cf1dc732ee1d3262
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, maximum difference 8.88178e-16 (maximum value 0.865335)
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: assembled matrix, 3087 values, maximum difference 1.33227e-15 (maximum value 5.82129)
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: assembly value by value, maximum difference to the atomic additions 8.88178e-16, same values at each assembly: yes (atomic additions: no)
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of the matrix, maximum difference 1.33227e-15, 0 entries searched
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of another matrix, maximum difference 1.33227e-15, 6037 entries searched
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: assembled matrix, wrong positions, maximum difference 1.33227e-15, 6014 entries searched
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: assembled matrix, no positions, maximum difference 1.33227e-15, 0 entries searched
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 325baf316780c337
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum b0fb6bed688fb2f8
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, maximum difference 1.77636e-15 (maximum value 4.17858), diagonal, maximum difference 1.77636e-15 (maximum value 5.82129)
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: 4608 values, maximum difference 8.88178e-16 (maximum value 1.00194)
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: inner forces, maximum difference 6.26235e-16 (maximum value 0.02226)
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum ed5ce77ec589c44e
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, maximum difference 1.42109e-14 (maximum value 23.4135)
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, 44217 values, maximum difference 1.24345e-14 (maximum value 23.4135)
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: assembly value by value, maximum difference to the atomic additions 3.55271e-15, same values at each assembly: yes (atomic additions: no)
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of the matrix, maximum difference 1.24345e-14, 0 entries searched
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of another matrix, maximum difference 1.24345e-14, 69602 entries searched
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, wrong positions, maximum difference 1.24345e-14, 69482 entries searched
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, no positions, maximum difference 1.24345e-14, 0 entries searched
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum f700faf5915c3054
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 5a60ee36446653bf
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, maximum difference 1.77636e-14 (maximum value 24.1012), diagonal, maximum difference 1.42109e-14 (maximum value 23.4135)
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: 864 values, maximum difference 4.44089e-16 (maximum value 1.00772)
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: inner forces, maximum difference 1.11022e-16 (maximum value 0.281283)
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum 61684b473e10b847
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, maximum difference 2.66454e-15 (maximum value 5.42869)
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, 12447 values, maximum difference 5.32907e-15 (maximum value 12.9886)
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: assembly value by value, maximum difference to the atomic additions 3.55271e-15, same values at each assembly: yes (atomic additions: no)
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of the matrix, maximum difference 3.55271e-15, 0 entries searched
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of another matrix, maximum difference 3.55271e-15, 28465 entries searched
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, wrong positions, maximum difference 3.55271e-15, 28425 entries searched
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: assembled matrix, no positions, maximum difference 5.32907e-15, 0 entries searched
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 92318322a606f802
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 9e6bdbcd0fd4da17
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, maximum difference 7.10543e-15 (maximum value 21.5032), diagonal, maximum difference 3.55271e-15 (maximum value 12.9886)
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: 18000 values, maximum difference 3.33067e-16 (maximum value 1.00197)
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: inner forces, maximum difference 8.67362e-18 (maximum value 0.0103708)
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum 5216cb6a0af73921
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, maximum difference 3.10862e-15 (maximum value 2.79661)
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: assembled matrix, 33124 values, maximum difference 5.32907e-15 (maximum value 7.00094)
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: assembly value by value, maximum difference to the atomic additions 1.77636e-15, same values at each assembly: yes (atomic additions: no)
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of the matrix, maximum difference 5.32907e-15, 0 entries searched
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: assembled matrix, positions of another matrix, maximum difference 5.32907e-15, 83517 entries searched
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: assembled matrix, wrong positions, maximum difference 5.32907e-15, 81695 entries searched
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: assembled matrix, no positions, maximum difference 5.32907e-15, 0 entries searched
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 657366dcbb37a0eb
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 54c23da5b19524f0
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, maximum difference 5.55112e-15 (maximum value 9.40488), diagonal, maximum difference 5.32907e-15 (maximum value 7.00094)
+The following tests passed:
+100% tests passed, 0 tests failed out of 1

@@ -1,0 +1,54 @@
+start 2026-12-01 18:32:58
+polycrystal built 18:34:09
+ 1/17 Test  #1: UniaxialPolycrystalTest .......................................   Passed   13.80 sec
+ 2/17 Test  #2: UniaxialPolycrystalTest-DisplacementGradient ..................   Passed   13.75 sec
+ 3/17 Test  #3: UniaxialPolycrystalTest-SingleMaterial ........................   Passed   13.66 sec
+ 4/17 Test  #4: UniaxialPolycrystalTest-SingleMaterial-Comparison .............   Passed   43.22 sec
+ 5/17 Test  #5: UniaxialPolycrystalTestPar-SingleMaterial-Comparison ..........   Passed   29.66 sec
+ 6/17 Test  #6: UniaxialPolycrystalTest-SaintVenantKirchhoff ..................   Passed    9.44 sec
+ 7/17 Test  #7: UniaxialPolycrystalTest-SaintVenantKirchhoff-SingleMaterial ...   Passed    9.42 sec
+ 8/17 Test  #8: UniaxialPolycrystalTestPar ....................................   Passed   10.67 sec
+ 9/17 Test  #9: UniaxialPolycrystalTest-MaximumIterations .....................   Passed   18.31 sec
+10/17 Test #10: UniaxialPolycrystalTest-LineSearch ............................   Passed   22.46 sec
+11/17 Test #11: UniaxialPolycrystalTest-BoomerAMGParameters ...................   Passed   23.91 sec
+12/17 Test #12: UniaxialPolycrystalTest-BoomerAMGParameters-Invalid ...........   Passed    6.19 sec
+13/17 Test #13: UniaxialPolycrystalTest-AmgXParameters-Invalid ................   Passed    6.53 sec
+14/17 Test #14: UniaxialPolycrystalTest-LineSearch-Invalid ....................   Passed    6.17 sec
+15/17 Test #15: UniaxialPolycrystalTest-LinearExtrapolation ...................   Passed   22.91 sec
+16/17 Test #16: UniaxialPolycrystalTest-Prediction-Invalid ....................   Passed    6.73 sec
+17/17 Test #17: UniaxialPolycrystalTest-ParaviewExports .......................   Passed   43.51 sec
+100% tests passed, 0 tests failed out of 17
+polycrystal-test.res: 0.2 0.99996586364147 0.9999714203066 1.0001 -269.35804641671 4417.7387984352 17995366.092036
+polycrystal-test-svk.res: 0.2 0.99996586861026 0.99997142056521 1.0001 -297.73423399264 4435.406009377 17997902.400893
+polycrystal-test-svk-single-material.res: 0.2 0.99996586861026 0.99997142056521 1.0001 -297.73423399349 4435.4060093774 17997902.400893
+polycrystal-test-single-material.res: 0.2 0.99996586364147 0.9999714203066 1.0001 -269.35804641647 4417.738798436 17995366.092036
+-rwxr-xr-x 1 tchenaille genden15 184064 Dec  1 18:39 /lus/scratch/RES1/genden15/tchenaille/laws/svk/cpu/src/libBehaviour.so
+-rwxr-xr-x 1 tchenaille genden15 498888 Dec  1 18:39 /lus/scratch/RES1/genden15/tchenaille/laws/svk/gpu/src/libGenericParallelBehaviour-hip.so
+Treating target 'all'
+clang++: warning: argument unused during compilation: '--gpu-max-threads-per-block=64' [-Wunused-command-line-argument]
+The following library has been built :
+- libGenericParallelBehaviour-hip.so :  Mono_UO2_SaintVenantKirchhoff_Tridimensional_generic_parallel
+Treating target 'all'
+The following library has been built :
+- libBehaviour.so :  Mono_UO2_SaintVenantKirchhoff_Tridimensional
+files of /lus/scratch/RES1/genden15/tchenaille/laws/svk: 44
+g5-gpu-aos (gpu, PointByPoint): g5-gpu-aos gpu 1 4 0 168885 1.70 35963403.681052 2 4 12 0 best 0.328427 1.316207 8778 10 0.020598 0.002205 0.0 56
+g5-gpu-soa (gpu, ComponentByComponent): g5-gpu-soa gpu 1 4 0 168885 1.56 35963403.681052 2 4 12 0 best 0.321436 1.172877 8362 9 0.021930 0.001674 0.0 56
+g5-cpu-aos (cpu, PointByPoint): g5-cpu-aos cpu 1 4 0 168885 6.52 35963404.514883 2 4 11 0 best 0.317776 6.135491 12335 14 0.024925 0.004068 1.0 24
+g5-cpu-soa (cpu, ComponentByComponent): g5-cpu-soa cpu 1 4 0 168885 6.72 35963404.514883 2 4 11 0 best 0.318037 6.330522 12730 14 0.027594 0.004771 0.0 24
+g5-cpu-aos-r0-cpu-n1-best.res: 0.4 0.9999316999045 0.99994278354335 1.0002 1533.1773773724 5292.8707966453 35963404.514883
+g5-cpu-soa-r0-cpu-n1-best.res: 0.4 0.9999316999045 0.99994278354335 1.0002 1533.1773773724 5292.8707966453 35963404.514883
+g5-gpu-aos-r0-gpu-n1-best.res: 0.4 0.99993169990374 0.99994278354036 1.0002 1533.5078833412 5291.5660874988 35963403.681052
+g5-gpu-soa-r0-gpu-n1-best.res: 0.4 0.99993169990374 0.99994278354036 1.0002 1533.5078833686 5291.5660875338 35963403.681052
+svk-aos: 0 19704360 31.03 174144496.2446 15 11.297334 13.135957
+ --> FPS::integrate : calls 16 mean 5.998991 
+ --> NS::getJacobian : calls 1 mean 4.851027 
+ --> NS::getJacobian : calls 10 mean 0.544107 
+ --> PRED::integrate : calls 1 mean 0.013685 
+svk-soa: 0 19704360 30.23 174144496.35119 15 10.956902 12.886985
+ --> FPS::integrate : calls 16 mean 5.956716 
+ --> NS::getJacobian : calls 1 mean 4.838105 
+ --> NS::getJacobian : calls 10 mean 0.547233 
+ --> PRED::integrate : calls 1 mean 0.013270 
+end 18:42:05
+status 0 2026-12-01 18:42:05

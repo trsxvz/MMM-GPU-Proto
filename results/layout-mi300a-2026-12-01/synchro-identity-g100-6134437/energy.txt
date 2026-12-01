@@ -1,0 +1,6 @@
+JobID|JobName|NNodes|NTasks|Elapsed|ConsumedEnergyRaw|State
+6134437|fm-layout-identity-layouts|1||00:03:19||RUNNING
+6134437.batch|batch|1|1|00:03:19|0|RUNNING
+6134437.extern|extern|1|1|00:03:19|0|RUNNING
+6134437.0|bash|1|4|00:01:37|91045|COMPLETED
+6134437.1|bash|1|4|00:01:22|78442|COMPLETED

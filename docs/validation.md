@@ -502,6 +502,50 @@ checks), action of the tangent operator without assembly (10), gradients
 (988), F-bar (34), Faltus et al. (36), computations element by element
 (288).
 
+The kernel of the stiffness matrices copies the data of the points of an
+element to the shared memory of its block of threads before computing the
+blocks of its pairs of nodes (patch 0310 of mfem-mgis, 01/12/2026). Its
+synchronizations and the sharing of its blocks between elements, points and
+threads only show on a GPU, and a missing synchronization only from time to
+time: the blocks of threads of a GPU are emulated on the host
+(`results/layout-mi300a-2026-12-01/emulation`: each block run as threads of
+the host, the shared memory as an array shared by them, the
+synchronizations as barriers). The driver computes 384 cases (the ten kinds
+of gradients, 8 numbers of nodes and of points per element, among them more
+points than a block holds and more pairs of nodes than its threads, 4
+layouts, with and without the modification of the F-bar formulation) and
+1536 results, by the kernels and by the host function: all identical bit
+for bit (built at `-O2`, without contraction of the floating point
+operations), to the kernel of patch 0309 too, in the four layouts, with one
+node per thread (AMD GPUs) and with five. Under ThreadSanitizer, a shared
+value read without a synchronization after its write is reported at each
+run: no report. `GradientsKernelsTest` writes a checksum of each of its
+stiffness matrices, actions of the tangent operator and diagonals (63),
+which compares two builds made with the same options: on the host, on the
+debug device of MFEM and on a MI300A, the kernel of 18/11, the one of patch
+0309 and the one of patch 0310 give the same ones. On Adastra, with the
+sources of the executable of the measurements (`perfimpl9`: the stack of
+18/11 with this kernel), the tests of mfem-mgis using the kernels, the
+materials and the non linear solvers pass on the host by default and with a
+padding (147 tests, 8 of them in a second job with their executables), and
+component by component with the kernels forced (146) except
+`TwoLayerCube-1-PreconditionerOverrideP`, whose Newton method stays at
+3.1e-12 of its first residual without reaching its criterion: the same
+failure with the sources of before the patch (the kernel is not used on
+the host). On a MI300A: 87/87 with the kernels forced, 87/87 component by
+component, and, for the tests of the kernels and of the materials, 18/18
+with a padding and 8/8 for the tests selecting a device (jobs 6134597,
+6134978, 6134979, 6134434 and 6135206). Sixteen mutations of the kernel are
+all detected (`perf-mutations.slurm`, job 6134670): synchronizations
+removed, data of the elements of a block at the same place of the shared
+memory, blocks holding more elements than their shared memory, strides
+ignored, sums restarted at each chunk, chunks not loaded again for the next
+groups of nodes, weights without the determinants, values not loaded,
+shared memory read with the strides of the material. The polycrystal (100
+grains, 4 MI300A, ordered assembly, hypre on the host) gives the same
+output files bit for bit before and after the patch, and in the two
+layouts, with its crystal plasticity law and with its elastic part.
+
 The execution settings (`--execution cpu|gpu|mixed`, see
 [plan-execution.md](plan-execution.md)) are checked by the 33 variants
 of `ExecutionSettingsTest`: without option, `--execution cpu` (with the

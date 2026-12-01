@@ -454,7 +454,10 @@ array by array if needed, with a padding for the tests
 through their strides: partial quadrature functions (`StridedSpan` per
 point), accessors, evaluators, projections, post-processings, kernels of
 the finite elements (one thread per point on a GPU, sums in the order of
-the points, bit for bit identical in all the layouts), computations
+the points, bit for bit identical in all the layouts; since 01/12/2026,
+the kernel of the stiffness matrices copies the data of the points once to
+the shared memory of its blocks of threads, by contiguous accesses in all
+the layouts), computations
 element by element (values of a point copied in a small buffer only if
 they are not contiguous). Only the integration point by point of a
 `generic` behaviour requires the point by point layout (with or without

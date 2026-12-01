@@ -360,7 +360,17 @@ goes through `bundle.sh update` as for the other machines.
 - **Nodes**: partition `mi300` of Adastra (CINES), 4 AMD MI300A APUs
   (`gfx942`, CPU and GPU sharing the memory of the node) and 96 cores per
   node, RHEL 9. Constraint `MI300`. The account is the project (`-A
-  <project>`); the QoS is chosen by Slurm from the duration of the job.
+  <project>`); the QoS is chosen by Slurm from the duration of the job:
+  `debug` up to one hour, whose priority is twice the one of the next
+  (`small`). On 01/12/2026, a job of 1 h 30 stayed pending while jobs of
+  less than one hour submitted after it started; lowering the limit of a
+  pending job does not change its QoS.
+- **Local directories of the nodes**: since 01/12/2026 at the latest,
+  programs can't be executed in `/tmp` nor in `/dev/shm` (`noexec`): a
+  configuration by CMake fails there at its first test program (hypre:
+  "Unable to determine HYPRE version"). The jobs of
+  `cases/polycrystal/adastra-fm` build in `/var/tmp` (in memory: removed
+  at the end of the job), chosen by `FM_LOCAL` of their `common.sh`.
 - **Connection**: CINES forbids the SSH keys (password only). An SSH
   connection opened once by the user and shared (`ControlMaster`,
   `ControlPersist yes` in `~/.ssh/config`, then `ssh -fN adastra`) lets the

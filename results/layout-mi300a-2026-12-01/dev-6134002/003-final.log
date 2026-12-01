@@ -1,0 +1,19 @@
+start 2026-12-01 18:42:05
+/lus/scratch/RES1/genden15/tchenaille/perfimpl8/bin:
+total 9
+drwxr-sr-x 2 tchenaille genden15    4096 Dec  1 18:43 .
+drwxr-sr-x 7 tchenaille genden15    4096 Dec  1 18:43 ..
+-rwxr-xr-x 1 tchenaille genden15 5374768 Dec  1 18:43 uniaxial-polycrystal-umpire
+
+/lus/scratch/RES1/genden15/tchenaille/perfimpl8/lib:
+total 1316
+drwxr-sr-x 2 tchenaille genden15    4096 Dec  1 18:17 .
+drwxr-sr-x 7 tchenaille genden15    4096 Dec  1 18:43 ..
+-rwxr-xr-x 1 tchenaille genden15 1337904 Dec  1 18:42 libMFrontGenericInterface.so
+sources ad7492cdfe2e3fc0, mgis built 18:42:29;umpire built 18:43:36;
+final-aos: 0 19704360 40.60 51801583.786711 20 11.069038 22.586676
+ --> FPS::integrate : calls 21 mean 11.403646 
+ --> NS::getJacobian : calls 1 mean 4.921908 
+ --> NS::getJacobian : calls 15 mean 0.854262 
+end 18:44:35
+status 0 2026-12-01 18:44:35

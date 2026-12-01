@@ -1,0 +1,10 @@
+Device configuration: hip,cpu
+Memory configuration: host-umpire,hip-umpire
+1233752 elements, 10 nodes, 4 points, 36 components of the tangent operator blocks (1.42128 GB)
+PointByPoint, matrices: 36.4013 ms per launch (5 launches), checksum 12deb3431207ff69
+PointByPoint, diagonals: 1.87761 ms per launch (5 launches), checksum 969250813f253c3e
+PointByPoint, nodal blocks: 4.05022 ms per launch (5 launches), checksum ba5522b1c2214f04
+ComponentByComponent, matrices: 38.7802 ms per launch (5 launches), checksum 12deb3431207ff69
+ComponentByComponent, diagonals: 1.92205 ms per launch (5 launches), checksum 969250813f253c3e
+ComponentByComponent, nodal blocks: 4.47531 ms per launch (5 launches), checksum ba5522b1c2214f04
+same values in both layouts: yes

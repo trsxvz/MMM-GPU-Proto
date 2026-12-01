@@ -1,0 +1,36 @@
+GPU 4 (rank00000-a1049): 393112 kernels, busy 72.0 s of 157.5 s (46 %), median duration 5 us, median size 29696 work-items, 215743 kernels below 65536 work-items, 2520 kernels per Newton iteration
+GPU 5 (rank00001-a1049): 393687 kernels, busy 69.3 s of 157.5 s (44 %), median duration 5 us, median size 27648 work-items, 218261 kernels below 65536 work-items, 2524 kernels per Newton iteration
+GPU 6 (rank00002-a1049): 356808 kernels, busy 71.3 s of 157.5 s (45 %), median duration 6 us, median size 61440 work-items, 179376 kernels below 65536 work-items, 2287 kernels per Newton iteration
+GPU 7 (rank00003-a1049): 393733 kernels, busy 70.5 s of 157.5 s (45 %), median duration 5 us, median size 27648 work-items, 215940 kernels below 65536 work-items, 2524 kernels per Newton iteration
+
+kernels taking the most time (all GPUs): count, time (s), mean work-items
+  240360    144.52     26228335  void hypre_GPUKernelCSRMatvecShuffle<0, 32, 1, double>(void*&, int, int, int*, int, int, int, int, double, int*, int*, double*, double*, double, doubl
+     708     81.96      4934752  void mfront::generic_parallel::gpu::internals::apply<mfront_gpb_Statistics, mfront::gpb::PointIntegrator<tfel::material::Mono_UO2_Cosh_Jaco3<(tfel::ma
+     444     19.69     13707675  void mfem::HipKernel2D<mfem_mgis::batch::internals::launchStiffnessMatricesKernel<(mfem_mgis::batch::GradientsKind)2, mfem_mgis::batch::internals::Spa
+  418627     15.65      2821860  void hypre_GPUKernelCSRMatvecShuffle<0, 4, 1, double>(void*&, int, int, int*, int, int, int, int, double, int*, int*, double*, double*, double, double
+    2312      2.53      4934752  void mfront::generic_parallel::gpu::internals::apply<mfront_gpb_Statistics, mfront::gpb::RotationExecutor<(anonymous namespace)::Mono_UO2_Cosh_Jaco3Tr
+  257736      1.94        41446  __amd_rocclr_copyBuffer
+     444      1.77    433276160  void mfem::HipKernel1D<mfem_mgis::batch::internals::launchGlobalStiffnessMatrixKernel(mfem_mgis::batch::internals::GlobalStiffnessMatrixKernelArgument
+   36054      1.72      1119886  void hypre_GPUKernelCSRMatvecShuffle<0, 8, 1, double>(void*&, int, int, int*, int, int, int, int, double, int*, int*, double*, double*, double, double
+  156234      1.69       737280  hypre_GPUKernelIVAXPY(void*&, int, double*, double*, double*)
+   16024      1.61      2866176  void hypre_GPUKernelCSRMatvecShuffle<0, 16, 1, double>(void*&, int, int, int*, int, int, int, int, double, int*, int*, double*, double*, double, doubl
+   22280      1.11      4997504  void mfem::HipKernel1D<mfem::add(mfem::Vector const&, double, mfem::Vector const&, mfem::Vector&)::{lambda(int)#1}>(int, mfem::add(mfem::Vector const&
+     704      0.98      1684480  void mfem::HipKernel1D<mfem::ElementRestriction::TAddMultTranspose<true>(mfem::Vector const&, mfem::Vector&) const::{lambda(int)#1}>(int, mfem::Elemen
+  242687      0.92       101998  void thrust::hip_rocprim::__parallel_for::kernel<256u, thrust::hip_rocprim::__transform::unary_transform_f<thrust::permutation_iterator<double*, int*>
+     108      0.74    120803650  void rocsparse::csrgemm_fill_block_per_row<128u, 16u, 256u, 137u, int, int, double, double>(int, int const*, int const*, double, int const*, int const
+     708      0.68      4934848  void mfem::HipKernel1D<mfem_mgis::batch::internals::launchUnknownsDerivativesKernel(mfem_mgis::batch::internals::UnknownsDerivativesKernelArguments co
+     704      0.52       385530  void mfem::HipKernel2D<mfem_mgis::batch::internals::launchInnerForcesKernel<(mfem_mgis::batch::GradientsKind)2>(mfem_mgis::batch::internals::InnerForc
+   78195      0.46       736543  void thrust::hip_rocprim::__parallel_for::kernel<256u, thrust::hip_rocprim::__transform::unary_transform_f<thrust::counting_iterator<unsigned long, th
+     444      0.46    429877312  void mfem::HipKernel1D<mfem_mgis::batch::internals::zeroValues(double*, int, bool)::{lambda(int)#1}>(int, mfem_mgis::batch::internals::zeroValues(doub
+   17348      0.44       233472  void mfem::HipKernel2D<mfem::internal::reduction_kernel<mfem::Vector::operator*(mfem::Vector const&) const::{lambda()#1}::operator()() const::{lambda(
+     125      0.41     11297534  void rocprim::detail::segmented_sort_medium_kernel<rocprim::detail::wrapped_segmented_radix_sort_config<rocprim::segmented_radix_sort_config<7u, 4u, r
+    1026      0.35      8922692  void rocprim::detail::partition_kernel<(rocprim::detail::select_method)0, true, rocprim::detail::wrapped_partition_config<rocprim::default_config, (ro
+     118      0.31     85814015  void rocsparse::csrgemm_nnz_block_per_row<128u, 8u, 512u, 79u, int, int>(int const*, int const*, int const*, int const*, int const*, int const*, int c
+     708      0.26      4934848  void mfem::HipKernel1D<mfem_mgis::batch::internals::launchGradientsKernel<(mfem_mgis::batch::GradientsKind)2>(mfem_mgis::batch::internals::GradientsKe
+     444      0.22      4997504  void mfem::HipKernel1D<mfem::HypreParMatrix::EliminateBC(mfem::Array<int> const&, mfem::Operator::DiagonalPolicy)::{lambda(int)#6}>(int, mfem::HyprePa
+    1656      0.19       233472  void mfem::HipKernel2D<mfem::internal::reduction_kernel<mfem_mgis::batch::internals::launchWeightedSumKernel(double const*, long long, double const*, 
+      95      0.18     12684339  void rocsparse::csrgemm_fill_block_per_row<256u, 32u, 512u, 137u, int, int, double, double>(int, int const*, int const*, double, int const*, int const
+     708      0.15     12337024  void mfem::HipKernel1D<mfem::ElementRestriction::Mult(mfem::Vector const&, mfem::Vector&) const::{lambda(int)#1}>(int, mfem::ElementRestriction::Mult(
+      99      0.15     13765394  void rocprim::detail::segmented_sort_large_kernel<rocprim::detail::wrapped_segmented_radix_sort_config<rocprim::segmented_radix_sort_config<7u, 4u, ro
+    2992      0.12     12543119  void mfem::HipKernel1D<mfem::Vector::operator=(double)::{lambda(int)#1}>(int, mfem::Vector::operator=(double)::{lambda(int)#1})
+     238      0.11      6310319  void rocprim::detail::segmented_sort_small_kernel<rocprim::detail::wrapped_segmented_radix_sort_config<rocprim::segmented_radix_sort_config<7u, 4u, ro

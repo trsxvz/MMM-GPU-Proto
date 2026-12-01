@@ -1,0 +1,40 @@
+start 2026-12-01 18:49:07
+== new (status 0)
+1233752 elements, 10 nodes, 4 points, 81 components of the tangent operator blocks (3.19789 GB)
+PointByPoint, matrices: 21.3858 ms per launch (5 launches), checksum dacfbafc3c4256d
+PointByPoint, diagonals: 6.50641 ms per launch (5 launches), checksum 9058403caa26d422
+PointByPoint, nodal blocks: 8.15613 ms per launch (5 launches), checksum dbfc6fc2a7351067
+ComponentByComponent, matrices: 21.7518 ms per launch (5 launches), checksum dacfbafc3c4256d
+ComponentByComponent, diagonals: 7.5634 ms per launch (5 launches), checksum 9058403caa26d422
+ComponentByComponent, nodal blocks: 9.27784 ms per launch (5 launches), checksum dbfc6fc2a7351067
+same values in both layouts: yes
+== new, small strain (status 0)
+1233752 elements, 10 nodes, 4 points, 36 components of the tangent operator blocks (1.42128 GB)
+PointByPoint, matrices: 13.0915 ms per launch (5 launches), checksum 12deb3431207ff69
+PointByPoint, diagonals: 2.02245 ms per launch (5 launches), checksum 969250813f253c3e
+PointByPoint, nodal blocks: 2.71779 ms per launch (5 launches), checksum ba5522b1c2214f04
+ComponentByComponent, matrices: 13.1539 ms per launch (5 launches), checksum 12deb3431207ff69
+ComponentByComponent, diagonals: 2.27006 ms per launch (5 launches), checksum 969250813f253c3e
+ComponentByComponent, nodal blocks: 2.9571 ms per launch (5 launches), checksum ba5522b1c2214f04
+same values in both layouts: yes
+== old (status 0)
+1233752 elements, 10 nodes, 4 points, 81 components of the tangent operator blocks (3.19789 GB)
+PointByPoint, matrices: 130.689 ms per launch (5 launches), checksum dacfbafc3c4256d
+PointByPoint, diagonals: 2.24412 ms per launch (5 launches), checksum 9058403caa26d422
+PointByPoint, nodal blocks: 15.4363 ms per launch (5 launches), checksum dbfc6fc2a7351067
+ComponentByComponent, matrices: 138.422 ms per launch (5 launches), checksum dacfbafc3c4256d
+ComponentByComponent, diagonals: 1.97026 ms per launch (5 launches), checksum 9058403caa26d422
+ComponentByComponent, nodal blocks: 16.5034 ms per launch (5 launches), checksum dbfc6fc2a7351067
+same values in both layouts: yes
+== old, small strain (status 0)
+1233752 elements, 10 nodes, 4 points, 36 components of the tangent operator blocks (1.42128 GB)
+PointByPoint, matrices: 36.4013 ms per launch (5 launches), checksum 12deb3431207ff69
+PointByPoint, diagonals: 1.87761 ms per launch (5 launches), checksum 969250813f253c3e
+PointByPoint, nodal blocks: 4.05022 ms per launch (5 launches), checksum ba5522b1c2214f04
+ComponentByComponent, matrices: 38.7802 ms per launch (5 launches), checksum 12deb3431207ff69
+ComponentByComponent, diagonals: 1.92205 ms per launch (5 launches), checksum 969250813f253c3e
+ComponentByComponent, nodal blocks: 4.47531 ms per launch (5 launches), checksum ba5522b1c2214f04
+same values in both layouts: yes
+old/new checksums: same
+end 18:50:48
+status 0 2026-12-01 18:50:48

@@ -1,0 +1,36 @@
+GPU 4 (rank00000-a1049): 95234 kernels, busy 27.7 s of 63.7 s (43 %), median duration 5 us, median size 24576 work-items, 54789 kernels below 65536 work-items, 774 kernels per Newton iteration
+GPU 5 (rank00001-a1049): 92644 kernels, busy 26.8 s of 63.7 s (42 %), median duration 5 us, median size 25600 work-items, 52535 kernels below 65536 work-items, 753 kernels per Newton iteration
+GPU 6 (rank00002-a1049): 92474 kernels, busy 27.6 s of 63.7 s (43 %), median duration 5 us, median size 26624 work-items, 51962 kernels below 65536 work-items, 752 kernels per Newton iteration
+GPU 7 (rank00003-a1049): 92723 kernels, busy 27.7 s of 63.7 s (43 %), median duration 5 us, median size 26112 work-items, 51925 kernels below 65536 work-items, 754 kernels per Newton iteration
+
+kernels taking the most time (all GPUs): count, time (s), mean work-items
+     332     54.92    123368704  void mfem::HipKernel1D<mfem_mgis::batch::internals::launchStiffnessMatricesKernel<(mfem_mgis::batch::GradientsKind)2, mfem_mgis::batch::internals::Spa
+   48480     29.06     26091767  void hypre_GPUKernelCSRMatvecShuffle<0, 32, 1, double>(void*&, int, int, int*, int, int, int, int, double, int*, int*, double*, double*, double, doubl
+     572      9.09      4934752  void mfront::generic_parallel::gpu::internals::apply<mfront_gpb_Statistics, mfront::gpb::PointIntegrator<tfel::material::Mono_UO2_SaintVenantKirchhoff
+    1884      3.20      4934752  void mfront::generic_parallel::gpu::internals::apply<mfront_gpb_Statistics, mfront::gpb::RotationExecutor<(anonymous namespace)::Mono_UO2_SaintVenantK
+   85648      3.15      2768031  void hypre_GPUKernelCSRMatvecShuffle<0, 4, 1, double>(void*&, int, int, int*, int, int, int, int, double, int*, int*, double*, double*, double, double
+     332      1.34    433276160  void mfem::HipKernel1D<mfem_mgis::batch::internals::launchGlobalStiffnessMatrixKernel(mfem_mgis::batch::internals::GlobalStiffnessMatrixKernelArgument
+     572      0.93      4934848  void mfem::HipKernel1D<mfem_mgis::batch::internals::launchUnknownsDerivativesKernel(mfem_mgis::batch::internals::UnknownsDerivativesKernelArguments co
+     568      0.83      1684480  void mfem::HipKernel1D<mfem::ElementRestriction::TAddMultTranspose<true>(mfem::Vector const&, mfem::Vector&) const::{lambda(int)#1}>(int, mfem::Elemen
+     108      0.73    120253303  void rocsparse::csrgemm_fill_block_per_row<128u, 16u, 256u, 137u, int, int, double, double>(int, int const*, int const*, double, int const*, int const
+   69612      0.68        34066  __amd_rocclr_copyBuffer
+     123      0.40     11362316  void rocprim::detail::segmented_sort_medium_kernel<rocprim::detail::wrapped_segmented_radix_sort_config<rocprim::segmented_radix_sort_config<7u, 4u, r
+     568      0.39       385530  void mfem::HipKernel2D<mfem_mgis::batch::internals::launchInnerForcesKernel<(mfem_mgis::batch::GradientsKind)2>(mfem_mgis::batch::internals::InnerForc
+   10908      0.36       729543  void hypre_GPUKernelCSRMatvecShuffle<0, 8, 1, double>(void*&, int, int, int*, int, int, int, int, double, int*, int*, double*, double*, double, double
+     332      0.34    429877312  void mfem::HipKernel1D<mfem_mgis::batch::internals::zeroValues(double*, int, bool)::{lambda(int)#1}>(int, mfem_mgis::batch::internals::zeroValues(doub
+   32320      0.34       712998  hypre_GPUKernelIVAXPY(void*&, int, double*, double*, double*)
+    1051      0.34      8584547  void rocprim::detail::partition_kernel<(rocprim::detail::select_method)0, true, rocprim::detail::wrapped_partition_config<rocprim::default_config, (ro
+     572      0.33      4934848  void mfem::HipKernel1D<mfem_mgis::batch::internals::launchGradientsKernel<(mfem_mgis::batch::GradientsKind)2>(mfem_mgis::batch::internals::GradientsKe
+    3232      0.32      2766080  void hypre_GPUKernelCSRMatvecShuffle<0, 16, 1, double>(void*&, int, int, int*, int, int, int, int, double, int*, int*, double*, double*, double, doubl
+     117      0.31     85839871  void rocsparse::csrgemm_nnz_block_per_row<128u, 8u, 512u, 79u, int, int>(int const*, int const*, int const*, int const*, int const*, int const*, int c
+   50807      0.19        96972  void thrust::hip_rocprim::__parallel_for::kernel<256u, thrust::hip_rocprim::__transform::unary_transform_f<thrust::permutation_iterator<double*, int*>
+    1476      0.19       233472  void mfem::HipKernel2D<mfem::internal::reduction_kernel<mfem_mgis::batch::internals::launchWeightedSumKernel(double const*, long long, double const*, 
+    3536      0.18      4997504  void mfem::HipKernel1D<mfem::add(mfem::Vector const&, double, mfem::Vector const&, mfem::Vector&)::{lambda(int)#1}>(int, mfem::add(mfem::Vector const&
+     332      0.17      4997504  void mfem::HipKernel1D<mfem::HypreParMatrix::EliminateBC(mfem::Array<int> const&, mfem::Operator::DiagonalPolicy)::{lambda(int)#6}>(int, mfem::HyprePa
+      94      0.17     12255627  void rocsparse::csrgemm_fill_block_per_row<256u, 32u, 512u, 137u, int, int, double, double>(int, int const*, int const*, double, int const*, int const
+      98      0.14     13227658  void rocprim::detail::segmented_sort_large_kernel<rocprim::detail::wrapped_segmented_radix_sort_config<rocprim::segmented_radix_sort_config<7u, 4u, ro
+     572      0.12     12337024  void mfem::HipKernel1D<mfem::ElementRestriction::Mult(mfem::Vector const&, mfem::Vector&) const::{lambda(int)#1}>(int, mfem::ElementRestriction::Mult(
+     245      0.11      6117605  void rocprim::detail::segmented_sort_small_kernel<rocprim::detail::wrapped_segmented_radix_sort_config<rocprim::segmented_radix_sort_config<7u, 4u, ro
+    4292      0.10       233472  void mfem::HipKernel2D<mfem::internal::reduction_kernel<mfem::Vector::operator*(mfem::Vector const&) const::{lambda()#1}::operator()() const::{lambda(
+   16644      0.09       692729  void thrust::hip_rocprim::__parallel_for::kernel<256u, thrust::hip_rocprim::__transform::unary_transform_f<thrust::counting_iterator<unsigned long, th
+     338      0.09     40704147  void rocsparse::gthr_kernel<512u, int, double>(int, double const*, double*, int const*, rocsparse_index_base_)

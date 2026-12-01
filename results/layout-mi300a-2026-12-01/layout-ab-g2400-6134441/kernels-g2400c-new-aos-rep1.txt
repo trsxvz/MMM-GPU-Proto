@@ -1,0 +1,36 @@
+GPU 4 (rank00000-a1049): 405377 kernels, busy 71.5 s of 112.3 s (64 %), median duration 5 us, median size 28672 work-items, 228889 kernels below 65536 work-items, 2615 kernels per Newton iteration
+GPU 5 (rank00001-a1049): 391736 kernels, busy 68.9 s of 112.3 s (61 %), median duration 5 us, median size 27136 work-items, 217180 kernels below 65536 work-items, 2527 kernels per Newton iteration
+GPU 6 (rank00002-a1049): 391523 kernels, busy 70.6 s of 112.3 s (63 %), median duration 5 us, median size 29696 work-items, 214952 kernels below 65536 work-items, 2526 kernels per Newton iteration
+GPU 7 (rank00003-a1049): 405901 kernels, busy 70.0 s of 112.3 s (62 %), median duration 5 us, median size 28160 work-items, 228983 kernels below 65536 work-items, 2619 kernels per Newton iteration
+
+kernels taking the most time (all GPUs): count, time (s), mean work-items
+  239160    143.63     26229350  void hypre_GPUKernelCSRMatvecShuffle<0, 32, 1, double>(void*&, int, int, int*, int, int, int, int, double, int*, int*, double*, double*, double, doubl
+     704     79.05      4934752  void mfront::generic_parallel::gpu::internals::apply<mfront_gpb_Statistics, mfront::gpb::PointIntegrator<tfel::material::Mono_UO2_Cosh_Jaco3<(tfel::ma
+     440     19.35     13707675  void mfem::HipKernel2D<mfem_mgis::batch::internals::launchStiffnessMatricesKernel<(mfem_mgis::batch::GradientsKind)2, mfem_mgis::batch::internals::Spa
+  432481     15.69      2717923  void hypre_GPUKernelCSRMatvecShuffle<0, 4, 1, double>(void*&, int, int, int*, int, int, int, int, double, int*, int*, double*, double*, double, double
+    2300      3.92      4934752  void mfront::generic_parallel::gpu::internals::apply<mfront_gpb_Statistics, mfront::gpb::RotationExecutor<(anonymous namespace)::Mono_UO2_Cosh_Jaco3Tr
+  270697      1.90        39308  __amd_rocclr_copyBuffer
+     440      1.76    433276160  void mfem::HipKernel1D<mfem_mgis::batch::internals::launchGlobalStiffnessMatrixKernel(mfem_mgis::batch::internals::GlobalStiffnessMatrixKernelArgument
+   33881      1.68      1185370  void hypre_GPUKernelCSRMatvecShuffle<0, 8, 1, double>(void*&, int, int, int*, int, int, int, int, double, int*, int*, double*, double*, double, double
+   31888      1.68      1433408  void hypre_GPUKernelCSRMatvecShuffle<0, 16, 1, double>(void*&, int, int, int*, int, int, int, int, double, int*, int*, double*, double*, double, doubl
+  159440      1.66       718899  hypre_GPUKernelIVAXPY(void*&, int, double*, double*, double*)
+     704      1.10      4934848  void mfem::HipKernel1D<mfem_mgis::batch::internals::launchUnknownsDerivativesKernel(mfem_mgis::batch::internals::UnknownsDerivativesKernelArguments co
+   22176      1.10      4997504  void mfem::HipKernel1D<mfem::add(mfem::Vector const&, double, mfem::Vector const&, mfem::Vector&)::{lambda(int)#1}>(int, mfem::add(mfem::Vector const&
+     700      1.00      1684480  void mfem::HipKernel1D<mfem::ElementRestriction::TAddMultTranspose<true>(mfem::Vector const&, mfem::Vector&) const::{lambda(int)#1}>(int, mfem::Elemen
+  251440      0.95        97983  void thrust::hip_rocprim::__parallel_for::kernel<256u, thrust::hip_rocprim::__transform::unary_transform_f<thrust::permutation_iterator<double*, int*>
+     120      0.74    108720017  void rocsparse::csrgemm_fill_block_per_row<128u, 16u, 256u, 137u, int, int, double, double>(int, int const*, int const*, double, int const*, int const
+     700      0.53       385530  void mfem::HipKernel2D<mfem_mgis::batch::internals::launchInnerForcesKernel<(mfem_mgis::batch::GradientsKind)2>(mfem_mgis::batch::internals::InnerForc
+   83786      0.47       684005  void thrust::hip_rocprim::__parallel_for::kernel<256u, thrust::hip_rocprim::__transform::unary_transform_f<thrust::counting_iterator<unsigned long, th
+     440      0.44    429877312  void mfem::HipKernel1D<mfem_mgis::batch::internals::zeroValues(double*, int, bool)::{lambda(int)#1}>(int, mfem_mgis::batch::internals::zeroValues(doub
+   17260      0.44       233472  void mfem::HipKernel2D<mfem::internal::reduction_kernel<mfem::Vector::operator*(mfem::Vector const&) const::{lambda()#1}::operator()() const::{lambda(
+     704      0.41      4934848  void mfem::HipKernel1D<mfem_mgis::batch::internals::launchGradientsKernel<(mfem_mgis::batch::GradientsKind)2>(mfem_mgis::batch::internals::GradientsKe
+     125      0.41     11297169  void rocprim::detail::segmented_sort_medium_kernel<rocprim::detail::wrapped_segmented_radix_sort_config<rocprim::segmented_radix_sort_config<7u, 4u, r
+    1070      0.35      8557063  void rocprim::detail::partition_kernel<(rocprim::detail::select_method)0, true, rocprim::detail::wrapped_partition_config<rocprim::default_config, (ro
+     118      0.31     85814000  void rocsparse::csrgemm_nnz_block_per_row<128u, 8u, 512u, 79u, int, int>(int const*, int const*, int const*, int const*, int const*, int const*, int c
+     440      0.22      4997504  void mfem::HipKernel1D<mfem::HypreParMatrix::EliminateBC(mfem::Array<int> const&, mfem::Operator::DiagonalPolicy)::{lambda(int)#6}>(int, mfem::HyprePa
+    1656      0.20       233472  void mfem::HipKernel2D<mfem::internal::reduction_kernel<mfem_mgis::batch::internals::launchWeightedSumKernel(double const*, long long, double const*, 
+     101      0.18     11941368  void rocsparse::csrgemm_fill_block_per_row<256u, 32u, 512u, 137u, int, int, double, double>(int, int const*, int const*, double, int const*, int const
+     704      0.15     12337024  void mfem::HipKernel1D<mfem::ElementRestriction::Mult(mfem::Vector const&, mfem::Vector&) const::{lambda(int)#1}>(int, mfem::ElementRestriction::Mult(
+     105      0.15     12992310  void rocprim::detail::segmented_sort_large_kernel<rocprim::detail::wrapped_segmented_radix_sort_config<rocprim::segmented_radix_sort_config<7u, 4u, ro
+     245      0.11      6130135  void rocprim::detail::segmented_sort_small_kernel<rocprim::detail::wrapped_segmented_radix_sort_config<rocprim::segmented_radix_sort_config<7u, 4u, ro
+    2972      0.11     12550736  void mfem::HipKernel1D<mfem::Vector::operator=(double)::{lambda(int)#1}>(int, mfem::Vector::operator=(double)::{lambda(int)#1})

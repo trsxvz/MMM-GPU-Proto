@@ -1,0 +1,12 @@
+start 2026-12-01 18:56:48
+final-aos: 0 19704360 41.90 51801597.871954 22 11.130650 23.080081
+ --> FPS::integrate : calls 23 mean 11.735956 
+ --> NS::getJacobian : calls 1 mean 4.929400 
+ --> NS::getJacobian : calls 17 mean 0.964623 
+final-svk-soa: 0 19704360 29.61 86977817.358649 9 11.092385 12.130322
+ --> FPS::integrate : calls 10 mean 5.871703 
+ --> NS::getJacobian : calls 1 mean 4.892317 
+ --> NS::getJacobian : calls 6 mean 0.327611 
+left in /var/tmp: 0
+end 18:58:34
+status 0 2026-12-01 18:58:34

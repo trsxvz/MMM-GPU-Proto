@@ -1,0 +1,32 @@
+start 2026-12-01 18:53:15
+built 18:53:34
+old/new gpu: 0 different checksums out of 63; The following tests passed:
+100% tests passed, 0 tests failed out of 1
+old/new debug: 0 different checksums out of 63; The following tests passed:
+100% tests passed, 0 tests failed out of 1
+== bench (status 0)
+PointByPoint, matrices: 21.3463 ms per launch (5 launches), checksum dacfbafc3c4256d
+PointByPoint, diagonals: 2.23925 ms per launch (5 launches), checksum 9058403caa26d422
+PointByPoint, nodal blocks: 8.15972 ms per launch (5 launches), checksum dbfc6fc2a7351067
+ComponentByComponent, matrices: 21.5397 ms per launch (5 launches), checksum dacfbafc3c4256d
+ComponentByComponent, diagonals: 1.97465 ms per launch (5 launches), checksum 9058403caa26d422
+ComponentByComponent, nodal blocks: 9.19917 ms per launch (5 launches), checksum dbfc6fc2a7351067
+same values in both layouts: yes
+== bench, small strain (status 0)
+PointByPoint, matrices: 12.9311 ms per launch (5 launches), checksum 12deb3431207ff69
+PointByPoint, diagonals: 1.88692 ms per launch (5 launches), checksum 969250813f253c3e
+PointByPoint, nodal blocks: 2.73368 ms per launch (5 launches), checksum ba5522b1c2214f04
+ComponentByComponent, matrices: 13.1773 ms per launch (5 launches), checksum 12deb3431207ff69
+ComponentByComponent, diagonals: 2.0165 ms per launch (5 launches), checksum 969250813f253c3e
+ComponentByComponent, nodal blocks: 2.97509 ms per launch (5 launches), checksum ba5522b1c2214f04
+same values in both layouts: yes
+old/new checksums: same
+total 9
+drwxr-sr-x 2 tchenaille genden15    4096 Dec  1 18:43 .
+drwxr-sr-x 7 tchenaille genden15    4096 Dec  1 18:54 ..
+-rwxr-xr-x 1 tchenaille genden15 5366496 Dec  1 18:56 uniaxial-polycrystal-umpire
+sources 02fe8f93366989a9, mgis built 18:55:08;umpire built 18:56:12;
+old/new host: 0 different checksums out of 63; The following tests passed:
+100% tests passed, 0 tests failed out of 1
+end 18:56:20
+status 0 2026-12-01 18:56:20
