@@ -23,7 +23,9 @@
 #include "mfem/linalg/petsc.hpp"
 #endif /* MFEM_MGIS_HAVE_PETSC */
 
+#include "MGIS/FieldView.hxx"
 #include "MFEMMGIS/Config.hxx"
+#include "MFEMMGIS/Batch/IntegrationPointsFunctions.hxx"
 #include "MFEMMGIS/FiniteElementDiscretization.hxx"
 #include "MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx"
 
@@ -361,6 +363,15 @@ namespace mfem_mgis {
      * the points up to round-off errors. The measure is the sum of the
      * weights, computed once on the host in the order of the points.
      *
+     * The thermodynamic forces are read in the layout of the arrays of the
+     * material, without copy; the ones of an orthotropic behaviour are first
+     * rotated to the global frame at all the points, in the layout of the
+     * thermodynamic forces of the material (see
+     * `Material::computeThermodynamicForcesInGlobalFrame`), at each call:
+     * the thermodynamic forces of the material may have been modified
+     * since the last integration of its behaviour. All the components are
+     * summed by one reduction (see `batch::addWeightedSums`).
+     *
      * \return true if the integrals were added, false if the
      * post-processings are not computed by kernels, an invalid value on
      * error
@@ -378,6 +389,41 @@ namespace mfem_mgis {
         real& measure,
         const size_type m,
         const size_type b) const noexcept;
+    /*!
+     * \brief adds the integrals of the thermodynamic forces at the end of
+     * the time step, in the global frame, over groups of integration points
+     * of a behaviour integrator (for instance the grains of a polycrystal
+     * made of one material), and the measures of these groups, if the
+     * post-processings are computed by kernels on a GPU: nothing is done
+     * otherwise, the caller then summing the points on the host.
+     *
+     * The integral of the component `c` over the group `i` is added to
+     * `integrals[i * (nc + 1) + c]` and the measure of the group, the sum of
+     * the weights of its points (see `getIntegrationPointsWeights`), to
+     * `integrals[i * (nc + 1) + nc]`, `nc` being the number of components
+     * of the thermodynamic forces. Neither the thermodynamic forces (rotated
+     * as for `addThermodynamicForcesIntegralsByKernels`) nor the weights are
+     * copied to the host. The sums are the ones of a loop on the points up
+     * to round-off errors, and two computations give the same sums to the
+     * last bit: see `batch::addWeightedSumsByGroups`.
+     *
+     * \return true if the integrals were added, false if the
+     * post-processings are not computed by kernels or if the kernels do not
+     * run on a GPU, an invalid value on error
+     * \param[in, out] ctx: execution context
+     * \param[in, out] integrals: integrals and measures of the groups
+     * \param[in] m: material identifier
+     * \param[in] b: index of the behaviour integrator of the material
+     * \param[in] g: groups of the integration points of the behaviour
+     * integrator (see `batch::makePointsGroups`)
+     */
+    [[nodiscard]] std::optional<bool>
+    addThermodynamicForcesIntegralsByGroupsByKernels(
+        Context& ctx,
+        std::span<real> integrals,
+        const size_type m,
+        const size_type b,
+        const batch::PointsGroups& g) const noexcept;
     std::optional<std::map<size_type, size_type>> addBehaviourIntegrator(
         Context& ctx,
         const std::string& n,
@@ -704,12 +750,48 @@ namespace mfem_mgis {
       real measure = real{};
       /*!
        * \brief thermodynamic forces in the global frame (orthotropic
-       * behaviours)
+       * behaviours), in the layout of the thermodynamic forces of the
+       * material
        */
       mfem::Vector rotated_thermodynamic_forces;
       //! \brief workspace of the reductions
-      mfem::Array<double> reduction;
+      batch::PointsSumsWorkspace reduction;
     };
+    /*!
+     * \brief data read by the kernels computing integrals of the
+     * thermodynamic forces of a behaviour integrator
+     */
+    struct ThermodynamicForcesIntegralsData {
+      /*!
+       * \brief thermodynamic forces at the end of the time step in the
+       * global frame, where the kernels run (empty if this process owns no
+       * element of the material)
+       */
+      mgis::FieldView<const real> forces;
+      //! \brief number of components of the thermodynamic forces
+      size_type nc = 0;
+      /*!
+       * \brief workspace of the behaviour integrator (null if this process
+       * owns no element of the material)
+       */
+      ThermodynamicForcesIntegralsWorkspace* workspace = nullptr;
+    };
+    /*!
+     * \return the data read by the kernels computing integrals of the
+     * thermodynamic forces of a behaviour integrator: its workspace, created
+     * at the first call with the weights of its points, and its
+     * thermodynamic forces in the global frame, the ones of an orthotropic
+     * behaviour being rotated at each call
+     * \param[in, out] ctx: execution context
+     * \param[in] name: name of the calling method, for the messages
+     * \param[in] m: material identifier
+     * \param[in] b: index of the behaviour integrator of the material
+     */
+    [[nodiscard]] std::optional<ThermodynamicForcesIntegralsData>
+    getThermodynamicForcesIntegralsData(Context& ctx,
+                                        const char* const name,
+                                        const size_type m,
+                                        const size_type b) const;
     /*!
      * \brief workspaces by material identifier and index of the behaviour
      * integrator

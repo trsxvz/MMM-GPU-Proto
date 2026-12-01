@@ -7,6 +7,8 @@
  */
 
 #include <limits>
+#include <vector>
+#include <algorithm>
 #include <string>
 #include <cstdint>
 #include <exception>
@@ -296,11 +298,33 @@ namespace mfem_mgis::batch {
     return true;
   }  // end of computeMassMatrices
 
+  /*!
+   * \return the arguments of the kernels summing `nc` components of a field
+   * from the component `c`
+   * \param[in] f: field
+   * \param[in] w: weights of the points, located where the kernels run
+   * \param[in] c: first component
+   * \param[in] nc: number of components
+   */
+  static internals::WeightedSumsKernelArguments makeWeightedSumsKernelArguments(
+      const mgis::FieldView<const real>& f,
+      const real* const w,
+      const std::size_t c,
+      const std::size_t nc) noexcept {
+    auto a = internals::WeightedSumsKernelArguments{};
+    a.values = f.data() + c * f.getComponentStride();
+    a.point_stride = static_cast<long long>(f.getPointStride());
+    a.component_stride = static_cast<long long>(f.getComponentStride());
+    a.weights = w;
+    a.nc = static_cast<int>(nc);
+    return a;
+  }  // end of makeWeightedSumsKernelArguments
+
   bool addWeightedSums(Context& ctx,
                        std::span<real> s,
                        const mgis::FieldView<const real>& f,
                        const mfem::Vector& w,
-                       mfem::Array<double>& workspace) noexcept {
+                       PointsSumsWorkspace& workspace) noexcept {
     const auto* const name = "addWeightedSums";
     if ((f.getNumberOfPoints() != static_cast<size_type>(w.Size())) ||
         (static_cast<std::size_t>(f.getNumberOfComponents()) != s.size())) {
@@ -314,16 +338,149 @@ namespace mfem_mgis::batch {
     try {
       const auto use_device = mfem::Device::IsEnabled();
       const auto* const weights = w.Read(use_device);
-      for (std::size_t c = 0; c != s.size(); ++c) {
-        s[c] += static_cast<real>(internals::launchWeightedSumKernel(
-            f.data() + c * f.getComponentStride(),
-            static_cast<long long>(f.getPointStride()), weights, w.Size(),
-            workspace, use_device));
+      constexpr auto N =
+          static_cast<std::size_t>(maximumNumberOfSumsPerReduction);
+      // one reduction for all the components, by groups of N components
+      for (std::size_t c = 0; c < s.size(); c += N) {
+        const auto n = std::min(N, s.size() - c);
+        auto r = PointsSums{};
+        internals::launchWeightedSumsKernel(
+            r, makeWeightedSumsKernelArguments(f, weights, c, n), w.Size(),
+            workspace, use_device);
+        for (std::size_t k = 0; k != n; ++k) {
+          s[c + k] += static_cast<real>(r.values[k]);
+        }
       }
     } catch (...) {
       return ctx.registerErrorMessage(getExceptionMessage(name));
     }
     return true;
   }  // end of addWeightedSums
+
+  bool makePointsGroups(Context& ctx,
+                        PointsGroups& g,
+                        std::span<const int> groups,
+                        const size_type n) noexcept {
+    const auto* const name = "makePointsGroups";
+    try {
+      g = PointsGroups{};
+      if (groups.size() >
+          static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+        return ctx.registerErrorMessage(
+            std::string{name} + ": too many points for an array of MFEM");
+      }
+      for (const auto i : groups) {
+        if ((i < 0) || (i >= n)) {
+          return ctx.registerErrorMessage(
+              std::string{name} + ": invalid group " + std::to_string(i) +
+              " (" + std::to_string(n) + " groups)");
+        }
+      }
+      const auto np = static_cast<int>(groups.size());
+      const auto ng = static_cast<std::size_t>(n);
+      // first sorted point of each group (counting sort, which keeps the
+      // order of the points of each group)
+      auto first = std::vector<int>(ng + 1, 0);
+      for (const auto i : groups) {
+        ++first[static_cast<std::size_t>(i) + 1];
+      }
+      for (std::size_t i = 0; i != ng; ++i) {
+        first[i + 1] += first[i];
+      }
+      g.points.SetSize(np);
+      auto next = std::vector<int>(first.begin(), first.end() - 1);
+      auto* const points = g.points.HostWrite();
+      for (int p = 0; p != np; ++p) {
+        const auto i =
+            static_cast<std::size_t>(groups[static_cast<std::size_t>(p)]);
+        points[next[i]++] = p;
+      }
+      // chunks of the groups
+      constexpr auto N = maximumNumberOfPointsPerChunk;
+      auto chunks = std::vector<int>{};
+      for (std::size_t i = 0; i != ng; ++i) {
+        for (auto b = first[i]; b < first[i + 1]; b += N) {
+          chunks.push_back(b);
+          g.chunks_groups.push_back(static_cast<int>(i));
+        }
+      }
+      chunks.push_back(np);
+      g.chunks.SetSize(static_cast<int>(chunks.size()));
+      std::copy(chunks.begin(), chunks.end(), g.chunks.HostWrite());
+      g.number_of_groups = n;
+      g.number_of_points = np;
+    } catch (...) {
+      return ctx.registerErrorMessage(getExceptionMessage(name));
+    }
+    return true;
+  }  // end of makePointsGroups
+
+  bool addWeightedSumsByGroups(Context& ctx,
+                               std::span<real> s,
+                               const mgis::FieldView<const real>& f,
+                               const mfem::Vector& w,
+                               const PointsGroups& g,
+                               PointsSumsWorkspace& workspace) noexcept {
+    const auto* const name = "addWeightedSumsByGroups";
+    const auto nc = static_cast<std::size_t>(f.getNumberOfComponents());
+    const auto ns = nc + 1;
+    if ((f.getNumberOfPoints() != static_cast<std::size_t>(w.Size())) ||
+        (g.number_of_points != w.Size()) || (g.points.Size() != w.Size()) ||
+        (static_cast<std::size_t>(g.chunks.Size()) !=
+         g.chunks_groups.size() + 1)) {
+      return ctx.registerErrorMessage(
+          std::string{name} +
+          ": unexpected number of points of the field, of the weights or of "
+          "the groups");
+    }
+    if (s.size() != static_cast<std::size_t>(g.number_of_groups) * ns) {
+      return ctx.registerErrorMessage(std::string{name} +
+                                      ": unexpected number of sums");
+    }
+    if ((w.Size() == 0) || (nc == 0)) {
+      return true;
+    }
+    try {
+      const auto use_device = mfem::Device::IsEnabled();
+      const auto* const weights = w.Read(use_device);
+      const auto* const points = g.points.Read(use_device);
+      const auto* const chunks = g.chunks.Read(use_device);
+      // sums of the chunks, added on the host in the order of the chunks. On
+      // a GPU, the kernels write them in a memory of the host which the GPU
+      // accesses, as the workspace of `mfem::reduce`
+      const auto nchunks = static_cast<int>(g.chunks_groups.size());
+      auto mt = workspace.GetMemory().GetMemoryType();
+      if ((internals::runsKernelsOnGPU(use_device)) &&
+          (mt != mfem::MemoryType::HOST_PINNED) &&
+          (mt != mfem::MemoryType::MANAGED)) {
+        mt = mfem::MemoryType::HOST_PINNED;
+      }
+      workspace.SetSize(nchunks, mt);
+      auto* const sums = workspace.HostWrite();
+      // the weights are summed with the first components
+      constexpr auto N =
+          static_cast<std::size_t>(maximumNumberOfSumsPerReduction - 1);
+      for (std::size_t c = 0; c < nc; c += N) {
+        const auto n = std::min(N, nc - c);
+        internals::launchWeightedSumsByChunksKernel(
+            sums, makeWeightedSumsKernelArguments(f, weights, c, n), points,
+            chunks, nchunks, use_device);
+        for (int k = 0; k != nchunks; ++k) {
+          const auto i = static_cast<std::size_t>(
+              g.chunks_groups[static_cast<std::size_t>(k)]);
+          auto* const sg = s.data() + i * ns;
+          for (std::size_t j = 0; j != n; ++j) {
+            sg[c + j] += static_cast<real>(sums[k].values[j]);
+          }
+          if (c == 0) {
+            sg[nc] += static_cast<real>(sums[k].values[n]);
+          }
+        }
+      }
+    } catch (...) {
+      return ctx.registerErrorMessage(getExceptionMessage(name));
+    }
+    return true;
+  }  // end of addWeightedSumsByGroups
 
 }  // end of namespace mfem_mgis::batch

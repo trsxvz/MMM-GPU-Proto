@@ -111,6 +111,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   or post-processings placed on the GPU by `--execution`): on a GPU, the
   thermodynamic forces are no longer copied to the host
   (`addThermodynamicForcesIntegralsByKernels`, `batch::addWeightedSums`)
+- integrals of the thermodynamic forces over groups of integration points
+  of a material, for instance the grains of a polycrystal made of one
+  material, computed by kernels on a GPU without copying the thermodynamic
+  forces to the host, the same at each computation
+  (`addThermodynamicForcesIntegralsByGroupsByKernels`,
+  `batch::makePointsGroups`, `batch::addWeightedSumsByGroups`)
 
 ### Changed
 
@@ -166,6 +172,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   (component by component for a material integrated by batches on a GPU),
   with the padding of its arrays. They must be read through the returned
   view, which holds their strides.
+- the mean values of the thermodynamic forces computed by kernels
+  (`addThermodynamicForcesIntegralsByKernels`) read the thermodynamic forces
+  in the global frame of an orthotropic behaviour in the layout of the
+  thermodynamic forces of the material (they were copied point by point),
+  and sum all the components by one reduction: the workspace of
+  `batch::addWeightedSums` is a `batch::PointsSumsWorkspace`. The sums are
+  unchanged, to the last bit.
 
 ### Fixed
 
