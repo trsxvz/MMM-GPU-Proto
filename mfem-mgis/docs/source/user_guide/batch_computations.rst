@@ -621,9 +621,25 @@ each computation, and an invalid value is reported by
   kept by the problem. On a GPU, the thermodynamic forces are neither
   copied to the host nor summed there. The sums are the ones of the loop of
   the host up to round-off errors (the contributions are accumulated in
-  double, in an order which depends on the device). One reduction per
-  component is launched for each material: this computation is meant for a
-  few materials with many points;
+  double, in an order which depends on the device). The thermodynamic
+  forces are read in the layout of the arrays of the material, the ones of
+  an orthotropic behaviour being first rotated to the global frame in the
+  layout of its thermodynamic forces, and all the components are summed by
+  one reduction (by groups of ten components). One reduction being
+  launched for each material, this computation is meant for a few
+  materials with many points;
+- :code:`addThermodynamicForcesIntegralsByGroupsByKernels` (method of the
+  implementation of the problem): integrals of the thermodynamic forces
+  over groups of integration points of a material, for instance the grains
+  of a polycrystal made of one material, and measures of these groups,
+  computed by kernels on a GPU only. The groups are built once from the
+  group of each point (:code:`batch::makePointsGroups`); one block of
+  threads sums a chunk of at most 4096 points of a group, and the sums of
+  the chunks of a group are added on the host in a fixed order: no atomic
+  operation, the same sums at each computation, the ones of a loop on the
+  points up to round-off errors. Neither the thermodynamic forces nor the
+  weights are copied to the host. Without GPU, the method computes nothing
+  and says so: the caller sums the points on the host;
 - :code:`computeL2Projection` and
   :code:`computeImplicitGradientRegularization`: right-hand sides by a
   kernel; for the L2 projection, mass matrices computed by a kernel and

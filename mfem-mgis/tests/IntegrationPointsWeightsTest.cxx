@@ -29,6 +29,20 @@
  * rotated: the thermodynamic forces are summed in the global frame, the
  * integrals are compared between the two computations only.
  *
+ * The integrals over groups of points of each material (four groups given
+ * by the first coordinate of the points, and a group without point) are
+ * asked to the kernels (`addThermodynamicForcesIntegralsByGroupsByKernels`):
+ * they are only computed if the post-processings are computed by kernels on
+ * a GPU, nothing being added otherwise. They are then the ones of a loop on
+ * the points of the host, up to round-off errors, with the measures of the
+ * groups, and they add up to the integrals over the material.
+ *
+ * The test is made with the layouts of the arrays of the materials given
+ * by the environment (point by point by default), then component by
+ * component, then array by array with a padding: the kernels read the
+ * thermodynamic forces, and the ones rotated in the global frame, through
+ * their strides.
+ *
  * The weights are not computed again by the following calls, which is only
  * visible if the mesh is modified (the documentation of
  * `getIntegrationPointsWeights` forbids it): the vertices are moved again
@@ -41,12 +55,17 @@
  */
 
 #include <cmath>
+#include <span>
 #include <array>
 #include <string>
 #include <vector>
+#include <utility>
+#include <optional>
+#include <algorithm>
 #include <cstddef>
 #include <cstdlib>
 #include <iostream>
+#include "mfem/general/device.hpp"
 #include "mfem/general/optparser.hpp"
 #include "mfem/linalg/vector.hpp"
 #include "mfem/mesh/mesh.hpp"
@@ -61,6 +80,7 @@
 #include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
 #include "MFEMMGIS/PostProcessingsComputation.hxx"
 #include "MFEMMGIS/RotationMatrix.hxx"
+#include "MFEMMGIS/Batch/IntegrationPointsFunctions.hxx"
 #include "Tolerance.hxx"
 
 //! \brief number of failed checks
@@ -120,23 +140,30 @@ static bool areClose(const double a, const double b, const double eps) {
  * \param[in] mesh: mesh of the unit cube made of two materials
  * \param[in] library: behaviour library
  * \param[in] behaviour: behaviour
+ * \param[in] layouts: layouts of the arrays of the materials (parameter
+ * `QuadratureDataLayout`), if any
+ * \param[in] layouts_name: name of the layouts, for the messages
  */
 template <bool parallel>
 static void test(mfem_mgis::Context& ctx,
                  const char* const mesh,
                  const char* const library,
-                 const char* const behaviour) {
+                 const char* const behaviour,
+                 const std::optional<mfem_mgis::Parameter>& layouts,
+                 const std::string& layouts_name) {
   using namespace mfem_mgis;
   auto or_die = ctx.getFatalFailureHandler();
-  auto problem = construct<NonLinearEvolutionProblem>(
-                     ctx, Parameters{{"MeshFileName", mesh},
-                                     {"FiniteElementFamily", "H1"},
-                                     {"FiniteElementOrder", 1},
-                                     {"UnknownsSize", 3},
-                                     {"NumberOfUniformRefinements", 1},
-                                     {"Hypothesis", "Tridimensional"},
-                                     {"Parallel", parallel}}) |
-                 or_die;
+  auto parameters = Parameters{{"MeshFileName", mesh},
+                               {"FiniteElementFamily", "H1"},
+                               {"FiniteElementOrder", 1},
+                               {"UnknownsSize", 3},
+                               {"NumberOfUniformRefinements", 1},
+                               {"Hypothesis", "Tridimensional"},
+                               {"Parallel", parallel}};
+  if (layouts.has_value()) {
+    parameters.insert(throwing, {{"QuadratureDataLayout", *layouts}});
+  }
+  auto problem = construct<NonLinearEvolutionProblem>(ctx, parameters) | or_die;
   auto fed = problem.getFiniteElementDiscretization();
   moveVertices(fed.template getMesh<parallel>());
   constexpr auto volumes = std::array<double, 2u>{3. / 8, 5. / 8};
@@ -168,7 +195,7 @@ static void test(mfem_mgis::Context& ctx,
   auto addresses = std::array<const std::vector<real>*, 2u>{};
   for (const size_type m : {1, 2}) {
     const auto im = static_cast<std::size_t>(m - 1);
-    const auto name = "material " + std::to_string(m);
+    const auto name = layouts_name + "material " + std::to_string(m);
     const auto& bi = problem.getBehaviourIntegrator(ctx, m, 0) | or_die;
     const auto& qspace = bi.getPartialQuadratureSpace();
     const auto& w = impl.getIntegrationPointsWeights(ctx, m, 0) | or_die;
@@ -226,8 +253,22 @@ static void test(mfem_mgis::Context& ctx,
   // integrals of the thermodynamic forces and volumes of the materials: the
   // first component of the thermodynamic forces is `a + b x`, the other ones
   // are uniform
+  // groups of the points of each material: four groups given by the first
+  // coordinate of the points, and a group without point
+  constexpr auto number_of_groups = size_type{5};
+  auto point_groups = std::array<std::vector<int>, 2u>{};
+  auto groups = std::array<batch::PointsGroups, 2u>{};
+  for (const auto im : {std::size_t{0}, std::size_t{1}}) {
+    for (const auto x : coordinates[im]) {
+      point_groups[im].push_back(std::min(3, static_cast<int>(4 * x)));
+    }
+    batch::makePointsGroups(ctx, groups[im], point_groups[im],
+                            number_of_groups) |
+        or_die;
+  }
   const auto check_integrals = [&](const double a, const double b,
-                                   const std::string& state) {
+                                   const std::string& state_name) {
+    const auto state = layouts_name + state_name;
     for (const size_type m : {1, 2}) {
       const auto im = static_cast<std::size_t>(m - 1);
       auto& mat = problem.getMaterial(ctx, m, 0) | or_die;
@@ -311,6 +352,113 @@ static void test(mfem_mgis::Context& ctx,
         check(areClose(material_volumes[mi], reference_volumes[mi], 0),
               name + ": volume computed element by element");
       }
+      // integrals over the groups of points of each material, only computed
+      // by kernels on a GPU
+      const auto gpu = mfem::Device::Allows(mfem::Backend::CUDA_MASK |
+                                            mfem::Backend::HIP_MASK);
+      for (const size_type m : {1, 2}) {
+        const auto im = static_cast<std::size_t>(m - 1);
+        const auto mi = static_cast<std::size_t>(m);
+        const auto name = computation + ", material " + std::to_string(m) +
+                          ", groups of points";
+        auto& mat = problem.getMaterial(ctx, m, 0) | or_die;
+        const auto nc =
+            static_cast<std::size_t>(mat.s1.thermodynamic_forces_stride);
+        const auto ns = nc + 1;
+        const auto ng = static_cast<std::size_t>(number_of_groups);
+        constexpr auto initial_value = real{3};
+        auto sums = std::vector<real>(ng * ns, initial_value);
+        const auto n1 = getNumberOfPostProcessingsComputationsByKernels();
+        const auto added =
+            impl.addThermodynamicForcesIntegralsByGroupsByKernels(
+                ctx, sums, m, 0, groups[im]);
+        if (isInvalid(added)) {
+          std::cerr << ctx.getErrorMessage() << '\n';
+          check(false, name + ": integrals over the groups");
+          continue;
+        }
+        check(*added == (kernels && gpu),
+              name + ": integrals " + (*added ? "computed" : "not computed") +
+                  " by kernels");
+        check(getNumberOfPostProcessingsComputationsByKernels() - n1 ==
+                  (*added ? 1 : 0),
+              name + ": number of computations made by kernels");
+        if (!*added) {
+          check(std::all_of(sums.begin(), sums.end(),
+                            [](const real v) { return v == initial_value; }),
+                name + ": values modified without computation");
+          continue;
+        }
+        // loop on the points of the host
+        const auto& w = impl.getIntegrationPointsWeights(ctx, m, 0) | or_die;
+        auto rotated = mfem::Vector{};
+        auto expected = std::vector<double>(ng * ns, 0.);
+        auto magnitude = std::vector<double>(ng * ns, 0.);
+        const auto add = [&](const mgis::FieldView<const real>& values) {
+          for (std::size_t o = 0; o != w.size(); ++o) {
+            const auto i = static_cast<std::size_t>(point_groups[im][o]);
+            for (std::size_t k = 0; k != nc; ++k) {
+              const auto term =
+                  static_cast<double>(w[o]) * static_cast<double>(values(o, k));
+              expected[i * ns + k] += term;
+              magnitude[i * ns + k] += std::abs(term);
+            }
+            expected[i * ns + nc] += static_cast<double>(w[o]);
+            magnitude[i * ns + nc] += static_cast<double>(w[o]);
+          }
+        };
+        if (orthotropic) {
+          mat.computeThermodynamicForcesInGlobalFrame(rotated);
+          add(mgis::makePointByPointFieldView(
+              std::span<const real>(rotated.HostRead(),
+                                    static_cast<std::size_t>(rotated.Size())),
+              w.size(), nc, nc));
+        } else {
+          mat.synchronizeOnHostForReading();
+          add(mgis::behaviour::getThermodynamicForcesView(
+              std::as_const(mat.s1)));
+        }
+        const auto tolerance =
+            double{mfem_mgis::unit_tests::tolerance(1e-13, 1e-5)};
+        auto ok = true;
+        auto largest = 0.;
+        for (std::size_t i = 0; i != ng * ns; ++i) {
+          const auto d =
+              std::abs(static_cast<double>(sums[i]) -
+                       static_cast<double>(initial_value) - expected[i]);
+          if (magnitude[i] == 0) {
+            ok = ok && (d == 0);
+            continue;
+          }
+          largest = std::max(largest, d / magnitude[i]);
+          ok = ok && (d <= tolerance * magnitude[i]);
+        }
+        std::cout << name << ": largest difference with the integrals of a "
+                  << "loop on the points " << largest << " (relative to the "
+                  << "sum of the absolute values of the terms)\n";
+        check(ok, name + ": integrals of a loop on the points");
+        // the integrals of the groups add up to the ones of the material
+        ok = (integrals.size() > mi) && (integrals[mi].size() == nc);
+        for (std::size_t k = 0; ok && (k != nc); ++k) {
+          auto total = 0.;
+          auto total_magnitude = 0.;
+          for (std::size_t i = 0; i != ng; ++i) {
+            total += static_cast<double>(sums[i * ns + k]) -
+                     static_cast<double>(initial_value);
+            total_magnitude += magnitude[i * ns + k];
+          }
+          ok = std::abs(total - static_cast<double>(integrals[mi][k])) <=
+               tolerance * total_magnitude;
+        }
+        check(ok, name + ": integrals over the material");
+        // a second computation gives the same integrals, to the last bit
+        auto second = std::vector<real>(ng * ns, initial_value);
+        const auto added_again =
+            impl.addThermodynamicForcesIntegralsByGroupsByKernels(
+                ctx, second, m, 0, groups[im]);
+        check((!isInvalid(added_again)) && (*added_again) && (second == sums),
+              name + ": integrals of a second computation");
+      }
       if (!kernels) {
         reference = integrals;
         reference_volumes = material_volumes;
@@ -333,7 +481,7 @@ static void test(mfem_mgis::Context& ctx,
     const auto im = static_cast<std::size_t>(m - 1);
     const auto& w = impl.getIntegrationPointsWeights(ctx, m, 0) | or_die;
     check((&w == addresses[im]) && (w == kept[im]),
-          "material " + std::to_string(m) +
+          layouts_name + "material " + std::to_string(m) +
               ": weights computed again after a modification of the mesh");
   }
   check_integrals(2e6, 0, "kept weights, uniform thermodynamic forces");
@@ -361,14 +509,33 @@ int main(int argc, char** argv) {
     return EXIT_FAILURE;
   }
   auto ctx = Context{};
-  if (parallel) {
+  // layouts of the arrays of the materials: the ones of the environment,
+  // component by component, array by array with a padding
+  for (const auto& [layouts_name, layouts] :
+       {std::pair<const char*, std::optional<Parameter>>{"", {}},
+        std::pair<const char*, std::optional<Parameter>>{
+            "component by component, ", Parameter{"ComponentByComponent"}},
+        std::pair<const char*, std::optional<Parameter>>{
+            "layouts per array with a padding, ",
+            Parameter{Parameters{{"Gradients", "ComponentByComponent"},
+                                 {"ThermodynamicForces", "PointByPoint"},
+                                 {"TangentOperator", "ComponentByComponent"},
+                                 {"Padding", 2}}}},
+        std::pair<const char*, std::optional<Parameter>>{
+            "thermodynamic forces component by component with a padding, ",
+            Parameter{
+                Parameters{{"Gradients", "PointByPoint"},
+                           {"ThermodynamicForces", "ComponentByComponent"},
+                           {"Padding", 3}}}}}) {
+    if (parallel) {
 #ifdef MFEM_USE_MPI
-    test<true>(ctx, mesh, library, behaviour);
+      test<true>(ctx, mesh, library, behaviour, layouts, layouts_name);
 #else  /* MFEM_USE_MPI */
-    check(false, "parallel computations require MPI");
+      check(false, "parallel computations require MPI");
 #endif /* MFEM_USE_MPI */
-  } else {
-    test<false>(ctx, mesh, library, behaviour);
+    } else {
+      test<false>(ctx, mesh, library, behaviour, layouts, layouts_name);
+    }
   }
   std::cout << (failures == 0 ? "success" : "failure") << '\n';
   return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;

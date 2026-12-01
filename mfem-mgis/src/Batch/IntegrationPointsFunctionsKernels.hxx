@@ -12,6 +12,7 @@
 
 #include "mfem/general/array.hpp"
 #include "MFEMMGIS/Config.hxx"
+#include "MFEMMGIS/Batch/IntegrationPointsFunctions.hxx"
 
 namespace mfem_mgis::batch::internals {
 
@@ -71,24 +72,84 @@ namespace mfem_mgis::batch::internals {
       mfem::Array<double>& w,
       const bool use_device);
 
+  //! \brief arguments of the kernels summing a field over the points
+  struct WeightedSumsKernelArguments {
+    /*!
+     * \brief values of the first component summed, the component `c` at the
+     * point `i` being `values[i * point_stride + c * component_stride]`
+     */
+    const real* values = nullptr;
+    //! \brief stride between two points
+    long long point_stride = 0;
+    //! \brief stride between two components
+    long long component_stride = 0;
+    //! \brief weights of the points
+    const real* weights = nullptr;
+    //! \brief number of components summed
+    int nc = 0;
+  };
+
   /*!
-   * \return the sum of the values of a component of a field at the
-   * integration points multiplied by the weights of the points, accumulated
-   * in double (see `launchIntegralKernel`)
-   * \param[in] v: values of the component, `v[i * stride]` at the point `i`
-   * \param[in] stride: stride between two points
-   * \param[in] weights: weights of the points
+   * \brief adds to the first values of `r` the sums of components of a
+   * field at the integration points multiplied by the weights of the
+   * points, accumulated in double (see `launchIntegralKernel`), by one
+   * reduction over the points
+   * \param[in, out] r: sums, one per component
+   * \param[in] a: arguments, the number of components being at most
+   * `maximumNumberOfSumsPerReduction`
    * \param[in] n: number of points
    * \param[in, out] w: workspace of the reduction
    * \param[in] use_device: if true, the kernel runs on the device (if a device
    * is enabled), and the pointers are located on the device
    */
-  [[nodiscard]] double launchWeightedSumKernel(const real* const,
-                                               const long long,
-                                               const real* const,
-                                               const int,
-                                               mfem::Array<double>&,
-                                               const bool);
+  void launchWeightedSumsKernel(PointsSums& r,
+                                const WeightedSumsKernelArguments& a,
+                                const int n,
+                                PointsSumsWorkspace& w,
+                                const bool use_device);
+
+  /*!
+   * \brief number of threads of the block summing a chunk of points on a GPU
+   * (see `launchWeightedSumsByChunksKernel`): a power of two, the sums of
+   * the threads being added by a binary tree
+   */
+  inline constexpr int number_of_threads_per_chunk = 256;
+
+  /*!
+   * \return true if the kernels launched with the given argument run on a
+   * GPU (CUDA or HIP)
+   * \param[in] use_device: if true, the kernels run on the device (if a
+   * device is enabled)
+   */
+  [[nodiscard]] bool runsKernelsOnGPU(const bool use_device);
+
+  /*!
+   * \brief launches the kernel computing the sums of components of a field
+   * multiplied by the weights of the points, and the sum of these weights,
+   * over chunks of points given by a list of points. On a GPU, one block of
+   * threads sums a chunk: each thread sums the points of the chunk whose
+   * rank is its index modulo the number of threads, in their order, then the
+   * sums of the threads are added by a binary tree. On the host, the points
+   * of a chunk are summed in their order. The call returns once the sums
+   * are written.
+   * \param[out] sums: sums of each chunk (the components, then the weights),
+   * located on the host: on a GPU, in a memory of the host which the GPU
+   * accesses
+   * \param[in] a: arguments, the number of components being at most
+   * `maximumNumberOfSumsPerReduction - 1`
+   * \param[in] points: points of the chunks
+   * \param[in] chunks: index in `points` of the first point of each chunk,
+   * followed by the number of points
+   * \param[in] n: number of chunks
+   * \param[in] use_device: if true, the kernel runs on the device (if a device
+   * is enabled), and the pointers, except `sums`, are located on the device
+   */
+  void launchWeightedSumsByChunksKernel(PointsSums* const sums,
+                                        const WeightedSumsKernelArguments& a,
+                                        const int* const points,
+                                        const int* const chunks,
+                                        const int n,
+                                        const bool use_device);
 
   /*!
    * \brief launches the kernel adding the right-hand side of the L2

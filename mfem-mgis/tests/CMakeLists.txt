@@ -718,6 +718,19 @@ if(MFEM_MGIS_HAVE_TFEL)
                                       --behaviour OrthotropicElasticity
                                       --device debug)
 
+  # WeightedSumsTest executable: sums over the integration points computed
+  # by kernels (all the components of a field by one reduction, sums by
+  # groups of points), in all the layouts, on the host, on the debug device
+  # of MFEM and on the GPU
+  add_test_executable(WeightedSumsTest)
+  add_test(NAME WeightedSumsTest COMMAND WeightedSumsTest)
+  add_test(NAME WeightedSumsTest-debug
+           COMMAND WeightedSumsTest --device debug)
+  if((MFEM_USE_CUDA STREQUAL "YES") AND enable-gpu-tests)
+    add_test(NAME WeightedSumsTest-cuda
+             COMMAND WeightedSumsTest --device cuda)
+  endif()
+
   # StateManagerTest executable
   add_tfel_test_executable(StateManagerTest)
 

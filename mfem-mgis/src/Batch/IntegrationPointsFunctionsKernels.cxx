@@ -42,21 +42,114 @@ namespace mfem_mgis::batch::internals {
     return r;
   }  // end of launchIntegralKernel
 
-  double launchWeightedSumKernel(const real* const v,
-                                 const long long stride,
-                                 const real* const weights,
-                                 const int n,
-                                 mfem::Array<double>& w,
-                                 const bool use_device) {
-    auto r = double{};
+  namespace {
+
+    /*!
+     * \brief reducer adding the first sums of two sets of sums (see
+     * `mfem::SumReducer`)
+     */
+    struct PointsSumsReducer {
+      //! \brief type of the values reduced
+      using value_type = PointsSums;
+      //! \brief adds the sums `b` to the sums `a`
+      MFEM_HOST_DEVICE void Join(value_type& a, const value_type& b) const {
+        for (int c = 0; c != this->n; ++c) {
+          a.values[c] += b.values[c];
+        }
+      }
+      //! \brief sets the sums to zero
+      MFEM_HOST_DEVICE void SetInitialValue(value_type& a) const {
+        for (int c = 0; c != this->n; ++c) {
+          a.values[c] = 0;
+        }
+      }
+      //! \brief number of sums
+      int n;
+    };
+
+  }  // end of namespace
+
+  void launchWeightedSumsKernel(PointsSums& r,
+                                const WeightedSumsKernelArguments& a,
+                                const int n,
+                                PointsSumsWorkspace& w,
+                                const bool use_device) {
+    // the points are shared between the threads and the blocks whatever the
+    // number of sums: each sum is the one of a reduction over its component
     mfem::reduce(
         n, r,
-        [v, stride, weights] MFEM_HOST_DEVICE(const int i, double& s) {
-          s += weights[i] * v[i * stride];
+        [a] MFEM_HOST_DEVICE(const int i, PointsSums& s) {
+          const auto wi = a.weights[i];
+          const auto* const v = a.values + i * a.point_stride;
+          for (int c = 0; c != a.nc; ++c) {
+            s.values[c] += wi * v[c * a.component_stride];
+          }
         },
-        mfem::SumReducer<double>{}, use_device, w);
-    return r;
-  }  // end of launchWeightedSumKernel
+        PointsSumsReducer{a.nc}, use_device, w);
+  }  // end of launchWeightedSumsKernel
+
+  bool runsKernelsOnGPU(const bool use_device) {
+#if defined(MFEM_USE_CUDA_OR_HIP)
+    return use_device &&
+           mfem::Device::Allows(mfem::Backend::CUDA | mfem::Backend::HIP |
+                                mfem::Backend::RAJA_CUDA |
+                                mfem::Backend::RAJA_HIP);
+#else  /* defined(MFEM_USE_CUDA_OR_HIP) */
+    static_cast<void>(use_device);
+    return false;
+#endif /* defined(MFEM_USE_CUDA_OR_HIP) */
+  }  // end of runsKernelsOnGPU
+
+  void launchWeightedSumsByChunksKernel(PointsSums* const sums,
+                                        const WeightedSumsKernelArguments& a,
+                                        const int* const points,
+                                        const int* const chunks,
+                                        const int n,
+                                        const bool use_device) {
+    mfem::ForallWrap<2>(
+        use_device, n,
+        [sums, a, points, chunks] MFEM_HOST_DEVICE(int k) {
+          // sums of the threads of the block (one thread on the host)
+          constexpr auto T = number_of_threads_per_chunk;
+          MFEM_SHARED PointsSums buffer[T];
+          const auto t = static_cast<int>(MFEM_THREAD_ID(x));
+          const auto nt = static_cast<int>(MFEM_THREAD_SIZE(x));
+          for (int c = 0; c <= a.nc; ++c) {
+            buffer[t].values[c] = 0;
+          }
+          // points of the chunk summed by this thread, in their order:
+          // neighbouring threads read neighbouring points of the list
+          const auto end = chunks[k + 1];
+          for (int i = chunks[k] + t; i < end; i += nt) {
+            const auto p = static_cast<long long>(points[i]);
+            const auto wp = a.weights[p];
+            const auto* const v = a.values + p * a.point_stride;
+            for (int c = 0; c != a.nc; ++c) {
+              buffer[t].values[c] += wp * v[c * a.component_stride];
+            }
+            buffer[t].values[a.nc] += wp;
+          }
+          // sums of the threads added by a binary tree
+          for (int h = nt >> 1; h > 0; h >>= 1) {
+            MFEM_SYNC_THREAD;
+            if (t < h) {
+              for (int c = 0; c <= a.nc; ++c) {
+                buffer[t].values[c] += buffer[t + h].values[c];
+              }
+            }
+          }
+          if (t == 0) {
+            for (int c = 0; c <= a.nc; ++c) {
+              sums[k].values[c] = buffer[0].values[c];
+            }
+          }
+        },
+        number_of_threads_per_chunk, 1, 1);
+    // the sums are read on the host by the caller
+    if (runsKernelsOnGPU(use_device)) {
+      MFEM_DEVICE_SYNC;
+    }
+  }  // end of launchWeightedSumsByChunksKernel
 
   void launchL2ProjectionRightHandSideKernel(
       const IntegrationPointsFunctionsKernelArguments& a,

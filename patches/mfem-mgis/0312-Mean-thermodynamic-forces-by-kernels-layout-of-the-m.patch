@@ -1,0 +1,1779 @@
+From 1c87542e9a1f0dcec06f015a9d681ae05f48e784 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Tue, 1 Dec 2026 21:24:15 +0100
+Subject: [PATCH] Mean thermodynamic forces by kernels: layout of the material,
+ one reduction, integrals over groups of points
+
+The integrals of the thermodynamic forces computed by kernels
+(`addThermodynamicForcesIntegralsByKernels`) were the only computation
+changing the layout of an array on a GPU: the thermodynamic forces of an
+orthotropic behaviour, stored component by component, were rotated to the
+global frame into an array stored point by point, read with a stride of 9
+values by one reduction per component.
+
+- The thermodynamic forces in the global frame are computed in the layout
+  of the thermodynamic forces of the material: the kernels read them as
+  they read the ones of an isotropic material. They are still rotated at
+  each call: the forces of the material may have been modified since the
+  last integration of its behaviour.
+- All the components are summed by one reduction (`batch::addWeightedSums`:
+  `mfem::reduce` over sums of at most ten values, `batch::PointsSums`): one
+  kernel instead of one per component. The points are shared between the
+  threads and the blocks as by a reduction over one component, and the
+  products are the same: each sum is the one of before, to the last bit.
+- Integrals over groups of integration points of a material, for instance
+  the grains of a polycrystal made of one material
+  (`addThermodynamicForcesIntegralsByGroupsByKernels`,
+  `batch::makePointsGroups`, `batch::addWeightedSumsByGroups`). The points
+  are sorted by group once, and the sorted points of a group are split in
+  chunks of at most 4096 points. On a GPU, one block of 256 threads sums a
+  chunk: each thread sums the points of the chunk whose rank is its index
+  modulo 256, in their order, the sums of the threads are added by a
+  binary tree, and the sums of the chunks of a group are added on the host
+  in their order. No atomic operation: the sums only depend on the values
+  and on the groups, and two computations give the same sums to the last
+  bit; they are the sums of a loop on the points up to round-off errors.
+  Neither the thermodynamic forces nor the weights are copied to the host:
+  the kernel writes the sums of the chunks in a memory of the host which
+  the GPU accesses, as `mfem::reduce` does. The method of the problem only
+  computes on a GPU, and says so otherwise: the caller then sums the
+  points on the host, as before.
+
+Tests: WeightedSumsTest (fields of 1, 9, 12 and 21 components in all the
+layouts, 9 groups of points among which a group of three chunks, a group
+of one point and a group without point: sums against a loop on the
+points, sums of the reductions over each component to the last bit, same
+sums by group at a second computation, chunks of the groups, refusals), on
+the host, on the debug device of MFEM and on the GPU;
+IntegrationPointsWeightsTest in the layouts of the materials (component by
+component, array by array with a padding), with the integrals over groups
+of points of each material, which are only computed by kernels on a GPU.
+---
+ CHANGELOG.md                                  |  13 +
+ docs/source/user_guide/batch_computations.rst |  22 +-
+ .../Batch/IntegrationPointsFunctions.hxx      | 125 +++++-
+ ...nearEvolutionProblemImplementationBase.hxx |  86 +++-
+ src/Batch/IntegrationPointsFunctions.cxx      | 169 +++++++-
+ .../IntegrationPointsFunctionsKernels.cxx     | 117 +++++-
+ .../IntegrationPointsFunctionsKernels.hxx     |  85 +++-
+ ...nearEvolutionProblemImplementationBase.cxx | 196 ++++++---
+ tests/CMakeLists.txt                          |  13 +
+ tests/IntegrationPointsWeightsTest.cxx        | 203 +++++++++-
+ tests/WeightedSumsTest.cxx                    | 375 ++++++++++++++++++
+ 11 files changed, 1293 insertions(+), 111 deletions(-)
+ create mode 100644 tests/WeightedSumsTest.cxx
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index c4a2ee06dd..fff538e9af 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -111,6 +111,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+   or post-processings placed on the GPU by `--execution`): on a GPU, the
+   thermodynamic forces are no longer copied to the host
+   (`addThermodynamicForcesIntegralsByKernels`, `batch::addWeightedSums`)
++- integrals of the thermodynamic forces over groups of integration points
++  of a material, for instance the grains of a polycrystal made of one
++  material, computed by kernels on a GPU without copying the thermodynamic
++  forces to the host, the same at each computation
++  (`addThermodynamicForcesIntegralsByGroupsByKernels`,
++  `batch::makePointsGroups`, `batch::addWeightedSumsByGroups`)
+ 
+ ### Changed
+ 
+@@ -166,6 +172,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+   (component by component for a material integrated by batches on a GPU),
+   with the padding of its arrays. They must be read through the returned
+   view, which holds their strides.
++- the mean values of the thermodynamic forces computed by kernels
++  (`addThermodynamicForcesIntegralsByKernels`) read the thermodynamic forces
++  in the global frame of an orthotropic behaviour in the layout of the
++  thermodynamic forces of the material (they were copied point by point),
++  and sum all the components by one reduction: the workspace of
++  `batch::addWeightedSums` is a `batch::PointsSumsWorkspace`. The sums are
++  unchanged, to the last bit.
+ 
+ ### Fixed
+ 
+diff --git a/docs/source/user_guide/batch_computations.rst b/docs/source/user_guide/batch_computations.rst
+index a8ee598316..9f628a469e 100644
+--- a/docs/source/user_guide/batch_computations.rst
++++ b/docs/source/user_guide/batch_computations.rst
+@@ -621,9 +621,25 @@ each computation, and an invalid value is reported by
+   kept by the problem. On a GPU, the thermodynamic forces are neither
+   copied to the host nor summed there. The sums are the ones of the loop of
+   the host up to round-off errors (the contributions are accumulated in
+-  double, in an order which depends on the device). One reduction per
+-  component is launched for each material: this computation is meant for a
+-  few materials with many points;
++  double, in an order which depends on the device). The thermodynamic
++  forces are read in the layout of the arrays of the material, the ones of
++  an orthotropic behaviour being first rotated to the global frame in the
++  layout of its thermodynamic forces, and all the components are summed by
++  one reduction (by groups of ten components). One reduction being
++  launched for each material, this computation is meant for a few
++  materials with many points;
++- :code:`addThermodynamicForcesIntegralsByGroupsByKernels` (method of the
++  implementation of the problem): integrals of the thermodynamic forces
++  over groups of integration points of a material, for instance the grains
++  of a polycrystal made of one material, and measures of these groups,
++  computed by kernels on a GPU only. The groups are built once from the
++  group of each point (:code:`batch::makePointsGroups`); one block of
++  threads sums a chunk of at most 4096 points of a group, and the sums of
++  the chunks of a group are added on the host in a fixed order: no atomic
++  operation, the same sums at each computation, the ones of a loop on the
++  points up to round-off errors. Neither the thermodynamic forces nor the
++  weights are copied to the host. Without GPU, the method computes nothing
++  and says so: the caller sums the points on the host;
+ - :code:`computeL2Projection` and
+   :code:`computeImplicitGradientRegularization`: right-hand sides by a
+   kernel; for the L2 projection, mass matrices computed by a kernel and
+diff --git a/include/MFEMMGIS/Batch/IntegrationPointsFunctions.hxx b/include/MFEMMGIS/Batch/IntegrationPointsFunctions.hxx
+index 55631c8ec4..beeb8f3ff4 100644
+--- a/include/MFEMMGIS/Batch/IntegrationPointsFunctions.hxx
++++ b/include/MFEMMGIS/Batch/IntegrationPointsFunctions.hxx
+@@ -11,6 +11,7 @@
+ #define LIB_MFEM_MGIS_BATCH_INTEGRATIONPOINTSFUNCTIONS_HXX
+ 
+ #include <span>
++#include <vector>
+ #include <optional>
+ #include "mfem/general/array.hpp"
+ #include "mfem/linalg/vector.hpp"
+@@ -66,12 +67,46 @@ namespace mfem_mgis::batch {
+       const mfem::Vector* v,
+       const ElementsGeometry& g) noexcept;
+ 
++  /*!
++   * \brief maximal number of sums computed by one reduction over the points
++   * (see `addWeightedSums`): the sums of a field with more components are
++   * computed by several reductions
++   */
++  inline constexpr int maximumNumberOfSumsPerReduction = 10;
++
++  /*!
++   * \brief sums computed by one reduction over the points, accumulated in
++   * double whatever the numerical type of mfem-mgis (see `addWeightedSums`)
++   */
++  struct PointsSums {
++    //! \brief sums
++    double values[maximumNumberOfSumsPerReduction];
++  };
++
++  /*!
++   * \brief workspace of the reductions over the points (see
++   * `addWeightedSums` and `addWeightedSumsByGroups`), kept by the caller
++   * between the calls: on a GPU, the partial sums of the blocks of threads,
++   * written by the kernel in a memory of the host which the GPU accesses, as
++   * the workspace of `mfem::reduce`
++   */
++  using PointsSumsWorkspace = mfem::Array<PointsSums>;
++
+   /*!
+    * \brief adds to each value of `s` the sum, over the integration points,
+    * of a component of a field multiplied by the weights of the points,
+    * computed on the device if a device is enabled (the contributions of the
+    * points being accumulated in double), in the order of the points on the
+    * host
++   *
++   * The sums of all the components are computed by one reduction over the
++   * points (`mfem::reduce`), by groups of `maximumNumberOfSumsPerReduction`
++   * components: on a GPU, one kernel reads the values of a point through
++   * the strides of the field, which are not copied to the host. The points
++   * are shared between the threads and the blocks as by a reduction over
++   * one component: the sum of each component is the one of a reduction over
++   * this component alone, to the last bit.
++   *
+    * \return true on success
+    * \param[in, out] ctx: execution context
+    * \param[in, out] s: sums, one per component of the field
+@@ -86,7 +121,95 @@ namespace mfem_mgis::batch {
+       std::span<real> s,
+       const mgis::FieldView<const real>& f,
+       const mfem::Vector& w,
+-      mfem::Array<double>& workspace) noexcept;
++      PointsSumsWorkspace& workspace) noexcept;
++
++  /*!
++   * \brief maximal number of points of a chunk of a group of points (see
++   * `PointsGroups`)
++   */
++  inline constexpr int maximumNumberOfPointsPerChunk = 4096;
++
++  /*!
++   * \brief groups of the integration points of a material, for instance the
++   * grains of a polycrystal made of one material, over which sums are
++   * computed (see `addWeightedSumsByGroups`)
++   *
++   * The points are sorted by group, in their order in each group, and the
++   * sorted points of each group are split in chunks of at most
++   * `maximumNumberOfPointsPerChunk` consecutive points: the kernels sum the
++   * points chunk by chunk. The sorted points and the chunks only depend on
++   * the group of each point.
++   */
++  struct MFEM_MGIS_EXPORT PointsGroups {
++    //! \brief number of groups
++    size_type number_of_groups = 0;
++    //! \brief number of points
++    size_type number_of_points = 0;
++    //! \brief points sorted by group, in their order in each group
++    mfem::Array<int> points;
++    /*!
++     * \brief index, in the sorted points, of the first point of each chunk,
++     * followed by the number of points
++     */
++    mfem::Array<int> chunks;
++    //! \brief group of each chunk
++    std::vector<int> chunks_groups;
++  };
++
++  /*!
++   * \brief builds the groups of the points of a material from the group of
++   * each point
++   * \return true on success
++   * \param[in, out] ctx: execution context
++   * \param[out] g: groups
++   * \param[in] groups: group of each point, from 0
++   * \param[in] n: number of groups (groups without point are allowed)
++   */
++  MFEM_MGIS_EXPORT [[nodiscard]] bool makePointsGroups(
++      Context& ctx,
++      PointsGroups& g,
++      std::span<const int> groups,
++      const size_type n) noexcept;
++
++  /*!
++   * \brief adds to the values of `s`, for each group of points, the sums
++   * over the points of the group of the components of a field multiplied
++   * by the weights of the points, then the sum of these weights: the sum of
++   * the component `c` over the group `i` is added to `s[i * (nc + 1) + c]`
++   * and the sum of the weights to `s[i * (nc + 1) + nc]`, `nc` being the
++   * number of components of the field. The contributions of the points are
++   * accumulated in double.
++   *
++   * The sums are computed by kernels, on the device if a device is enabled,
++   * chunk by chunk (see `PointsGroups`), and the sums of the chunks of each
++   * group are added on the host in the order of the chunks. On a GPU, one
++   * block of threads sums a chunk: each thread sums some of its points, in
++   * their order, read through the strides of the field, and the sums of the
++   * threads are added by a binary tree. Neither the field nor the weights
++   * are copied to the host, and no atomic operation is used: the sums only
++   * depend on the values, on the groups and on the number of threads per
++   * block, so that two computations give the same sums to the last bit.
++   * They are the sums of a loop on the points up to round-off errors. The
++   * components are summed by groups of `maximumNumberOfSumsPerReduction -
++   * 1`, one kernel per group of components.
++   *
++   * \return true on success
++   * \param[in, out] ctx: execution context
++   * \param[in, out] s: sums
++   * \param[in] f: field, whose values are located on the device if a device
++   * is enabled (see `mfem::Vector::Read`)
++   * \param[in] w: weights of the points
++   * \param[in] g: groups of the points
++   * \param[in, out] workspace: workspace of the reductions, kept by the
++   * caller between the calls
++   */
++  MFEM_MGIS_EXPORT [[nodiscard]] bool addWeightedSumsByGroups(
++      Context& ctx,
++      std::span<real> s,
++      const mgis::FieldView<const real>& f,
++      const mfem::Vector& w,
++      const PointsGroups& g,
++      PointsSumsWorkspace& workspace) noexcept;
+ 
+   /*!
+    * \brief adds the right-hand side of the L2 projection of a component of a
+diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
+index 79d7f6b94f..815e8c44af 100644
+--- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
++++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
+@@ -23,7 +23,9 @@
+ #include "mfem/linalg/petsc.hpp"
+ #endif /* MFEM_MGIS_HAVE_PETSC */
+ 
++#include "MGIS/FieldView.hxx"
+ #include "MFEMMGIS/Config.hxx"
++#include "MFEMMGIS/Batch/IntegrationPointsFunctions.hxx"
+ #include "MFEMMGIS/FiniteElementDiscretization.hxx"
+ #include "MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx"
+ 
+@@ -361,6 +363,15 @@ namespace mfem_mgis {
+      * the points up to round-off errors. The measure is the sum of the
+      * weights, computed once on the host in the order of the points.
+      *
++     * The thermodynamic forces are read in the layout of the arrays of the
++     * material, without copy; the ones of an orthotropic behaviour are first
++     * rotated to the global frame at all the points, in the layout of the
++     * thermodynamic forces of the material (see
++     * `Material::computeThermodynamicForcesInGlobalFrame`), at each call:
++     * the thermodynamic forces of the material may have been modified
++     * since the last integration of its behaviour. All the components are
++     * summed by one reduction (see `batch::addWeightedSums`).
++     *
+      * \return true if the integrals were added, false if the
+      * post-processings are not computed by kernels, an invalid value on
+      * error
+@@ -378,6 +389,41 @@ namespace mfem_mgis {
+         real& measure,
+         const size_type m,
+         const size_type b) const noexcept;
++    /*!
++     * \brief adds the integrals of the thermodynamic forces at the end of
++     * the time step, in the global frame, over groups of integration points
++     * of a behaviour integrator (for instance the grains of a polycrystal
++     * made of one material), and the measures of these groups, if the
++     * post-processings are computed by kernels on a GPU: nothing is done
++     * otherwise, the caller then summing the points on the host.
++     *
++     * The integral of the component `c` over the group `i` is added to
++     * `integrals[i * (nc + 1) + c]` and the measure of the group, the sum of
++     * the weights of its points (see `getIntegrationPointsWeights`), to
++     * `integrals[i * (nc + 1) + nc]`, `nc` being the number of components
++     * of the thermodynamic forces. Neither the thermodynamic forces (rotated
++     * as for `addThermodynamicForcesIntegralsByKernels`) nor the weights are
++     * copied to the host. The sums are the ones of a loop on the points up
++     * to round-off errors, and two computations give the same sums to the
++     * last bit: see `batch::addWeightedSumsByGroups`.
++     *
++     * \return true if the integrals were added, false if the
++     * post-processings are not computed by kernels or if the kernels do not
++     * run on a GPU, an invalid value on error
++     * \param[in, out] ctx: execution context
++     * \param[in, out] integrals: integrals and measures of the groups
++     * \param[in] m: material identifier
++     * \param[in] b: index of the behaviour integrator of the material
++     * \param[in] g: groups of the integration points of the behaviour
++     * integrator (see `batch::makePointsGroups`)
++     */
++    [[nodiscard]] std::optional<bool>
++    addThermodynamicForcesIntegralsByGroupsByKernels(
++        Context& ctx,
++        std::span<real> integrals,
++        const size_type m,
++        const size_type b,
++        const batch::PointsGroups& g) const noexcept;
+     std::optional<std::map<size_type, size_type>> addBehaviourIntegrator(
+         Context& ctx,
+         const std::string& n,
+@@ -704,12 +750,48 @@ namespace mfem_mgis {
+       real measure = real{};
+       /*!
+        * \brief thermodynamic forces in the global frame (orthotropic
+-       * behaviours)
++       * behaviours), in the layout of the thermodynamic forces of the
++       * material
+        */
+       mfem::Vector rotated_thermodynamic_forces;
+       //! \brief workspace of the reductions
+-      mfem::Array<double> reduction;
++      batch::PointsSumsWorkspace reduction;
+     };
++    /*!
++     * \brief data read by the kernels computing integrals of the
++     * thermodynamic forces of a behaviour integrator
++     */
++    struct ThermodynamicForcesIntegralsData {
++      /*!
++       * \brief thermodynamic forces at the end of the time step in the
++       * global frame, where the kernels run (empty if this process owns no
++       * element of the material)
++       */
++      mgis::FieldView<const real> forces;
++      //! \brief number of components of the thermodynamic forces
++      size_type nc = 0;
++      /*!
++       * \brief workspace of the behaviour integrator (null if this process
++       * owns no element of the material)
++       */
++      ThermodynamicForcesIntegralsWorkspace* workspace = nullptr;
++    };
++    /*!
++     * \return the data read by the kernels computing integrals of the
++     * thermodynamic forces of a behaviour integrator: its workspace, created
++     * at the first call with the weights of its points, and its
++     * thermodynamic forces in the global frame, the ones of an orthotropic
++     * behaviour being rotated at each call
++     * \param[in, out] ctx: execution context
++     * \param[in] name: name of the calling method, for the messages
++     * \param[in] m: material identifier
++     * \param[in] b: index of the behaviour integrator of the material
++     */
++    [[nodiscard]] std::optional<ThermodynamicForcesIntegralsData>
++    getThermodynamicForcesIntegralsData(Context& ctx,
++                                        const char* const name,
++                                        const size_type m,
++                                        const size_type b) const;
+     /*!
+      * \brief workspaces by material identifier and index of the behaviour
+      * integrator
+diff --git a/src/Batch/IntegrationPointsFunctions.cxx b/src/Batch/IntegrationPointsFunctions.cxx
+index cb2831205a..3d18341365 100644
+--- a/src/Batch/IntegrationPointsFunctions.cxx
++++ b/src/Batch/IntegrationPointsFunctions.cxx
+@@ -7,6 +7,8 @@
+  */
+ 
+ #include <limits>
++#include <vector>
++#include <algorithm>
+ #include <string>
+ #include <cstdint>
+ #include <exception>
+@@ -296,11 +298,33 @@ namespace mfem_mgis::batch {
+     return true;
+   }  // end of computeMassMatrices
+ 
++  /*!
++   * \return the arguments of the kernels summing `nc` components of a field
++   * from the component `c`
++   * \param[in] f: field
++   * \param[in] w: weights of the points, located where the kernels run
++   * \param[in] c: first component
++   * \param[in] nc: number of components
++   */
++  static internals::WeightedSumsKernelArguments makeWeightedSumsKernelArguments(
++      const mgis::FieldView<const real>& f,
++      const real* const w,
++      const std::size_t c,
++      const std::size_t nc) noexcept {
++    auto a = internals::WeightedSumsKernelArguments{};
++    a.values = f.data() + c * f.getComponentStride();
++    a.point_stride = static_cast<long long>(f.getPointStride());
++    a.component_stride = static_cast<long long>(f.getComponentStride());
++    a.weights = w;
++    a.nc = static_cast<int>(nc);
++    return a;
++  }  // end of makeWeightedSumsKernelArguments
++
+   bool addWeightedSums(Context& ctx,
+                        std::span<real> s,
+                        const mgis::FieldView<const real>& f,
+                        const mfem::Vector& w,
+-                       mfem::Array<double>& workspace) noexcept {
++                       PointsSumsWorkspace& workspace) noexcept {
+     const auto* const name = "addWeightedSums";
+     if ((f.getNumberOfPoints() != static_cast<size_type>(w.Size())) ||
+         (static_cast<std::size_t>(f.getNumberOfComponents()) != s.size())) {
+@@ -314,11 +338,18 @@ namespace mfem_mgis::batch {
+     try {
+       const auto use_device = mfem::Device::IsEnabled();
+       const auto* const weights = w.Read(use_device);
+-      for (std::size_t c = 0; c != s.size(); ++c) {
+-        s[c] += static_cast<real>(internals::launchWeightedSumKernel(
+-            f.data() + c * f.getComponentStride(),
+-            static_cast<long long>(f.getPointStride()), weights, w.Size(),
+-            workspace, use_device));
++      constexpr auto N =
++          static_cast<std::size_t>(maximumNumberOfSumsPerReduction);
++      // one reduction for all the components, by groups of N components
++      for (std::size_t c = 0; c < s.size(); c += N) {
++        const auto n = std::min(N, s.size() - c);
++        auto r = PointsSums{};
++        internals::launchWeightedSumsKernel(
++            r, makeWeightedSumsKernelArguments(f, weights, c, n), w.Size(),
++            workspace, use_device);
++        for (std::size_t k = 0; k != n; ++k) {
++          s[c + k] += static_cast<real>(r.values[k]);
++        }
+       }
+     } catch (...) {
+       return ctx.registerErrorMessage(getExceptionMessage(name));
+@@ -326,4 +357,130 @@ namespace mfem_mgis::batch {
+     return true;
+   }  // end of addWeightedSums
+ 
++  bool makePointsGroups(Context& ctx,
++                        PointsGroups& g,
++                        std::span<const int> groups,
++                        const size_type n) noexcept {
++    const auto* const name = "makePointsGroups";
++    try {
++      g = PointsGroups{};
++      if (groups.size() >
++          static_cast<std::size_t>(std::numeric_limits<int>::max())) {
++        return ctx.registerErrorMessage(
++            std::string{name} + ": too many points for an array of MFEM");
++      }
++      for (const auto i : groups) {
++        if ((i < 0) || (i >= n)) {
++          return ctx.registerErrorMessage(
++              std::string{name} + ": invalid group " + std::to_string(i) +
++              " (" + std::to_string(n) + " groups)");
++        }
++      }
++      const auto np = static_cast<int>(groups.size());
++      const auto ng = static_cast<std::size_t>(n);
++      // first sorted point of each group (counting sort, which keeps the
++      // order of the points of each group)
++      auto first = std::vector<int>(ng + 1, 0);
++      for (const auto i : groups) {
++        ++first[static_cast<std::size_t>(i) + 1];
++      }
++      for (std::size_t i = 0; i != ng; ++i) {
++        first[i + 1] += first[i];
++      }
++      g.points.SetSize(np);
++      auto next = std::vector<int>(first.begin(), first.end() - 1);
++      auto* const points = g.points.HostWrite();
++      for (int p = 0; p != np; ++p) {
++        const auto i =
++            static_cast<std::size_t>(groups[static_cast<std::size_t>(p)]);
++        points[next[i]++] = p;
++      }
++      // chunks of the groups
++      constexpr auto N = maximumNumberOfPointsPerChunk;
++      auto chunks = std::vector<int>{};
++      for (std::size_t i = 0; i != ng; ++i) {
++        for (auto b = first[i]; b < first[i + 1]; b += N) {
++          chunks.push_back(b);
++          g.chunks_groups.push_back(static_cast<int>(i));
++        }
++      }
++      chunks.push_back(np);
++      g.chunks.SetSize(static_cast<int>(chunks.size()));
++      std::copy(chunks.begin(), chunks.end(), g.chunks.HostWrite());
++      g.number_of_groups = n;
++      g.number_of_points = np;
++    } catch (...) {
++      return ctx.registerErrorMessage(getExceptionMessage(name));
++    }
++    return true;
++  }  // end of makePointsGroups
++
++  bool addWeightedSumsByGroups(Context& ctx,
++                               std::span<real> s,
++                               const mgis::FieldView<const real>& f,
++                               const mfem::Vector& w,
++                               const PointsGroups& g,
++                               PointsSumsWorkspace& workspace) noexcept {
++    const auto* const name = "addWeightedSumsByGroups";
++    const auto nc = static_cast<std::size_t>(f.getNumberOfComponents());
++    const auto ns = nc + 1;
++    if ((f.getNumberOfPoints() != static_cast<std::size_t>(w.Size())) ||
++        (g.number_of_points != w.Size()) || (g.points.Size() != w.Size()) ||
++        (static_cast<std::size_t>(g.chunks.Size()) !=
++         g.chunks_groups.size() + 1)) {
++      return ctx.registerErrorMessage(
++          std::string{name} +
++          ": unexpected number of points of the field, of the weights or of "
++          "the groups");
++    }
++    if (s.size() != static_cast<std::size_t>(g.number_of_groups) * ns) {
++      return ctx.registerErrorMessage(std::string{name} +
++                                      ": unexpected number of sums");
++    }
++    if ((w.Size() == 0) || (nc == 0)) {
++      return true;
++    }
++    try {
++      const auto use_device = mfem::Device::IsEnabled();
++      const auto* const weights = w.Read(use_device);
++      const auto* const points = g.points.Read(use_device);
++      const auto* const chunks = g.chunks.Read(use_device);
++      // sums of the chunks, added on the host in the order of the chunks. On
++      // a GPU, the kernels write them in a memory of the host which the GPU
++      // accesses, as the workspace of `mfem::reduce`
++      const auto nchunks = static_cast<int>(g.chunks_groups.size());
++      auto mt = workspace.GetMemory().GetMemoryType();
++      if ((internals::runsKernelsOnGPU(use_device)) &&
++          (mt != mfem::MemoryType::HOST_PINNED) &&
++          (mt != mfem::MemoryType::MANAGED)) {
++        mt = mfem::MemoryType::HOST_PINNED;
++      }
++      workspace.SetSize(nchunks, mt);
++      auto* const sums = workspace.HostWrite();
++      // the weights are summed with the first components
++      constexpr auto N =
++          static_cast<std::size_t>(maximumNumberOfSumsPerReduction - 1);
++      for (std::size_t c = 0; c < nc; c += N) {
++        const auto n = std::min(N, nc - c);
++        internals::launchWeightedSumsByChunksKernel(
++            sums, makeWeightedSumsKernelArguments(f, weights, c, n), points,
++            chunks, nchunks, use_device);
++        for (int k = 0; k != nchunks; ++k) {
++          const auto i = static_cast<std::size_t>(
++              g.chunks_groups[static_cast<std::size_t>(k)]);
++          auto* const sg = s.data() + i * ns;
++          for (std::size_t j = 0; j != n; ++j) {
++            sg[c + j] += static_cast<real>(sums[k].values[j]);
++          }
++          if (c == 0) {
++            sg[nc] += static_cast<real>(sums[k].values[n]);
++          }
++        }
++      }
++    } catch (...) {
++      return ctx.registerErrorMessage(getExceptionMessage(name));
++    }
++    return true;
++  }  // end of addWeightedSumsByGroups
++
+ }  // end of namespace mfem_mgis::batch
+diff --git a/src/Batch/IntegrationPointsFunctionsKernels.cxx b/src/Batch/IntegrationPointsFunctionsKernels.cxx
+index 94c5c3d040..72ea6b0f52 100644
+--- a/src/Batch/IntegrationPointsFunctionsKernels.cxx
++++ b/src/Batch/IntegrationPointsFunctionsKernels.cxx
+@@ -42,21 +42,114 @@ namespace mfem_mgis::batch::internals {
+     return r;
+   }  // end of launchIntegralKernel
+ 
+-  double launchWeightedSumKernel(const real* const v,
+-                                 const long long stride,
+-                                 const real* const weights,
+-                                 const int n,
+-                                 mfem::Array<double>& w,
+-                                 const bool use_device) {
+-    auto r = double{};
++  namespace {
++
++    /*!
++     * \brief reducer adding the first sums of two sets of sums (see
++     * `mfem::SumReducer`)
++     */
++    struct PointsSumsReducer {
++      //! \brief type of the values reduced
++      using value_type = PointsSums;
++      //! \brief adds the sums `b` to the sums `a`
++      MFEM_HOST_DEVICE void Join(value_type& a, const value_type& b) const {
++        for (int c = 0; c != this->n; ++c) {
++          a.values[c] += b.values[c];
++        }
++      }
++      //! \brief sets the sums to zero
++      MFEM_HOST_DEVICE void SetInitialValue(value_type& a) const {
++        for (int c = 0; c != this->n; ++c) {
++          a.values[c] = 0;
++        }
++      }
++      //! \brief number of sums
++      int n;
++    };
++
++  }  // end of namespace
++
++  void launchWeightedSumsKernel(PointsSums& r,
++                                const WeightedSumsKernelArguments& a,
++                                const int n,
++                                PointsSumsWorkspace& w,
++                                const bool use_device) {
++    // the points are shared between the threads and the blocks whatever the
++    // number of sums: each sum is the one of a reduction over its component
+     mfem::reduce(
+         n, r,
+-        [v, stride, weights] MFEM_HOST_DEVICE(const int i, double& s) {
+-          s += weights[i] * v[i * stride];
++        [a] MFEM_HOST_DEVICE(const int i, PointsSums& s) {
++          const auto wi = a.weights[i];
++          const auto* const v = a.values + i * a.point_stride;
++          for (int c = 0; c != a.nc; ++c) {
++            s.values[c] += wi * v[c * a.component_stride];
++          }
+         },
+-        mfem::SumReducer<double>{}, use_device, w);
+-    return r;
+-  }  // end of launchWeightedSumKernel
++        PointsSumsReducer{a.nc}, use_device, w);
++  }  // end of launchWeightedSumsKernel
++
++  bool runsKernelsOnGPU(const bool use_device) {
++#if defined(MFEM_USE_CUDA_OR_HIP)
++    return use_device &&
++           mfem::Device::Allows(mfem::Backend::CUDA | mfem::Backend::HIP |
++                                mfem::Backend::RAJA_CUDA |
++                                mfem::Backend::RAJA_HIP);
++#else  /* defined(MFEM_USE_CUDA_OR_HIP) */
++    static_cast<void>(use_device);
++    return false;
++#endif /* defined(MFEM_USE_CUDA_OR_HIP) */
++  }  // end of runsKernelsOnGPU
++
++  void launchWeightedSumsByChunksKernel(PointsSums* const sums,
++                                        const WeightedSumsKernelArguments& a,
++                                        const int* const points,
++                                        const int* const chunks,
++                                        const int n,
++                                        const bool use_device) {
++    mfem::ForallWrap<2>(
++        use_device, n,
++        [sums, a, points, chunks] MFEM_HOST_DEVICE(int k) {
++          // sums of the threads of the block (one thread on the host)
++          constexpr auto T = number_of_threads_per_chunk;
++          MFEM_SHARED PointsSums buffer[T];
++          const auto t = static_cast<int>(MFEM_THREAD_ID(x));
++          const auto nt = static_cast<int>(MFEM_THREAD_SIZE(x));
++          for (int c = 0; c <= a.nc; ++c) {
++            buffer[t].values[c] = 0;
++          }
++          // points of the chunk summed by this thread, in their order:
++          // neighbouring threads read neighbouring points of the list
++          const auto end = chunks[k + 1];
++          for (int i = chunks[k] + t; i < end; i += nt) {
++            const auto p = static_cast<long long>(points[i]);
++            const auto wp = a.weights[p];
++            const auto* const v = a.values + p * a.point_stride;
++            for (int c = 0; c != a.nc; ++c) {
++              buffer[t].values[c] += wp * v[c * a.component_stride];
++            }
++            buffer[t].values[a.nc] += wp;
++          }
++          // sums of the threads added by a binary tree
++          for (int h = nt >> 1; h > 0; h >>= 1) {
++            MFEM_SYNC_THREAD;
++            if (t < h) {
++              for (int c = 0; c <= a.nc; ++c) {
++                buffer[t].values[c] += buffer[t + h].values[c];
++              }
++            }
++          }
++          if (t == 0) {
++            for (int c = 0; c <= a.nc; ++c) {
++              sums[k].values[c] = buffer[0].values[c];
++            }
++          }
++        },
++        number_of_threads_per_chunk, 1, 1);
++    // the sums are read on the host by the caller
++    if (runsKernelsOnGPU(use_device)) {
++      MFEM_DEVICE_SYNC;
++    }
++  }  // end of launchWeightedSumsByChunksKernel
+ 
+   void launchL2ProjectionRightHandSideKernel(
+       const IntegrationPointsFunctionsKernelArguments& a,
+diff --git a/src/Batch/IntegrationPointsFunctionsKernels.hxx b/src/Batch/IntegrationPointsFunctionsKernels.hxx
+index 948ac2f698..053dcf5fe0 100644
+--- a/src/Batch/IntegrationPointsFunctionsKernels.hxx
++++ b/src/Batch/IntegrationPointsFunctionsKernels.hxx
+@@ -12,6 +12,7 @@
+ 
+ #include "mfem/general/array.hpp"
+ #include "MFEMMGIS/Config.hxx"
++#include "MFEMMGIS/Batch/IntegrationPointsFunctions.hxx"
+ 
+ namespace mfem_mgis::batch::internals {
+ 
+@@ -71,24 +72,84 @@ namespace mfem_mgis::batch::internals {
+       mfem::Array<double>& w,
+       const bool use_device);
+ 
++  //! \brief arguments of the kernels summing a field over the points
++  struct WeightedSumsKernelArguments {
++    /*!
++     * \brief values of the first component summed, the component `c` at the
++     * point `i` being `values[i * point_stride + c * component_stride]`
++     */
++    const real* values = nullptr;
++    //! \brief stride between two points
++    long long point_stride = 0;
++    //! \brief stride between two components
++    long long component_stride = 0;
++    //! \brief weights of the points
++    const real* weights = nullptr;
++    //! \brief number of components summed
++    int nc = 0;
++  };
++
+   /*!
+-   * \return the sum of the values of a component of a field at the
+-   * integration points multiplied by the weights of the points, accumulated
+-   * in double (see `launchIntegralKernel`)
+-   * \param[in] v: values of the component, `v[i * stride]` at the point `i`
+-   * \param[in] stride: stride between two points
+-   * \param[in] weights: weights of the points
++   * \brief adds to the first values of `r` the sums of components of a
++   * field at the integration points multiplied by the weights of the
++   * points, accumulated in double (see `launchIntegralKernel`), by one
++   * reduction over the points
++   * \param[in, out] r: sums, one per component
++   * \param[in] a: arguments, the number of components being at most
++   * `maximumNumberOfSumsPerReduction`
+    * \param[in] n: number of points
+    * \param[in, out] w: workspace of the reduction
+    * \param[in] use_device: if true, the kernel runs on the device (if a device
+    * is enabled), and the pointers are located on the device
+    */
+-  [[nodiscard]] double launchWeightedSumKernel(const real* const,
+-                                               const long long,
+-                                               const real* const,
+-                                               const int,
+-                                               mfem::Array<double>&,
+-                                               const bool);
++  void launchWeightedSumsKernel(PointsSums& r,
++                                const WeightedSumsKernelArguments& a,
++                                const int n,
++                                PointsSumsWorkspace& w,
++                                const bool use_device);
++
++  /*!
++   * \brief number of threads of the block summing a chunk of points on a GPU
++   * (see `launchWeightedSumsByChunksKernel`): a power of two, the sums of
++   * the threads being added by a binary tree
++   */
++  inline constexpr int number_of_threads_per_chunk = 256;
++
++  /*!
++   * \return true if the kernels launched with the given argument run on a
++   * GPU (CUDA or HIP)
++   * \param[in] use_device: if true, the kernels run on the device (if a
++   * device is enabled)
++   */
++  [[nodiscard]] bool runsKernelsOnGPU(const bool use_device);
++
++  /*!
++   * \brief launches the kernel computing the sums of components of a field
++   * multiplied by the weights of the points, and the sum of these weights,
++   * over chunks of points given by a list of points. On a GPU, one block of
++   * threads sums a chunk: each thread sums the points of the chunk whose
++   * rank is its index modulo the number of threads, in their order, then the
++   * sums of the threads are added by a binary tree. On the host, the points
++   * of a chunk are summed in their order. The call returns once the sums
++   * are written.
++   * \param[out] sums: sums of each chunk (the components, then the weights),
++   * located on the host: on a GPU, in a memory of the host which the GPU
++   * accesses
++   * \param[in] a: arguments, the number of components being at most
++   * `maximumNumberOfSumsPerReduction - 1`
++   * \param[in] points: points of the chunks
++   * \param[in] chunks: index in `points` of the first point of each chunk,
++   * followed by the number of points
++   * \param[in] n: number of chunks
++   * \param[in] use_device: if true, the kernel runs on the device (if a device
++   * is enabled), and the pointers, except `sums`, are located on the device
++   */
++  void launchWeightedSumsByChunksKernel(PointsSums* const sums,
++                                        const WeightedSumsKernelArguments& a,
++                                        const int* const points,
++                                        const int* const chunks,
++                                        const int n,
++                                        const bool use_device);
+ 
+   /*!
+    * \brief launches the kernel adding the right-hand side of the L2
+diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
+index 84cf963258..ecb7d3e161 100644
+--- a/src/NonLinearEvolutionProblemImplementationBase.cxx
++++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
+@@ -580,6 +580,81 @@ namespace mfem_mgis {
+                  .first->second);
+   }  // end of getIntegrationPointsWeights
+ 
++  std::optional<NonLinearEvolutionProblemImplementationBase::
++                    ThermodynamicForcesIntegralsData>
++  NonLinearEvolutionProblemImplementationBase::
++      getThermodynamicForcesIntegralsData(Context& ctx,
++                                          const char* const name,
++                                          const size_type m,
++                                          const size_type b) const {
++    using StateArray = MaterialArrays::StateArray;
++    auto d = ThermodynamicForcesIntegralsData{};
++    const auto ow = this->getIntegrationPointsWeights(ctx, m, b);
++    if (isInvalid(ow)) {
++      return {};
++    }
++    const auto obi = this->getBehaviourIntegrator(ctx, m, b);
++    if (isInvalid(obi)) {
++      return {};
++    }
++    const auto om = obi->getMaterial(ctx);
++    if (isInvalid(om)) {
++      return {};
++    }
++    const auto& w = *ow;
++    const auto np = static_cast<size_type>(om->n);
++    d.nc = static_cast<size_type>(om->s1.thermodynamic_forces_stride);
++    if (w.size() != static_cast<std::size_t>(np)) {
++      return ctx.registerErrorMessage(
++          std::string{name} +
++          ": inconsistent number of weights of the integration points of "
++          "material '" +
++          std::to_string(m) + "'");
++    }
++    if (np == 0) {
++      // no element owned by this process
++      return d;
++    }
++    // the weights do not change (see `getIntegrationPointsWeights`): they
++    // are copied once for the kernels, and summed once
++    const auto [p, created] =
++        this->thermodynamic_forces_integrals_workspaces.try_emplace(
++            std::make_pair(m, b));
++    d.workspace = &(p->second);
++    if (created) {
++      d.workspace->weights.SetSize(static_cast<int>(w.size()));
++      std::copy(w.begin(), w.end(), d.workspace->weights.HostWrite());
++      for (const auto wi : w) {
++        d.workspace->measure += wi;
++      }
++    }
++    const auto use_device = mfem::Device::IsEnabled();
++    const auto& arrays = om->getArrays();
++    if (om->b.symmetry == mgis::behaviour::Behaviour::ORTHOTROPIC) {
++      // thermodynamic forces in the global frame, computed at all the points
++      // at once in the layout of the thermodynamic forces of the material
++      // (without padding): the kernels read them as they read the ones of an
++      // isotropic material, each component with a unit stride in the
++      // component by component layout of a material integrated on a GPU
++      const auto l = arrays.array_layout.thermodynamic_forces;
++      auto& v = d.workspace->rotated_thermodynamic_forces;
++      om->computeThermodynamicForcesInGlobalFrame(
++          v, TimeStepStage::END_OF_TIME_STEP, l);
++      d.forces = mgis::makeFieldView(
++          std::span<const real>(v.Read(use_device),
++                                static_cast<std::size_t>(v.Size())),
++          l, np, d.nc);
++      return d;
++    }
++    const auto a = StateArray::THERMODYNAMIC_FORCES;
++    const auto s = TimeStepStage::END_OF_TIME_STEP;
++    d.forces =
++        relocate(mgis::FieldView<const real>(
++                     mgis::behaviour::getThermodynamicForcesView(om->s1)),
++                 arrays.read(a, s, use_device), arrays.getArray(a, s).Size());
++    return d;
++  }  // end of getThermodynamicForcesIntegralsData
++
+   std::optional<bool> NonLinearEvolutionProblemImplementationBase::
+       addThermodynamicForcesIntegralsByKernels(
+           Context& ctx,
+@@ -587,75 +662,30 @@ namespace mfem_mgis {
+           real& measure,
+           const size_type m,
+           const size_type b) const noexcept {
+-    using StateArray = MaterialArrays::StateArray;
++    const auto* const name = "addThermodynamicForcesIntegralsByKernels";
+     try {
+       if (!internals::usePostProcessingsKernels(may_throw)) {
+         return false;
+       }
+-      const auto ow = this->getIntegrationPointsWeights(ctx, m, b);
+-      if (isInvalid(ow)) {
+-        return {};
+-      }
+-      const auto obi = this->getBehaviourIntegrator(ctx, m, b);
+-      if (isInvalid(obi)) {
+-        return {};
+-      }
+-      const auto om = obi->getMaterial(ctx);
+-      if (isInvalid(om)) {
++      const auto od =
++          this->getThermodynamicForcesIntegralsData(ctx, name, m, b);
++      if (isInvalid(od)) {
+         return {};
+       }
+-      const auto& w = *ow;
+-      const auto np = static_cast<size_type>(om->n);
+-      const auto nc = om->s1.thermodynamic_forces_stride;
+-      if ((w.size() != static_cast<std::size_t>(np)) ||
+-          (integrals.size() != static_cast<std::size_t>(nc))) {
+-        return ctx.registerErrorMessage(
+-            "addThermodynamicForcesIntegralsByKernels: inconsistent number "
+-            "of weights of the integration points or of integrals of "
+-            "material '" +
+-            std::to_string(m) + "'");
++      if (integrals.size() != static_cast<std::size_t>(od->nc)) {
++        return ctx.registerErrorMessage(std::string{name} +
++                                        ": inconsistent number of integrals "
++                                        "of material '" +
++                                        std::to_string(m) + "'");
+       }
+-      if (np == 0) {
++      if (od->workspace == nullptr) {
+         // no element owned by this process
+         measure = real{0};
+         internals::countPostProcessingComputationByKernels();
+         return true;
+       }
+-      // the weights do not change (see `getIntegrationPointsWeights`): they
+-      // are copied once for the kernels, and summed once
+-      const auto [p, created] =
+-          this->thermodynamic_forces_integrals_workspaces.try_emplace(
+-              std::make_pair(m, b));
+-      auto& workspace = p->second;
+-      if (created) {
+-        workspace.weights.SetSize(static_cast<int>(w.size()));
+-        std::copy(w.begin(), w.end(), workspace.weights.HostWrite());
+-        for (const auto wi : w) {
+-          workspace.measure += wi;
+-        }
+-      }
+-      const auto use_device = mfem::Device::IsEnabled();
+-      // thermodynamic forces where the kernels run: the ones of the
+-      // material, or, for an orthotropic behaviour, their values in the
+-      // global frame, computed at all the points at once
+-      auto forces = mgis::FieldView<const real>{};
+-      if (om->b.symmetry == mgis::behaviour::Behaviour::ORTHOTROPIC) {
+-        auto& v = workspace.rotated_thermodynamic_forces;
+-        om->computeThermodynamicForcesInGlobalFrame(v);
+-        forces = mgis::makePointByPointFieldView(
+-            std::span<const real>(v.Read(use_device),
+-                                  static_cast<std::size_t>(v.Size())),
+-            np, nc, nc);
+-      } else {
+-        const auto a = StateArray::THERMODYNAMIC_FORCES;
+-        const auto s = TimeStepStage::END_OF_TIME_STEP;
+-        const auto& arrays = om->getArrays();
+-        forces = relocate(
+-            mgis::FieldView<const real>(
+-                mgis::behaviour::getThermodynamicForcesView(om->s1)),
+-            arrays.read(a, s, use_device), arrays.getArray(a, s).Size());
+-      }
+-      if (!batch::addWeightedSums(ctx, integrals, forces, workspace.weights,
++      auto& workspace = *(od->workspace);
++      if (!batch::addWeightedSums(ctx, integrals, od->forces, workspace.weights,
+                                   workspace.reduction)) {
+         return {};
+       }
+@@ -668,6 +698,58 @@ namespace mfem_mgis {
+     return {};
+   }  // end of addThermodynamicForcesIntegralsByKernels
+ 
++  std::optional<bool> NonLinearEvolutionProblemImplementationBase::
++      addThermodynamicForcesIntegralsByGroupsByKernels(
++          Context& ctx,
++          std::span<real> integrals,
++          const size_type m,
++          const size_type b,
++          const batch::PointsGroups& g) const noexcept {
++    const auto* const name = "addThermodynamicForcesIntegralsByGroupsByKernels";
++    try {
++      // without GPU, the caller sums the points of the host in their order
++      if ((!internals::usePostProcessingsKernels(may_throw)) ||
++          (!mfem::Device::Allows(mfem::Backend::CUDA_MASK |
++                                 mfem::Backend::HIP_MASK))) {
++        return false;
++      }
++      const auto od =
++          this->getThermodynamicForcesIntegralsData(ctx, name, m, b);
++      if (isInvalid(od)) {
++        return {};
++      }
++      if (integrals.size() != static_cast<std::size_t>(g.number_of_groups) *
++                                  (static_cast<std::size_t>(od->nc) + 1)) {
++        return ctx.registerErrorMessage(std::string{name} +
++                                        ": inconsistent number of integrals "
++                                        "of material '" +
++                                        std::to_string(m) + "'");
++      }
++      if (od->workspace == nullptr) {
++        // no element owned by this process
++        if (g.number_of_points != 0) {
++          return ctx.registerErrorMessage(
++              std::string{name} +
++              ": inconsistent number of points of the groups of material '" +
++              std::to_string(m) + "'");
++        }
++        internals::countPostProcessingComputationByKernels();
++        return true;
++      }
++      auto& workspace = *(od->workspace);
++      if (!batch::addWeightedSumsByGroups(ctx, integrals, od->forces,
++                                          workspace.weights, g,
++                                          workspace.reduction)) {
++        return {};
++      }
++      internals::countPostProcessingComputationByKernels();
++      return true;
++    } catch (...) {
++      std::ignore = registerExceptionInErrorBacktrace(ctx);
++    }
++    return {};
++  }  // end of addThermodynamicForcesIntegralsByGroupsByKernels
++
+   void NonLinearEvolutionProblemImplementationBase::setTimeIncrement(
+       const real dt) {
+     if (this->mgis_integrator != nullptr) {
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 0eeecf5b0e..34e8cfc7a5 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -718,6 +718,19 @@ if(MFEM_MGIS_HAVE_TFEL)
+                                       --behaviour OrthotropicElasticity
+                                       --device debug)
+ 
++  # WeightedSumsTest executable: sums over the integration points computed
++  # by kernels (all the components of a field by one reduction, sums by
++  # groups of points), in all the layouts, on the host, on the debug device
++  # of MFEM and on the GPU
++  add_test_executable(WeightedSumsTest)
++  add_test(NAME WeightedSumsTest COMMAND WeightedSumsTest)
++  add_test(NAME WeightedSumsTest-debug
++           COMMAND WeightedSumsTest --device debug)
++  if((MFEM_USE_CUDA STREQUAL "YES") AND enable-gpu-tests)
++    add_test(NAME WeightedSumsTest-cuda
++             COMMAND WeightedSumsTest --device cuda)
++  endif()
++
+   # StateManagerTest executable
+   add_tfel_test_executable(StateManagerTest)
+ 
+diff --git a/tests/IntegrationPointsWeightsTest.cxx b/tests/IntegrationPointsWeightsTest.cxx
+index 121f1dc4cf..bc7eb415a1 100644
+--- a/tests/IntegrationPointsWeightsTest.cxx
++++ b/tests/IntegrationPointsWeightsTest.cxx
+@@ -29,6 +29,20 @@
+  * rotated: the thermodynamic forces are summed in the global frame, the
+  * integrals are compared between the two computations only.
+  *
++ * The integrals over groups of points of each material (four groups given
++ * by the first coordinate of the points, and a group without point) are
++ * asked to the kernels (`addThermodynamicForcesIntegralsByGroupsByKernels`):
++ * they are only computed if the post-processings are computed by kernels on
++ * a GPU, nothing being added otherwise. They are then the ones of a loop on
++ * the points of the host, up to round-off errors, with the measures of the
++ * groups, and they add up to the integrals over the material.
++ *
++ * The test is made with the layouts of the arrays of the materials given
++ * by the environment (point by point by default), then component by
++ * component, then array by array with a padding: the kernels read the
++ * thermodynamic forces, and the ones rotated in the global frame, through
++ * their strides.
++ *
+  * The weights are not computed again by the following calls, which is only
+  * visible if the mesh is modified (the documentation of
+  * `getIntegrationPointsWeights` forbids it): the vertices are moved again
+@@ -41,12 +55,17 @@
+  */
+ 
+ #include <cmath>
++#include <span>
+ #include <array>
+ #include <string>
+ #include <vector>
++#include <utility>
++#include <optional>
++#include <algorithm>
+ #include <cstddef>
+ #include <cstdlib>
+ #include <iostream>
++#include "mfem/general/device.hpp"
+ #include "mfem/general/optparser.hpp"
+ #include "mfem/linalg/vector.hpp"
+ #include "mfem/mesh/mesh.hpp"
+@@ -61,6 +80,7 @@
+ #include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
+ #include "MFEMMGIS/PostProcessingsComputation.hxx"
+ #include "MFEMMGIS/RotationMatrix.hxx"
++#include "MFEMMGIS/Batch/IntegrationPointsFunctions.hxx"
+ #include "Tolerance.hxx"
+ 
+ //! \brief number of failed checks
+@@ -120,23 +140,30 @@ static bool areClose(const double a, const double b, const double eps) {
+  * \param[in] mesh: mesh of the unit cube made of two materials
+  * \param[in] library: behaviour library
+  * \param[in] behaviour: behaviour
++ * \param[in] layouts: layouts of the arrays of the materials (parameter
++ * `QuadratureDataLayout`), if any
++ * \param[in] layouts_name: name of the layouts, for the messages
+  */
+ template <bool parallel>
+ static void test(mfem_mgis::Context& ctx,
+                  const char* const mesh,
+                  const char* const library,
+-                 const char* const behaviour) {
++                 const char* const behaviour,
++                 const std::optional<mfem_mgis::Parameter>& layouts,
++                 const std::string& layouts_name) {
+   using namespace mfem_mgis;
+   auto or_die = ctx.getFatalFailureHandler();
+-  auto problem = construct<NonLinearEvolutionProblem>(
+-                     ctx, Parameters{{"MeshFileName", mesh},
+-                                     {"FiniteElementFamily", "H1"},
+-                                     {"FiniteElementOrder", 1},
+-                                     {"UnknownsSize", 3},
+-                                     {"NumberOfUniformRefinements", 1},
+-                                     {"Hypothesis", "Tridimensional"},
+-                                     {"Parallel", parallel}}) |
+-                 or_die;
++  auto parameters = Parameters{{"MeshFileName", mesh},
++                               {"FiniteElementFamily", "H1"},
++                               {"FiniteElementOrder", 1},
++                               {"UnknownsSize", 3},
++                               {"NumberOfUniformRefinements", 1},
++                               {"Hypothesis", "Tridimensional"},
++                               {"Parallel", parallel}};
++  if (layouts.has_value()) {
++    parameters.insert(throwing, {{"QuadratureDataLayout", *layouts}});
++  }
++  auto problem = construct<NonLinearEvolutionProblem>(ctx, parameters) | or_die;
+   auto fed = problem.getFiniteElementDiscretization();
+   moveVertices(fed.template getMesh<parallel>());
+   constexpr auto volumes = std::array<double, 2u>{3. / 8, 5. / 8};
+@@ -168,7 +195,7 @@ static void test(mfem_mgis::Context& ctx,
+   auto addresses = std::array<const std::vector<real>*, 2u>{};
+   for (const size_type m : {1, 2}) {
+     const auto im = static_cast<std::size_t>(m - 1);
+-    const auto name = "material " + std::to_string(m);
++    const auto name = layouts_name + "material " + std::to_string(m);
+     const auto& bi = problem.getBehaviourIntegrator(ctx, m, 0) | or_die;
+     const auto& qspace = bi.getPartialQuadratureSpace();
+     const auto& w = impl.getIntegrationPointsWeights(ctx, m, 0) | or_die;
+@@ -226,8 +253,22 @@ static void test(mfem_mgis::Context& ctx,
+   // integrals of the thermodynamic forces and volumes of the materials: the
+   // first component of the thermodynamic forces is `a + b x`, the other ones
+   // are uniform
++  // groups of the points of each material: four groups given by the first
++  // coordinate of the points, and a group without point
++  constexpr auto number_of_groups = size_type{5};
++  auto point_groups = std::array<std::vector<int>, 2u>{};
++  auto groups = std::array<batch::PointsGroups, 2u>{};
++  for (const auto im : {std::size_t{0}, std::size_t{1}}) {
++    for (const auto x : coordinates[im]) {
++      point_groups[im].push_back(std::min(3, static_cast<int>(4 * x)));
++    }
++    batch::makePointsGroups(ctx, groups[im], point_groups[im],
++                            number_of_groups) |
++        or_die;
++  }
+   const auto check_integrals = [&](const double a, const double b,
+-                                   const std::string& state) {
++                                   const std::string& state_name) {
++    const auto state = layouts_name + state_name;
+     for (const size_type m : {1, 2}) {
+       const auto im = static_cast<std::size_t>(m - 1);
+       auto& mat = problem.getMaterial(ctx, m, 0) | or_die;
+@@ -311,6 +352,113 @@ static void test(mfem_mgis::Context& ctx,
+         check(areClose(material_volumes[mi], reference_volumes[mi], 0),
+               name + ": volume computed element by element");
+       }
++      // integrals over the groups of points of each material, only computed
++      // by kernels on a GPU
++      const auto gpu = mfem::Device::Allows(mfem::Backend::CUDA_MASK |
++                                            mfem::Backend::HIP_MASK);
++      for (const size_type m : {1, 2}) {
++        const auto im = static_cast<std::size_t>(m - 1);
++        const auto mi = static_cast<std::size_t>(m);
++        const auto name = computation + ", material " + std::to_string(m) +
++                          ", groups of points";
++        auto& mat = problem.getMaterial(ctx, m, 0) | or_die;
++        const auto nc =
++            static_cast<std::size_t>(mat.s1.thermodynamic_forces_stride);
++        const auto ns = nc + 1;
++        const auto ng = static_cast<std::size_t>(number_of_groups);
++        constexpr auto initial_value = real{3};
++        auto sums = std::vector<real>(ng * ns, initial_value);
++        const auto n1 = getNumberOfPostProcessingsComputationsByKernels();
++        const auto added =
++            impl.addThermodynamicForcesIntegralsByGroupsByKernels(
++                ctx, sums, m, 0, groups[im]);
++        if (isInvalid(added)) {
++          std::cerr << ctx.getErrorMessage() << '\n';
++          check(false, name + ": integrals over the groups");
++          continue;
++        }
++        check(*added == (kernels && gpu),
++              name + ": integrals " + (*added ? "computed" : "not computed") +
++                  " by kernels");
++        check(getNumberOfPostProcessingsComputationsByKernels() - n1 ==
++                  (*added ? 1 : 0),
++              name + ": number of computations made by kernels");
++        if (!*added) {
++          check(std::all_of(sums.begin(), sums.end(),
++                            [](const real v) { return v == initial_value; }),
++                name + ": values modified without computation");
++          continue;
++        }
++        // loop on the points of the host
++        const auto& w = impl.getIntegrationPointsWeights(ctx, m, 0) | or_die;
++        auto rotated = mfem::Vector{};
++        auto expected = std::vector<double>(ng * ns, 0.);
++        auto magnitude = std::vector<double>(ng * ns, 0.);
++        const auto add = [&](const mgis::FieldView<const real>& values) {
++          for (std::size_t o = 0; o != w.size(); ++o) {
++            const auto i = static_cast<std::size_t>(point_groups[im][o]);
++            for (std::size_t k = 0; k != nc; ++k) {
++              const auto term =
++                  static_cast<double>(w[o]) * static_cast<double>(values(o, k));
++              expected[i * ns + k] += term;
++              magnitude[i * ns + k] += std::abs(term);
++            }
++            expected[i * ns + nc] += static_cast<double>(w[o]);
++            magnitude[i * ns + nc] += static_cast<double>(w[o]);
++          }
++        };
++        if (orthotropic) {
++          mat.computeThermodynamicForcesInGlobalFrame(rotated);
++          add(mgis::makePointByPointFieldView(
++              std::span<const real>(rotated.HostRead(),
++                                    static_cast<std::size_t>(rotated.Size())),
++              w.size(), nc, nc));
++        } else {
++          mat.synchronizeOnHostForReading();
++          add(mgis::behaviour::getThermodynamicForcesView(
++              std::as_const(mat.s1)));
++        }
++        const auto tolerance =
++            double{mfem_mgis::unit_tests::tolerance(1e-13, 1e-5)};
++        auto ok = true;
++        auto largest = 0.;
++        for (std::size_t i = 0; i != ng * ns; ++i) {
++          const auto d =
++              std::abs(static_cast<double>(sums[i]) -
++                       static_cast<double>(initial_value) - expected[i]);
++          if (magnitude[i] == 0) {
++            ok = ok && (d == 0);
++            continue;
++          }
++          largest = std::max(largest, d / magnitude[i]);
++          ok = ok && (d <= tolerance * magnitude[i]);
++        }
++        std::cout << name << ": largest difference with the integrals of a "
++                  << "loop on the points " << largest << " (relative to the "
++                  << "sum of the absolute values of the terms)\n";
++        check(ok, name + ": integrals of a loop on the points");
++        // the integrals of the groups add up to the ones of the material
++        ok = (integrals.size() > mi) && (integrals[mi].size() == nc);
++        for (std::size_t k = 0; ok && (k != nc); ++k) {
++          auto total = 0.;
++          auto total_magnitude = 0.;
++          for (std::size_t i = 0; i != ng; ++i) {
++            total += static_cast<double>(sums[i * ns + k]) -
++                     static_cast<double>(initial_value);
++            total_magnitude += magnitude[i * ns + k];
++          }
++          ok = std::abs(total - static_cast<double>(integrals[mi][k])) <=
++               tolerance * total_magnitude;
++        }
++        check(ok, name + ": integrals over the material");
++        // a second computation gives the same integrals, to the last bit
++        auto second = std::vector<real>(ng * ns, initial_value);
++        const auto added_again =
++            impl.addThermodynamicForcesIntegralsByGroupsByKernels(
++                ctx, second, m, 0, groups[im]);
++        check((!isInvalid(added_again)) && (*added_again) && (second == sums),
++              name + ": integrals of a second computation");
++      }
+       if (!kernels) {
+         reference = integrals;
+         reference_volumes = material_volumes;
+@@ -333,7 +481,7 @@ static void test(mfem_mgis::Context& ctx,
+     const auto im = static_cast<std::size_t>(m - 1);
+     const auto& w = impl.getIntegrationPointsWeights(ctx, m, 0) | or_die;
+     check((&w == addresses[im]) && (w == kept[im]),
+-          "material " + std::to_string(m) +
++          layouts_name + "material " + std::to_string(m) +
+               ": weights computed again after a modification of the mesh");
+   }
+   check_integrals(2e6, 0, "kept weights, uniform thermodynamic forces");
+@@ -361,14 +509,33 @@ int main(int argc, char** argv) {
+     return EXIT_FAILURE;
+   }
+   auto ctx = Context{};
+-  if (parallel) {
++  // layouts of the arrays of the materials: the ones of the environment,
++  // component by component, array by array with a padding
++  for (const auto& [layouts_name, layouts] :
++       {std::pair<const char*, std::optional<Parameter>>{"", {}},
++        std::pair<const char*, std::optional<Parameter>>{
++            "component by component, ", Parameter{"ComponentByComponent"}},
++        std::pair<const char*, std::optional<Parameter>>{
++            "layouts per array with a padding, ",
++            Parameter{Parameters{{"Gradients", "ComponentByComponent"},
++                                 {"ThermodynamicForces", "PointByPoint"},
++                                 {"TangentOperator", "ComponentByComponent"},
++                                 {"Padding", 2}}}},
++        std::pair<const char*, std::optional<Parameter>>{
++            "thermodynamic forces component by component with a padding, ",
++            Parameter{
++                Parameters{{"Gradients", "PointByPoint"},
++                           {"ThermodynamicForces", "ComponentByComponent"},
++                           {"Padding", 3}}}}}) {
++    if (parallel) {
+ #ifdef MFEM_USE_MPI
+-    test<true>(ctx, mesh, library, behaviour);
++      test<true>(ctx, mesh, library, behaviour, layouts, layouts_name);
+ #else  /* MFEM_USE_MPI */
+-    check(false, "parallel computations require MPI");
++      check(false, "parallel computations require MPI");
+ #endif /* MFEM_USE_MPI */
+-  } else {
+-    test<false>(ctx, mesh, library, behaviour);
++    } else {
++      test<false>(ctx, mesh, library, behaviour, layouts, layouts_name);
++    }
+   }
+   std::cout << (failures == 0 ? "success" : "failure") << '\n';
+   return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+diff --git a/tests/WeightedSumsTest.cxx b/tests/WeightedSumsTest.cxx
+new file mode 100644
+index 0000000000..72197ab4a2
+--- /dev/null
++++ b/tests/WeightedSumsTest.cxx
+@@ -0,0 +1,375 @@
++/*!
++ * \file   WeightedSumsTest.cxx
++ * \brief  Test of the sums over the integration points of a material
++ * computed by kernels: sums of all the components of a field by one
++ * reduction (`batch::addWeightedSums`) and sums by groups of points
++ * (`batch::makePointsGroups`, `batch::addWeightedSumsByGroups`), on the
++ * host, on the debug device of MFEM and on the GPU.
++ *
++ * A field of 1, 9, 12 and 21 components (one reduction sums at most 10
++ * values) is given at 20,011 points with weights, point by point and
++ * component by component, densely and with a padding whose unused values
++ * are NaN. The points are split in 9 groups: a group of 10,000 consecutive
++ * points (three chunks), five groups whose points are interleaved, a group
++ * of one point, a group without point, and the last points.
++ * - The sums of the components are the ones of a loop on the points, up to
++ *   round-off errors; the sum of each component is, to the last bit, the one
++ *   of the reduction over this component alone.
++ * - The groups keep the order of the points, their chunks cover the sorted
++ *   points once, each chunk belonging to one group and having at most
++ *   `batch::maximumNumberOfPointsPerChunk` points.
++ * - The sums by group and the sums of the weights of each group are the
++ *   ones of a loop on the points, up to round-off errors; they are added to
++ *   the given values; a second computation gives the same sums to the last
++ *   bit; the sums of the groups add up to the sums over all the points.
++ * - Invalid groups and inconsistent sizes are refused.
++ * \date   01/12/2026
++ */
++
++#include <cmath>
++#include <span>
++#include <limits>
++#include <string>
++#include <vector>
++#include <cstddef>
++#include <cstdint>
++#include <cstdlib>
++#include <iostream>
++#include <algorithm>
++#include "mfem/general/device.hpp"
++#include "mfem/general/optparser.hpp"
++#include "mfem/linalg/vector.hpp"
++#include "MGIS/FieldView.hxx"
++#include "MFEMMGIS/Config.hxx"
++#include "MFEMMGIS/Batch/IntegrationPointsFunctions.hxx"
++#include "Tolerance.hxx"
++
++//! \brief number of failed checks
++static int failures = 0;
++
++static void check(const bool b, const std::string& msg) {
++  if (!b) {
++    std::cerr << "check failed: " << msg << '\n';
++    ++failures;
++  }
++}  // end of check
++
++//! \brief number of points
++static constexpr int number_of_points = 20011;
++//! \brief number of groups
++static constexpr int number_of_groups = 9;
++
++//! \return the group of a point
++static int getGroup(const int p) {
++  if (p < 10000) {
++    return 0;
++  }
++  if (p == 10000) {
++    return 6;
++  }
++  if (p >= number_of_points - 3000) {
++    return 8;
++  }
++  // the group 7 has no point
++  return 1 + (7 * p + 3) % 5;
++}  // end of getGroup
++
++/*!
++ * \return a value in [-1, 1[ which only depends on its arguments
++ * \param[in] i: first index
++ * \param[in] j: second index
++ */
++static double getValue(const std::uint64_t i, const std::uint64_t j) {
++  auto x = 6364136223846793005ULL * (i + 1) + 1442695040888963407ULL * (j + 7);
++  x ^= x >> 29;
++  x *= 0xbf58476d1ce4e5b9ULL;
++  x ^= x >> 32;
++  return static_cast<double>(x >> 11) / 4503599627370496. - 1;
++}  // end of getValue
++
++/*!
++ * \brief sums of a field of `nc` components stored with a layout and a
++ * padding
++ * \param[in, out] ctx: execution context
++ * \param[in] nc: number of components
++ * \param[in] l: layout
++ * \param[in] padding: padding
++ * \param[in] g: groups of the points
++ */
++static void test(mfem_mgis::Context& ctx,
++                 const mgis::size_type nc,
++                 const mgis::FieldLayout l,
++                 const mgis::size_type padding,
++                 const mfem_mgis::batch::PointsGroups& g) {
++  using namespace mfem_mgis;
++  const auto name =
++      std::to_string(nc) + " components, " +
++      (l == mgis::FieldLayout::POINT_BY_POINT ? "point by point"
++                                              : "component by component") +
++      (padding != 0 ? ", padding " + std::to_string(padding) : "");
++  const auto np = static_cast<mgis::size_type>(number_of_points);
++  const auto ng = static_cast<std::size_t>(number_of_groups);
++  const auto ns = static_cast<std::size_t>(nc) + 1;
++  const auto use_device = mfem::Device::IsEnabled();
++  // field, whose unused values are NaN, and weights, written on the host
++  const auto size = mgis::getFieldArraySize(l, np, nc, padding);
++  auto values = mfem::Vector(static_cast<int>(size));
++  auto weights = mfem::Vector(number_of_points);
++  values.UseDevice(true);
++  weights.UseDevice(true);
++  {
++    auto* const v = values.HostWrite();
++    std::fill(v, v + size, std::numeric_limits<real>::quiet_NaN());
++    const auto f =
++        mgis::makeFieldView(std::span<real>(v, size), l, np, nc, padding);
++    auto* const w = weights.HostWrite();
++    for (mgis::size_type p = 0; p != np; ++p) {
++      w[p] = static_cast<real>(1.5 + getValue(p, 1000));
++      for (mgis::size_type c = 0; c != nc; ++c) {
++        f(p, c) = static_cast<real>(1e6 * getValue(p, c));
++      }
++    }
++  }
++  // sums of a loop on the points, by group, with the sums of the absolute
++  // values of the terms, which bound the round-off errors
++  auto reference = std::vector<double>(ng * ns, 0.);
++  auto magnitude = std::vector<double>(ng * ns, 0.);
++  {
++    const auto* const v = values.HostRead();
++    const auto f =
++        mgis::makeFieldView(std::span<const real>(v, size), l, np, nc, padding);
++    const auto* const w = weights.HostRead();
++    for (mgis::size_type p = 0; p != np; ++p) {
++      const auto i = static_cast<std::size_t>(getGroup(static_cast<int>(p)));
++      const auto wp = static_cast<double>(w[p]);
++      for (mgis::size_type c = 0; c != nc; ++c) {
++        const auto term = wp * static_cast<double>(f(p, c));
++        reference[i * ns + c] += term;
++        magnitude[i * ns + c] += std::abs(term);
++      }
++      reference[i * ns + nc] += wp;
++      magnitude[i * ns + nc] += wp;
++    }
++  }
++  // in float, the roundings of the values converted to the numerical type
++  constexpr auto eps = double{mfem_mgis::unit_tests::tolerance(1e-13, 1e-5)};
++  // view of the field where the kernels run
++  const auto f = mgis::makeFieldView(
++      std::span<const real>(values.Read(use_device), size), l, np, nc, padding);
++  auto workspace = batch::PointsSumsWorkspace{};
++  // sums of all the components over all the points, added to given values
++  auto sums = std::vector<real>(nc, real{0});
++  for (mgis::size_type c = 0; c != nc; ++c) {
++    sums[c] = static_cast<real>(c + 1);
++  }
++  if (!batch::addWeightedSums(ctx, sums, f, weights, workspace)) {
++    check(false, name + ": addWeightedSums: " + ctx.getErrorMessage());
++    return;
++  }
++  auto ok = true;
++  auto largest = 0.;
++  for (mgis::size_type c = 0; c != nc; ++c) {
++    auto r = 0.;
++    auto m = 0.;
++    for (std::size_t i = 0; i != ng; ++i) {
++      r += reference[i * ns + c];
++      m += magnitude[i * ns + c];
++    }
++    const auto d =
++        std::abs(static_cast<double>(sums[c]) - static_cast<double>(c + 1) - r);
++    largest = std::max(largest, d / m);
++    ok = ok && (d <= eps * m);
++  }
++  std::cout << name << ": sums of the components, largest difference with "
++            << "the loop on the points " << largest
++            << " (relative to the sum of the absolute values of the terms)\n";
++  check(ok, name + ": sums of the components");
++  // each sum is the one of a reduction over its component alone
++  auto same = true;
++  for (mgis::size_type c = 0; c != nc; ++c) {
++    auto s = std::vector<real>(1, static_cast<real>(c + 1));
++    same = batch::addWeightedSums(ctx, s, mgis::getComponents(f, c, 1), weights,
++                                  workspace) &&
++           same && (s[0] == sums[c]);
++  }
++  check(same,
++        name + ": sums of the reductions over each component, to the last bit");
++  // sums by group, added to given values
++  auto group_sums = std::vector<real>(ng * ns, real{0});
++  for (std::size_t i = 0; i != group_sums.size(); ++i) {
++    group_sums[i] = static_cast<real>(i % 3);
++  }
++  if (!batch::addWeightedSumsByGroups(ctx, group_sums, f, weights, g,
++                                      workspace)) {
++    check(false, name + ": addWeightedSumsByGroups: " + ctx.getErrorMessage());
++    return;
++  }
++  ok = true;
++  largest = 0.;
++  for (std::size_t i = 0; i != group_sums.size(); ++i) {
++    const auto d = std::abs(static_cast<double>(group_sums[i]) -
++                            static_cast<double>(i % 3) - reference[i]);
++    if (magnitude[i] == 0) {
++      // group without point
++      ok = ok && (d == 0);
++      continue;
++    }
++    largest = std::max(largest, d / magnitude[i]);
++    ok = ok && (d <= eps * magnitude[i]);
++  }
++  std::cout << name << ": sums by group, largest difference with the loop "
++            << "on the points " << largest << '\n';
++  check(ok, name + ": sums by group");
++  // same sums to the last bit at a second computation
++  auto second = std::vector<real>(ng * ns, real{0});
++  for (std::size_t i = 0; i != second.size(); ++i) {
++    second[i] = static_cast<real>(i % 3);
++  }
++  check(batch::addWeightedSumsByGroups(ctx, second, f, weights, g, workspace) &&
++            (second == group_sums),
++        name + ": sums by group of a second computation, to the last bit");
++  // the sums of the groups add up to the sums over all the points
++  ok = true;
++  for (mgis::size_type c = 0; c != nc; ++c) {
++    auto r = 0.;
++    auto m = 0.;
++    for (std::size_t i = 0; i != ng; ++i) {
++      r += static_cast<double>(group_sums[i * ns + c]) -
++           static_cast<double>((i * ns + c) % 3);
++      m += magnitude[i * ns + c];
++    }
++    ok = ok && (std::abs(r - (static_cast<double>(sums[c]) -
++                              static_cast<double>(c + 1))) <= eps * m);
++  }
++  check(ok, name + ": sums of the groups against the sums over all the points");
++  // inconsistent sizes
++  {
++    auto c = Context{};
++    auto s = std::vector<real>(ng * ns + 1, real{0});
++    check(!batch::addWeightedSumsByGroups(c, s, f, weights, g, workspace),
++          name + ": invalid number of sums by group accepted");
++    auto short_weights = mfem::Vector(number_of_points - 1);
++    short_weights = 1.;
++    check(!batch::addWeightedSumsByGroups(c, group_sums, f, short_weights, g,
++                                          workspace),
++          name + ": invalid number of weights accepted (sums by group)");
++    auto s2 = std::vector<real>(nc + 1, real{0});
++    check(!batch::addWeightedSums(c, s2, f, weights, workspace),
++          name + ": invalid number of sums accepted");
++  }
++}  // end of test
++
++/*!
++ * \brief groups of the points: sorted points and chunks
++ * \param[in, out] ctx: execution context
++ * \param[out] g: groups
++ */
++static void testGroups(mfem_mgis::Context& ctx,
++                       mfem_mgis::batch::PointsGroups& g) {
++  using namespace mfem_mgis;
++  auto groups = std::vector<int>(number_of_points);
++  for (int p = 0; p != number_of_points; ++p) {
++    groups[static_cast<std::size_t>(p)] = getGroup(p);
++  }
++  if (!batch::makePointsGroups(ctx, g, groups, number_of_groups)) {
++    check(false, "makePointsGroups: " + ctx.getErrorMessage());
++    return;
++  }
++  check((g.number_of_groups == number_of_groups) &&
++            (g.number_of_points == number_of_points) &&
++            (g.points.Size() == number_of_points) &&
++            (static_cast<std::size_t>(g.chunks.Size()) ==
++             g.chunks_groups.size() + 1),
++        "groups: sizes");
++  if (failures != 0) {
++    return;
++  }
++  const auto* const points = g.points.HostRead();
++  const auto* const chunks = g.chunks.HostRead();
++  const auto nchunks = static_cast<int>(g.chunks_groups.size());
++  // the chunks cover the sorted points once, each one in one group, the
++  // groups following each other and their points keeping their order
++  auto ok = (chunks[0] == 0) && (chunks[nchunks] == number_of_points);
++  auto visited = std::vector<char>(number_of_points, 0);
++  auto largest = 0;
++  auto first_group_chunks = 0;
++  for (int k = 0; ok && (k != nchunks); ++k) {
++    const auto i = g.chunks_groups[static_cast<std::size_t>(k)];
++    const auto n = chunks[k + 1] - chunks[k];
++    largest = std::max(largest, n);
++    first_group_chunks += (i == 0) ? 1 : 0;
++    ok = (n > 0) && (n <= batch::maximumNumberOfPointsPerChunk) &&
++         ((k == 0) || (i >= g.chunks_groups[static_cast<std::size_t>(k - 1)]));
++    for (int j = chunks[k]; ok && (j != chunks[k + 1]); ++j) {
++      const auto p = points[j];
++      ok = (p >= 0) && (p < number_of_points) &&
++           (visited[static_cast<std::size_t>(p)] == 0) && (getGroup(p) == i) &&
++           ((j == chunks[k]) || (points[j - 1] < p) ||
++            (getGroup(points[j - 1]) != i));
++      if (ok) {
++        visited[static_cast<std::size_t>(p)] = 1;
++      }
++    }
++  }
++  ok = ok && std::all_of(visited.begin(), visited.end(),
++                         [](const char c) { return c == 1; });
++  check(ok, "groups: sorted points and chunks");
++  // the group of 10,000 points has three chunks, the largest ones
++  check((first_group_chunks == 3) &&
++            (largest == batch::maximumNumberOfPointsPerChunk),
++        "groups: chunks of the first group");
++  // invalid groups
++  for (const auto invalid : {-1, number_of_groups}) {
++    auto c = Context{};
++    auto other = batch::PointsGroups{};
++    auto invalid_groups = groups;
++    invalid_groups[17] = invalid;
++    check(!batch::makePointsGroups(c, other, invalid_groups, number_of_groups),
++          "groups: invalid group " + std::to_string(invalid) + " accepted");
++  }
++  // no point
++  {
++    auto c = Context{};
++    auto empty = batch::PointsGroups{};
++    check(batch::makePointsGroups(c, empty, std::span<const int>{}, 3) &&
++              (empty.points.Size() == 0) && (empty.chunks.Size() == 1) &&
++              (empty.chunks_groups.empty()),
++          "groups: no point");
++    auto s = std::vector<real>(3 * 2, real{1});
++    auto values = mfem::Vector{};
++    auto workspace = batch::PointsSumsWorkspace{};
++    const auto f =
++        mgis::makePointByPointFieldView(std::span<const real>{}, 0, 1, 1);
++    check(batch::addWeightedSumsByGroups(c, s, f, values, empty, workspace) &&
++              std::all_of(s.begin(), s.end(),
++                          [](const real v) { return v == real{1}; }),
++          "groups: sums over no point");
++  }
++}  // end of testGroups
++
++int main(int argc, char** argv) {
++  using namespace mfem_mgis;
++  initialize(argc, argv);
++  auto args = mfem::OptionsParser(argc, argv);
++  declareDefaultOptions(args);
++  args.Parse();
++  if (!args.Good()) {
++    args.PrintUsage(std::cerr);
++    return EXIT_FAILURE;
++  }
++  auto ctx = Context{};
++  auto groups = batch::PointsGroups{};
++  testGroups(ctx, groups);
++  if (failures == 0) {
++    constexpr auto pbp = mgis::FieldLayout::POINT_BY_POINT;
++    constexpr auto cbc = mgis::FieldLayout::COMPONENT_BY_COMPONENT;
++    for (const mgis::size_type nc : {1, 9, 12, 21}) {
++      test(ctx, nc, pbp, 0, groups);
++      test(ctx, nc, cbc, 0, groups);
++      test(ctx, nc, pbp, 3, groups);
++      test(ctx, nc, cbc, 5, groups);
++    }
++  }
++  std::cout << (failures == 0 ? "success" : "failure") << '\n';
++  return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
++}  // end of main
+-- 
+2.34.1
+
