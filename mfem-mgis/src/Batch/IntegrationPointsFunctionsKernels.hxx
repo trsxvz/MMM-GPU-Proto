@@ -72,6 +72,22 @@ namespace mfem_mgis::batch::internals {
       mfem::Array<double>& w,
       const bool use_device);
 
+  /*!
+   * \brief launches the kernel computing the weights of the integration
+   * points of the elements of a material, `w det J`, the geometric data
+   * being the ones of all the elements of the mesh
+   * \param[in] a: arguments (elements, geometric data of the rule)
+   * \param[in] offsets: offsets of the integration points of the elements
+   * \param[out] w: weights of the points
+   * \param[in] use_device: if true, the kernel runs on the device (if a device
+   * is enabled), and the pointers are located on the device
+   */
+  void launchPointsWeightsKernel(
+      const IntegrationPointsFunctionsKernelArguments& a,
+      const int* const offsets,
+      real* const w,
+      const bool use_device);
+
   //! \brief arguments of the kernels summing a field over the points
   struct WeightedSumsKernelArguments {
     /*!

@@ -68,6 +68,27 @@ namespace mfem_mgis::batch {
       const ElementsGeometry& g) noexcept;
 
   /*!
+   * \brief computes the weights of the integration points of the elements of
+   * a partial quadrature space, `w det J`, by a kernel, on the device if a
+   * device is enabled: the weights of the kernels of the finite elements
+   * (see `addInnerForces`), which are the ones given by the element
+   * transformations of MFEM (`mfem::ElementTransformation::Weight`
+   * multiplied by the weight of the point) up to round-off errors
+   * \return true on success
+   * \param[in, out] ctx: execution context
+   * \param[out] w: weights, indexed as the points of the space (resized)
+   * \param[in] qs: partial quadrature space. All its elements must use the
+   * integration rule of the geometric data.
+   * \param[in] g: geometric data of all the elements of the mesh
+   * (`computeElementsGeometry` without list of elements)
+   */
+  MFEM_MGIS_EXPORT [[nodiscard]] bool computePointsWeights(
+      Context& ctx,
+      mfem::Vector& w,
+      const PartialQuadratureSpace& qs,
+      const ElementsGeometry& g) noexcept;
+
+  /*!
    * \brief maximal number of sums computed by one reduction over the points
    * (see `addWeightedSums`): the sums of a field with more components are
    * computed by several reductions

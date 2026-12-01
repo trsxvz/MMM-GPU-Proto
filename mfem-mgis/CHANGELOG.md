@@ -179,6 +179,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   and sum all the components by one reduction: the workspace of
   `batch::addWeightedSums` is a `batch::PointsSumsWorkspace`. The sums are
   unchanged, to the last bit.
+- on a device, the weights of the integration points read by the kernels
+  summing the thermodynamic forces are computed there by a kernel, from the
+  geometric data of the kernels of the finite elements
+  (`batch::computePointsWeights`,
+  `AbstractBehaviourIntegrator::computeIntegrationPointsWeightsByKernels`),
+  instead of the element transformations of all the points on the host:
+  the weights and the measures are the ones of
+  `getIntegrationPointsWeights` up to round-off errors. Without device,
+  nothing changes.
 
 ### Fixed
 

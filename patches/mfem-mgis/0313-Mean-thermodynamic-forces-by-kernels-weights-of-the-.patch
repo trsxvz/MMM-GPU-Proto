@@ -1,0 +1,663 @@
+From fa8ce2a6938fd011c44cb83686637671cb3f3092 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Tue, 1 Dec 2026 21:24:33 +0100
+Subject: [PATCH] Mean thermodynamic forces by kernels: weights of the points
+ computed by a kernel on a device
+
+The kernels summing the thermodynamic forces read the weights of the
+integration points kept by the problem (`getIntegrationPointsWeights`),
+computed once on the host from the element transformations of MFEM, one
+point after the other: 2.3 s on one core for the 4.9 million points of a
+GPU of the polycrystal (quadratic tetrahedra, whose shape functions are
+evaluated at each point), that is the whole cost of the first computation
+of the macroscopic stresses, the following ones taking 2 ms.
+
+On a device, the weights read by these kernels are now computed there by
+a kernel, once, when the behaviour integrator supports the kernels of the
+finite elements: `w det J` of the geometric data of these kernels, the
+product made by the kernel of the inner forces
+(`batch::computePointsWeights`,
+`AbstractBehaviourIntegrator::computeIntegrationPointsWeightsByKernels`,
+`MultiMaterialNonLinearIntegrator::
+computeIntegrationPointsWeightsByKernels`). Their sum, the measure of the
+material, is computed by a reduction. The weights and the measure are the
+ones of the host up to round-off errors: the determinants of the kernels
+and the ones of the element transformations are not computed by the same
+operations. When the geometric data can't be computed (mesh or finite
+element space which the kernels do not support), and without device, the
+weights are the ones of `getIntegrationPointsWeights`, as before: nothing
+changes on the host.
+
+The computation of the weights is timed (sections
+`NLEPIB::computeIntegrationPointsWeights` on the host and
+`NLEPIB::computeIntegrationPointsWeightsByKernels`).
+
+IntegrationPointsWeightsTest: the weights computed by the kernel are the
+kept ones within 1e-14, on the host, on the debug device and on the GPU;
+on a device, the volumes of the kernels are the ones of the loop of the
+host up to round-off errors.
+---
+ CHANGELOG.md                                  |  9 ++
+ docs/source/user_guide/batch_computations.rst |  7 +-
+ .../MFEMMGIS/AbstractBehaviourIntegrator.hxx  | 18 ++++
+ .../Batch/IntegrationPointsFunctions.hxx      | 21 +++++
+ include/MFEMMGIS/BehaviourIntegratorBase.hxx  |  4 +
+ .../MultiMaterialNonLinearIntegrator.hxx      | 22 +++++
+ ...nearEvolutionProblemImplementationBase.hxx | 37 +++++++-
+ src/AbstractBehaviourIntegrator.cxx           | 11 +++
+ src/Batch/IntegrationPointsFunctions.cxx      | 33 +++++++
+ .../IntegrationPointsFunctionsKernels.cxx     | 18 ++++
+ .../IntegrationPointsFunctionsKernels.hxx     | 16 ++++
+ src/BehaviourIntegratorBase.cxx               | 19 ++++
+ src/MultiMaterialNonLinearIntegrator.cxx      | 28 ++++++
+ ...nearEvolutionProblemImplementationBase.cxx | 86 +++++++++++++++----
+ tests/IntegrationPointsWeightsTest.cxx        | 42 ++++++++-
+ 15 files changed, 350 insertions(+), 21 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index fff538e9af..af0862ff6b 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -179,6 +179,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+   and sum all the components by one reduction: the workspace of
+   `batch::addWeightedSums` is a `batch::PointsSumsWorkspace`. The sums are
+   unchanged, to the last bit.
++- on a device, the weights of the integration points read by the kernels
++  summing the thermodynamic forces are computed there by a kernel, from the
++  geometric data of the kernels of the finite elements
++  (`batch::computePointsWeights`,
++  `AbstractBehaviourIntegrator::computeIntegrationPointsWeightsByKernels`),
++  instead of the element transformations of all the points on the host:
++  the weights and the measures are the ones of
++  `getIntegrationPointsWeights` up to round-off errors. Without device,
++  nothing changes.
+ 
+ ### Fixed
+ 
+diff --git a/docs/source/user_guide/batch_computations.rst b/docs/source/user_guide/batch_computations.rst
+index 9f628a469e..0cdaa7a0b2 100644
+--- a/docs/source/user_guide/batch_computations.rst
++++ b/docs/source/user_guide/batch_computations.rst
+@@ -627,7 +627,12 @@ each computation, and an invalid value is reported by
+   layout of its thermodynamic forces, and all the components are summed by
+   one reduction (by groups of ten components). One reduction being
+   launched for each material, this computation is meant for a few
+-  materials with many points;
++  materials with many points. On a device, the weights of the points read
++  by these kernels are computed there by a kernel, once, when the
++  behaviour integrator supports the kernels of the finite elements
++  (:code:`w det J` of their geometric data), instead of the element
++  transformations of all the points evaluated on one core of the host:
++  they are the weights kept by the problem up to round-off errors;
+ - :code:`addThermodynamicForcesIntegralsByGroupsByKernels` (method of the
+   implementation of the problem): integrals of the thermodynamic forces
+   over groups of integration points of a material, for instance the grains
+diff --git a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
+index 12a36d8818..a99454ecbf 100644
+--- a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
++++ b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
+@@ -197,6 +197,24 @@ namespace mfem_mgis {
+         Context& ctx,
+         const batch::UnknownsDerivativesSet& d,
+         const batch::ElementsGeometrySet& g) noexcept;
++    /*!
++     * \brief compute the weights of all the integration points by a kernel
++     * (see `batch::computePointsWeights`): the weights of the kernels of this
++     * behaviour integrator, which are the ones of `getIntegrationPointWeight`
++     * up to round-off errors. It may only be called if the behaviour
++     * integrator supports the kernels (see `supportsKernels`).
++     * \return true on success
++     * \param[in, out] ctx: execution context
++     * \param[out] w: weights, indexed as the points of the partial quadrature
++     * space
++     * \param[in] g: geometric data, which must contain the ones of the
++     * integration rule of the elements
++     * \note the default implementation reports an error
++     */
++    [[nodiscard]] virtual bool computeIntegrationPointsWeightsByKernels(
++        Context& ctx,
++        mfem::Vector& w,
++        const batch::ElementsGeometrySet& g) const noexcept;
+     /*!
+      * \brief add the inner forces of all the elements, computed by kernels
+      * from the thermodynamic forces at the end of the time step, to values
+diff --git a/include/MFEMMGIS/Batch/IntegrationPointsFunctions.hxx b/include/MFEMMGIS/Batch/IntegrationPointsFunctions.hxx
+index beeb8f3ff4..2c60a6512e 100644
+--- a/include/MFEMMGIS/Batch/IntegrationPointsFunctions.hxx
++++ b/include/MFEMMGIS/Batch/IntegrationPointsFunctions.hxx
+@@ -67,6 +67,27 @@ namespace mfem_mgis::batch {
+       const mfem::Vector* v,
+       const ElementsGeometry& g) noexcept;
+ 
++  /*!
++   * \brief computes the weights of the integration points of the elements of
++   * a partial quadrature space, `w det J`, by a kernel, on the device if a
++   * device is enabled: the weights of the kernels of the finite elements
++   * (see `addInnerForces`), which are the ones given by the element
++   * transformations of MFEM (`mfem::ElementTransformation::Weight`
++   * multiplied by the weight of the point) up to round-off errors
++   * \return true on success
++   * \param[in, out] ctx: execution context
++   * \param[out] w: weights, indexed as the points of the space (resized)
++   * \param[in] qs: partial quadrature space. All its elements must use the
++   * integration rule of the geometric data.
++   * \param[in] g: geometric data of all the elements of the mesh
++   * (`computeElementsGeometry` without list of elements)
++   */
++  MFEM_MGIS_EXPORT [[nodiscard]] bool computePointsWeights(
++      Context& ctx,
++      mfem::Vector& w,
++      const PartialQuadratureSpace& qs,
++      const ElementsGeometry& g) noexcept;
++
+   /*!
+    * \brief maximal number of sums computed by one reduction over the points
+    * (see `addWeightedSums`): the sums of a field with more components are
+diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
+index 1a427f9b4b..a305da4613 100644
+--- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
++++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
+@@ -34,6 +34,10 @@ namespace mfem_mgis {
+                              const real t,
+                              const real dt) noexcept override;
+     [[nodiscard]] bool cleanup(Context& ctx) noexcept override;
++    [[nodiscard]] bool computeIntegrationPointsWeightsByKernels(
++        Context& ctx,
++        mfem::Vector& w,
++        const batch::ElementsGeometrySet& g) const noexcept override;
+     /*!
+      * \brief revert the state of the material; for a behaviour integrated on
+      * the device (see `integratesBatchesOnDevice`), the arrays are copied
+diff --git a/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx b/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
+index 4c3abf7bc5..e749347e00 100644
+--- a/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
++++ b/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
+@@ -497,6 +497,28 @@ namespace mfem_mgis {
+     getBehaviourIntegrator(Context& ctx,
+                            const size_type m,
+                            const size_type b) noexcept;
++    /*!
++     * \brief computes the weights of the integration points of a behaviour
++     * integrator by a kernel (see `AbstractBehaviourIntegrator::
++     * computeIntegrationPointsWeightsByKernels`), with the geometric data of
++     * the kernels of the finite elements, computed once
++     * \return true if the weights were computed, false if they can't be
++     * computed by a kernel (behaviour integrator which does not support the
++     * kernels, geometric data which can't be computed for this finite
++     * element space), an invalid value on error
++     * \param[in, out] ctx: execution context
++     * \param[out] w: weights, indexed as the points of the partial
++     * quadrature space of the behaviour integrator
++     * \param[in] fes: finite element space
++     * \param[in] m: material id
++     * \param[in] b: behaviour integrator id
++     */
++    [[nodiscard]] std::optional<bool> computeIntegrationPointsWeightsByKernels(
++        Context& ctx,
++        mfem::Vector& w,
++        const mfem::FiniteElementSpace& fes,
++        const size_type m,
++        const size_type b) noexcept;
+     /*!
+      * \brief revert the states of the materials: the state at the beginning
+      * of the time step (gradients, thermodynamic forces, internal state
+diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
+index 815e8c44af..ce16be1183 100644
+--- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
++++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
+@@ -361,7 +361,18 @@ namespace mfem_mgis {
+      * contributions of the points are accumulated in double, in an order
+      * which depends on the device: the integrals are the ones of a loop on
+      * the points up to round-off errors. The measure is the sum of the
+-     * weights, computed once on the host in the order of the points.
++     * weights, computed once.
++     *
++     * Without device, the weights are the ones of
++     * `getIntegrationPointsWeights`, and their sum is computed in the order
++     * of the points. On a device, they are computed there by a kernel when
++     * the behaviour integrator supports the kernels of the finite elements
++     * (`w det J` of the geometric data of these kernels, see
++     * `batch::computePointsWeights`), and summed by a reduction: the element
++     * transformations of all the points are not evaluated on the host (2.3 s
++     * for 4.9 million points of quadratic tetrahedra on one core), and the
++     * weights and the measure are the ones of the host up to round-off
++     * errors.
+      *
+      * The thermodynamic forces are read in the layout of the arrays of the
+      * material, without copy; the ones of an orthotropic behaviour are first
+@@ -776,6 +787,30 @@ namespace mfem_mgis {
+        */
+       ThermodynamicForcesIntegralsWorkspace* workspace = nullptr;
+     };
++    /*!
++     * \brief sets the weights of the integration points read by the kernels
++     * computing integrals of the thermodynamic forces of a behaviour
++     * integrator, and their sum. On a device, they are computed by a kernel
++     * when the behaviour integrator supports the kernels (see
++     * `MultiMaterialNonLinearIntegrator::
++     * computeIntegrationPointsWeightsByKernels`), and summed by a
++     * reduction; otherwise they are the ones of
++     * `getIntegrationPointsWeights`, summed in the order of the points.
++     * \return true on success
++     * \param[in, out] ctx: execution context
++     * \param[out] workspace: workspace of the behaviour integrator
++     * \param[in] name: name of the calling method, for the messages
++     * \param[in] m: material identifier
++     * \param[in] b: index of the behaviour integrator of the material
++     * \param[in] np: number of integration points
++     */
++    [[nodiscard]] bool setThermodynamicForcesIntegralsWeights(
++        Context& ctx,
++        ThermodynamicForcesIntegralsWorkspace& workspace,
++        const char* const name,
++        const size_type m,
++        const size_type b,
++        const size_type np) const;
+     /*!
+      * \return the data read by the kernels computing integrals of the
+      * thermodynamic forces of a behaviour integrator: its workspace, created
+diff --git a/src/AbstractBehaviourIntegrator.cxx b/src/AbstractBehaviourIntegrator.cxx
+index 4a3a73915d..4bea2884f8 100644
+--- a/src/AbstractBehaviourIntegrator.cxx
++++ b/src/AbstractBehaviourIntegrator.cxx
+@@ -70,6 +70,17 @@ namespace mfem_mgis {
+         "kernels");
+   }  // end of computeGradientsByKernels
+ 
++  bool AbstractBehaviourIntegrator::computeIntegrationPointsWeightsByKernels(
++      Context& ctx,
++      mfem::Vector&,
++      const batch::ElementsGeometrySet&) const noexcept {
++    return ctx.registerErrorMessage(
++        "AbstractBehaviourIntegrator::"
++        "computeIntegrationPointsWeightsByKernels: the weights of the "
++        "integration points of this behaviour integrator can't be computed "
++        "by kernels");
++  }  // end of computeIntegrationPointsWeightsByKernels
++
+   bool AbstractBehaviourIntegrator::addInnerForcesByKernels(
+       Context& ctx, mfem::Vector&, const batch::ElementsGeometrySet&) noexcept {
+     return ctx.registerErrorMessage(
+diff --git a/src/Batch/IntegrationPointsFunctions.cxx b/src/Batch/IntegrationPointsFunctions.cxx
+index 3d18341365..2c0cad58bf 100644
+--- a/src/Batch/IntegrationPointsFunctions.cxx
++++ b/src/Batch/IntegrationPointsFunctions.cxx
+@@ -298,6 +298,39 @@ namespace mfem_mgis::batch {
+     return true;
+   }  // end of computeMassMatrices
+ 
++  bool computePointsWeights(Context& ctx,
++                            mfem::Vector& w,
++                            const PartialQuadratureSpace& qs,
++                            const ElementsGeometry& g) noexcept {
++    const auto* const name = "computePointsWeights";
++    try {
++      const auto& elements = qs.getElements();
++      w.UseDevice(true);
++      w.SetSize(static_cast<int>(qs.getNumberOfIntegrationPoints()));
++      if (elements.Size() == 0) {
++        return true;
++      }
++      const auto use_device = mfem::Device::IsEnabled();
++      auto a = internals::IntegrationPointsFunctionsKernelArguments{};
++      if (!makeKernelArguments(ctx, a, qs, nullptr, 1, g, use_device, name)) {
++        return false;
++      }
++      // the elements use the same rule: their points follow each other
++      if (static_cast<std::int64_t>(w.Size()) !=
++          std::int64_t{g.nq} * elements.Size()) {
++        return ctx.registerErrorMessage(
++            std::string{name} +
++            ": unexpected number of integration points of the space");
++      }
++      internals::launchPointsWeightsKernel(
++          a, qs.getElementOffsets().Read(use_device), w.Write(use_device),
++          use_device);
++    } catch (...) {
++      return ctx.registerErrorMessage(getExceptionMessage(name));
++    }
++    return true;
++  }  // end of computePointsWeights
++
+   /*!
+    * \return the arguments of the kernels summing `nc` components of a field
+    * from the component `c`
+diff --git a/src/Batch/IntegrationPointsFunctionsKernels.cxx b/src/Batch/IntegrationPointsFunctionsKernels.cxx
+index 72ea6b0f52..136de86c7c 100644
+--- a/src/Batch/IntegrationPointsFunctionsKernels.cxx
++++ b/src/Batch/IntegrationPointsFunctionsKernels.cxx
+@@ -42,6 +42,24 @@ namespace mfem_mgis::batch::internals {
+     return r;
+   }  // end of launchIntegralKernel
+ 
++  void launchPointsWeightsKernel(
++      const IntegrationPointsFunctionsKernelArguments& a,
++      const int* const offsets,
++      real* const w,
++      const bool use_device) {
++    mfem::forall_switch(
++        use_device, a.number_of_elements,
++        [a, offsets, w] MFEM_HOST_DEVICE(int k) {
++          const auto e = static_cast<std::size_t>(a.elements[k]);
++          const auto nq = static_cast<std::size_t>(a.points.nq);
++          auto* const we = w + offsets[k];
++          // same product as the kernels of the inner forces
++          for (std::size_t q = 0; q != nq; ++q) {
++            we[q] = a.points.weights[q] * a.points.determinants[q + nq * e];
++          }
++        });
++  }  // end of launchPointsWeightsKernel
++
+   namespace {
+ 
+     /*!
+diff --git a/src/Batch/IntegrationPointsFunctionsKernels.hxx b/src/Batch/IntegrationPointsFunctionsKernels.hxx
+index 053dcf5fe0..13e4332cfe 100644
+--- a/src/Batch/IntegrationPointsFunctionsKernels.hxx
++++ b/src/Batch/IntegrationPointsFunctionsKernels.hxx
+@@ -72,6 +72,22 @@ namespace mfem_mgis::batch::internals {
+       mfem::Array<double>& w,
+       const bool use_device);
+ 
++  /*!
++   * \brief launches the kernel computing the weights of the integration
++   * points of the elements of a material, `w det J`, the geometric data
++   * being the ones of all the elements of the mesh
++   * \param[in] a: arguments (elements, geometric data of the rule)
++   * \param[in] offsets: offsets of the integration points of the elements
++   * \param[out] w: weights of the points
++   * \param[in] use_device: if true, the kernel runs on the device (if a device
++   * is enabled), and the pointers are located on the device
++   */
++  void launchPointsWeightsKernel(
++      const IntegrationPointsFunctionsKernelArguments& a,
++      const int* const offsets,
++      real* const w,
++      const bool use_device);
++
+   //! \brief arguments of the kernels summing a field over the points
+   struct WeightedSumsKernelArguments {
+     /*!
+diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
+index ee7577c2cf..a4c9434942 100644
+--- a/src/BehaviourIntegratorBase.cxx
++++ b/src/BehaviourIntegratorBase.cxx
+@@ -19,6 +19,7 @@
+ #include "MGIS/Behaviour/MaterialDataView.hxx"
+ #include "MGIS/Behaviour/MaterialStateManager.hxx"
+ #include "MFEMMGIS/Batch/MFEMFieldOperations.hxx"
++#include "MFEMMGIS/Batch/IntegrationPointsFunctions.hxx"
+ #include "MFEMMGIS/MPI.hxx"
+ #include "MFEMMGIS/IntegrationType.hxx"
+ #include "MFEMMGIS/MeshDiscretization.hxx"
+@@ -1243,6 +1244,24 @@ namespace mfem_mgis {
+     return true;
+   }  // end of getKernelsData
+ 
++  bool BehaviourIntegratorBase::computeIntegrationPointsWeightsByKernels(
++      Context& ctx,
++      mfem::Vector& w,
++      const batch::ElementsGeometrySet& g) const noexcept {
++    auto data = KernelsData{};
++    if (!this->getKernelsData(ctx, data,
++                              "computeIntegrationPointsWeightsByKernels", g)) {
++      return false;
++    }
++    // without element, the geometric data are not given: no weight
++    if (data.rule == nullptr) {
++      w.Destroy();
++      return true;
++    }
++    return batch::computePointsWeights(ctx, w, this->quadrature_space,
++                                       *(data.geometry));
++  }  // end of computeIntegrationPointsWeightsByKernels
++
+   mgis::FieldView<const real>
+   BehaviourIntegratorBase::readTangentOperatorBlocks(const bool d) const {
+     const auto& v = this->getArrays().getTangentOperatorBlocks();
+diff --git a/src/MultiMaterialNonLinearIntegrator.cxx b/src/MultiMaterialNonLinearIntegrator.cxx
+index b98654f24c..962e61c300 100644
+--- a/src/MultiMaterialNonLinearIntegrator.cxx
++++ b/src/MultiMaterialNonLinearIntegrator.cxx
+@@ -638,6 +638,34 @@ namespace mfem_mgis {
+     this->inner_forces_computed_by_kernels = b;
+   }  // end of setInnerForcesComputedByKernels
+ 
++  std::optional<bool>
++  MultiMaterialNonLinearIntegrator::computeIntegrationPointsWeightsByKernels(
++      Context& ctx,
++      mfem::Vector& w,
++      const mfem::FiniteElementSpace& fes,
++      const size_type m,
++      const size_type b) noexcept {
++    const auto obi = std::as_const(*this).getBehaviourIntegrator(ctx, m, b);
++    if (isInvalid(obi)) {
++      return {};
++    }
++    if (!obi->supportsKernels()) {
++      return false;
++    }
++    // geometric data which can't be computed (mesh or finite element space
++    // not supported by the kernels) are not an error: the caller computes
++    // the weights from the element transformations
++    auto geometry_context = Context{};
++    if (!this->computeElementsGeometry(geometry_context, fes)) {
++      return false;
++    }
++    if (!obi->computeIntegrationPointsWeightsByKernels(
++            ctx, w, this->elements_geometry)) {
++      return {};
++    }
++    return true;
++  }  // end of computeIntegrationPointsWeightsByKernels
++
+   bool MultiMaterialNonLinearIntegrator::computeElementsGeometry(
+       Context& ctx, const mfem::FiniteElementSpace& fes) noexcept {
+     // computed once for each integration rule (the mesh does not change)
+diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
+index ecb7d3e161..cfb6d02ef8 100644
+--- a/src/NonLinearEvolutionProblemImplementationBase.cxx
++++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
+@@ -537,6 +537,8 @@ namespace mfem_mgis {
+         p != this->integration_points_weights.end()) {
+       return &(p->second);
+     }
++    // computed once: the element transformations of all the points
++    CatchTimeSection(ctx, "NLEPIB::computeIntegrationPointsWeights");
+     const auto obi = this->getBehaviourIntegrator(ctx, m, b);
+     if (isInvalid(obi)) {
+       return {};
+@@ -580,6 +582,61 @@ namespace mfem_mgis {
+                  .first->second);
+   }  // end of getIntegrationPointsWeights
+ 
++  bool NonLinearEvolutionProblemImplementationBase::
++      setThermodynamicForcesIntegralsWeights(
++          Context& ctx,
++          ThermodynamicForcesIntegralsWorkspace& workspace,
++          const char* const name,
++          const size_type m,
++          const size_type b,
++          const size_type np) const {
++    const auto invalid_size = [&ctx, name, m] {
++      return ctx.registerErrorMessage(
++          std::string{name} +
++          ": inconsistent number of weights of the integration points of "
++          "material '" +
++          std::to_string(m) + "'");
++    };
++    // on a device, the weights are computed there by a kernel, from the
++    // geometric data of the kernels of the finite elements, when the
++    // behaviour integrator supports these kernels: the element
++    // transformations of all the points are not evaluated on the host
++    if ((mfem::Device::IsEnabled()) && (this->mgis_integrator != nullptr)) {
++      CatchTimeSection(ctx, "NLEPIB::computeIntegrationPointsWeightsByKernels");
++      const auto computed =
++          this->mgis_integrator->computeIntegrationPointsWeightsByKernels(
++              ctx, workspace.weights,
++              getFiniteElementSpace(this->fe_discretization), m, b);
++      if (isInvalid(computed)) {
++        return false;
++      }
++      if (*computed) {
++        if (workspace.weights.Size() != np) {
++          return invalid_size();
++        }
++        workspace.measure = static_cast<real>(workspace.weights.Sum());
++        return true;
++      }
++    }
++    // weights of the element transformations, copied for the kernels and
++    // summed in the order of the points
++    const auto ow = this->getIntegrationPointsWeights(ctx, m, b);
++    if (isInvalid(ow)) {
++      return false;
++    }
++    const auto& w = *ow;
++    if (w.size() != static_cast<std::size_t>(np)) {
++      return invalid_size();
++    }
++    workspace.weights.SetSize(static_cast<int>(w.size()));
++    std::copy(w.begin(), w.end(), workspace.weights.HostWrite());
++    workspace.measure = real{};
++    for (const auto wi : w) {
++      workspace.measure += wi;
++    }
++    return true;
++  }  // end of setThermodynamicForcesIntegralsWeights
++
+   std::optional<NonLinearEvolutionProblemImplementationBase::
+                     ThermodynamicForcesIntegralsData>
+   NonLinearEvolutionProblemImplementationBase::
+@@ -589,10 +646,6 @@ namespace mfem_mgis {
+                                           const size_type b) const {
+     using StateArray = MaterialArrays::StateArray;
+     auto d = ThermodynamicForcesIntegralsData{};
+-    const auto ow = this->getIntegrationPointsWeights(ctx, m, b);
+-    if (isInvalid(ow)) {
+-      return {};
+-    }
+     const auto obi = this->getBehaviourIntegrator(ctx, m, b);
+     if (isInvalid(obi)) {
+       return {};
+@@ -601,31 +654,30 @@ namespace mfem_mgis {
+     if (isInvalid(om)) {
+       return {};
+     }
+-    const auto& w = *ow;
+     const auto np = static_cast<size_type>(om->n);
+     d.nc = static_cast<size_type>(om->s1.thermodynamic_forces_stride);
+-    if (w.size() != static_cast<std::size_t>(np)) {
+-      return ctx.registerErrorMessage(
+-          std::string{name} +
+-          ": inconsistent number of weights of the integration points of "
+-          "material '" +
+-          std::to_string(m) + "'");
+-    }
+     if (np == 0) {
+       // no element owned by this process
+       return d;
+     }
+     // the weights do not change (see `getIntegrationPointsWeights`): they
+-    // are copied once for the kernels, and summed once
++    // are computed once for the kernels, and summed once
+     const auto [p, created] =
+         this->thermodynamic_forces_integrals_workspaces.try_emplace(
+             std::make_pair(m, b));
+     d.workspace = &(p->second);
+     if (created) {
+-      d.workspace->weights.SetSize(static_cast<int>(w.size()));
+-      std::copy(w.begin(), w.end(), d.workspace->weights.HostWrite());
+-      for (const auto wi : w) {
+-        d.workspace->measure += wi;
++      auto set = false;
++      try {
++        set = this->setThermodynamicForcesIntegralsWeights(ctx, p->second, name,
++                                                           m, b, np);
++      } catch (...) {
++        this->thermodynamic_forces_integrals_workspaces.erase(p);
++        throw;
++      }
++      if (!set) {
++        this->thermodynamic_forces_integrals_workspaces.erase(p);
++        return {};
+       }
+     }
+     const auto use_device = mfem::Device::IsEnabled();
+diff --git a/tests/IntegrationPointsWeightsTest.cxx b/tests/IntegrationPointsWeightsTest.cxx
+index bc7eb415a1..f9cb0875be 100644
+--- a/tests/IntegrationPointsWeightsTest.cxx
++++ b/tests/IntegrationPointsWeightsTest.cxx
+@@ -24,7 +24,11 @@
+  * variable `MFEM_MGIS_POST_PROCESSINGS_COMPUTATION=Kernels`), on the device
+  * if a device is enabled. The counter of the post-processings computed by
+  * kernels tells which computation is made; the integrals of each process
+- * are the same up to round-off errors, and the volumes are the same. With
++ * are the same up to round-off errors, and the volumes are the same.
++ * On a device, the weights read by the kernels are computed there by a
++ * kernel, from the geometric data of the kernels of the finite elements
++ * (`batch::computePointsWeights`): each of them is the kept one up to
++ * round-off errors, and so are the volumes. With
+  * an orthotropic behaviour (option `--behaviour`), the materials are
+  * rotated: the thermodynamic forces are summed in the global frame, the
+  * integrals are compared between the two computations only.
+@@ -80,6 +84,7 @@
+ #include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
+ #include "MFEMMGIS/PostProcessingsComputation.hxx"
+ #include "MFEMMGIS/RotationMatrix.hxx"
++#include "MFEMMGIS/Batch/ElementsGeometry.hxx"
+ #include "MFEMMGIS/Batch/IntegrationPointsFunctions.hxx"
+ #include "Tolerance.hxx"
+ 
+@@ -243,6 +248,35 @@ static void test(mfem_mgis::Context& ctx,
+     std::cout << name << ": sum of the weights " << volume << " (volume "
+               << volumes[im] << ")\n";
+     check(areClose(volume, volumes[im], eps), name + ": sum of the weights");
++    // weights computed by a kernel, on the device if a device is enabled,
++    // from the geometric data of the kernels of the finite elements
++    {
++      auto g = batch::ElementsGeometry{};
++      auto kernel_weights = mfem::Vector{};
++      const auto* const rule = qspace.getUniformIntegrationRule();
++      // a process which owns no element of the material has no rule
++      const auto computed =
++          (rule == nullptr)
++              ? (np == 0)
++              : (batch::computeElementsGeometry(ctx, g, fes, *rule) &&
++                 batch::computePointsWeights(ctx, kernel_weights, qspace, g) &&
++                 (static_cast<std::size_t>(kernel_weights.Size()) == np));
++      auto largest = 0.;
++      if (computed && (np != 0)) {
++        const auto* const kw = kernel_weights.HostRead();
++        for (std::size_t o = 0; o != np; ++o) {
++          largest = std::max(largest, std::abs(static_cast<double>(kw[o]) -
++                                               static_cast<double>(w[o])) /
++                                          std::abs(static_cast<double>(w[o])));
++        }
++      } else if (!computed) {
++        std::cerr << ctx.getErrorMessage() << '\n';
++      }
++      std::cout << name << ": weights computed by a kernel, largest relative "
++                << "difference with the kept ones " << largest << '\n';
++      check(computed && (largest <= mfem_mgis::unit_tests::tolerance(1e-14)),
++            name + ": weights computed by a kernel");
++    }
+     // second call: the same array, with the same values
+     const auto copy = w;
+     const auto* const values = w.data();
+@@ -349,7 +383,11 @@ static void test(mfem_mgis::Context& ctx,
+         check(difference <=
+                   mfem_mgis::unit_tests::tolerance(1e-13, 1e-5) * largest,
+               name + ": integrals computed element by element");
+-        check(areClose(material_volumes[mi], reference_volumes[mi], 0),
++        // on a device, the weights are computed by a kernel
++        check(areClose(material_volumes[mi], reference_volumes[mi],
++                       mfem::Device::IsEnabled()
++                           ? mfem_mgis::unit_tests::tolerance(1e-13, 1e-5)
++                           : 0),
+               name + ": volume computed element by element");
+       }
+       // integrals over the groups of points of each material, only computed
+-- 
+2.34.1
+

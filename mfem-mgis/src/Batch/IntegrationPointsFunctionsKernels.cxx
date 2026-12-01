@@ -42,6 +42,24 @@ namespace mfem_mgis::batch::internals {
     return r;
   }  // end of launchIntegralKernel
 
+  void launchPointsWeightsKernel(
+      const IntegrationPointsFunctionsKernelArguments& a,
+      const int* const offsets,
+      real* const w,
+      const bool use_device) {
+    mfem::forall_switch(
+        use_device, a.number_of_elements,
+        [a, offsets, w] MFEM_HOST_DEVICE(int k) {
+          const auto e = static_cast<std::size_t>(a.elements[k]);
+          const auto nq = static_cast<std::size_t>(a.points.nq);
+          auto* const we = w + offsets[k];
+          // same product as the kernels of the inner forces
+          for (std::size_t q = 0; q != nq; ++q) {
+            we[q] = a.points.weights[q] * a.points.determinants[q + nq * e];
+          }
+        });
+  }  // end of launchPointsWeightsKernel
+
   namespace {
 
     /*!

@@ -34,6 +34,10 @@ namespace mfem_mgis {
                              const real t,
                              const real dt) noexcept override;
     [[nodiscard]] bool cleanup(Context& ctx) noexcept override;
+    [[nodiscard]] bool computeIntegrationPointsWeightsByKernels(
+        Context& ctx,
+        mfem::Vector& w,
+        const batch::ElementsGeometrySet& g) const noexcept override;
     /*!
      * \brief revert the state of the material; for a behaviour integrated on
      * the device (see `integratesBatchesOnDevice`), the arrays are copied

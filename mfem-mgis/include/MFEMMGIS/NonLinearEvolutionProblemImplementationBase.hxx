@@ -361,7 +361,18 @@ namespace mfem_mgis {
      * contributions of the points are accumulated in double, in an order
      * which depends on the device: the integrals are the ones of a loop on
      * the points up to round-off errors. The measure is the sum of the
-     * weights, computed once on the host in the order of the points.
+     * weights, computed once.
+     *
+     * Without device, the weights are the ones of
+     * `getIntegrationPointsWeights`, and their sum is computed in the order
+     * of the points. On a device, they are computed there by a kernel when
+     * the behaviour integrator supports the kernels of the finite elements
+     * (`w det J` of the geometric data of these kernels, see
+     * `batch::computePointsWeights`), and summed by a reduction: the element
+     * transformations of all the points are not evaluated on the host (2.3 s
+     * for 4.9 million points of quadratic tetrahedra on one core), and the
+     * weights and the measure are the ones of the host up to round-off
+     * errors.
      *
      * The thermodynamic forces are read in the layout of the arrays of the
      * material, without copy; the ones of an orthotropic behaviour are first
@@ -776,6 +787,30 @@ namespace mfem_mgis {
        */
       ThermodynamicForcesIntegralsWorkspace* workspace = nullptr;
     };
+    /*!
+     * \brief sets the weights of the integration points read by the kernels
+     * computing integrals of the thermodynamic forces of a behaviour
+     * integrator, and their sum. On a device, they are computed by a kernel
+     * when the behaviour integrator supports the kernels (see
+     * `MultiMaterialNonLinearIntegrator::
+     * computeIntegrationPointsWeightsByKernels`), and summed by a
+     * reduction; otherwise they are the ones of
+     * `getIntegrationPointsWeights`, summed in the order of the points.
+     * \return true on success
+     * \param[in, out] ctx: execution context
+     * \param[out] workspace: workspace of the behaviour integrator
+     * \param[in] name: name of the calling method, for the messages
+     * \param[in] m: material identifier
+     * \param[in] b: index of the behaviour integrator of the material
+     * \param[in] np: number of integration points
+     */
+    [[nodiscard]] bool setThermodynamicForcesIntegralsWeights(
+        Context& ctx,
+        ThermodynamicForcesIntegralsWorkspace& workspace,
+        const char* const name,
+        const size_type m,
+        const size_type b,
+        const size_type np) const;
     /*!
      * \return the data read by the kernels computing integrals of the
      * thermodynamic forces of a behaviour integrator: its workspace, created

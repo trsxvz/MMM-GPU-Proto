@@ -70,6 +70,17 @@ namespace mfem_mgis {
         "kernels");
   }  // end of computeGradientsByKernels
 
+  bool AbstractBehaviourIntegrator::computeIntegrationPointsWeightsByKernels(
+      Context& ctx,
+      mfem::Vector&,
+      const batch::ElementsGeometrySet&) const noexcept {
+    return ctx.registerErrorMessage(
+        "AbstractBehaviourIntegrator::"
+        "computeIntegrationPointsWeightsByKernels: the weights of the "
+        "integration points of this behaviour integrator can't be computed "
+        "by kernels");
+  }  // end of computeIntegrationPointsWeightsByKernels
+
   bool AbstractBehaviourIntegrator::addInnerForcesByKernels(
       Context& ctx, mfem::Vector&, const batch::ElementsGeometrySet&) noexcept {
     return ctx.registerErrorMessage(

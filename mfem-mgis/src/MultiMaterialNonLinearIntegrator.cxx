@@ -638,6 +638,34 @@ namespace mfem_mgis {
     this->inner_forces_computed_by_kernels = b;
   }  // end of setInnerForcesComputedByKernels
 
+  std::optional<bool>
+  MultiMaterialNonLinearIntegrator::computeIntegrationPointsWeightsByKernels(
+      Context& ctx,
+      mfem::Vector& w,
+      const mfem::FiniteElementSpace& fes,
+      const size_type m,
+      const size_type b) noexcept {
+    const auto obi = std::as_const(*this).getBehaviourIntegrator(ctx, m, b);
+    if (isInvalid(obi)) {
+      return {};
+    }
+    if (!obi->supportsKernels()) {
+      return false;
+    }
+    // geometric data which can't be computed (mesh or finite element space
+    // not supported by the kernels) are not an error: the caller computes
+    // the weights from the element transformations
+    auto geometry_context = Context{};
+    if (!this->computeElementsGeometry(geometry_context, fes)) {
+      return false;
+    }
+    if (!obi->computeIntegrationPointsWeightsByKernels(
+            ctx, w, this->elements_geometry)) {
+      return {};
+    }
+    return true;
+  }  // end of computeIntegrationPointsWeightsByKernels
+
   bool MultiMaterialNonLinearIntegrator::computeElementsGeometry(
       Context& ctx, const mfem::FiniteElementSpace& fes) noexcept {
     // computed once for each integration rule (the mesh does not change)

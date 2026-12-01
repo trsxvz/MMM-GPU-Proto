@@ -627,7 +627,12 @@ each computation, and an invalid value is reported by
   layout of its thermodynamic forces, and all the components are summed by
   one reduction (by groups of ten components). One reduction being
   launched for each material, this computation is meant for a few
-  materials with many points;
+  materials with many points. On a device, the weights of the points read
+  by these kernels are computed there by a kernel, once, when the
+  behaviour integrator supports the kernels of the finite elements
+  (:code:`w det J` of their geometric data), instead of the element
+  transformations of all the points evaluated on one core of the host:
+  they are the weights kept by the problem up to round-off errors;
 - :code:`addThermodynamicForcesIntegralsByGroupsByKernels` (method of the
   implementation of the problem): integrals of the thermodynamic forces
   over groups of integration points of a material, for instance the grains
