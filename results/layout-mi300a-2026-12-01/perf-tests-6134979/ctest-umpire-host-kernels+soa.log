@@ -1,0 +1,104 @@
+Test project /var/tmp/fix-perf-6134979/build/mfem-mgis-umpire
+    Start 53: TwoLayerCube-1-PreconditionerOverrideP
+1/1 Test #53: TwoLayerCube-1-PreconditionerOverrideP ...***Failed  Error regular expression found in output. Regex=[terminate called]  8.77 sec
+Options used:
+   --mesh /var/tmp/fix-perf-6134979/src/mfem-mgis/tests/cube_2mat_per.mesh
+   --library /var/tmp/fix-perf-6134979/build/mfem-mgis-umpire/tests/libBehaviourTest.so
+   --order 1
+   --refinement 0
+   --xmax 1
+   --ymax 1
+   --zmax 1
+   --test-case 1
+   --linearsolver GMRESSolver
+   --parallel
+   --check
+   --post-processing
+   --no-profiling
+   --execution 
+   --finite-elements-execution 
+   --behaviours-execution 
+   --linear-solvers-execution 
+   --post-processings-execution 
+   --linear-solver-override 
+   --preconditioner-override HypreDiagScale
+   --non-linear-solver-override 
+   --device 
+   --hypre-device-pool-size 
+   --no-hypre-on-host
+   --no-kokkos
+   --no-gpu-aware-mpi
+mfem-mgis: the preconditioner override 'HypreDiagScale' is given to the linear solver 'GMRESSolver'
+Newton iteration  0 : ||r|| = 34.7985, ||r||/||r_0|| = 1
+   Pass :  1   Iteration :   0  ||B r|| = 0.260989
+   Pass :  1   Iteration :   1  ||B r|| = 0.0174989
+   Pass :  1   Iteration :   2  ||B r|| = 0.00713083
+   Pass :  1   Iteration :   3  ||B r|| = 0.0043245
+   Pass :  1   Iteration :   4  ||B r|| = 0.00349232
+   Pass :  1   Iteration :   5  ||B r|| = 0.00326385
+   Pass :  1   Iteration :   6  ||B r|| = 0.00315628
+   Pass :  1   Iteration :   7  ||B r|| = 0.00300214
+   Pass :  1   Iteration :   8  ||B r|| = 0.00236355
+   Pass :  1   Iteration :   9  ||B r|| = 0.00130095
+   Pass :  1   Iteration :  10  ||B r|| = 0.000469192
+   Pass :  1   Iteration :  11  ||B r|| = 0.000132007
+   Pass :  1   Iteration :  12  ||B r|| = 4.07225e-05
+   Pass :  1   Iteration :  13  ||B r|| = 1.30951e-05
+   Pass :  1   Iteration :  14  ||B r|| = 2.87417e-06
+   Pass :  1   Iteration :  15  ||B r|| = 1.15187e-06
+   Pass :  1   Iteration :  16  ||B r|| = 3.3627e-07
+   Pass :  1   Iteration :  17  ||B r|| = 3.76719e-08
+   Pass :  1   Iteration :  18  ||B r|| = 1.55655e-08
+   Pass :  1   Iteration :  19  ||B r|| = 3.47071e-09
+   Pass :  1   Iteration :  20  ||B r|| = 1.12988e-09
+   Pass :  1   Iteration :  21  ||B r|| = 2.74633e-10
+   Pass :  1   Iteration :  22  ||B r|| = 3.68294e-11
+   Pass :  1   Iteration :  23  ||B r|| = 6.75359e-12
+   Pass :  1   Iteration :  24  ||B r|| = 1.46294e-12
+   Pass :  1   Iteration :  25  ||B r|| = 7.80181e-13
+Newton iteration  0 : 25 iterations of the linear solver
+Newton iteration  1 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  1 : 0 iterations of the linear solver
+Newton iteration  2 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  2 : 0 iterations of the linear solver
+Newton iteration  3 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  3 : 0 iterations of the linear solver
+Newton iteration  4 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  4 : 0 iterations of the linear solver
+Newton iteration  5 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  5 : 0 iterations of the linear solver
+Newton iteration  6 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  6 : 0 iterations of the linear solver
+Newton iteration  7 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  7 : 0 iterations of the linear solver
+Newton iteration  8 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  8 : 0 iterations of the linear solver
+Newton iteration  9 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+   Pass :  1   Iteration :   0  ||B r|| = 7.80173e-13
+Newton iteration  9 : 0 iterations of the linear solver
+Newton iteration 10 : ||r|| = 1.09051e-10, ||r||/||r_0|| = 3.13377e-12
+mgis default terminate handler called
+solve: the non linear solver did not converge
+terminate called without an active exception
+mgis default terminate handler called
+solve: the non linear solver did not converge
+terminate called without an active exception
+srun: error: a1010: tasks 0-1: Aborted (core dumped)
+srun: Terminating StepId=6134979.1
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   8.78 sec
+
+The following tests FAILED:
+	 53 - TwoLayerCube-1-PreconditionerOverrideP (Failed)
+Errors while running CTest

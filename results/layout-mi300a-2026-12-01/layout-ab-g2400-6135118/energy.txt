@@ -1,0 +1,6 @@
+JobID|JobName|NNodes|NTasks|Elapsed|ConsumedEnergyRaw|State
+6135118|fm-layout-svk-cpu|4||00:13:58||RUNNING
+6135118.batch|batch|1|1|00:13:58|0|RUNNING
+6135118.extern|extern|4|4|00:13:58|0|RUNNING
+6135118.0|bash|4|384|00:05:58|1739337|COMPLETED
+6135118.1|bash|4|384|00:05:10|1611567|COMPLETED

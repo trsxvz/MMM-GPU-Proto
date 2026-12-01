@@ -1,0 +1,41 @@
+Test project /var/tmp/fix-perf-6135206/build/mfem-mgis-umpire
+      Start 178: BatchIntegrationTest
+ 1/18 Test #178: BatchIntegrationTest .......................   Passed   45.54 sec
+      Start 180: HeatTransferKernelsTest
+ 2/18 Test #180: HeatTransferKernelsTest ....................   Passed  214.34 sec
+      Start 182: MicromorphicKernelsTest
+ 3/18 Test #182: MicromorphicKernelsTest ....................   Passed   68.36 sec
+      Start 184: FixedPointSolverTest
+ 4/18 Test #184: FixedPointSolverTest .......................   Passed    8.67 sec
+      Start 185: FixedPointSolverTest-kernels-cpu
+ 5/18 Test #185: FixedPointSolverTest-kernels-cpu ...........   Passed    7.07 sec
+      Start 187: FixedPointSolverTest-kernels-ordered-cpu
+ 6/18 Test #187: FixedPointSolverTest-kernels-ordered-cpu ...   Passed    6.91 sec
+      Start 196: MaterialArraysTest
+ 7/18 Test #196: MaterialArraysTest .........................   Passed    6.98 sec
+      Start 203: GradientsKernelsTest
+ 8/18 Test #203: GradientsKernelsTest .......................   Passed    9.07 sec
+      Start 205: GradientsKernelsTest-threads
+ 9/18 Test #205: GradientsKernelsTest-threads ...............   Passed    8.28 sec
+      Start 206: GlobalStiffnessMatrixTest-np1
+10/18 Test #206: GlobalStiffnessMatrixTest-np1 ..............   Passed    7.83 sec
+      Start 207: GlobalStiffnessMatrixTest-np1-threads
+11/18 Test #207: GlobalStiffnessMatrixTest-np1-threads ......   Passed   14.13 sec
+      Start 210: GlobalStiffnessMatrixTest-np2
+12/18 Test #210: GlobalStiffnessMatrixTest-np2 ..............   Passed    8.10 sec
+      Start 211: GlobalStiffnessMatrixTest-np2-threads
+13/18 Test #211: GlobalStiffnessMatrixTest-np2-threads ......   Passed   14.60 sec
+      Start 214: GlobalStiffnessMatrixTest-np4
+14/18 Test #214: GlobalStiffnessMatrixTest-np4 ..............   Passed    8.85 sec
+      Start 215: GlobalStiffnessMatrixTest-np4-threads
+15/18 Test #215: GlobalStiffnessMatrixTest-np4-threads ......   Passed   15.84 sec
+      Start 218: IntegrationRuleOrderTest
+16/18 Test #218: IntegrationRuleOrderTest ...................   Passed    7.23 sec
+      Start 279: NodalBlockJacobiTest
+17/18 Test #279: NodalBlockJacobiTest .......................   Passed    7.95 sec
+      Start 280: NodalBlockJacobiTestP
+18/18 Test #280: NodalBlockJacobiTestP ......................   Passed    9.25 sec
+
+100% tests passed, 0 tests failed out of 18
+
+Total Test time (real) = 469.02 sec

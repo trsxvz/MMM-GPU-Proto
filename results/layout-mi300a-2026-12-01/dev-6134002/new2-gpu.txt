@@ -1,0 +1,65 @@
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: stiffness matrices, checksum 5ad62c56d1a36e7b
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: action of the tangent operator, checksum eeb0471ddebadba8
+hexahedra, order 1, material 1, IsotropicLinearHardeningPlasticity: diagonal of the tangent operator, checksum 73ee8f17f7cfa590
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum a834659422299b42
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 4ca3175daccc6ff5
+hexahedra, finite strain, order 1, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 6659755794e06075
+tetrahedra, order 1, material 1, OrthotropicElasticity: stiffness matrices, checksum 91c0ac477eab4dfa
+tetrahedra, order 1, material 1, OrthotropicElasticity: action of the tangent operator, checksum c3e417389a55b322
+tetrahedra, order 1, material 1, OrthotropicElasticity: diagonal of the tangent operator, checksum cb0c036f93461cf5
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: stiffness matrices, checksum 8eab37f082057b5f
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: action of the tangent operator, checksum 9322aaffae34345e
+plane strain, order 1, material 1, IsotropicLinearHardeningPlasticity: diagonal of the tangent operator, checksum 291c445d4da2ba87
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: stiffness matrices, checksum d6064388dcee6454
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: action of the tangent operator, checksum 37e6facb41a483d2
+hexahedra, order 2, material 1, IsotropicLinearHardeningPlasticity: diagonal of the tangent operator, checksum 59543e97627ec2a9
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum d88b368e37b47827
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 4b72824c0017cc24
+hexahedra, finite strain, order 2, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum af77275557e5e9a6
+tetrahedra, order 2, material 1, OrthotropicElasticity: stiffness matrices, checksum acc3757644a70bd
+tetrahedra, order 2, material 1, OrthotropicElasticity: action of the tangent operator, checksum 7ca450f6af2dd34b
+tetrahedra, order 2, material 1, OrthotropicElasticity: diagonal of the tangent operator, checksum 70bd2ab4c32a92ee
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: stiffness matrices, checksum bf7147f5977e229d
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: action of the tangent operator, checksum 9828f8c3c58a2329
+plane strain, order 2, material 1, IsotropicLinearHardeningPlasticity: diagonal of the tangent operator, checksum bc33e718a65b24fd
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum 66298af54bac5af9
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum d62518f32a77b3b3
+hexahedra, finite strain, order 3, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum ee4dc31cda078eeb
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: stiffness matrices, checksum 61a942d6b87c88a
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: action of the tangent operator, checksum a01cf95571a0928a
+two materials, macroscopic gradients, material 1, IsotropicLinearHardeningPlasticity: diagonal of the tangent operator, checksum 1e0e225ff4f8ae68
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: stiffness matrices, checksum e506178f937719e9
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: action of the tangent operator, checksum 7cc8be406211fd34
+two materials, macroscopic gradients, material 2, IsotropicLinearElasticity: diagonal of the tangent operator, checksum 112cb3c8fd991b4d
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum a834659422299b42
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 4ca3175daccc6ff5
+finite strain, macroscopic gradients, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 6659755794e06075
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum e14cf4398c7d32a2
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum be10e70c52bc2cd2
+plane strain, finite strain, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 86f36900403186c9
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum 42b4bbb1dc4bdd9a
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum a2033db432afd880
+FBar, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 5b346806c85e66f8
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum 3c121aea794ba707
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 993c404587dd135d
+FBar, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 127f7893b53894ef
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum e78ad97a9b760467
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum cf24281a46fdcfe5
+FBar, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 636f2bbace408f87
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum 5fa5b707d176ee86
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 17c4e57598be2064
+FBar, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 76574742542c9698
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum cf1dc732ee1d3262
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 325baf316780c337
+Faltus2026, hexahedra, distorted mesh, order 1, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum b0fb6bed688fb2f8
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum ed5ce77ec589c44e
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum f700faf5915c3054
+Faltus2026, hexahedra, distorted mesh, order 2, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 5a60ee36446653bf
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum 61684b473e10b847
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 92318322a606f802
+Faltus2026, tetrahedra, order 2, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 9e6bdbcd0fd4da17
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: stiffness matrices, checksum 5216cb6a0af73921
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: action of the tangent operator, checksum 657366dcbb37a0eb
+Faltus2026, plane strain, distorted mesh, material 1, SaintVenantKirchhoffElasticity: diagonal of the tangent operator, checksum 54c23da5b19524f0
+The following tests passed:
+100% tests passed, 0 tests failed out of 1

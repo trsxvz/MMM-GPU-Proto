@@ -1,0 +1,32 @@
+start 2026-12-01 18:19:07
+built 18:20:35
+822-[ 91%] Building HIP object src/CMakeFiles/MFEMMGIS.dir/Batch/InnerForcesKernels.cxx.o
+823-[ 91%] Building HIP object src/CMakeFiles/MFEMMGIS.dir/Batch/StiffnessMatricesKernels.cxx.o
+824-[ 93%] Building HIP object src/CMakeFiles/MFEMMGIS.dir/Batch/IntegrationPointsFunctionsKernels.cxx.o
+825-[ 93%] Building HIP object src/CMakeFiles/MFEMMGIS.dir/Batch/FBarKernels.cxx.o
+--
+833:/var/tmp/fix-layout-dev/src/mfem-mgis/include/MFEMMGIS/StandardBehaviourIntegratorCRTPBase.ixx:430:25: warning: declaration of ‘b’ shadows a member of ‘mfem_mgis::StandardBehaviourIntegratorCRTPBase<Child>’ [-Wshadow]
+834-  430 |           mfem::Vector &b,
+835-      |           ~~~~~~~~~~~~~~^
+tests built 18:21:54
+host: 100% tests passed, 0 tests failed out of 13
+gpu-kernels: 100% tests passed, 0 tests failed out of 8
+device: 100% tests passed, 0 tests failed out of 2
+new host: 63 checksums, The following tests passed:
+100% tests passed, 0 tests failed out of 1
+new debug: 63 checksums, The following tests passed:
+100% tests passed, 0 tests failed out of 1
+new gpu: 63 checksums, The following tests passed:
+100% tests passed, 0 tests failed out of 1
+host/debug: 0 different checksums; host/gpu: 63 different
+old host: 63 checksums, The following tests passed:
+100% tests passed, 0 tests failed out of 1
+old debug: 63 checksums, The following tests passed:
+100% tests passed, 0 tests failed out of 1
+old gpu: 63 checksums, The following tests passed:
+100% tests passed, 0 tests failed out of 1
+old/new host: 0 different checksums out of 63 (the case added to the test is in both)
+old/new debug: 0 different checksums out of 63 (the case added to the test is in both)
+old/new gpu: 0 different checksums out of 63 (the case added to the test is in both)
+end 18:32:58
+status 0 2026-12-01 18:32:58

@@ -1,0 +1,179 @@
+Test project /var/tmp/fix-perf-6134434/build/mfem-mgis-umpire
+      Start   8: TwoLayerCube-0-CGSolver
+ 1/87 Test   #8: TwoLayerCube-0-CGSolver ...............................................................   Passed    6.97 sec
+      Start   9: TwoLayerCube-0-CGSolverP
+ 2/87 Test   #9: TwoLayerCube-0-CGSolverP ..............................................................   Passed    7.89 sec
+      Start  10: TwoLayerCube-0-GMRESSolver
+ 3/87 Test  #10: TwoLayerCube-0-GMRESSolver ............................................................   Passed    6.97 sec
+      Start  11: TwoLayerCube-0-GMRESSolverP
+ 4/87 Test  #11: TwoLayerCube-0-GMRESSolverP ...........................................................   Passed    8.02 sec
+      Start  12: TwoLayerCube-0-HypreFGMRESP
+ 5/87 Test  #12: TwoLayerCube-0-HypreFGMRESP ...........................................................   Passed    8.00 sec
+      Start  13: TwoLayerCube-0-HyprePCGP
+ 6/87 Test  #13: TwoLayerCube-0-HyprePCGP ..............................................................   Passed    7.86 sec
+      Start  14: TwoLayerCube-0-HypreGMRESP
+ 7/87 Test  #14: TwoLayerCube-0-HypreGMRESP ............................................................   Passed    7.87 sec
+      Start  15: TwoLayerCube-1-CGSolver
+ 8/87 Test  #15: TwoLayerCube-1-CGSolver ...............................................................   Passed    6.84 sec
+      Start  16: TwoLayerCube-1-CGSolverP
+ 9/87 Test  #16: TwoLayerCube-1-CGSolverP ..............................................................   Passed    7.94 sec
+      Start  17: TwoLayerCube-1-GMRESSolver
+10/87 Test  #17: TwoLayerCube-1-GMRESSolver ............................................................   Passed    6.80 sec
+      Start  18: TwoLayerCube-1-GMRESSolverP
+11/87 Test  #18: TwoLayerCube-1-GMRESSolverP ...........................................................   Passed    8.02 sec
+      Start  19: TwoLayerCube-1-HypreFGMRESP
+12/87 Test  #19: TwoLayerCube-1-HypreFGMRESP ...........................................................   Passed    8.08 sec
+      Start  20: TwoLayerCube-1-HyprePCGP
+13/87 Test  #20: TwoLayerCube-1-HyprePCGP ..............................................................   Passed    7.78 sec
+      Start  21: TwoLayerCube-1-HypreGMRESP
+14/87 Test  #21: TwoLayerCube-1-HypreGMRESP ............................................................   Passed    7.81 sec
+      Start  22: TwoLayerCube-2-CGSolver
+15/87 Test  #22: TwoLayerCube-2-CGSolver ...............................................................   Passed    7.02 sec
+      Start  23: TwoLayerCube-2-CGSolverP
+16/87 Test  #23: TwoLayerCube-2-CGSolverP ..............................................................   Passed    7.85 sec
+      Start  24: TwoLayerCube-2-GMRESSolver
+17/87 Test  #24: TwoLayerCube-2-GMRESSolver ............................................................   Passed    6.88 sec
+      Start  25: TwoLayerCube-2-GMRESSolverP
+18/87 Test  #25: TwoLayerCube-2-GMRESSolverP ...........................................................   Passed    7.87 sec
+      Start  26: TwoLayerCube-2-HypreFGMRESP
+19/87 Test  #26: TwoLayerCube-2-HypreFGMRESP ...........................................................   Passed    8.05 sec
+      Start  27: TwoLayerCube-2-HyprePCGP
+20/87 Test  #27: TwoLayerCube-2-HyprePCGP ..............................................................   Passed    7.94 sec
+      Start  28: TwoLayerCube-2-HypreGMRESP
+21/87 Test  #28: TwoLayerCube-2-HypreGMRESP ............................................................   Passed    7.89 sec
+      Start  29: TwoLayerCube-3-CGSolver
+22/87 Test  #29: TwoLayerCube-3-CGSolver ...............................................................   Passed    6.83 sec
+      Start  30: TwoLayerCube-3-CGSolverP
+23/87 Test  #30: TwoLayerCube-3-CGSolverP ..............................................................   Passed    7.90 sec
+      Start  31: TwoLayerCube-3-GMRESSolver
+24/87 Test  #31: TwoLayerCube-3-GMRESSolver ............................................................   Passed    6.97 sec
+      Start  32: TwoLayerCube-3-GMRESSolverP
+25/87 Test  #32: TwoLayerCube-3-GMRESSolverP ...........................................................   Passed    7.86 sec
+      Start  33: TwoLayerCube-3-HypreFGMRESP
+26/87 Test  #33: TwoLayerCube-3-HypreFGMRESP ...........................................................   Passed    8.10 sec
+      Start  34: TwoLayerCube-3-HyprePCGP
+27/87 Test  #34: TwoLayerCube-3-HyprePCGP ..............................................................   Passed    7.79 sec
+      Start  35: TwoLayerCube-3-HypreGMRESP
+28/87 Test  #35: TwoLayerCube-3-HypreGMRESP ............................................................   Passed    7.88 sec
+      Start  36: TwoLayerCube-4-CGSolver
+29/87 Test  #36: TwoLayerCube-4-CGSolver ...............................................................   Passed    6.91 sec
+      Start  37: TwoLayerCube-4-CGSolverP
+30/87 Test  #37: TwoLayerCube-4-CGSolverP ..............................................................   Passed    7.84 sec
+      Start  38: TwoLayerCube-4-GMRESSolver
+31/87 Test  #38: TwoLayerCube-4-GMRESSolver ............................................................   Passed    7.10 sec
+      Start  39: TwoLayerCube-4-GMRESSolverP
+32/87 Test  #39: TwoLayerCube-4-GMRESSolverP ...........................................................   Passed    7.83 sec
+      Start  40: TwoLayerCube-4-HypreFGMRESP
+33/87 Test  #40: TwoLayerCube-4-HypreFGMRESP ...........................................................   Passed    7.91 sec
+      Start  41: TwoLayerCube-4-HyprePCGP
+34/87 Test  #41: TwoLayerCube-4-HyprePCGP ..............................................................   Passed    7.83 sec
+      Start  42: TwoLayerCube-4-HypreGMRESP
+35/87 Test  #42: TwoLayerCube-4-HypreGMRESP ............................................................   Passed    7.86 sec
+      Start  43: TwoLayerCube-5-CGSolver
+36/87 Test  #43: TwoLayerCube-5-CGSolver ...............................................................   Passed    6.99 sec
+      Start  44: TwoLayerCube-5-CGSolverP
+37/87 Test  #44: TwoLayerCube-5-CGSolverP ..............................................................   Passed    7.57 sec
+      Start  45: TwoLayerCube-5-GMRESSolver
+38/87 Test  #45: TwoLayerCube-5-GMRESSolver ............................................................   Passed    7.04 sec
+      Start  46: TwoLayerCube-5-GMRESSolverP
+39/87 Test  #46: TwoLayerCube-5-GMRESSolverP ...........................................................   Passed    7.58 sec
+      Start  47: TwoLayerCube-5-HypreFGMRESP
+40/87 Test  #47: TwoLayerCube-5-HypreFGMRESP ...........................................................   Passed    7.54 sec
+      Start  48: TwoLayerCube-5-HyprePCGP
+41/87 Test  #48: TwoLayerCube-5-HyprePCGP ..............................................................   Passed    7.54 sec
+      Start  49: TwoLayerCube-5-HypreGMRESP
+42/87 Test  #49: TwoLayerCube-5-HypreGMRESP ............................................................   Passed    7.50 sec
+      Start  51: TwoLayerCube-1-LinearSolverOverride
+43/87 Test  #51: TwoLayerCube-1-LinearSolverOverride ...................................................   Passed    7.03 sec
+      Start  52: TwoLayerCube-1-LinearSolverOverrideP
+44/87 Test  #52: TwoLayerCube-1-LinearSolverOverrideP ..................................................   Passed    7.76 sec
+      Start  53: TwoLayerCube-1-PreconditionerOverrideP
+45/87 Test  #53: TwoLayerCube-1-PreconditionerOverrideP ................................................   Passed    7.76 sec
+      Start  54: TwoLayerCube-1-PreconditionerOverrideReplacementP
+46/87 Test  #54: TwoLayerCube-1-PreconditionerOverrideReplacementP .....................................   Passed    7.89 sec
+      Start  55: TwoLayerCube-1-LinearSolverAndPreconditionerOverrides
+47/87 Test  #55: TwoLayerCube-1-LinearSolverAndPreconditionerOverrides .................................   Passed    7.03 sec
+      Start  56: TwoLayerCube-1-NonLinearSolverOverride
+48/87 Test  #56: TwoLayerCube-1-NonLinearSolverOverride ................................................   Passed    7.11 sec
+      Start  57: TwoLayerCube-1-NonLinearSolverOverrideP
+49/87 Test  #57: TwoLayerCube-1-NonLinearSolverOverrideP ...............................................   Passed    7.82 sec
+      Start  59: TwoLayerCube-1-MatrixFreeExecution-UMFPack
+50/87 Test  #59: TwoLayerCube-1-MatrixFreeExecution-UMFPack ............................................   Passed    6.43 sec
+      Start  60: UniaxialTensileTest-OrthotropicElasticity
+51/87 Test  #60: UniaxialTensileTest-OrthotropicElasticity .............................................   Passed    7.09 sec
+      Start  61: UniaxialTensileTest-OrthotropicElasticityP
+52/87 Test  #61: UniaxialTensileTest-OrthotropicElasticityP ............................................   Passed    7.81 sec
+      Start  62: UniaxialTensileTest-IsotropicLinearHardeningPlasticity
+53/87 Test  #62: UniaxialTensileTest-IsotropicLinearHardeningPlasticity ................................   Passed    6.86 sec
+      Start  63: UniaxialTensileTest-IsotropicLinearHardeningPlasticityP
+54/87 Test  #63: UniaxialTensileTest-IsotropicLinearHardeningPlasticityP ...............................   Passed    7.87 sec
+      Start  64: UniaxialTensileTest-Mazars
+55/87 Test  #64: UniaxialTensileTest-Mazars ............................................................   Passed    6.90 sec
+      Start  65: UniaxialTensileTest-MazarsP
+56/87 Test  #65: UniaxialTensileTest-MazarsP ...........................................................   Passed    7.87 sec
+      Start  66: UniaxialTensileTest-SaintVenantKirchhoffElasticity
+57/87 Test  #66: UniaxialTensileTest-SaintVenantKirchhoffElasticity ....................................   Passed    7.05 sec
+      Start  67: UniaxialTensileTest-SaintVenantKirchhoffElasticityP
+58/87 Test  #67: UniaxialTensileTest-SaintVenantKirchhoffElasticityP ...................................   Passed    7.97 sec
+      Start  68: UniaxialTensileTest-LogarithmicStrainElasticity
+59/87 Test  #68: UniaxialTensileTest-LogarithmicStrainElasticity .......................................   Passed    7.11 sec
+      Start  69: UniaxialTensileTest-LogarithmicStrainElasticityP
+60/87 Test  #69: UniaxialTensileTest-LogarithmicStrainElasticityP ......................................   Passed    7.96 sec
+      Start  70: UniaxialTensileTest-SaintVenantKirchhoffElasticity-DisplacementGradient
+61/87 Test  #70: UniaxialTensileTest-SaintVenantKirchhoffElasticity-DisplacementGradient ...............   Passed    7.02 sec
+      Start  71: UniaxialTensileTest-SaintVenantKirchhoffElasticity-DisplacementGradientP
+62/87 Test  #71: UniaxialTensileTest-SaintVenantKirchhoffElasticity-DisplacementGradientP ..............   Passed    7.97 sec
+      Start  72: UniaxialTensileTest-LogarithmicStrainElasticity-DisplacementGradient
+63/87 Test  #72: UniaxialTensileTest-LogarithmicStrainElasticity-DisplacementGradient ..................   Passed    7.20 sec
+      Start  73: UniaxialTensileTest-LogarithmicStrainElasticity-DisplacementGradientP
+64/87 Test  #73: UniaxialTensileTest-LogarithmicStrainElasticity-DisplacementGradientP .................   Passed    7.96 sec
+      Start  74: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticity
+65/87 Test  #74: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticity .........................   Passed    7.16 sec
+      Start  75: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticityP
+66/87 Test  #75: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticityP ........................   Passed    8.01 sec
+      Start  76: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticity-DisplacementGradient
+67/87 Test  #76: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticity-DisplacementGradient ....   Passed    7.15 sec
+      Start  77: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticity-DisplacementGradientP
+68/87 Test  #77: UniaxialTensileTest-OrthotropicSaintVenantKirchhoffElasticity-DisplacementGradientP ...   Passed    7.95 sec
+      Start  78: UniaxialTensileTest-NonLinearSolverOverride-OrthotropicElasticity
+69/87 Test  #78: UniaxialTensileTest-NonLinearSolverOverride-OrthotropicElasticity .....................   Passed    7.13 sec
+      Start 178: BatchIntegrationTest
+70/87 Test #178: BatchIntegrationTest ..................................................................   Passed   35.86 sec
+      Start 180: HeatTransferKernelsTest
+71/87 Test #180: HeatTransferKernelsTest ...............................................................   Passed  223.91 sec
+      Start 182: MicromorphicKernelsTest
+72/87 Test #182: MicromorphicKernelsTest ...............................................................   Passed   76.64 sec
+      Start 184: FixedPointSolverTest
+73/87 Test #184: FixedPointSolverTest ..................................................................   Passed    8.67 sec
+      Start 185: FixedPointSolverTest-kernels-cpu
+74/87 Test #185: FixedPointSolverTest-kernels-cpu ......................................................   Passed    7.03 sec
+      Start 187: FixedPointSolverTest-kernels-ordered-cpu
+75/87 Test #187: FixedPointSolverTest-kernels-ordered-cpu ..............................................   Passed    7.22 sec
+      Start 196: MaterialArraysTest
+76/87 Test #196: MaterialArraysTest ....................................................................   Passed    7.15 sec
+      Start 203: GradientsKernelsTest
+77/87 Test #203: GradientsKernelsTest ..................................................................   Passed    8.82 sec
+      Start 205: GradientsKernelsTest-threads
+78/87 Test #205: GradientsKernelsTest-threads ..........................................................   Passed    8.17 sec
+      Start 206: GlobalStiffnessMatrixTest-np1
+79/87 Test #206: GlobalStiffnessMatrixTest-np1 .........................................................   Passed    7.66 sec
+      Start 207: GlobalStiffnessMatrixTest-np1-threads
+80/87 Test #207: GlobalStiffnessMatrixTest-np1-threads .................................................   Passed   13.92 sec
+      Start 210: GlobalStiffnessMatrixTest-np2
+81/87 Test #210: GlobalStiffnessMatrixTest-np2 .........................................................   Passed    7.96 sec
+      Start 211: GlobalStiffnessMatrixTest-np2-threads
+82/87 Test #211: GlobalStiffnessMatrixTest-np2-threads .................................................   Passed   14.34 sec
+      Start 214: GlobalStiffnessMatrixTest-np4
+83/87 Test #214: GlobalStiffnessMatrixTest-np4 .........................................................   Passed    8.48 sec
+      Start 215: GlobalStiffnessMatrixTest-np4-threads
+84/87 Test #215: GlobalStiffnessMatrixTest-np4-threads .................................................   Passed   15.57 sec
+      Start 218: IntegrationRuleOrderTest
+85/87 Test #218: IntegrationRuleOrderTest ..............................................................   Passed    7.10 sec
+      Start 279: NodalBlockJacobiTest
+86/87 Test #279: NodalBlockJacobiTest ..................................................................   Passed    8.04 sec
+      Start 280: NodalBlockJacobiTestP
+87/87 Test #280: NodalBlockJacobiTestP .................................................................   Passed    9.20 sec
+
+100% tests passed, 0 tests failed out of 87
+
+Total Test time (real) = 995.37 sec

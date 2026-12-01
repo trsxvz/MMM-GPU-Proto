@@ -1,0 +1,21 @@
+Test project /var/tmp/fix-perf-6135206/build/mfem-mgis-umpire
+    Start 208: GlobalStiffnessMatrixTest-np1-hip-host
+1/8 Test #208: GlobalStiffnessMatrixTest-np1-hip-host ............   Passed   29.62 sec
+    Start 209: GlobalStiffnessMatrixTest-np1-hip-gpu-aware-mpi
+2/8 Test #209: GlobalStiffnessMatrixTest-np1-hip-gpu-aware-mpi ...   Passed   29.28 sec
+    Start 212: GlobalStiffnessMatrixTest-np2-hip-host
+3/8 Test #212: GlobalStiffnessMatrixTest-np2-hip-host ............   Passed   30.58 sec
+    Start 213: GlobalStiffnessMatrixTest-np2-hip-gpu-aware-mpi
+4/8 Test #213: GlobalStiffnessMatrixTest-np2-hip-gpu-aware-mpi ...   Passed   30.58 sec
+    Start 216: GlobalStiffnessMatrixTest-np4-hip-host
+5/8 Test #216: GlobalStiffnessMatrixTest-np4-hip-host ............   Passed   34.69 sec
+    Start 217: GlobalStiffnessMatrixTest-np4-hip-gpu-aware-mpi
+6/8 Test #217: GlobalStiffnessMatrixTest-np4-hip-gpu-aware-mpi ...   Passed   33.66 sec
+    Start 281: NodalBlockJacobiTest-gpu
+7/8 Test #281: NodalBlockJacobiTest-gpu ..........................   Passed    7.85 sec
+    Start 282: NodalBlockJacobiTestP-gpu
+8/8 Test #282: NodalBlockJacobiTestP-gpu .........................   Passed    9.21 sec
+
+100% tests passed, 0 tests failed out of 8
+
+Total Test time (real) = 205.49 sec

@@ -8788,3 +8788,376 @@ available is an integrated GPU, which shares the memory of the host; the
 kernels for gfx90a and gfx942 are only compiled), Windows, a SYCL device
 without host allocations of the unified shared memory (only emulated by a
 variant of the headers), H100 and MI300A (static resources only).
+
+### 2026-12-01, layouts of the data at the integration points on the MI300A: kernel of the stiffness matrices, elastic behaviour of the polycrystal
+
+- Context: the two layouts of the data at the integration points were
+  compared on Adastra on the polycrystal of the FM (2400 grains, 79,080,090
+  unknowns, 16 MI300A, executable `perfimpl7` of 18/11, three computations
+  per layout, jobs 6132654 and 6132656). Means: total 125.6 s point by
+  point against 127.1 s component by component, integration of the
+  behaviour 19.9 s against 19.4 s, tangent operator 20.9 s for 110
+  assemblies against 22.4 s for 108 (+9 % per assembly), linear solver
+  55.3 s against 56.3 s (the two jobs did not have the same nodes). Two
+  questions: where the tangent operator loses time in the component by
+  component layout, and what the layouts are worth on a behaviour bound by
+  its accesses to the memory, which the crystal plasticity law is not.
+- Cause in the tangent operator: `launchStiffnessMatricesKernel`, which the
+  kernels moved to one thread per point on 10/11 (patch 0284) did not
+  include. One thread per pair of nodes of an element, each one reading in
+  the arrays of the material, for each point, the tangent operator blocks,
+  the inverse of the jacobian and its determinant: for a quadratic
+  tetrahedron (10 nodes, 4 points, 81 components), each value was read by
+  100 threads, the components of a point being contiguous in one layout and
+  in 81 distinct cache lines in the other.
+- State of the repository, found at the first push: the clone of the
+  laptop, from which the measurements of the day were prepared, had not
+  been updated since 19/11, and the executables of Adastra are the ones of
+  18/11. `origin/main` had 15 more commits (entries of 20 to 24/11): rebase
+  onto the official branches, TFEL on its new master, grain law of the
+  polycrystal without division, and the kernel of the stiffness matrices
+  of 21/11 (patches 0307 to 0309: loops over the entries of `B` unrolled,
+  five nodes `a` per thread on NVIDIA GPUs, one on AMD GPUs), written on
+  the workstation and never run on a MI300A. The change was first written
+  and measured on the kernel of 18/11 (executable `perfimpl8`), then ported
+  on the one of 21/11 (patch 0310, executable `perfimpl9`: the sources of
+  `perfimpl7` with the two files of the kernel of the repository and the
+  elastic behaviour). The rest of the prototype of 20 to 24/11 is not
+  deployed on Adastra (its TFEL has to be built and installed there
+  first): the times below are the ones of the stack of 18/11.
+- mfem-mgis, patch 0310 (`src/Batch/StiffnessMatricesKernels.cxx`,
+  `KernelsUtilities.hxx`):
+  - when all the blocks are computed, the threads of an element first copy
+    the data of its points to the shared memory of their block
+    (`StiffnessMatricesPointData`: tangent operator blocks, inverse of the
+    jacobian, weight multiplied by the determinant, vectors of the
+    modification of the blocks of the F-bar formulation, its coefficients
+    in an array of their own). `loadPointsValues` shares the values (points
+    x components) between the threads in the order of the memory, a point
+    after the other if its components are closer than two points, a
+    component after the other otherwise: each value is read once, by
+    contiguous accesses in all the layouts, padding included;
+  - then one thread per node `b` and per group of nodes `a` (patches 0307
+    to 0309; one node on AMD GPUs) computes its blocks from the shared
+    memory. The products by the tangent operator blocks are the functions
+    of before: they are given arguments of the kernels whose tangent
+    operator blocks are the copied ones
+    (`getStiffnessMatricesSharedMemoryArguments`), with constant strides.
+    The contributions of the points are summed in their order by
+    `addStiffnessBlocksAtPoint`, the body of the kernel of 21/11;
+  - a block uses at most 32 KiB of shared memory
+    (`maximum_shared_memory_size_per_block`: 48 KiB of static shared
+    memory per block with CUDA, 64 KiB of local data share per compute
+    unit of an AMD GPU), that is 37 points for the deformation gradients
+    in 3D (110 values per point), 89 for the small strains in 3D, 128 at
+    most (`getMaximumNumberOfPointsPerBlock`); the helpers of patch 0284
+    (`getNumberOfPointsPerChunk`, `getNumberOfThreadsPerElement`,
+    `getNumberOfElementsPerBlock`) take this maximum. The points of an
+    element having more points are processed by chunks, in their order;
+    the groups of an element having more groups than the threads of a
+    block (hexahedra of order 3 with one node per thread: 4096) by sets of
+    one group per thread. A thread keeps the sums of its blocks over the
+    chunks, which are loaded again for each set: adding each chunk to the
+    destination would change the order of the sums of an assembled matrix;
+  - the nodal blocks and their diagonals keep the kernel of 21/11, one
+    thread per node reading the arrays of the material (see the benchmark
+    below);
+  - the host function is not modified, nor the action of the tangent
+    operator;
+  - checked by reading: `launchStiffnessMatricesByEntriesKernel` and the
+    kernel of the positions read the element matrices, the degrees of
+    freedom and the pattern of the matrix, no array of the materials: they
+    do not depend on the layout. The rank one kernel of the F-bar
+    formulation and the kernel of the Faltus correction, which also use
+    one thread per pair of nodes, read arrays per element.
+- Kernels alone on one MI300A
+  (`results/layout-mi300a-2026-12-01/StiffnessMatricesKernelsBenchmark.cxx`,
+  built with the tests of mfem-mgis: 1,233,752 quadratic tetrahedra with 4
+  points, the size of a process of the 2400 grains; ms per launch, mean of
+  5 launches, point by point / component by component layout; the
+  matrices are stored element by element):
+
+  | kernel | finite strain (81 components): matrices | nodal blocks | diagonals | small strain (36): matrices | nodal blocks | diagonals |
+  |---|---|---|---|---|---|---|
+  | 18/11 (the one of `perfimpl7`, job 6134002) | 130.7 / 138.4 | 15.4 / 16.5 | 2.24 / 1.97 | 36.4 / 38.8 | 4.05 / 4.48 | 1.88 / 1.92 |
+  | 21/11 (patch 0309, job 6134669) | 35.7 / 45.3 | 4.30 / 5.93 | 2.34 / 2.12 | 25.5 / 29.6 | 3.13 / 3.49 | 1.87 / 1.89 |
+  | patch 0310 (job 6134669) | 18.0 / 18.4 | 4.23 / 5.73 | 2.34 / 2.11 | 14.8 / 14.6 | 3.12 / 3.49 | 1.93 / 2.02 |
+
+  The kernel of 21/11, never measured on a MI300A before, was already 3.7
+  times faster than the one of 18/11 in the point by point layout, and
+  lost 27 % in the component by component layout. With the shared memory:
+  2.0 and 2.5 times faster again, 7.3 and 7.5 times faster than the kernel
+  of 18/11, and 2 % between the layouts. Same checksums of the results for
+  the three kernels and the two layouts.
+- Variants measured and not kept (same benchmark, finite strain):
+  - diagonals from the shared memory: 6.51 / 7.56 ms against 2.24 / 1.97
+    (job 6134002): a diagonal reads 27 of the 81 components, and a block
+    then holds 9 elements for 90 threads;
+  - nodal blocks from the shared memory: 8.40 / 9.44 ms against 4.33 /
+    5.78 (job 6134491);
+  - nodal blocks by one thread per node, the products reading the tangent
+    operator blocks through a small structure (pointer and strides, of
+    the material or of the shared memory) instead of the arguments of the
+    kernels: 14.5 / 15.6 ms against 4.38 / 5.82 (job 6134594), the kernel
+    then spilling 504 bytes per thread. The products of 21/11 are kept as
+    they are, and read the shared memory through a copy of the arguments.
+- Registers on the MI300A (`gfx942`, metadata of the code objects of the
+  executables, `roc-obj` then `llvm-readelf --notes`,
+  `results/layout-mi300a-2026-12-01/kernel-registers.txt`). MFEM launches
+  its kernels without bound on the threads of a block: the compiler allows
+  1024 of them and leaves 128 registers (VGPR) to a thread (entry of
+  21/11). Deformation gradients in 3D, all the blocks, assembly in the
+  matrix (the kernel of the polycrystal) / storage element by element:
+
+  | kernel | registers | spilled | scratch memory per thread (bytes) | shared memory per block (bytes) |
+  |---|---|---|---|---|
+  | 18/11 | 128 / 128 | 186 / 186 | 732 / 732 | 0 |
+  | 21/11 | 128 / 128 | 8 / 8 | 36 / 36 | 0 |
+  | patch 0310 | 92 / 128 | 0 / 3 | 0 / 16 | 32,568 |
+
+  Nodal blocks: 128 registers, 153 spilled and 616 bytes on 18/11, 3 and
+  16 bytes on 21/11, 125 registers and no spill with the patch. Small
+  strains in 3D: 34 registers spilled and 140 bytes on 18/11, none since
+  21/11. Bounds on the threads of the blocks (`__launch_bounds__`) were
+  not studied here.
+- mm-opera-hpc, patch 0054: behaviour `Mono_UO2_SaintVenantKirchhoff`
+  (`polycrystal/law/Mono_UO2_SaintVenantKirchhoff.mfront`), the elastic
+  part of the crystal plasticity law in finite strain: `@DSL
+  DefaultFiniteStrain`, `@OrthotropicBehaviour`, `@RequireStiffnessTensor`,
+  second Piola-Kirchhoff stress `S = D : E` with the Green-Lagrange strain
+  `E`, tangent operator `DS_DEGL = D`. Checked where the elastic constants
+  come from: the case gives them as material properties
+  (`ElasticMaterialPropertiesParameters`: Young modulus 222 GPa, Poisson
+  ratio 0.27, shear modulus 54 GPa, the three directions of the cubic
+  symmetry being equal), and the code generated by MFront for a behaviour
+  requiring its stiffness tensor computes it from these properties: no
+  change in `UniaxialPolycrystal.cxx`, the behaviour is selected by the
+  existing `--behaviour` (and `--library`). Same gradients, forces and tangent
+  operator blocks as the crystal plasticity law (deformation gradient,
+  first Piola-Kirchhoff stress, `DPK1_DF`, 81 components), same handling of
+  the orientations (one material per grain, or `--single-material` with
+  the rotation matrices at the points), no internal state variable. Built
+  in the libraries of the case (CPU and GPU). Tests
+  `UniaxialPolycrystalTest-SaintVenantKirchhoff`,
+  `-SaintVenantKirchhoff-SingleMaterial` and `-SaintVenantKirchhoff-gpu`:
+  one step of 0.2 s, at which the crystal plasticity law is still elastic
+  (axial stress 17.9979 MPa against 17.9954 MPa with it), compared to the
+  value of Cast3M with the same tolerance of 1 %; the two CPU variants give
+  the same stress to the last digit printed.
+- cases (`cases/polycrystal/adastra-fm/`, documented in its README):
+  - `layout-ab.slurm`: the two layouts in turn in the same allocation
+    (`FM_GPU_REPS`, `FM_CPU_REPS`), for one or several executables
+    (`FM_EXECUTABLES`, `name=path`), a behaviour (`FM_BEHAVIOUR`,
+    `FM_LIBRARY_GPU`, `FM_LIBRARY_CPU`) and, with `FM_TRACE=1`, the
+    kernels of the GPUs of the first node traced by rocprofv3
+    (`kernels-<name>.txt`); `layout-table.py`: times of the phases per
+    computation and means per group, `--kernels` for the kernel of the
+    stiffness matrices and the kernels of the behaviours;
+  - `cases/measure-polycrystal-grains.sh`: variable `behaviour`;
+    `build-laws.slurm`: `FM_LAW_FILE` builds another law for the GPU and
+    the CPU; `cases/polycrystal/CMakeLists.txt` builds both laws;
+  - `perf-tests.slurm`: modes of the suite (`FM_MODES`, among them
+    `host-kernels+soa`, `gpu-kernels+soa`, `host+padding`,
+    `gpu-default+padding`); `perf-mutations.slurm`: mutations of the kernel
+    of the stiffness matrices; `synchro-identity.slurm`: two layouts with
+    one executable (`FM_ENVIRONMENT_A`, `FM_ENVIRONMENT_B`), and the
+    behaviour;
+  - `common.sh`: `FM_LOCAL`, the local directory of the builds, `/var/tmp`
+    when programs can't be executed in `TMPDIR` (see the traps).
+- Validation of the kernel:
+  - without GPU, the blocks of threads of a GPU emulated on the laptop
+    (`results/layout-mi300a-2026-12-01/emulation`: `ForallWrap<2>` running
+    each block as threads of the host, `MFEM_SHARED` as an array shared by
+    them, `MFEM_SYNC_THREAD` as a barrier): the ten kinds of gradients, 8
+    shapes of elements (among them more points than a block holds, more
+    groups of nodes than its threads, and both), 4 layouts (the two ones,
+    each also with a padding of NaNs), with and without the modification
+    of the F-bar formulation, with one and with five nodes per thread. 384
+    cases and 1536 results (matrices, diagonals, nodal blocks, action of
+    the tangent operator): all the ones of the host function bit for bit
+    (`-O2`), the ones of the kernel of 21/11, and the same in the four
+    layouts. Under ThreadSanitizer (192 cases, one and five nodes per
+    thread): no report, a missing synchronization being reported at each
+    run;
+  - `GradientsKernelsTest` writes a checksum of the stiffness matrices, of
+    the action of the tangent operator and of its diagonal for each of its
+    cases (63 checksums; new case with hexahedra of order 3 in finite
+    strain: 64 nodes, that is 4096 pairs for the 1024 threads of a block,
+    and more points than a block holds). On the host, on the debug device
+    of MFEM and on a MI300A: the checksums of the kernel of 18/11, of the
+    one of 21/11 (MI300A) and of patch 0310 are the same (jobs 6134002 and
+    6134669);
+  - suites on Adastra with the sources of `perfimpl9` (`perf-tests.slurm`,
+    tests of mfem-mgis using the kernels, the materials and the non linear
+    solvers):
+    - on the host (job 6134597): 139/147 by default, 139/147 with a
+      padding of 3 NaNs, 137/146 component by component with the kernels
+      forced. Eight failures of each mode are tests whose executables or
+      behaviours the job had not built (`PointWiseModelTest-2`,
+      `MicromorphicDamage2DTest2`, behaviours of `ExecutionSettingsTest`,
+      selected by the names of other executables): run again with them,
+      25/25 in the three modes (job 6134978). The ninth,
+      `TwoLayerCube-1-PreconditionerOverrideP` (GMRES preconditioned by the
+      diagonal, two processes), does not converge component by component
+      with the kernels forced: its residual stays at 3.1e-12 of the first
+      one after the first iteration, without reaching the criterion. Same
+      failure with the same residuals with the sources of `perfimpl7`,
+      before the patch (job 6134979): the kernel of the stiffness matrices
+      is not used on the host. This mode had not been run on Adastra, and
+      the test passed in it on the workstation on 10/11;
+    - tests of the polycrystal (ctest, job 6134597): 17/17, the two tests
+      of the elastic behaviour among them; 5 grains on 4 MI300A in the
+      three placements of the processes of the job;
+    - on a MI300A: 87/87 with the kernels forced, 87/87 component by
+      component with the kernels forced (job 6134434, stopped after these
+      two modes: a mode takes 16 minutes, and four did not fit in the 55
+      minutes of the job); with a padding of 3 NaNs and the computations
+      chosen by the tests, 18/18, and the tests selecting a device, 8/8,
+      for the tests of the kernels and of the materials (job 6135206,
+      without `TwoLayerCube` and `UniaxialTensileTest`, which passed in
+      the two first modes);
+  - mutations (`perf-mutations.slurm`, job 6134670; `GradientsKernelsTest`
+    on the debug device of MFEM in the component by component layout, or
+    on a MI300A for the ones which need the threads of a block, and
+    `HeatTransferKernelsTest` for the derivatives with respect to the
+    unknowns): the three tests pass on the sources, and the 16 mutations
+    are all detected. On a MI300A: no synchronization after the copy (71
+    failed checks), none before the next chunk (13), data of the elements
+    of a block at the same place of the shared memory (91), more elements
+    per block than the points of its shared memory (121). On the debug
+    device: stride of the components ignored (126), stride of the points
+    ignored (1, then a read out of the arrays stops the test), sums
+    restarted at each chunk (24), chunks not loaded again for the next
+    groups (24), weights without the determinants (103), vector of the
+    modification not loaded (29), inverses of the jacobians read point by
+    point (120), derivatives with respect to the unknowns not loaded
+    (113), groups beyond the threads of a block skipped (126), coefficient
+    of the modification of another point (24), last value of a chunk not
+    loaded (146), shared memory read with the strides of the material (7);
+  - outputs of the polycrystal bit for bit (100 grains, 4 MI300A, 3
+    steps, ordered assembly, hypre on the host; output file, averages per
+    grain and messages of the iterations): `perfimpl7` and `perfimpl9`
+    give the same ones (job 6134436, the second computation of `perfimpl7`
+    too), as the two layouts with `perfimpl9`, with the crystal plasticity
+    law (job 6134437) and with the elastic behaviour (job 6134438);
+  - CI of the repository on the commits of the patches (run 46723511107):
+    series applied on the upstream repositories, CUDA and HIP builds,
+    tests in double precision (mfem-mgis 274/274, mm-opera-hpc 23/23 with
+    the two tests of the elastic behaviour) and in single precision
+    (276/276 and 23/23).
+- Measurements (Adastra, 4 nodes, 16 MI300A, 2400 grains, 79,080,090
+  unknowns, options of the first comparison; tables in
+  `results/layout-mi300a-2026-12-01/README.md`, outputs on Adastra in
+  `fm/2026-12-01-layout`):
+  - crystal plasticity law, three computations per layout in turn in the
+    same allocation (job 6134811, `layout-ab.slurm`), against the three
+    ones of each job of the first comparison: total 110.8 s point by point
+    and 111.0 s component by component (110.3 to 111.0 and 109.9 to
+    112.2), against 125.6 and 127.1 s (-12 % and -13 %); tangent operator
+    6.08 s for 109 assemblies and 6.17 s for 110 (56.0 and 56.2 ms per
+    assembly), against 20.89 s for 110 and 22.39 s for 108 (189.9 and
+    207.3 ms): 3.4 and 3.7 times faster; behaviour integration 19.56 and
+    19.50 s (19.89 and 19.42 s), linear solver 56.1 and 56.4 s (55.3 and
+    56.3 s); from the end of the first step to the end of the last one,
+    67.8 and 68.1 s against 79.9 and 81.6 s;
+  - kernels of the 4 GPUs of the first node (rocprofv3, one computation
+    per executable and per layout in the same allocation, job 6134441):
+    kernel of the stiffness matrices 170.8 ms per launch point by point
+    and 190.1 ms component by component before (76.5 and 82.9 s on the 4
+    GPUs for 448 and 436 launches, as much as the integration kernel of
+    the law), 44.0 and 44.3 ms after (19.4 and 19.7 s); integration kernel
+    of the law 112.6 and 114.7 ms before, 112.3 and 115.8 ms after;
+    rotation kernels 1.7 ms point by point and 1.1 ms component by
+    component. The last traced computation (after, component by component)
+    lost 40 s in the first step, in the behaviour integration of all the
+    processes, outside the kernels of the traced GPUs: not seen in the
+    three computations of job 6134811 in this layout;
+  - elastic behaviour, three computations per layout in turn (job
+    6134812): total 50.4 s point by point and 49.2 s component by
+    component (49.4 to 51.4 and 49.0 to 49.4), behaviour integration 4.23
+    and 3.87 s, tangent operator 4.52 and 4.57 s for 82 assemblies (55.1
+    and 55.8 ms), linear solver 15.8 s. Before, one traced computation per
+    layout (job 6134442): total 63.5 and 61.2 s, tangent operator 14.83
+    and 15.56 s (180.9 and 189.8 ms per assembly), against 50.1 and 50.0 s
+    and 4.53 and 4.57 s for the traced computations after. Kernels:
+    stiffness matrices 165.4 and 176.4 ms per launch before, 43.7 and 44.2
+    ms after; integration kernel 16.0 ms point by point and 16.7 ms
+    component by component (3.2 ns per point), rotation kernels 1.69 and
+    1.01 ms;
+  - elastic behaviour on the cores (384 processes on the 4 nodes, one
+    computation per layout, job 6135118): 207.4 s point by point against
+    235.0 s component by component (+13 %): behaviour integration 17.8
+    against 33.6 s, tangent operator 34.1 against 45.0 s for 43 assemblies
+    (the host function, which reads the components of a point through
+    their strides), linear solver 140.1 against 140.8 s; same output files
+    bit for bit. The 16 MI300A are 4.1 and 4.8 times faster than the 384
+    cores on this behaviour;
+  - answers to the two questions. The tangent operator no longer depends
+    on the layout: +0.4 % (crystal plasticity law) and +1.1 % (elastic
+    behaviour) per assembly component by component, against +9 %, and the
+    kernel +0.8 % and +1.0 % per launch against +11 % and +7 %. On the
+    crystal plasticity law, the layouts give the same times (the kernel of
+    the law takes 2 to 3 % more component by component, the rotations a
+    third less, for 80 s against 3 s on 4 GPUs). On the elastic behaviour,
+    bound by the memory, the integration kernel itself takes 4.5 % more
+    component by component and the rotation kernels 40 % less: the
+    behaviour integration gains 8.5 % (0.36 s) and the total 2 %.
+- Node-hours: 7.90 for the day on the MI300A partition (27 jobs; budget
+  of about 8), 0.51 of them in jobs cancelled (sources replaced during the
+  day, build blocked on a node, wrong default executable of
+  `layout-ab.slurm`: its first job of the layouts ran the first version of
+  the kernel for two minutes).
+- Traps:
+  - the clone of the laptop was 15 commits behind `origin/main`: the first
+    version of the patches was numbered and written on the state of 19/11,
+    and the push was refused. The work was redone on `origin/main` (the
+    three first commits are kept in the local branch
+    `backup-layout-local-2026-12-01`); `~/Bureau/mmm-offline/repos` is not
+    up to date either, the patches were generated from the trees of this
+    repository. To do before anything else on this machine: `git pull`;
+  - Adastra gives the QOS `debug` (priority 800,000) to the jobs of at
+    most one hour on the MI300A partition, and `small` (400,000) to the
+    others: a job of 1 h 30 stayed pending while jobs of less than one
+    hour submitted after it started; lowering the limit of a pending job
+    does not change its QOS. All the jobs of the day have a limit under
+    one hour (the tests are in several jobs: a mode of the suite takes 12
+    minutes on the host and 16 on a MI300A). The CPU computations of the
+    first comparison (6132655 and 6132657, 1 h 10) were still pending
+    tonight;
+  - programs can't be executed in `/tmp` nor in `/dev/shm` on the nodes
+    any more (`noexec`): the configuration of hypre by CMake failed there
+    ("Unable to determine HYPRE version": its test program was refused).
+    The builds of the jobs go to `/var/tmp` (in memory, removed by a trap
+    at the end of the job), through `FM_LOCAL` of `common.sh`;
+  - a build stayed blocked on node a1057, its compilers sleeping in the
+    read of a header of TFEL on `/lus/work` (Lustre): job cancelled and
+    submitted again without this node;
+  - a kernel and the host function do not give the same bits when the
+    compiler vectorizes or contracts the operations differently in the two
+    functions (gcc `-O3 -march=native`, clang `-ffp-contract=fast`: the
+    case of the GPU builds, for the kernel of before as for the new one);
+    they do at `-O2`. No test compares the kernel on a device to the host
+    function bit for bit: the checksums written by `GradientsKernelsTest`
+    compare two builds made with the same options, and the emulation
+    (above) compares both without contraction.
+- Not done, remaining:
+  - the prototype of 20 to 24/11 is still not deployed on Adastra: the
+    times of this entry are the ones of the stack of 18/11 with the new
+    kernel, to be measured again with the law of 21/11 and the positions
+    of the entries of the matrix on the GPU (the kernel of the polycrystal
+    takes 44 ms per launch where the same kernel storing its matrices
+    takes 18 ms);
+  - the nodal blocks and the diagonals still read the arrays of the
+    material: 4.2 ms point by point against 5.7 ms component by component
+    for the nodal blocks in finite strain. The polycrystal does not use
+    them;
+  - registers: the kernel storing the matrices element by element still
+    spills 3 registers (16 bytes per thread) in finite strain in 3D; a
+    bound on the threads of the blocks of the kernels of mfem-mgis was not
+    studied;
+  - the elastic behaviour before the patch was measured once per layout,
+    with the kernels traced, and not on the cores; the computations on the
+    cores were made once per layout;
+  - `TwoLayerCube-1-PreconditionerOverrideP` does not converge on Adastra
+    component by component with the kernels forced, before the patch as
+    after: criterion of the test to be reviewed.

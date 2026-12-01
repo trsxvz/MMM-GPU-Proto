@@ -1,0 +1,56 @@
+start 2026-12-01 19:25:22
+built 19:27:15, sources 0f835ce6fed07753
+tests built 19:28:07
+kernel of 18/11 and ported kernel, host: 0 different checksums out of 63; The following tests passed:
+100% tests passed, 0 tests failed out of 1
+kernel of 18/11 and ported kernel, debug: 0 different checksums out of 63; The following tests passed:
+100% tests passed, 0 tests failed out of 1
+kernel of 18/11 and ported kernel, gpu: 0 different checksums out of 63; The following tests passed:
+100% tests passed, 0 tests failed out of 1
+BatchIntegrationTest: 100% tests passed, 0 tests failed out of 2
+BatchIntegrationTest: 100% tests passed, 0 tests failed out of 1
+== port
+PointByPoint, matrices: 19.0163 ms per launch (5 launches), checksum dacfbafc3c4256d
+PointByPoint, diagonals: 2.29227 ms per launch (5 launches), checksum 9058403caa26d422
+PointByPoint, nodal blocks: 8.40065 ms per launch (5 launches), checksum dbfc6fc2a7351067
+ComponentByComponent, matrices: 19.3167 ms per launch (5 launches), checksum dacfbafc3c4256d
+ComponentByComponent, diagonals: 2.06726 ms per launch (5 launches), checksum 9058403caa26d422
+ComponentByComponent, nodal blocks: 9.43868 ms per launch (5 launches), checksum dbfc6fc2a7351067
+same values in both layouts: yes
+== port, small strain
+PointByPoint, matrices: 14.2164 ms per launch (5 launches), checksum 12deb3431207ff69
+PointByPoint, diagonals: 1.93668 ms per launch (5 launches), checksum 969250813f253c3e
+PointByPoint, nodal blocks: 2.784 ms per launch (5 launches), checksum ba5522b1c2214f04
+ComponentByComponent, matrices: 14.2379 ms per launch (5 launches), checksum 12deb3431207ff69
+ComponentByComponent, diagonals: 2.07394 ms per launch (5 launches), checksum 969250813f253c3e
+ComponentByComponent, nodal blocks: 3.01314 ms per launch (5 launches), checksum ba5522b1c2214f04
+same values in both layouts: yes
+== main
+PointByPoint, matrices: 35.4686 ms per launch (5 launches), checksum dacfbafc3c4256d
+PointByPoint, diagonals: 2.27892 ms per launch (5 launches), checksum 9058403caa26d422
+PointByPoint, nodal blocks: 4.32942 ms per launch (5 launches), checksum dbfc6fc2a7351067
+ComponentByComponent, matrices: 44.8534 ms per launch (5 launches), checksum dacfbafc3c4256d
+ComponentByComponent, diagonals: 2.09948 ms per launch (5 launches), checksum 9058403caa26d422
+ComponentByComponent, nodal blocks: 5.77981 ms per launch (5 launches), checksum dbfc6fc2a7351067
+same values in both layouts: yes
+== main, small strain
+PointByPoint, matrices: 25.5057 ms per launch (5 launches), checksum 12deb3431207ff69
+PointByPoint, diagonals: 1.86634 ms per launch (5 launches), checksum 969250813f253c3e
+PointByPoint, nodal blocks: 3.10822 ms per launch (5 launches), checksum ba5522b1c2214f04
+ComponentByComponent, matrices: 29.4733 ms per launch (5 launches), checksum 12deb3431207ff69
+ComponentByComponent, diagonals: 1.9407 ms per launch (5 launches), checksum 969250813f253c3e
+ComponentByComponent, nodal blocks: 3.47219 ms per launch (5 launches), checksum ba5522b1c2214f04
+same values in both layouts: yes
+kernel of 18/11 and kernel of 21/11, gpu: 0 different checksums out of 63
+benchmark, ported kernel and kernel of 18/11: same checksums
+port-aos: 0 19704360 43.38 51801583.711119 22 11.532293 24.277768
+ --> FPS::integrate : calls 23 mean 12.665739 
+ --> NS::getJacobian : calls 1 mean 5.388472 
+ --> NS::getJacobian : calls 17 mean 0.879692 
+port-soa: 0 19704360 40.24 51801596.476632 19 11.082933 22.523812
+ --> FPS::integrate : calls 20 mean 11.531420 
+ --> NS::getJacobian : calls 1 mean 5.432501 
+ --> NS::getJacobian : calls 14 mean 0.729628 
+all the checks passed
+end 19:34:45
+status 0 2026-12-01 19:34:45
