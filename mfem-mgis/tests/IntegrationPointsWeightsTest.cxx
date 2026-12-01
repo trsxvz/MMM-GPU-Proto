@@ -24,7 +24,11 @@
  * variable `MFEM_MGIS_POST_PROCESSINGS_COMPUTATION=Kernels`), on the device
  * if a device is enabled. The counter of the post-processings computed by
  * kernels tells which computation is made; the integrals of each process
- * are the same up to round-off errors, and the volumes are the same. With
+ * are the same up to round-off errors, and the volumes are the same.
+ * On a device, the weights read by the kernels are computed there by a
+ * kernel, from the geometric data of the kernels of the finite elements
+ * (`batch::computePointsWeights`): each of them is the kept one up to
+ * round-off errors, and so are the volumes. With
  * an orthotropic behaviour (option `--behaviour`), the materials are
  * rotated: the thermodynamic forces are summed in the global frame, the
  * integrals are compared between the two computations only.
@@ -80,6 +84,7 @@
 #include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
 #include "MFEMMGIS/PostProcessingsComputation.hxx"
 #include "MFEMMGIS/RotationMatrix.hxx"
+#include "MFEMMGIS/Batch/ElementsGeometry.hxx"
 #include "MFEMMGIS/Batch/IntegrationPointsFunctions.hxx"
 #include "Tolerance.hxx"
 
@@ -243,6 +248,35 @@ static void test(mfem_mgis::Context& ctx,
     std::cout << name << ": sum of the weights " << volume << " (volume "
               << volumes[im] << ")\n";
     check(areClose(volume, volumes[im], eps), name + ": sum of the weights");
+    // weights computed by a kernel, on the device if a device is enabled,
+    // from the geometric data of the kernels of the finite elements
+    {
+      auto g = batch::ElementsGeometry{};
+      auto kernel_weights = mfem::Vector{};
+      const auto* const rule = qspace.getUniformIntegrationRule();
+      // a process which owns no element of the material has no rule
+      const auto computed =
+          (rule == nullptr)
+              ? (np == 0)
+              : (batch::computeElementsGeometry(ctx, g, fes, *rule) &&
+                 batch::computePointsWeights(ctx, kernel_weights, qspace, g) &&
+                 (static_cast<std::size_t>(kernel_weights.Size()) == np));
+      auto largest = 0.;
+      if (computed && (np != 0)) {
+        const auto* const kw = kernel_weights.HostRead();
+        for (std::size_t o = 0; o != np; ++o) {
+          largest = std::max(largest, std::abs(static_cast<double>(kw[o]) -
+                                               static_cast<double>(w[o])) /
+                                          std::abs(static_cast<double>(w[o])));
+        }
+      } else if (!computed) {
+        std::cerr << ctx.getErrorMessage() << '\n';
+      }
+      std::cout << name << ": weights computed by a kernel, largest relative "
+                << "difference with the kept ones " << largest << '\n';
+      check(computed && (largest <= mfem_mgis::unit_tests::tolerance(1e-14)),
+            name + ": weights computed by a kernel");
+    }
     // second call: the same array, with the same values
     const auto copy = w;
     const auto* const values = w.data();
@@ -349,7 +383,11 @@ static void test(mfem_mgis::Context& ctx,
         check(difference <=
                   mfem_mgis::unit_tests::tolerance(1e-13, 1e-5) * largest,
               name + ": integrals computed element by element");
-        check(areClose(material_volumes[mi], reference_volumes[mi], 0),
+        // on a device, the weights are computed by a kernel
+        check(areClose(material_volumes[mi], reference_volumes[mi],
+                       mfem::Device::IsEnabled()
+                           ? mfem_mgis::unit_tests::tolerance(1e-13, 1e-5)
+                           : 0),
               name + ": volume computed element by element");
       }
       // integrals over the groups of points of each material, only computed

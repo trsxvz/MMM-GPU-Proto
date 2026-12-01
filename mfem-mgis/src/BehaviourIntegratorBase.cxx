@@ -19,6 +19,7 @@
 #include "MGIS/Behaviour/MaterialDataView.hxx"
 #include "MGIS/Behaviour/MaterialStateManager.hxx"
 #include "MFEMMGIS/Batch/MFEMFieldOperations.hxx"
+#include "MFEMMGIS/Batch/IntegrationPointsFunctions.hxx"
 #include "MFEMMGIS/MPI.hxx"
 #include "MFEMMGIS/IntegrationType.hxx"
 #include "MFEMMGIS/MeshDiscretization.hxx"
@@ -1242,6 +1243,24 @@ namespace mfem_mgis {
     data.geometry = &(p->second);
     return true;
   }  // end of getKernelsData
+
+  bool BehaviourIntegratorBase::computeIntegrationPointsWeightsByKernels(
+      Context& ctx,
+      mfem::Vector& w,
+      const batch::ElementsGeometrySet& g) const noexcept {
+    auto data = KernelsData{};
+    if (!this->getKernelsData(ctx, data,
+                              "computeIntegrationPointsWeightsByKernels", g)) {
+      return false;
+    }
+    // without element, the geometric data are not given: no weight
+    if (data.rule == nullptr) {
+      w.Destroy();
+      return true;
+    }
+    return batch::computePointsWeights(ctx, w, this->quadrature_space,
+                                       *(data.geometry));
+  }  // end of computeIntegrationPointsWeightsByKernels
 
   mgis::FieldView<const real>
   BehaviourIntegratorBase::readTangentOperatorBlocks(const bool d) const {

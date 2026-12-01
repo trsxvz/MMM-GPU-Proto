@@ -298,6 +298,39 @@ namespace mfem_mgis::batch {
     return true;
   }  // end of computeMassMatrices
 
+  bool computePointsWeights(Context& ctx,
+                            mfem::Vector& w,
+                            const PartialQuadratureSpace& qs,
+                            const ElementsGeometry& g) noexcept {
+    const auto* const name = "computePointsWeights";
+    try {
+      const auto& elements = qs.getElements();
+      w.UseDevice(true);
+      w.SetSize(static_cast<int>(qs.getNumberOfIntegrationPoints()));
+      if (elements.Size() == 0) {
+        return true;
+      }
+      const auto use_device = mfem::Device::IsEnabled();
+      auto a = internals::IntegrationPointsFunctionsKernelArguments{};
+      if (!makeKernelArguments(ctx, a, qs, nullptr, 1, g, use_device, name)) {
+        return false;
+      }
+      // the elements use the same rule: their points follow each other
+      if (static_cast<std::int64_t>(w.Size()) !=
+          std::int64_t{g.nq} * elements.Size()) {
+        return ctx.registerErrorMessage(
+            std::string{name} +
+            ": unexpected number of integration points of the space");
+      }
+      internals::launchPointsWeightsKernel(
+          a, qs.getElementOffsets().Read(use_device), w.Write(use_device),
+          use_device);
+    } catch (...) {
+      return ctx.registerErrorMessage(getExceptionMessage(name));
+    }
+    return true;
+  }  // end of computePointsWeights
+
   /*!
    * \return the arguments of the kernels summing `nc` components of a field
    * from the component `c`

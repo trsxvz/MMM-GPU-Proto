@@ -537,6 +537,8 @@ namespace mfem_mgis {
         p != this->integration_points_weights.end()) {
       return &(p->second);
     }
+    // computed once: the element transformations of all the points
+    CatchTimeSection(ctx, "NLEPIB::computeIntegrationPointsWeights");
     const auto obi = this->getBehaviourIntegrator(ctx, m, b);
     if (isInvalid(obi)) {
       return {};
@@ -580,6 +582,61 @@ namespace mfem_mgis {
                  .first->second);
   }  // end of getIntegrationPointsWeights
 
+  bool NonLinearEvolutionProblemImplementationBase::
+      setThermodynamicForcesIntegralsWeights(
+          Context& ctx,
+          ThermodynamicForcesIntegralsWorkspace& workspace,
+          const char* const name,
+          const size_type m,
+          const size_type b,
+          const size_type np) const {
+    const auto invalid_size = [&ctx, name, m] {
+      return ctx.registerErrorMessage(
+          std::string{name} +
+          ": inconsistent number of weights of the integration points of "
+          "material '" +
+          std::to_string(m) + "'");
+    };
+    // on a device, the weights are computed there by a kernel, from the
+    // geometric data of the kernels of the finite elements, when the
+    // behaviour integrator supports these kernels: the element
+    // transformations of all the points are not evaluated on the host
+    if ((mfem::Device::IsEnabled()) && (this->mgis_integrator != nullptr)) {
+      CatchTimeSection(ctx, "NLEPIB::computeIntegrationPointsWeightsByKernels");
+      const auto computed =
+          this->mgis_integrator->computeIntegrationPointsWeightsByKernels(
+              ctx, workspace.weights,
+              getFiniteElementSpace(this->fe_discretization), m, b);
+      if (isInvalid(computed)) {
+        return false;
+      }
+      if (*computed) {
+        if (workspace.weights.Size() != np) {
+          return invalid_size();
+        }
+        workspace.measure = static_cast<real>(workspace.weights.Sum());
+        return true;
+      }
+    }
+    // weights of the element transformations, copied for the kernels and
+    // summed in the order of the points
+    const auto ow = this->getIntegrationPointsWeights(ctx, m, b);
+    if (isInvalid(ow)) {
+      return false;
+    }
+    const auto& w = *ow;
+    if (w.size() != static_cast<std::size_t>(np)) {
+      return invalid_size();
+    }
+    workspace.weights.SetSize(static_cast<int>(w.size()));
+    std::copy(w.begin(), w.end(), workspace.weights.HostWrite());
+    workspace.measure = real{};
+    for (const auto wi : w) {
+      workspace.measure += wi;
+    }
+    return true;
+  }  // end of setThermodynamicForcesIntegralsWeights
+
   std::optional<NonLinearEvolutionProblemImplementationBase::
                     ThermodynamicForcesIntegralsData>
   NonLinearEvolutionProblemImplementationBase::
@@ -589,10 +646,6 @@ namespace mfem_mgis {
                                           const size_type b) const {
     using StateArray = MaterialArrays::StateArray;
     auto d = ThermodynamicForcesIntegralsData{};
-    const auto ow = this->getIntegrationPointsWeights(ctx, m, b);
-    if (isInvalid(ow)) {
-      return {};
-    }
     const auto obi = this->getBehaviourIntegrator(ctx, m, b);
     if (isInvalid(obi)) {
       return {};
@@ -601,31 +654,30 @@ namespace mfem_mgis {
     if (isInvalid(om)) {
       return {};
     }
-    const auto& w = *ow;
     const auto np = static_cast<size_type>(om->n);
     d.nc = static_cast<size_type>(om->s1.thermodynamic_forces_stride);
-    if (w.size() != static_cast<std::size_t>(np)) {
-      return ctx.registerErrorMessage(
-          std::string{name} +
-          ": inconsistent number of weights of the integration points of "
-          "material '" +
-          std::to_string(m) + "'");
-    }
     if (np == 0) {
       // no element owned by this process
       return d;
     }
     // the weights do not change (see `getIntegrationPointsWeights`): they
-    // are copied once for the kernels, and summed once
+    // are computed once for the kernels, and summed once
     const auto [p, created] =
         this->thermodynamic_forces_integrals_workspaces.try_emplace(
             std::make_pair(m, b));
     d.workspace = &(p->second);
     if (created) {
-      d.workspace->weights.SetSize(static_cast<int>(w.size()));
-      std::copy(w.begin(), w.end(), d.workspace->weights.HostWrite());
-      for (const auto wi : w) {
-        d.workspace->measure += wi;
+      auto set = false;
+      try {
+        set = this->setThermodynamicForcesIntegralsWeights(ctx, p->second, name,
+                                                           m, b, np);
+      } catch (...) {
+        this->thermodynamic_forces_integrals_workspaces.erase(p);
+        throw;
+      }
+      if (!set) {
+        this->thermodynamic_forces_integrals_workspaces.erase(p);
+        return {};
       }
     }
     const auto use_device = mfem::Device::IsEnabled();

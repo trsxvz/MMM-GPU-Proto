@@ -198,6 +198,24 @@ namespace mfem_mgis {
         const batch::UnknownsDerivativesSet& d,
         const batch::ElementsGeometrySet& g) noexcept;
     /*!
+     * \brief compute the weights of all the integration points by a kernel
+     * (see `batch::computePointsWeights`): the weights of the kernels of this
+     * behaviour integrator, which are the ones of `getIntegrationPointWeight`
+     * up to round-off errors. It may only be called if the behaviour
+     * integrator supports the kernels (see `supportsKernels`).
+     * \return true on success
+     * \param[in, out] ctx: execution context
+     * \param[out] w: weights, indexed as the points of the partial quadrature
+     * space
+     * \param[in] g: geometric data, which must contain the ones of the
+     * integration rule of the elements
+     * \note the default implementation reports an error
+     */
+    [[nodiscard]] virtual bool computeIntegrationPointsWeightsByKernels(
+        Context& ctx,
+        mfem::Vector& w,
+        const batch::ElementsGeometrySet& g) const noexcept;
+    /*!
      * \brief add the inner forces of all the elements, computed by kernels
      * from the thermodynamic forces at the end of the time step, to values
      * element by element in the layout of the element restriction of MFEM

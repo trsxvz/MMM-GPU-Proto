@@ -498,6 +498,28 @@ namespace mfem_mgis {
                            const size_type m,
                            const size_type b) noexcept;
     /*!
+     * \brief computes the weights of the integration points of a behaviour
+     * integrator by a kernel (see `AbstractBehaviourIntegrator::
+     * computeIntegrationPointsWeightsByKernels`), with the geometric data of
+     * the kernels of the finite elements, computed once
+     * \return true if the weights were computed, false if they can't be
+     * computed by a kernel (behaviour integrator which does not support the
+     * kernels, geometric data which can't be computed for this finite
+     * element space), an invalid value on error
+     * \param[in, out] ctx: execution context
+     * \param[out] w: weights, indexed as the points of the partial
+     * quadrature space of the behaviour integrator
+     * \param[in] fes: finite element space
+     * \param[in] m: material id
+     * \param[in] b: behaviour integrator id
+     */
+    [[nodiscard]] std::optional<bool> computeIntegrationPointsWeightsByKernels(
+        Context& ctx,
+        mfem::Vector& w,
+        const mfem::FiniteElementSpace& fes,
+        const size_type m,
+        const size_type b) noexcept;
+    /*!
      * \brief revert the states of the materials: the state at the beginning
      * of the time step (gradients, thermodynamic forces, internal state
      * variables, energies, material properties and external state
