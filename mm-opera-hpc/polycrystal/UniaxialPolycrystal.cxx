@@ -1155,10 +1155,69 @@ static Grains mergeGrains(mfem_mgis::FiniteElementDiscretization &fed) {
 }  // end of mergeGrains
 
 /*!
+ * \brief adds to `sums` the integrals of the stresses (in the global frame)
+ * over the grains and the volumes of the grains, summed on the host in the
+ * order of the points: for each grain, its integrals then its volume
+ * \param[in, out] ctx: execution context
+ * \param[in, out] p: problem
+ * \param[in] grains: grains of the points of the material
+ * \param[in, out] sums: integrals and volumes of the grains
+ * \param[in, out] rotated: stresses in the global frame, kept between the
+ * time steps
+ * \param[in] nc: number of components of the stresses
+ */
+static void addGrainsStressesIntegralsOnHost(
+    mfem_mgis::attributes::MayAbort,
+    mfem_mgis::Context &ctx,
+    mfem_mgis::PeriodicNonLinearEvolutionProblem &p,
+    const Grains &grains,
+    std::vector<mfem_mgis::real> &sums,
+    mfem::Vector &rotated,
+    const std::size_t nc) {
+  auto or_die = ctx.getFatalFailureHandler();
+  auto &impl = p.getImplementation<true>();
+  const auto &mat = p.getMaterial(ctx, 1, 0) | or_die;
+  const auto &w = impl.getIntegrationPointsWeights(ctx, 1, 0) | or_die;
+  auto add = [&](const mgis::FieldView<const mfem_mgis::real> &values) {
+    for (std::size_t o = 0; o != w.size(); ++o) {
+      const auto g = static_cast<std::size_t>(grains.of_points[o]);
+      auto *const s = sums.data() + g * (nc + 1);
+      for (std::size_t k = 0; k != nc; ++k) {
+        s[k] += w[o] * values(static_cast<mfem_mgis::size_type>(o),
+                              static_cast<mfem_mgis::size_type>(k));
+      }
+      s[nc] += w[o];
+    }
+  };
+  if (mat.b.symmetry == mgis::behaviour::Behaviour::ORTHOTROPIC) {
+    mat.computeThermodynamicForcesInGlobalFrame(rotated);
+    add(mgis::makePointByPointFieldView(
+        std::span<const mfem_mgis::real>(
+            rotated.HostRead(), static_cast<std::size_t>(rotated.Size())),
+        static_cast<mfem_mgis::size_type>(w.size()),
+        static_cast<mfem_mgis::size_type>(nc),
+        static_cast<mfem_mgis::size_type>(nc)));
+  } else {
+    mat.synchronizeOnHostForReading(
+        mfem_mgis::MaterialArrays::StateArray::THERMODYNAMIC_FORCES,
+        mfem_mgis::TimeStepStage::END_OF_TIME_STEP);
+    add(mgis::behaviour::getThermodynamicForcesView(mat.s1));
+  }
+}  // end of addGrainsStressesIntegralsOnHost
+
+/*!
  * \brief averages of the stresses (in the global frame) of each grain when
  * all the grains are one material, written at each step as by the
  * post-processing MeanThermodynamicForces with one material per grain (same
- * file, same sums in the order of the elements of each grain)
+ * file, same sums in the order of the elements of each grain).
+ *
+ * When the post-processings are computed by kernels on a GPU, the integrals
+ * of the stresses over the grains are computed there, the grains being
+ * groups of integration points of the material
+ * (`addThermodynamicForcesIntegralsByGroupsByKernels` of mfem-mgis): neither
+ * the stresses nor the weights of the points are copied to the host. The
+ * sums are then the ones of the loop on the points up to round-off errors,
+ * and the same at each computation.
  * \param[in, out] ctx: execution context
  * \param[in, out] p: problem
  * \param[in] grains: grains of the points of the material
@@ -1190,44 +1249,31 @@ static void addGrainsMeanStresses(
       }
     }
   }
-  // stresses in the global frame, kept between the time steps: on a GPU, a
-  // vector created at each step is allocated on the device each time
+  // stresses in the global frame summed on the host, kept between the time
+  // steps
   auto rotated = std::make_shared<mfem::Vector>();
+  // grains of the points, for the integrals computed by kernels
+  auto groups = std::make_shared<mfem_mgis::batch::PointsGroups>();
+  mfem_mgis::batch::makePointsGroups(ctx, *groups, grains.of_points,
+                                     grains.number) |
+      or_die;
   p.getImplementation<true>().addPostProcessing(
       ctx,
-      [&ctx, &p, &grains, out, rotated, nc, or_die](const mfem_mgis::real t,
-                                                    const mfem_mgis::real dt) {
+      [&ctx, &p, &grains, out, rotated, groups, nc, or_die](
+          const mfem_mgis::real t, const mfem_mgis::real dt) {
         auto &impl = p.getImplementation<true>();
-        const auto &mat = p.getMaterial(ctx, 1, 0) | or_die;
-        const auto &w = impl.getIntegrationPointsWeights(ctx, 1, 0) | or_die;
         const auto ng = static_cast<std::size_t>(grains.number);
-        // integrals of the stresses and volume of each grain
+        // integrals of the stresses and volume of each grain: computed by
+        // kernels on a GPU, nothing being copied to the host, summed on the
+        // host otherwise
         auto sums = std::vector<mfem_mgis::real>(ng * (nc + 1), 0);
-        auto add = [&](const mgis::FieldView<const mfem_mgis::real> &values) {
-          for (std::size_t o = 0; o != w.size(); ++o) {
-            const auto g = static_cast<std::size_t>(grains.of_points[o]);
-            auto *const s = sums.data() + g * (nc + 1);
-            for (std::size_t k = 0; k != nc; ++k) {
-              s[k] += w[o] * values(static_cast<mfem_mgis::size_type>(o),
-                                    static_cast<mfem_mgis::size_type>(k));
-            }
-            s[nc] += w[o];
-          }
-        };
-        if (mat.b.symmetry == mgis::behaviour::Behaviour::ORTHOTROPIC) {
-          mat.computeThermodynamicForcesInGlobalFrame(*rotated);
-          add(mgis::makePointByPointFieldView(
-              std::span<const mfem_mgis::real>(
-                  rotated->HostRead(),
-                  static_cast<std::size_t>(rotated->Size())),
-              static_cast<mfem_mgis::size_type>(w.size()),
-              static_cast<mfem_mgis::size_type>(nc),
-              static_cast<mfem_mgis::size_type>(nc)));
-        } else {
-          mat.synchronizeOnHostForReading(
-              mfem_mgis::MaterialArrays::StateArray::THERMODYNAMIC_FORCES,
-              mfem_mgis::TimeStepStage::END_OF_TIME_STEP);
-          add(mgis::behaviour::getThermodynamicForcesView(mat.s1));
+        const bool by_kernels =
+            impl.addThermodynamicForcesIntegralsByGroupsByKernels(ctx, sums, 1,
+                                                                  0, *groups) |
+            or_die;
+        if (!by_kernels) {
+          addGrainsStressesIntegralsOnHost(mfem_mgis::may_abort, ctx, p, grains,
+                                           sums, *rotated, nc);
         }
         auto totals = std::vector<mfem_mgis::real>(sums.size(), 0);
         MPI_Reduce(sums.data(), totals.data(), static_cast<int>(sums.size()),
