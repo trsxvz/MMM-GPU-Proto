@@ -1,0 +1,171 @@
+From fdbc1a1e769a6c2ed829a0c6b7ead5c3ed4b09e8 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Tue, 1 Dec 2026 19:55:33 +0100
+Subject: [PATCH] Polycrystal: elastic part of the crystal plasticity law
+ (Mono_UO2_SaintVenantKirchhoff)
+
+The integration of the crystal plasticity law of the polycrystal (24 slip
+systems, implicit scheme, up to 1000 iterations of its Newton method) is
+bound by its computations: the accesses to the data of the integration
+points do not show in its time, and the layouts of these data can't be
+compared with it.
+
+The behaviour `Mono_UO2_SaintVenantKirchhoff`
+(`law/Mono_UO2_SaintVenantKirchhoff.mfront`) is the elastic part of this
+law in finite strain: Saint Venant-Kirchhoff hyperelasticity, the second
+Piola-Kirchhoff stress being the product of the stiffness tensor of the
+crystal by the Green-Lagrange strain, in the orthotropic basis of each
+grain. The stiffness tensor is computed from the same elastic material
+properties, given by the case (cubic symmetry), and the orientations are
+handled as for the crystal plasticity law, with one material per grain or
+with one material for all the grains (`--single-material`). The crystal
+plasticity law gives this response as long as no slip system is active.
+The behaviour has no internal state variable and a few operations per
+integration point, with the same gradients, thermodynamic forces and
+tangent operator blocks (81 components).
+
+It is built in the libraries of the case, for the CPU and for the GPU,
+and selected by the existing option `--behaviour`.
+
+Tests: `UniaxialPolycrystalTest-SaintVenantKirchhoff` and
+`UniaxialPolycrystalTest-SaintVenantKirchhoff-SingleMaterial` (one time
+step of 0.2 s, at which the crystal plasticity law is in its elastic
+regime: axial stress of 17.9979 MPa, against 17.9954 MPa with it, compared
+to the value of Cast3M with the same tolerance of 1 %), and
+`UniaxialPolycrystalTest-SaintVenantKirchhoff-gpu` with the GPU tests.
+---
+ polycrystal/CMakeLists.txt                    | 36 ++++++++++++++++++-
+ polycrystal/README.md                         |  5 +--
+ .../law/Mono_UO2_SaintVenantKirchhoff.mfront  | 29 +++++++++++++++
+ 3 files changed, 67 insertions(+), 3 deletions(-)
+ create mode 100644 polycrystal/law/Mono_UO2_SaintVenantKirchhoff.mfront
+
+diff --git a/polycrystal/CMakeLists.txt b/polycrystal/CMakeLists.txt
+index 3d475b1..5460130 100755
+--- a/polycrystal/CMakeLists.txt
++++ b/polycrystal/CMakeLists.txt
+@@ -4,6 +4,7 @@ project(UniaxialPolycrystalExample)
+ file(COPY
+   ${PROJECT_SOURCE_DIR}/law/Mono_UO2_CosH_Jaco.mfront
+   ${PROJECT_SOURCE_DIR}/law/Mono_UO2_CosH_Jaco3.mfront
++  ${PROJECT_SOURCE_DIR}/law/Mono_UO2_SaintVenantKirchhoff.mfront
+   DESTINATION ${PROJECT_BINARY_DIR})
+ 
+ file(COPY law mesh results plot_polycrystal_results.py check_polycrystal_results.py DESTINATION ${PROJECT_BINARY_DIR})
+@@ -12,7 +13,8 @@ file(COPY law mesh results plot_polycrystal_results.py check_polycrystal_results
+ # at run time by mfem_mgis::getBehavioursLibrary from the option --execution
+ mfem_mgis_add_behaviours_library(BehavioursPolycrystal
+   SOURCES ${PROJECT_SOURCE_DIR}/law/Mono_UO2_CosH_Jaco.mfront
+-          ${PROJECT_SOURCE_DIR}/law/Mono_UO2_CosH_Jaco3.mfront)
++          ${PROJECT_SOURCE_DIR}/law/Mono_UO2_CosH_Jaco3.mfront
++          ${PROJECT_SOURCE_DIR}/law/Mono_UO2_SaintVenantKirchhoff.mfront)
+ 
+ add_executable(uniaxial-polycrystal UniaxialPolycrystal.cxx)
+ target_link_libraries(uniaxial-polycrystal MMOPERAHPC)
+@@ -93,6 +95,38 @@ set_tests_properties(UniaxialPolycrystalTest-SingleMaterial
+   UniaxialPolycrystalTestPar-SingleMaterial-Comparison PROPERTIES
+   PASS_REGULAR_EXPRESSION "Nombre de grains : +5"
+   FAIL_REGULAR_EXPRESSION "MISMATCH;run-and-check.py: ;run-and-compare.py: ;no row ;Traceback")
++# elastic behaviour of the crystal (option --behaviour
++# Mono_UO2_SaintVenantKirchhoff): at this time step the crystal plasticity
++# law is in its elastic regime (the slip rates are negligible), and the axial
++# stress is the one computed by Cast3M with it, within the same tolerance;
++# with one material per grain and with one material for all the grains,
++# whose orientations are given point by point
++mm_opera_hpc_add_checked_test(NAME UniaxialPolycrystalTest-SaintVenantKirchhoff
++  FILE polycrystal-test-svk.res ${_polycrystal_checks}
++  COMMAND $<TARGET_FILE:uniaxial-polycrystal> ${_polycrystal_options}
++          --macroscopic-stress-output-file polycrystal-test-svk.res
++          --behaviour Mono_UO2_SaintVenantKirchhoff)
++mm_opera_hpc_add_checked_test(
++  NAME UniaxialPolycrystalTest-SaintVenantKirchhoff-SingleMaterial
++  FILE polycrystal-test-svk-single-material.res ${_polycrystal_checks}
++  COMMAND $<TARGET_FILE:uniaxial-polycrystal> ${_polycrystal_options}
++          --macroscopic-stress-output-file polycrystal-test-svk-single-material.res
++          --behaviour Mono_UO2_SaintVenantKirchhoff --single-material)
++set_tests_properties(UniaxialPolycrystalTest-SaintVenantKirchhoff-SingleMaterial
++  PROPERTIES
++  PASS_REGULAR_EXPRESSION "Nombre de grains : +5"
++  FAIL_REGULAR_EXPRESSION "MISMATCH;run-and-check.py: ;no row ;Traceback")
++if(MM_OPERA_HPC_RUN_GPU_TESTS AND BehavioursPolycrystal_HAVE_GPU_BEHAVIOURS)
++  mm_opera_hpc_add_checked_test(
++    NAME UniaxialPolycrystalTest-SaintVenantKirchhoff-gpu
++    FILE polycrystal-test-svk-gpu.res ${_polycrystal_checks}
++    COMMAND $<TARGET_FILE:uniaxial-polycrystal> ${_polycrystal_options}
++            --macroscopic-stress-output-file polycrystal-test-svk-gpu.res
++            --behaviour Mono_UO2_SaintVenantKirchhoff --single-material
++            --execution gpu)
++  set_tests_properties(UniaxialPolycrystalTest-SaintVenantKirchhoff-gpu
++                       PROPERTIES RESOURCE_LOCK gpu)
++endif()
+ if(MM_OPERA_HPC_RUN_GPU_TESTS AND BehavioursPolycrystal_HAVE_GPU_BEHAVIOURS)
+   mm_opera_hpc_add_checked_test(NAME UniaxialPolycrystalTest-gpu
+     FILE polycrystal-test-gpu.res ${_polycrystal_checks}
+diff --git a/polycrystal/README.md b/polycrystal/README.md
+index 4740a7d..4ca1a66 100644
+--- a/polycrystal/README.md
++++ b/polycrystal/README.md
+@@ -13,6 +13,7 @@ This test case illustrates the simulation of a Representative Volume Element (RV
+ 	- Young's modulus = 222.e9 Pa
+ 	- Poisson's ratio = 0.27
+ 	- Shear modulus = 54.e9 Pa
++- **[Crystal] Elastic law:** the behaviour `Mono_UO2_SaintVenantKirchhoff` (`law/Mono_UO2_SaintVenantKirchhoff.mfront`, option `--behaviour`) is the elastic part of the crystal plasticity law in finite strain: the second Piola-Kirchhoff stress is the product of the stiffness tensor of the crystal, computed from the same elastic properties, by the Green-Lagrange strain (Saint Venant-Kirchhoff hyperelasticity), in the orthotropic basis of each grain. The crystal plasticity law gives this response as long as no slip system is active. It has no internal state variable and a few operations per integration point: its cost is the one of the accesses to the data of the integration points.
+ 
+ The orthotropic basis of each grain is given as an input of the crystal plasticity law. This orthotropic basis is precomputed with the Euler angles of the grain. The fixed-point algorithm uses the homogenized elastic properties of the polycrystal in order to predict the displacement gradient needed to converge toward a uniaxial tensile test. These macroscopic properties are derived from the single-crystal elastic constants given above with the Kröner self-consistent estimate for an isotropic polycrystal (see `src/MacroscopicElasticMaterialProperties.cxx` in the repository; it is close to the mean of the Voigt and Reuss bounds).
+ 
+@@ -73,7 +74,7 @@ Usage: ./uniaxial-polycrystal --help
+ | `-mm <string>, --mesh_mode <string>`        | string | `FromScratch`                | Mesh read mode (`FromScratch`, or `Restart` for a split mesh).                                                                                |
+ | `-f <string>, --vect <string>`              | string | `mesh/vectors_5crystals.txt` | Vector file to use.                                                                                                                           |
+ | `-l <string>, --library <string>`           | string | built with the case | Material library (by default, the library built with the case for the CPU or for the GPU, as `--execution` places the behaviours).                                                                                                                             |
+-| `-b <string>, --behaviour <string>`         | string | `Mono_UO2_Cosh_Jaco3`        | Mechanical behaviour.                                                                                                                         |
++| `-b <string>, --behaviour <string>`         | string | `Mono_UO2_Cosh_Jaco3`        | Mechanical behaviour: `Mono_UO2_Cosh_Jaco3` (crystal plasticity), `Mono_UO2_Cosh_Jaco`, or `Mono_UO2_SaintVenantKirchhoff` (elastic part of the crystal plasticity law). |
+ | `-o <int>, --order <int>`                   | int    | `1`                          | Finite element order (polynomial degree).                                                                                                     |
+ | `-r <int>, --refinement <int>`              | int    | `0`                          | Refinement level of the mesh (default = 0).                                                                                                   |
+ | `-v <int>, --verbosity-level <int>`         | int    | `0`                          | Verbosity level of the output.                                                                                                                |
+@@ -176,7 +177,7 @@ This table shows the comparison between the simulated Cauchy stress values and t
+ 
+ ## Tests
+ 
+-`ctest` runs `UniaxialPolycrystalTest` (one time step of 0.2 s without post-processing, whose axial stress `Szz` is compared to the one computed by Cast3M, `results/polycrystal_cast3m.csv`, with a relative tolerance of 1 %, by `cmake/run-and-check.py`, which requires Python 3; without it, the case is only run), `UniaxialPolycrystalTest-DisplacementGradient` (the same with `--displacement-gradient`), `UniaxialPolycrystalTestPar` (the same on 2 processes), `UniaxialPolycrystalTest-MaximumIterations` (the first test with `--non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --non-linear-solver-maximum-iterations 1`: a resolution of this time step takes four iterations, so the first one fails; the test expects the division of the time step, and no second iteration), `UniaxialPolycrystalTest-LineSearch` (the first test with `--non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --line-search Backtracking`), `UniaxialPolycrystalTest-LineSearch-Invalid` (an unknown line search is refused), `UniaxialPolycrystalTest-LinearExtrapolation` (the same time of 0.2 s in four time steps, with `--non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --line-search Backtracking --prediction LinearExtrapolation`: same axial stress, and a ratio `||r||/||r_0||` lower than one at the iteration 0 of a resolution, which only happens with the extrapolation), `UniaxialPolycrystalTest-Prediction-Invalid` (an unknown prediction is refused) and `PolycrystalTestWithPostProPar` (one time step of 0.01 s on 2 processes, exporting the von Mises stress and the first eigen stress). With the option `MM_OPERA_HPC_GPU_TESTS` (see the main README), `UniaxialPolycrystalTest-gpu` and `UniaxialPolycrystalTest-mixed-gpu` run the first test with `--execution gpu` and with `--execution mixed --behaviours-execution cpu`.
++`ctest` runs `UniaxialPolycrystalTest` (one time step of 0.2 s without post-processing, whose axial stress `Szz` is compared to the one computed by Cast3M, `results/polycrystal_cast3m.csv`, with a relative tolerance of 1 %, by `cmake/run-and-check.py`, which requires Python 3; without it, the case is only run), `UniaxialPolycrystalTest-DisplacementGradient` (the same with `--displacement-gradient`), `UniaxialPolycrystalTestPar` (the same on 2 processes), `UniaxialPolycrystalTest-MaximumIterations` (the first test with `--non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --non-linear-solver-maximum-iterations 1`: a resolution of this time step takes four iterations, so the first one fails; the test expects the division of the time step, and no second iteration), `UniaxialPolycrystalTest-LineSearch` (the first test with `--non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --line-search Backtracking`), `UniaxialPolycrystalTest-LineSearch-Invalid` (an unknown line search is refused), `UniaxialPolycrystalTest-LinearExtrapolation` (the same time of 0.2 s in four time steps, with `--non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --line-search Backtracking --prediction LinearExtrapolation`: same axial stress, and a ratio `||r||/||r_0||` lower than one at the iteration 0 of a resolution, which only happens with the extrapolation), `UniaxialPolycrystalTest-Prediction-Invalid` (an unknown prediction is refused), `UniaxialPolycrystalTest-SaintVenantKirchhoff` and `UniaxialPolycrystalTest-SaintVenantKirchhoff-SingleMaterial` (the first test with `--behaviour Mono_UO2_SaintVenantKirchhoff`, with one material per grain and with `--single-material`: at this time step the crystal plasticity law is in its elastic regime, and the axial stress is compared to the same value of Cast3M with the same tolerance) and `PolycrystalTestWithPostProPar` (one time step of 0.01 s on 2 processes, exporting the von Mises stress and the first eigen stress). With the option `MM_OPERA_HPC_GPU_TESTS` (see the main README), `UniaxialPolycrystalTest-gpu` and `UniaxialPolycrystalTest-mixed-gpu` run the first test with `--execution gpu` and with `--execution mixed --behaviours-execution cpu`, and `UniaxialPolycrystalTest-SaintVenantKirchhoff-gpu` the elastic behaviour with `--single-material --execution gpu`.
+ 
+ With the option `--single-material`, `UniaxialPolycrystalTest-SingleMaterial` compares the same axial stress to the one of Cast3M. `UniaxialPolycrystalTest-SingleMaterial-Comparison` and `UniaxialPolycrystalTestPar-SingleMaterial-Comparison` (on 2 processes) run two time steps of 0.2 s with and without the option, each run in its own directory, and compare the main output files and the averages of the stresses per grain (`avgStressPolycrystal`) of the two runs (`cmake/run-and-compare.py`): relative tolerances of 1e-9 on the main output file and of 2e-5 on the averages, written with 6 digits (1 % in single precision).
+ 
+diff --git a/polycrystal/law/Mono_UO2_SaintVenantKirchhoff.mfront b/polycrystal/law/Mono_UO2_SaintVenantKirchhoff.mfront
+new file mode 100644
+index 0000000..3be277c
+--- /dev/null
++++ b/polycrystal/law/Mono_UO2_SaintVenantKirchhoff.mfront
+@@ -0,0 +1,29 @@
++@DSL DefaultFiniteStrain;
++@Behaviour Mono_UO2_SaintVenantKirchhoff;
++@Description{
++  "Elastic part of the single crystal behaviour of UO2 "
++  "(Mono_UO2_Cosh_Jaco3) in finite strain: Saint Venant-Kirchhoff "
++  "hyperelasticity, the second Piola-Kirchhoff stress being the product "
++  "of the stiffness tensor of the crystal by the Green-Lagrange strain. "
++  "The crystal plasticity law gives this response when no slip system "
++  "is active."
++}
++
++@ModellingHypothesis Tridimensional;
++@OrthotropicBehaviour;
++// stiffness tensor of the crystal in its axes, computed from the elastic
++// material properties given by the calling code, as for the crystal
++// plasticity law (cubic symmetry: three independent constants)
++@RequireStiffnessTensor;
++
++@Integrator {
++  const auto e = computeGreenLagrangeTensor(F1);
++  // second Piola-Kirchhoff stress
++  const auto s = D * e;
++  sig = convertSecondPiolaKirchhoffStressToCauchyStress(s, F1);
++}
++
++@TangentOperator<DS_DEGL> {
++  static_cast<void>(smt);  // the tangent operator is always the elastic one
++  Dt = D;
++}
+-- 
+2.34.1
+

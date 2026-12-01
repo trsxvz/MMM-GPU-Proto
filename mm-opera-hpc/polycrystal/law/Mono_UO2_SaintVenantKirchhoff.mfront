@@ -1,0 +1,29 @@
+@DSL DefaultFiniteStrain;
+@Behaviour Mono_UO2_SaintVenantKirchhoff;
+@Description{
+  "Elastic part of the single crystal behaviour of UO2 "
+  "(Mono_UO2_Cosh_Jaco3) in finite strain: Saint Venant-Kirchhoff "
+  "hyperelasticity, the second Piola-Kirchhoff stress being the product "
+  "of the stiffness tensor of the crystal by the Green-Lagrange strain. "
+  "The crystal plasticity law gives this response when no slip system "
+  "is active."
+}
+
+@ModellingHypothesis Tridimensional;
+@OrthotropicBehaviour;
+// stiffness tensor of the crystal in its axes, computed from the elastic
+// material properties given by the calling code, as for the crystal
+// plasticity law (cubic symmetry: three independent constants)
+@RequireStiffnessTensor;
+
+@Integrator {
+  const auto e = computeGreenLagrangeTensor(F1);
+  // second Piola-Kirchhoff stress
+  const auto s = D * e;
+  sig = convertSecondPiolaKirchhoffStressToCauchyStress(s, F1);
+}
+
+@TangentOperator<DS_DEGL> {
+  static_cast<void>(smt);  // the tangent operator is always the elastic one
+  Dt = D;
+}
