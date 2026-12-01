@@ -1,0 +1,34 @@
+sections: calls, total (s), first call (ms), median of the following ones (ms)
+  computeMacroscopicCauchyStress: 9, 2.364, 2347.68, 1.983
+  common::post_processing_step: 2, 0.156, 115.68, 40.653
+kernels: number, total (s), mean (ms)
+      42    8.5816  204.3229  behaviour
+      30    0.9925   33.0831  launchStiffnessMatricesKernel
+      41    0.1276    3.1115  rotation: rotateTangentOperatorBlocks_dPK1_dF
+      30    0.1244    4.1459  launchGlobalStiffnessMatrixKernel
+       1    0.1193  119.3298  launchStiffnessMatricesPositionsKernel
+      42    0.0409    0.9733  launchUnknownsDerivativesKernel
+      30    0.0323    1.0755  zeroValues
+      41    0.0314    0.7653  launchInnerForcesKernel
+      53    0.0220    0.4150  rotation: rotateThermodynamicForces_PK1Stress
+      42    0.0155    0.3697  rotation: rotateGradients
+      42    0.0154    0.3676  launchGradientsKernel
+      81    0.0097    0.1202  launchWeightedSumKernel
+       6    0.0017    0.2855  void mfem::HipKernel1D<mfem_mgis::batch::copyFieldView(bool, mgis::FieldView<dou
+       1    0.0011    1.0750  launchGlobalStiffnessMatrixOnesKernel
+       1    0.0009    0.9198  launchJacobiansKernel
+kernels of one call of computeMacroscopicCauchyStress (1.979 ms): start (ms), duration (ms)
+     0.029    0.529  rotation: rotateThermodynamicForces_PK1Stress
+     0.596    0.113  launchWeightedSumKernel
+     0.738    0.121  launchWeightedSumKernel
+     0.894    0.112  launchWeightedSumKernel
+     1.045    0.140  launchWeightedSumKernel
+     1.227    0.114  launchWeightedSumKernel
+     1.372    0.114  launchWeightedSumKernel
+     1.518    0.115  launchWeightedSumKernel
+     1.677    0.116  launchWeightedSumKernel
+     1.844    0.112  launchWeightedSumKernel
+  copies from the device to the host: 0 (0.000 ms)
+kernels of one call of common::post_processing_step (40.653 ms): start (ms), duration (ms)
+     0.055    0.512  rotation: rotateThermodynamicForces_PK1Stress
+  copies from the device to the host: 11 (6.123 ms)
