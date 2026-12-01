@@ -9383,3 +9383,47 @@ variant of the headers), H100 and MI300A (static resources only).
   - a job of 55 minutes ended 76 s before its limit: the tests of a MI300A
     with the arrays padded take twice the time of the other modes (10
     minutes against 5).
+
+### 2026-12-02, layouts of the data at the integration points: what the MI300A gives, law kernels, beam, fixed point
+
+Why the component by component layout (SoA) gained nothing on the whole
+polycrystal on 01/12 (see
+[results/layout-mi300a-checks-2026-12-02](results/layout-mi300a-checks-2026-12-02/README.md)):
+
+- The machine rewards SoA: the accesses-only micro benchmark of 02/11,
+  ported to HIP, runs 2.0 to 2.9 times faster in SoA than point by point
+  on a MI300A with one thread per point (4.93 M points, strides read at
+  run time; 2.7 TB/s, 80 % of a device copy), and 3 times slower with one
+  thread per element, as on the RTX 5080. The caches of the MI300A do not
+  absorb the penalty.
+- The law kernels of the polycrystal do not show it: the kernel of the
+  elastic behaviour of the polycrystal (finite strain) has 406 VGPR (one
+  wave per SIMD) and 4.8 kB of private memory per thread (local copies of
+  the fields, behaviour object, conversions and copies of the tangent
+  operator), the crystal plasticity law 512 VGPR and 7.7 kB; the elastic
+  one moves about 0.94 kB of global data per point at about 0.3 TB/s.
+- A light law shows it: the beam (J2 plasticity, small strain, 66 to 88
+  VGPR, 5 to 7 waves per SIMD), executable of 13/11: behaviour
+  integration -31 % (r6) to -35 % (r5) in SoA, derivatives of the
+  unknowns -36 %, gradients -16 %; the total does not move, hypre taking
+  most of the time.
+- In an implicit Newton computation, a memory-bound law moves about 1 kB
+  per point and integration while the linear solver moves tens of kB per
+  unknown and Newton iteration: the layout can only weigh where the law
+  is integrated many times per linear solve. Tried: the fixed point on the
+  elastic operator (Cast3M), K0 assembled once, one cycle of BoomerAMG per
+  iteration, Anderson (depth 4), beam r5 on one MI300A (job 6135880): same
+  solution as Newton, about 4300 iterations for 10 steps (up to 1012 per
+  step), 39.4 s against 11.9 s for NewtonK0; SoA -8.8 % on this solver
+  (behaviour integration -17 %), which is not competitive as such.
+- The beam is now built against the current sources (MGIS and mfem-mgis
+  of main with the patches up to 0313, MFEM with Umpire of
+  `perfimpl-rot/final`, TFEL of 18/11) by
+  `beam-build-2026-12-02/beam-build.slurm` on Adastra: same solution
+  (‖u‖ 133.695848), NewtonK0 9.2 s instead of 11.9 s on the beam r5. The
+  beam exposes all the accelerations of mfem-mgis ported from MTest
+  (70363d5f). Cast3M inverts K0 exactly at each iteration (direct solver)
+  and accelerates with the three last residuals (ACT3); the accelerations
+  of Ramière and Helfer (2015) and the strength of the approximation of
+  the inverse of K0 (one or two AMG cycles, or a resolution to 1e-8) are
+  being compared on the beam.
