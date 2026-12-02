@@ -1,9 +1,10 @@
 /*!
  * \file   kernels.hxx
  * \brief  Kernels of the Charpy impact test: contact of the nodes of the
- * specimen with the analytical surfaces of the striker and of the supports,
- * and sums over the nodes of the outputs. The vectors are the ones of the
- * true degrees of freedom of the displacements.
+ * specimen with the analytical surfaces of the striker and of the supports
+ * (the sums over the nodes of the outputs are the ones of
+ * `common/NodalKernels.hxx`). The vectors are the ones of the true degrees
+ * of freedom of the displacements.
  */
 
 #ifndef CASES_CHARPY_KERNELS_HXX
@@ -11,20 +12,18 @@
 
 #include "mfem/general/array.hpp"
 #include "MFEMMGIS/Config.hxx"
+#include "../common/NodalKernels.hxx"
 
 namespace charpy {
 
   using mfem_mgis::real;
-
-  /*!
-   * \brief layout of the nodal vectors: the component `c` of the node `i`
-   * is the value `i * node_stride + c * component_stride` (ordering
-   * `byNODES` or `byVDIM` of the unknowns)
-   */
-  struct NodalLayout {
-    int node_stride = 1;
-    int component_stride = 1;
-  };
+  // layout of the nodal vectors and sums over the nodes shared with the
+  // other cases of explicit dynamics
+  using proto::computeMomentum;
+  using proto::NodalLayout;
+  using proto::sumComponent;
+  using proto::Sums;
+  using proto::SumsWorkspace;
 
   /*!
    * \brief analytical surfaces of the example of Manta (lengths in m):
@@ -47,14 +46,6 @@ namespace charpy {
     real left_support_x = real(7.5e-3);
     real right_support_x = real(47.5e-3);
   };
-
-  //! \brief sums computed by a reduction over nodes, accumulated in double
-  struct Sums {
-    double values[4];
-  };
-
-  //! \brief workspace of the reductions, kept between the calls
-  using SumsWorkspace = mfem::Array<Sums>;
 
   //! \brief arguments of the contact kernel
   struct ContactArguments {
@@ -103,42 +94,6 @@ namespace charpy {
    * \param[in] use_device: if true, the kernel runs on the device
    */
   [[nodiscard]] Sums applyContact(const ContactArguments& a,
-                                  SumsWorkspace& w,
-                                  const bool use_device);
-
-  /*!
-   * \return the sums of `m v` over the nodes, for each component (three
-   * first values)
-   * \param[in] m: lumped mass
-   * \param[in] v: velocities
-   * \param[in] l: layout of the nodal vectors
-   * \param[in] n: number of nodes
-   * \param[in, out] w: workspace of the reduction
-   * \param[in] use_device: if true, the kernel runs on the device
-   */
-  [[nodiscard]] Sums computeMomentum(const real* const m,
-                                     const real* const v,
-                                     const NodalLayout& l,
-                                     const int n,
-                                     SumsWorkspace& w,
-                                     const bool use_device);
-
-  /*!
-   * \return the sum of a component of a vector over some nodes (first
-   * value)
-   * \param[in] u: vector
-   * \param[in] nodes: nodes
-   * \param[in] n: number of nodes
-   * \param[in] l: layout of the nodal vectors
-   * \param[in] c: component
-   * \param[in, out] w: workspace of the reduction
-   * \param[in] use_device: if true, the kernel runs on the device
-   */
-  [[nodiscard]] Sums sumComponent(const real* const u,
-                                  const int* const nodes,
-                                  const int n,
-                                  const NodalLayout& l,
-                                  const int c,
                                   SumsWorkspace& w,
                                   const bool use_device);
 

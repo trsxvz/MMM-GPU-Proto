@@ -53,6 +53,15 @@ these directories on the development machine, translated into English on
   options: `-r`, `-n` or `-te`, `-cfl`, `-ord` (ordering of the nodal
   vectors), `-op` (history), `--execution`, `--profiling`. See
   `charpy/README.md`; jobs of Adastra in `charpy/adastra/`.
+- `rolling/`: rolling of a billet in explicit dynamics, a non regression
+  test of Manta (quarter of a billet in finite strain plasticity pushed
+  under an analytical roll, accelerations imposed on its symmetry planes
+  and on its rear face), with the same scheme and the same behaviour as
+  the Charpy impact test. The grid is generated (`-nx`, `-ny`, `-nz`, `-r`).
+  The reference of Manta is reproduced (`-mr`), by the case and by an
+  independent implementation in NumPy (`rolling/reference.py`). See
+  `rolling/README.md`; the jobs of Adastra are the ones of the Charpy
+  impact test.
 
 - `polycrystal/`: behaviours of the polycrystal of mm-opera-hpc generated
   by the `generic-parallel` interface (openmp, stlpar, cuda); the

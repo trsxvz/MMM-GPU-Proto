@@ -121,7 +121,10 @@ echo "charpy built $(date +%T)"
 #   its elastic part, F/polycrystal/behaviours/), for the jobs of
 #   cases/polycrystal/adastra-fm (FM_EXECUTABLES, FM_LIBRARY_GPU; the
 #   computations must find the libraries of F/lib first, see
-#   polycrystal.sh).
+#   polycrystal.sh);
+# - rolling: cases/rolling, kept in F/rolling/ (bin/rolling, behaviours/),
+#   measured by measure.slurm (FM_EXECUTABLE, FM_BEHAVIOURS,
+#   FM_MESH_OPTIONS).
 for c in ${FM_CASES:-}; do
   case $c in
     beam)
@@ -154,6 +157,16 @@ for c in ${FM_CASES:-}; do
       # library path of the computations (see polycrystal.sh)
       echo "$LD_LIBRARY_PATH" > "$F/polycrystal/library-path.txt"
       echo "polycrystal built $(date +%T)"
+      ;;
+    rolling)
+      make -C "$B/build/cases/rolling" -j "$J" \
+        > "$F/logs/build-rolling.log" 2>&1
+      mkdir -p "$F/rolling/bin" "$F/rolling/behaviours"
+      cp "$B/build/cases/rolling/rolling" "$F/rolling/bin/"
+      cp "$B/build/cases/rolling/src/libBehaviour.so" \
+        "$B"/build/cases/rolling/generic-parallel-*/src/libGenericParallelBehaviour-*.so \
+        "$F/rolling/behaviours/"
+      echo "rolling built $(date +%T)"
       ;;
     *)
       echo "unknown case $c" >&2

@@ -14,24 +14,6 @@ namespace charpy {
 
   namespace {
 
-    //! \brief reducer adding two sets of sums (see `mfem::SumReducer`)
-    struct SumsReducer {
-      //! \brief type of the values reduced
-      using value_type = Sums;
-      //! \brief adds the sums `b` to the sums `a`
-      static MFEM_HOST_DEVICE void Join(value_type& a, const value_type& b) {
-        for (int c = 0; c != 4; ++c) {
-          a.values[c] += b.values[c];
-        }
-      }
-      //! \brief sets the sums to zero
-      static MFEM_HOST_DEVICE void SetInitialValue(value_type& a) {
-        for (int c = 0; c != 4; ++c) {
-          a.values[c] = 0;
-        }
-      }
-    };
-
     /*!
      * \return true if a point is inside an analytical surface
      * \param[out] n: unit normal of the surface at the projection of the
@@ -134,44 +116,8 @@ namespace charpy {
           }
           s.values[3] += 1;
         },
-        SumsReducer{}, use_device, w);
+        proto::SumsReducer{}, use_device, w);
     return sums;
   }  // end of applyContact
-
-  Sums computeMomentum(const real* const m,
-                       const real* const v,
-                       const NodalLayout& l,
-                       const int n,
-                       SumsWorkspace& w,
-                       const bool use_device) {
-    auto sums = Sums{};
-    mfem::reduce(
-        n, sums,
-        [m, v, l] MFEM_HOST_DEVICE(const int k, Sums& s) {
-          for (int c = 0; c != 3; ++c) {
-            const auto j = k * l.node_stride + c * l.component_stride;
-            s.values[c] += static_cast<double>(m[j]) * v[j];
-          }
-        },
-        SumsReducer{}, use_device, w);
-    return sums;
-  }  // end of computeMomentum
-
-  Sums sumComponent(const real* const u,
-                    const int* const nodes,
-                    const int n,
-                    const NodalLayout& l,
-                    const int c,
-                    SumsWorkspace& w,
-                    const bool use_device) {
-    auto sums = Sums{};
-    mfem::reduce(
-        n, sums,
-        [u, nodes, l, c] MFEM_HOST_DEVICE(const int k, Sums& s) {
-          s.values[0] += u[nodes[k] * l.node_stride + c * l.component_stride];
-        },
-        SumsReducer{}, use_device, w);
-    return sums;
-  }  // end of sumComponent
 
 }  // end of namespace charpy

@@ -4,7 +4,10 @@
 # orderings of the nodal vectors, on the GPUs and on the cores of the same
 # nodes, in the same allocation. The computations are run one after the
 # other, the layouts in turn at each repetition: two jobs do not get the
-# same nodes, and the order of the computations of a job adds noise.
+# same nodes, and the order of the computations of a job adds noise. The
+# other cases of explicit dynamics which take the same options and write
+# the same lines (cases/rolling) are measured by this job too
+# (FM_EXECUTABLE, FM_BEHAVIOURS, FM_MESH_OPTIONS).
 #
 # usage: sbatch -A <account> --nodes=<n> --time=<t> \
 #          --export=ALL,FM_TAG=<tag>[,FM_...] scripts/measure.slurm
@@ -39,7 +42,10 @@
 # - FM_TRACE=1: after the repetitions, one GPU computation per layout whose
 #   process 0 runs under rocprofv3 (kernel trace), summed by kernels.py in
 #   <results>/kernels-<layout>.txt; the traces are removed;
-# - FM_MESH: mesh (default F/meshes/charpy-specimen.msh);
+# - FM_MESH: mesh (default F/meshes/charpy-specimen.msh); FM_MESH_OPTIONS:
+#   options giving the mesh to the program, for all the computations, the
+#   first short one included (default "-m <mesh>"; for instance "-nx 64 -ny
+#   16 -nz 16" for the grid of cases/rolling);
 # - FM_TIMEOUT: time limit of a computation in s (default 900).
 #
 # A short GPU computation is run first (the first computation of a job
@@ -64,6 +70,7 @@ r=${FM_REFINEMENT:-0}
 layouts=${FM_LAYOUTS:-PointByPoint ComponentByComponent}
 orderings=${FM_ORDERINGS:-byNODES}
 mesh=${FM_MESH:-$F/meshes/charpy-specimen.msh}
+mesh_options=${FM_MESH_OPTIONS:--m $mesh}
 duration="-n ${FM_STEPS:-200}"
 [ -z "${FM_END_TIME:-}" ] || duration="-te $FM_END_TIME"
 options="$duration ${FM_CFL:+-cfl $FM_CFL} ${FM_OPTIONS:-}"
@@ -71,7 +78,8 @@ executable=${FM_EXECUTABLE:-$F/bin/charpy}
 behaviours=${FM_BEHAVIOURS:-$F/behaviours}
 cpu_library=${FM_CPU_LIBRARY:-$behaviours/libBehaviour.so}
 gpu_library=${FM_GPU_LIBRARY:-$behaviours/libGenericParallelBehaviour-hip.so}
-log "start, nodes $SLURM_JOB_NODELIST, refinement $r, options $options," \
+log "start, nodes $SLURM_JOB_NODELIST, mesh $mesh_options, refinement $r," \
+  "options $options," \
   "layouts $layouts, orderings $orderings, GPU x${FM_GPU_REPS:-3}" \
   "(${FM_GPU_OPTIONS:-}, $gpu_library), CPU x${FM_CPU_REPS:-1}" \
   "(${FM_CPU_OPTIONS:-}, $cpu_library), executable $executable" \
@@ -105,7 +113,7 @@ run() {
   # shellcheck disable=SC2086
   env MFEM_MGIS_QUADRATURE_DATA_LAYOUT="$layout" OMP_NUM_THREADS=$threads \
     timeout "${FM_TIMEOUT:-900}" mpirun -n "$np" "${placement[@]}" \
-    ${RUN_LAUNCHER:-} "$executable" -m "$mesh" -r "$r" -l "$library" \
+    ${RUN_LAUNCHER:-} "$executable" $mesh_options -r "$r" -l "$library" \
     -ord "$ordering" -o "$out/$name.hist" --profiling $extra "$@" \
     < /dev/null > "$out/$name.txt" 2>&1
   status=$?

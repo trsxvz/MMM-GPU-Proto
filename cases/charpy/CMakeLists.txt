@@ -1,12 +1,14 @@
 # Charpy impact test in explicit dynamics: the example of the gallery of
 # Manta, integrated by the central difference scheme of mfem-mgis (see
 # README.md). The contact with the analytical surfaces is applied by a
-# kernel of MFEM (kernels.cxx), compiled as CUDA or HIP code when MFEM is
-# compiled with CUDA or HIP.
+# kernel of MFEM (kernels.cxx; sums over the nodes shared with the other
+# cases of explicit dynamics: ../common/NodalKernels.cxx), compiled as CUDA
+# or HIP code when MFEM is compiled with CUDA or HIP.
 mfem_mgis_enable_device_language()
-add_executable(charpy charpy.cxx kernels.cxx)
+add_executable(charpy charpy.cxx kernels.cxx ../common/NodalKernels.cxx)
 target_link_libraries(charpy PRIVATE mfem-mgis::MFEMMGIS)
-mfem_mgis_compile_as_device_code(charpy kernels.cxx)
+mfem_mgis_compile_as_device_code(charpy kernels.cxx
+  ../common/NodalKernels.cxx)
 set(_behaviour
   "${CMAKE_CURRENT_SOURCE_DIR}/IsotropicLinearHardeningPlasticity.mfront")
 add_mfront_library(charpy-behaviours "${_behaviour}")
@@ -15,9 +17,11 @@ add_generic_parallel_mfront_libraries(charpy-behaviours CUDA "${_behaviour}")
 # The contact kernel on nodes placed by hand around the analytical surfaces
 # (no mesh needed): accelerations and resultants against their expected
 # values, on the host, on the debug device of MFEM and on the GPU.
-add_executable(charpy-contact-test contact-test.cxx kernels.cxx)
+add_executable(charpy-contact-test contact-test.cxx kernels.cxx
+  ../common/NodalKernels.cxx)
 target_link_libraries(charpy-contact-test PRIVATE mfem-mgis::MFEMMGIS)
-mfem_mgis_compile_as_device_code(charpy-contact-test kernels.cxx)
+mfem_mgis_compile_as_device_code(charpy-contact-test kernels.cxx
+  ../common/NodalKernels.cxx)
 add_test(NAME charpy-contact-kernel COMMAND charpy-contact-test)
 add_test(NAME charpy-contact-kernel-debug COMMAND charpy-contact-test debug)
 if(PROTO_GPU_DEVICE)
