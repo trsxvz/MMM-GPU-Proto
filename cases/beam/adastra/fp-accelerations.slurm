@@ -28,7 +28,11 @@
 #
 # Variables: FM_BEAM (directory of the build, required), FM_OUT (results,
 # required), FM_CONFIGURATIONS (required), FM_COMMON, FM_TIMEOUT, FM_LAYOUT
-# (layout of the data at the integration points, PointByPoint by default).
+# (layout of the data at the integration points, PointByPoint by default),
+# FM_ENVIRONMENT (file sourced after the environment of the deployed
+# prototype, for a beam built with other libraries: `common.sh` of
+# cases/charpy/adastra for the beam of a campaign directory with its own
+# TFEL, see build.sh of that directory).
 #
 # usage: FM_BEAM=<build> FM_OUT=<results> FM_CONFIGURATIONS=<file> \
 #        sbatch -A <project> [--job-name=<name>] fp-accelerations.slurm
@@ -51,6 +55,12 @@ export PROTO_MACHINE=adastra-mi300
 set +u
 source "$PROTO_DEPLOY/MMM-GPU-Proto/scripts/env.sh" > /dev/null
 set -u
+# FM_ENVIRONMENT (the file may redefine F)
+if [ -n "${FM_ENVIRONMENT:-}" ]; then
+  # shellcheck disable=SC1090
+  source "$FM_ENVIRONMENT"
+  F=$FM_BEAM
+fi
 export PATH=${PROTO_MPI_LAUNCHERS:+$PROTO_MPI_LAUNCHERS:}$PATH
 unset OMP_PROC_BIND OMP_PLACES
 export OMP_NUM_THREADS=24
