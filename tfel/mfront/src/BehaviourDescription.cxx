@@ -1739,6 +1739,23 @@ namespace mfront {
     return "d" + a.name + "_dd" + b.name;
   }  // end of getTangentOperatorBlockName
 
+  std::set<std::string>
+  BehaviourDescription::getTangentOperatorBlocksAccessorsNames() const {
+    auto names = std::set<std::string>{};
+    if ((this->hasTrivialTangentOperatorStructure()) &&
+        (this->getBehaviourType() ==
+         BehaviourDescription::STANDARDFINITESTRAINBEHAVIOUR)) {
+      // the tangent operator of a finite strain behaviour has no alias
+      return names;
+    }
+    for (const auto& b : this->getTangentOperatorBlocks()) {
+      if ((b.first.arraySize == 1u) && (b.second.arraySize == 1u)) {
+        names.insert(this->getTangentOperatorBlockName(b));
+      }
+    }
+    return names;
+  }  // end of getTangentOperatorBlocksAccessorsNames
+
   std::string BehaviourDescription::getTangentOperatorBlockSymbolicName(
       const std::pair<VariableDescription, VariableDescription>& block) const {
     const auto& a = block.first;

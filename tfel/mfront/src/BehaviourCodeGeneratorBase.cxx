@@ -2538,44 +2538,8 @@ namespace mfront {
     };
     append(this->getIntegrationVariablesIncrementsInitializers(h));
     append(this->getLocalVariablesInitializers(h));
-    // tangent operator blocks
-    const auto& blocks = this->bd.getTangentOperatorBlocks();
-    if (this->bd.hasTrivialTangentOperatorStructure()) {
-      tfel::raise_if(
-          ((blocks.size() != 1u) || (blocks.front().first.arraySize != 1u) ||
-           (blocks.front().second.arraySize != 1u)),
-          "BehaviourCodeGeneratorBase::getBehaviourConstructorsInitializers: "
-          "internal "
-          "error");
-      if (this->bd.getBehaviourType() !=
-          BehaviourDescription::STANDARDFINITESTRAINBEHAVIOUR) {
-        append(this->bd.getTangentOperatorBlockName(blocks.front()) + "(Dt)");
-      }
-    } else {
-      auto o = SupportedTypes::TypeSize{};
-      // write blocks
-      for (const auto& b : blocks) {
-        const auto& v1 = b.first;
-        const auto& v2 = b.second;
-        if ((v1.arraySize == 1u) && (v2.arraySize == 1u)) {
-          const auto bn = this->bd.getTangentOperatorBlockName(b);
-          if ((v1.getTypeFlag() == SupportedTypes::SCALAR) &&
-              (v2.getTypeFlag() == SupportedTypes::SCALAR)) {
-            append(bn + "(Dt[" + o.asString() + "])");
-          } else {
-            if (o.isNull()) {
-              append(bn + "(Dt.begin())");
-            } else {
-              append(bn + "(Dt.begin()+" + o.asString() + ")");
-            }
-          }
-        }
-        const auto block_size = SupportedTypes::TypeSize::getDerivativeSize(
-            SupportedTypes::getTypeSize(v1.type),
-            SupportedTypes::getTypeSize(v2.type));
-        o += (v1.arraySize) * (v2.arraySize) * block_size;
-      }
-    }
+    // the tangent operator blocks are given by member functions (see
+    // `writeBehaviourTangentOperator`): no member is initialised
     return init;
   }  // end of getBehaviourConstructorsInitializers
 
@@ -5519,9 +5483,21 @@ namespace mfront {
           "error");
       if (this->bd.getBehaviourType() !=
           BehaviourDescription::STANDARDFINITESTRAINBEHAVIOUR) {
-        os << "//! \\brief alias to the tangent operator;\n"
-           << "TangentOperator& "
-           << this->bd.getTangentOperatorBlockName(blocks.front()) << ";\n";
+        // The alias is a member function: a reference member would store
+        // an address of the object in the object, which the compilers then
+        // keep in memory as a whole (see
+        // `BehaviourDescription::getTangentOperatorBlocksAccessorsNames`).
+        // The code blocks call it (see `CodeBlockParserOptions`).
+        const auto bn = this->bd.getTangentOperatorBlockName(blocks.front());
+        os << "//! \\return the tangent operator (alias)\n"
+           << "TFEL_HOST_DEVICE TangentOperator& " << bn << "() noexcept {\n"
+           << "return this->Dt;\n"
+           << "}\n"
+           << "//! \\return the tangent operator (alias)\n"
+           << "TFEL_HOST_DEVICE const TangentOperator& " << bn
+           << "() const noexcept {\n"
+           << "return this->Dt;\n"
+           << "}\n";
       }
       return;
     }
@@ -5535,21 +5511,49 @@ namespace mfront {
           SupportedTypes::getTypeSize(v1.type),
           SupportedTypes::getTypeSize(v2.type));
       if ((v1.arraySize == 1u) && (v2.arraySize == 1u)) {
+        // member functions, as for the arrays of blocks: a reference or a
+        // view stored in the object would hold one of its addresses
+        const auto dtype = "tfel::math::derivative_type<" + v1.type + "," +
+                           v2.type + ">";
+        os << "/*!\n"
+           << " * \\return the derivative of " << v1.name << " with respect "
+           << v2.name << "\n"
+           << " */\n";
         if ((v1.getTypeFlag() == SupportedTypes::SCALAR) &&
             (v2.getTypeFlag() == SupportedTypes::SCALAR)) {
           if (this->bd.useQt()) {
-            os << "std::conditional_t<use_qt, "
-               << "typename tfel::math::MakeQuantityReferenceType<"
-               << "tfel::math::derivative_type<" << v1.type << "," << v2.type
-               << ">>::type, tfel::math::derivative_type<" << v1.type << ","
-               << v2.type << ">&>" << bn << ";\n";
+            const auto rtype =
+                "std::conditional_t<use_qt, "
+                "typename tfel::math::MakeQuantityReferenceType<" +
+                dtype + ">::type, " + dtype + "&>";
+            os << "TFEL_HOST_DEVICE " << rtype << " " << bn
+               << "() noexcept {\n"
+               << "return " << rtype << "(this->Dt[" << o.asString()
+               << "]);\n"
+               << "}\n";
           } else {
-            os << "tfel::math::derivative_type<" << v1.type << "," << v2.type
-               << ">& " << bn << ";\n";
+            os << "TFEL_HOST_DEVICE " << dtype << "& " << bn
+               << "() noexcept {\n"
+               << "return this->Dt[" << o.asString() << "];\n"
+               << "}\n"
+               << "//! \\return the derivative of " << v1.name
+               << " with respect " << v2.name << "\n"
+               << "TFEL_HOST_DEVICE const " << dtype << "& " << bn
+               << "() const noexcept {\n"
+               << "return this->Dt[" << o.asString() << "];\n"
+               << "}\n";
           }
         } else {
-          os << "tfel::math::View<tfel::math::derivative_type<" << v1.type
-             << "," << v2.type << ">> " << bn << ";\n";
+          os << "TFEL_HOST_DEVICE tfel::math::View<" << dtype << "> " << bn
+             << "() noexcept {\n";
+          if (o.isNull()) {
+            os << "return tfel::math::View<" << dtype
+               << ">(this->Dt.begin());\n";
+          } else {
+            os << "return tfel::math::View<" << dtype
+               << ">(this->Dt.begin()+" << o.asString() << ");\n";
+          }
+          os << "}\n";
         }
       } else if ((v1.arraySize == 1u) || (v2.arraySize == 1u)) {
         auto ptr = std::string{"this->Dt.data() + "};

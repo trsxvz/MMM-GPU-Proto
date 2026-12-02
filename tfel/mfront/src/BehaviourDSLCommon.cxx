@@ -562,6 +562,8 @@ namespace mfront {
     option.modifier = vm;
     option.analyser = wa;
     option.member_names = md.getRegistredMembersNames();
+    option.member_functions_names =
+        this->mb.getTangentOperatorBlocksAccessorsNames();
     option.static_member_names = md.getRegistredStaticMembersNames();
     this->getSymbols(option.symbols, h, n);
     return this->readNextBlock(option);
@@ -581,6 +583,8 @@ namespace mfront {
     option.qualifyMemberVariables = b;
     option.modifier = vm;
     option.member_names = md.getRegistredMembersNames();
+    option.member_functions_names =
+        this->mb.getTangentOperatorBlocksAccessorsNames();
     option.static_member_names = md.getRegistredStaticMembersNames();
     this->getSymbols(option.symbols, h, n);
     return this->readNextBlock(option);
@@ -627,6 +631,8 @@ namespace mfront {
       o1.qualifyMemberVariables = b;
       o1.modifier = std::make_shared<StandardVariableModifier>(h, m1);
       o1.member_names = md.getRegistredMembersNames();
+      o1.member_functions_names =
+          this->mb.getTangentOperatorBlocksAccessorsNames();
       o1.static_member_names = md.getRegistredStaticMembersNames();
       this->getSymbols(o1.symbols, h, n1);
       CodeBlockParserOptions o2;
@@ -634,6 +640,8 @@ namespace mfront {
       o2.qualifyMemberVariables = b;
       o2.modifier = std::make_shared<StandardVariableModifier>(h, m2);
       o2.member_names = md.getRegistredMembersNames();
+      o2.member_functions_names =
+          this->mb.getTangentOperatorBlocksAccessorsNames();
       o2.static_member_names = md.getRegistredStaticMembersNames();
       this->getSymbols(o2.symbols, h, n2);
       this->readNextBlock(c1, c2, o1, o2);
@@ -1804,6 +1812,8 @@ namespace mfront {
       this->current = beg;
       CodeBlockParserOptions o;
       o.member_names = d.getRegistredMembersNames();
+      o.member_functions_names =
+          this->mb.getTangentOperatorBlocksAccessorsNames();
       o.static_member_names = d.getRegistredStaticMembersNames();
       o.qualifyStaticVariables = true;
       o.qualifyMemberVariables = true;
@@ -1854,6 +1864,8 @@ namespace mfront {
       this->current = beg;
       CodeBlockParserOptions o;
       o.member_names = d.getRegistredMembersNames();
+      o.member_functions_names =
+          this->mb.getTangentOperatorBlocksAccessorsNames();
       o.static_member_names = d.getRegistredStaticMembersNames();
       o.qualifyStaticVariables = true;
       o.qualifyMemberVariables = true;
@@ -1892,6 +1904,8 @@ namespace mfront {
       this->current = beg;
       CodeBlockParserOptions o;
       o.member_names = d.getRegistredMembersNames();
+      o.member_functions_names =
+          this->mb.getTangentOperatorBlocksAccessorsNames();
       o.static_member_names = d.getRegistredStaticMembersNames();
       o.qualifyStaticVariables = true;
       o.qualifyMemberVariables = true;
@@ -1912,6 +1926,8 @@ namespace mfront {
       this->current = beg;
       CodeBlockParserOptions o;
       o.member_names = d.getRegistredMembersNames();
+      o.member_functions_names =
+          this->mb.getTangentOperatorBlocksAccessorsNames();
       o.static_member_names = d.getRegistredStaticMembersNames();
       o.qualifyStaticVariables = true;
       o.qualifyMemberVariables = true;
