@@ -68,9 +68,10 @@ which the time step does not resolve then hold most of the kinetic energy.
   the data at the integration points is the one of mfem-mgis
   (`MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint` or
   `ComponentByComponent`).
-- `kernels.hxx`, `kernels.cxx`: contact with the analytical surfaces and
-  sums over the nodes, by kernels of MFEM (on the device if one is
-  enabled).
+- `kernels.hxx`, `kernels.cxx`: contact with the analytical surfaces, by
+  a kernel of MFEM (on the device if one is enabled); the layout of the
+  nodal vectors and the sums over the nodes are shared with the rolling
+  case (`../common/NodalKernels.hxx`).
 - `contact-test.cxx`: test of the contact kernel on nodes placed by hand
   around the analytical surfaces (`charpy-contact-test [device]`).
 - `IsotropicLinearHardeningPlasticity.mfront`: the behaviour.
@@ -96,7 +97,9 @@ which the time step does not resolve then hold most of the kinetic energy.
   the jobs of `cases/beam/adastra` (`FM_ENVIRONMENT` of
   `fp-accelerations.slurm`), and the polycrystal of mm-opera-hpc with the
   library of its behaviours, for the jobs of
-  `cases/polycrystal/adastra-fm` submitted by `polycrystal.sh`.
+  `cases/polycrystal/adastra-fm` submitted by `polycrystal.sh`, and the
+  rolling case (`cases/rolling`), which `measure.slurm` measures as this
+  one (`FM_EXECUTABLE`, `FM_BEHAVIOURS`, `FM_MESH_OPTIONS`).
 
 ## Tests
 

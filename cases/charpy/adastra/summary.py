@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Summary of the computations of the Charpy impact test (measure.slurm).
+"""Summary of the computations of the Charpy impact test and of the rolling
+of a billet (measure.slurm).
 
 usage: summary.py --line <output of a computation>
        summary.py <results directory>
@@ -7,15 +8,18 @@ usage: summary.py --line <output of a computation>
 With --line: the values written by the program in one line, as
 `key=value` fields: elements, dofs, steps, dt, time (loop over the steps,
 s), first (first step, s), per_step (ms, without the first step nor the
-outputs), deflection, unorm, striker_force, kinetic, internal, constraints,
-balance, and the mean time over the processes of the sections of the
-profiling table (s): predict, setup, integrate, residual, accelerations,
-constraints_time, correct, update.
+outputs), deflection, unorm, striker_force (Charpy impact test),
+roll_force, push_force (rolling), kinetic, internal, constraints, balance,
+and the mean time over the processes of the sections of the profiling table
+(s): predict, setup, integrate, residual, accelerations, constraints_time,
+correct, update.
 
 With a directory: tables (Markdown) of series.txt, one line per group of
 computations (mode, layout, ordering): number of computations, time per
-step (mean, smallest and largest), time of the sections per step, then
-the ratios between the groups.
+step (mean, smallest and largest), time of the sections per step, result
+of the first computation of the group (deflection of the Charpy impact
+test, norm of the displacements otherwise), then the ratios between the
+groups.
 """
 import re
 import sys
@@ -39,6 +43,8 @@ PATTERNS = {
     "unorm": r"\|\|u\|\| (\S+)",
     "deflection": r"deflection (\S+) m",
     "striker_force": r"striker force (\S+) N",
+    "roll_force": r"roll force (\S+) N",
+    "push_force": r"push force (\S+) N",
     "kinetic": r"^kinetic energy (\S+) J",
     "internal": r"internal work (\S+) J",
     "constraints": r"constraints work (\S+) J",
@@ -89,7 +95,7 @@ def table(directory):
     print("| mode | layout | ordering | processes | runs | steps | ms per "
           "step: mean (min to max) | first step (s) | "
           + " | ".join(k.replace("_time", "") + " (ms)" for k in keys)
-          + " | deflection (m) |")
+          + " | deflection (m) or norm of the displacements |")
     print("|" + "---|" * (9 + len(keys)))
     means = {}
     for (mode, layout, ordering, np), runs in sorted(groups.items()):
@@ -105,7 +111,7 @@ def table(directory):
         print(f"| {mode} | {layout} | {ordering} | {np} | {len(runs)} | "
               f"{steps} | {mean:.3f} ({min(t):.3f} to {max(t):.3f}) | "
               f"{sum(firsts) / len(firsts):.2f} | " + " | ".join(sections)
-              + f" | {runs[0].get('deflection')} |")
+              + f" | {runs[0].get('deflection', runs[0].get('unorm'))} |")
     print("\nThe sections are the times seen by the host (mean over the "
           "processes, per step, first step included): on a GPU, a section "
           "ends when its kernels are launched, and the next one waits for "
