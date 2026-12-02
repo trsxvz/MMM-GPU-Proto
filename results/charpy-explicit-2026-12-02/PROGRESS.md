@@ -35,6 +35,105 @@ simulations; ordering of the unknowns byVDIM against byNODES added at
 jacobians and weights of the points laid out as the arrays of the
 materials. Budget: about 5 + 0.5 + 1 node-hours.
 
+State at 21:30: **phases 8 and 9 done, ready to merge** (branch on main
+`6947c7b5`; commits: patch 0320 of mfem-mgis, scripts of the cases,
+README/site/documentation with 320 patches, results). Everything is in
+`results/explicit-exchange-2026-12-02/README.md` (tables A and B, B
+against A on the same nodes, ordering of the unknowns, runs left out,
+runs which stopped, validation, jobs).
+
+- Rebase: the branch is on the current main; the patch 0320 was generated
+  again from the tree of main and applied on it gives the tree of the
+  branch; the builds of phase 9 on Adastra (tests on the host, with the
+  kernels and on a MI300A, cases, histories, mutations) are builds of this
+  tree.
+- A (exchange), two nodes, first 1000 steps, ms per step: Charpy 7.72
+  (AoS) and 5.87 (SoA) on the GPUs, **1.32** (1.304 to 1.330), cores AoS
+  131.1, GPUs in SoA **22.2** times faster; rolling 8.25 and 6.25,
+  **1.32** (1.309 to 1.328), 115.3, **18.7**.
+- B (A and inverses of the jacobians in the layout of the points): Charpy
+  7.70 and 5.81, **1.32** (1.309 to 1.341), 130.7, **22.5**; rolling 8.29
+  and 6.33, **1.31** (1.298 to 1.320), 119.9, **18.9**. B against A in
+  turn on the same nodes: 1.011 and 0.996 (Charpy, AoS and SoA), 1.002 and
+  0.997 (rolling): nothing measurable.
+- Whole simulations, wall times: Charpy A 2794.3 s (AoS) and 2193.4 s
+  (SoA), 1.27; B 2808.7 s and 2136.0 s, 1.31 (copies: 3314.7 and 2507.5,
+  1.32). Rolling A 184.5 s and 146.2 s, 1.26; B 184.4 s and 146.6 s, 1.26
+  (copies: 213.9 and 164.7, 1.30); 192 cores in AoS with B, same
+  allocation as the GPUs: 2459.7 s (copies: 2747.6), GPUs in SoA 16.8
+  times faster (17.9 on the loops). Cores on the whole Charpy simulation:
+  estimate, 14.4 to 15.3 hours.
+- **To be known before using the numbers**:
+  1. on the whole simulations the ratio AoS / SoA does not rise with the
+     exchange (it does over the first 1000 steps): the section of the
+     integration costs 0.13 to 0.25 ms per step more in SoA than with the
+     copies (same value in A and B on different nodes), a little less in
+     AoS; not explained, and compared across allocations only. A run of
+     the same executables with `--no-exchange-states` on the same nodes
+     with kernel traces would settle it (about 0.4 node-hour, not done);
+  2. four whole Charpy runs out of eight stopped progressing (table
+     below, kept from the state at 20:25); with the copies two had; one
+     process waits in `hipStreamSynchronize` after the kernel of the
+     behaviour, GPUs idle. `measure.slurm` has a watchdog now;
+  3. slower runs: 8 of 80 runs of 1000 steps and one whole rolling run
+     left out (criterion stated before), listed with their nodes; no
+     pattern of nodes;
+  4. the layout of the inverses of the jacobians (B) is not an argument
+     either way: with B, AoS is "everything at the points in AoS" and
+     costs what the AoS of A costs.
+- Node-hours of the phases 8 and 9: **17.9 for 12 allowed**; 4.6 lost in
+  the four stopped runs (13.3 without them), 0.5 in tests run again on a
+  MI300A.
+- Adastra: campaign directories `exchange-2026-12-02`,
+  `exchange-A-2026-12-02`, `jacobians-2026-12-02`,
+  `jacobians-B-2026-12-02` kept (about 1,100 files); check runs and
+  upload directories removed; group at 1.314 M files of 1.495 M.
+
+Whole Charpy runs of the evening (state at 20:25, completed):
+
+  | job | build, layout | nodes | last step written | ms per step, steps 1000 to 49,000 | end |
+  |---|---|---|---|---|---|
+  | 6143520 | A, AoS | a[1021,1029] | 49,000 | 8.810 | stopped progressing; time limit of the run (3400 s) |
+  | 6144226 | A, AoS | a[1016,1021] | 123,000 | 8.575 | stopped progressing; watchdog at 1681 s |
+  | 6144367 | A, AoS | a[1032,1099] | complete | 8.541 | 2794.3 s |
+  | 6143521 | A, SoA | a[1031-1032] | complete | 6.760 | 2193.4 s |
+  | 6144121 | B, AoS | a[1026,1030] | complete | 8.533 | 2808.7 s |
+  | 6144122 | B, SoA | a[1042,1048] | 49,000 | 6.53 | stopped progressing; cancelled after 13 minutes without output |
+  | 6144229 | B, SoA | a[1029,1031] | 198,000 | 6.554 | stopped progressing; watchdog at 1922 s |
+  | 6144376 | B, SoA | a[1002,1026] | complete | 6.442 | 2136.0 s |
+
+  The AoS runs of A were not slow before they stopped (8.58 and 8.81 ms
+  per step for 8.53 to 8.54 in the complete runs over the same steps;
+  10.01 with the copies).
+
+State at 18:50: rebased on main `6947c7b5` (patch 0319 of the other
+agent); nothing new to merge yet (the branch holds a temporary commit of
+phase 9, which is not built yet). All the jobs are still queued: the
+queue announces 19:15 to 19:30 for the seven of them.
+
+- Phase 9 written: patch numbered 0320 (the 320 patches give the tree of
+  the branch, checked by applying it on the tree of main); the site page
+  of the differences mentions the exchange (0318).
+- The compiled sources of the frozen build used by the measurements A
+  (`exchange-A-2026-12-02`) and of the final sources of patch 0318 are
+  the same files (same checksum of the sources of mfem-mgis and of the
+  cases in the two archives); the bitwise comparison and the tests of the
+  cases run again on the final build first in job 6143514 (reordered:
+  build, cases and histories, then the whole suite with the exchange
+  forced).
+- Statistics jobs of A replaced by the same with a history every 50 steps
+  (6143602, 6143603): the time per step after the impact of the striker
+  is needed to re-estimate the cores on the whole Charpy simulation.
+- Prepared: `variants.slurm` (several builds measured in turn in one
+  allocation, for A against B on the same nodes), `windows.py` (time per
+  step over windows of the histories), `statistics.py --ordering`, CSV
+  files with the state of the code and the ordering in their columns.
+- Budget (phases 8 and 9, 12 node-hours): 0.8 used. Estimate with the
+  jobs queued and the ones of B as planned (statistics with A and B in
+  turn, whole Charpy in both layouts, whole rolling on the GPUs and on
+  the cores): 13 to 13.5. I will give the tally with the tables A and
+  shorten B's statistics first if needed.
+
 State at 18:30 (hand-back "exchange validated on the paths of the cases"):
 branch `worktree-agent-a088316a00be584d4`, commits `615a149a` (patch 0318
 of mfem-mgis), `c029c881` (cases, scripts), `7669b62a` (validation

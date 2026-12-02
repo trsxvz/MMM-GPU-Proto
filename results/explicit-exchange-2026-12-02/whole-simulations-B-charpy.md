@@ -1,0 +1,13 @@
+| computation | processes | steps | wall (s) | loop (s) | initialisation and end (s) | ms per step | after the loop (s) | balance of the energies (relative) | ms per step up to step 1000 | ms per step over the tenths of the run: smallest to largest | integrate, residual, update (ms per step) | residual: difference between the processes (ms per step) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| xb-charpy-whole-aos-6144121/r3-gpu-aos-byNODES-rep1 (gpu, aos) | 8 | 327865 | 2808.7 | 2790.2 | 13.9 | 8.5088 | 4.696 | -2.4e-14 | 7.889 | 8.494 to 8.551 | 5.734, 2.397, 0.034 | 0.128 |
+| xb-charpy-whole-soa-6144376/r3-gpu-soa-byNODES-rep1 (gpu, soa) | 8 | 327865 | 2136.0 | 2120.8 | 14.3 | 6.4671 | 0.887 | -2.4e-14 | 5.756 | 6.419 to 6.547 | 3.773, 2.326, 0.034 | 0.098 |
+| xb-charpy-whole-soa-6144122/r3-gpu-soa-byNODES-rep1 (gpu, soa) | - | not finished (status cut): history up to step 49000 | - | 319.7 at this step | - | - | - | - | 6.416 with the first step | 6.470 to 6.791 | - | - |
+| xb-charpy-whole-soa-6144229/r3-gpu-soa-byNODES-rep1 (gpu, soa) | 8 | not finished (status 137): history up to step 198000 | 1921.8 | 1296.5 at this step | - | - | - | - | 6.293 with the first step | 6.525 to 6.572 | - | - |
+| xa-charpy-whole-aos-6144367/r3-gpu-aos-byNODES-rep1 (gpu, aos) | 8 | 327865 | 2794.3 | 2780.9 | 13.3 | 8.4807 | 0.115 | -2.4e-14 | 7.595 | 8.437 to 8.548 | 5.703, 2.382, 0.034 | 0.170 |
+| xa-charpy-whole-soa-6143521/r3-gpu-soa-byNODES-rep1 (gpu, soa) | 8 | 327865 | 2193.4 | 2179.7 | 13.7 | 6.6467 | 0.110 | -2.4e-14 | 6.166 | 6.538 to 6.815 | 3.771, 2.410, 0.034 | 0.216 |
+
+- the same history bit for bit (327 lines, wall time left out): xb-charpy-whole-aos-6144121/r3-gpu-aos-byNODES-rep1, xb-charpy-whole-soa-6144376/r3-gpu-soa-byNODES-rep1, xa-charpy-whole-aos-6144367/r3-gpu-aos-byNODES-rep1, xa-charpy-whole-soa-6143521/r3-gpu-soa-byNODES-rep1
+- histories of xb-charpy-whole-aos-6144121/r3-gpu-aos-byNODES-rep1 (and the 3 with the same history) and xb-charpy-whole-soa-6144122/r3-gpu-soa-byNODES-rep1 (first 49 lines, up to step 49000, the histories holding 327 and 49 lines, wall time left out): the same, bit for bit
+- histories of xb-charpy-whole-aos-6144121/r3-gpu-aos-byNODES-rep1 (and the 3 with the same history) and xb-charpy-whole-soa-6144229/r3-gpu-soa-byNODES-rep1 (first 198 lines, up to step 198000, the histories holding 327 and 198 lines, wall time left out): the same, bit for bit
+- histories of xb-charpy-whole-soa-6144122/r3-gpu-soa-byNODES-rep1 and xb-charpy-whole-soa-6144229/r3-gpu-soa-byNODES-rep1 (first 49 lines, up to step 49000, the histories holding 49 and 198 lines, wall time left out): the same, bit for bit

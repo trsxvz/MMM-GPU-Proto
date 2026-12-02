@@ -1,0 +1,10 @@
+19:22:36
+original sources, unit: 100% tests passed, 0 tests failed out of 3
+original sources, charpy: 100% tests passed, 0 tests failed out of 5
+j1: detected by unit ^ElementsGeometryTest (0% tests passed, 3 tests failed out of 3; 1/3 Test #314: ElementsGeometryTest .............***Failed    6.55 sec)
+j2: detected by unit ^ElementsGeometryTest (0% tests passed, 3 tests failed out of 3; 1/3 Test #314: ElementsGeometryTest .............***Failed    6.56 sec)
+j3: detected by charpy ^charpy-kernels$ (0% tests passed, 1 tests failed out of 1; 1/1 Test #7: charpy-kernels ...................***Failed   12.14 sec)
+j4: detected by charpy ^charpy-kernels-soa$ (0% tests passed, 1 tests failed out of 1; 1/1 Test #8: charpy-kernels-soa ...............***Failed   16.88 sec)
+restored sources: status 0, 100% tests passed, 0 tests failed out of 5
+4 mutations detected out of 4
+19:27:49

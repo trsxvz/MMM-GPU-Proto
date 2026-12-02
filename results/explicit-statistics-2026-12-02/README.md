@@ -9,6 +9,12 @@ partition of Adastra (4 MI300A and their 96 cores per node), jobs
 `fm-charpy-st-*` of 02/12/2026, scripts of `cases/charpy/adastra/`
 (`measure.slurm`, `statistics.py`, `gpu-state.py`, `sections.py`).
 
+Measured again on two nodes in the evening, after the update of the states
+of the materials by exchange of their arrays instead of copies and with
+the inverses of the jacobians in the layout of the points:
+`results/explicit-exchange-2026-12-02` (same tables; the numbers below
+are the ones with the copies).
+
 ## Headline numbers
 
 Time per step (ms) over 1000 steps from the start, same mesh, steps and

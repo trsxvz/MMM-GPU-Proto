@@ -10601,3 +10601,112 @@ impact test of the gallery of Manta).
   sequentially on the CPU only: MUMPS in parallel (and the atomic
   assembly on a GPU) changes the order of the operations from one run to
   the other.
+
+### 2026-12-02 (evening), explicit dynamics on the MI300A: states of the materials updated by exchange, inverses of the jacobians in the layout of the points
+
+- Requests (phases 8 and 9): replace the copies of the update of the
+  states of the materials by an exchange of the arrays of the two states,
+  and store the inverses of the jacobians in the layout of the data of
+  the points; measure each on two nodes for the two cases of Manta, with
+  the ordering of the unknowns byVDIM against byNODES. Results in
+  [results/explicit-exchange-2026-12-02](results/explicit-exchange-2026-12-02/README.md).
+- Exchange (mfem-mgis patch 0318, MGIS unchanged): audit of the readers
+  and holders of the two states first. `Material::exchangeMaterialStates`
+  swaps the `mfem::Vector` of the two states and the views of MGIS; the
+  state at the end of the time step, which then holds the state of the
+  step before, is marked outdated, restored by a copy for whoever reads it
+  (accessors of `MaterialArrays`, synchronizations on the host, residual
+  and tangent operator of the problems) and discarded by the next
+  integration which is not a prediction; a second update without
+  integration does nothing. It is a policy of the material, the copy
+  staying the default: a pointer kept across the steps on the arrays of a
+  state (external state variables of `ex8` in `EXTERNAL_STORAGE` mode)
+  designates the other state after an exchange, and nothing can detect its
+  holder. The two cases ask for the exchange.
+- Jacobians (patch 0320): `ElementsJacobians::invJ` over the points of
+  all the elements, point by point or component by component
+  (`ElementsJacobians::layout`), read by all the kernels with the two
+  strides of `getInverseJacobiansStrides`; the problems give the layout
+  of the gradients of their materials. Before, the inverses had the layout
+  of `mfem::GeometricFactors` (component by component inside each
+  element) in the AoS runs as in the SoA runs. Determinants and weights,
+  one value per point, unchanged.
+- Validation: `docs/validation.md`. Histories bit for bit the same before
+  and after each patch in 16 configurations and on the whole simulations;
+  9 and 4 mutations detected; the suite of mfem-mgis with the exchange
+  forced found one hole (residual computed element by element after an
+  update), fixed.
+- Measurements, two nodes, first 1000 steps, ms per step, slower runs
+  left out (criterion of the statistics) and listed:
+
+  | | copies | A: exchange | B: A and jacobians |
+  |---|---|---|---|
+  | Charpy, GPUs, AoS and SoA | 9.06, 7.18 (1.26) | 7.72, 5.87 (**1.32**) | 7.70, 5.81 (**1.32**) |
+  | Charpy, cores AoS; GPUs in SoA against them | 148.1; 20.6 | 131.1; **22.2** | 130.7; **22.5** |
+  | rolling, GPUs, AoS and SoA | 9.64, 7.48 (1.29) | 8.25, 6.25 (**1.32**) | 8.29, 6.33 (**1.31**) |
+  | rolling, cores AoS; GPUs in SoA against them | 133.9; 17.9 | 115.3; **18.7** | 119.9; **18.9** |
+
+  The exchange removes 1.2 to 1.4 ms per step on the GPUs in both layouts
+  (section of the update 1.17 to 1.36 ms, then 0.03) and 11 to 14 % of
+  the step on the cores (section of the update of the rolling case: 14.4
+  ms, then 0.3).
+- B against A, the two builds in turn on the same nodes (`variants.slurm`,
+  5 rounds): B / A = 1.011 and 0.996 (Charpy, AoS and SoA), 1.002 and
+  0.997 (rolling), each interval holding 1; the kernels reading the
+  inverses change by 0.03 ms at most in one trace. **The layout of the
+  inverses of the jacobians changes nothing measurable**: with B, AoS is
+  "everything at the points in AoS", and it costs what the AoS of A
+  costs.
+- byVDIM against byNODES (A): 1 % on the GPUs, within the spread; the
+  restriction transposed costs 3 to 5 % more with byVDIM (0.03 to 0.05 ms
+  per step), the other kernels do not move. The two orderings do not give
+  the same bits (8.5e-15 of the largest value of a column).
+- Whole simulations, wall times (loops in brackets), two nodes:
+
+  | | copies | A | B |
+  |---|---|---|---|
+  | Charpy, GPUs, AoS | 3314.7 s | 2794.3 s (2780.9) | 2808.7 s (2790.2) |
+  | Charpy, GPUs, SoA | 2507.5 s | 2193.4 s (2179.7) | 2136.0 s (2120.8) |
+  | Charpy, AoS / SoA | 1.32 | 1.27 | 1.31 |
+  | rolling, GPUs, AoS | 213.9 s | 184.5 s (171.6) | 184.4 s (171.4) |
+  | rolling, GPUs, SoA | 164.7 s | 146.2 s (131.8) | 146.6 s (133.8) |
+  | rolling, AoS / SoA | 1.30 | 1.26 (1.30) | 1.26 (1.28) |
+  | rolling, 192 cores, AoS | 2747.6 s | | 2459.7 s (2388.4) |
+  | rolling, GPUs in SoA against the cores | 16.7 | | 16.8 (17.9) |
+
+  Same histories as with the copies bit for bit (8 MI300A; 192 cores).
+  Cores on the whole Charpy simulation: not run, 14.4 to 15.3 hours
+  estimated from the steps after the impact (24 to 26 times the GPUs in
+  SoA).
+- **On the whole simulations the ratio AoS / SoA does not rise** (1.27 to
+  1.31 for 1.32, 1.26 for 1.30), although it rises over the first 1000
+  steps (1.32 for 1.26 and 1.29): AoS gains 1.4 to 1.6 ms per step, more
+  than its copies, SoA 0.9 to 1.1 ms, less than its copies. The section of
+  the integration costs 3.77 ms per step for 3.64 (Charpy) and 3.80 for
+  3.55 (rolling) in SoA with the exchange, the same in A and in B on
+  different nodes, and a little less than with the copies in AoS (5.70 to
+  5.73 for 5.83; 5.67 to 5.69 for 5.73). Not explained, and not measured
+  within one allocation (the copies are the runs of the afternoon): to be
+  settled by running the same executables with `--no-exchange-states` on
+  the same nodes, with kernel traces. The initialisation (13 to 15 s)
+  also weighs more in shorter runs.
+- Traps: (1) a whole Charpy run on the GPUs stops progressing about once
+  every 500,000 steps (4 stops in 1.8 M steps this evening, 2 in 1.2 M
+  with the copies: too few to compare the rates): one process waits in
+  `hipStreamSynchronize` after the kernel of the behaviour
+  (`amd::Event::awaitCompletion`), the GPUs idle, the others wait for it
+  in an `MPI_Allreduce`; a run of 327,865 steps ends one time in two;
+  `measure.slurm` now stops such a run (`FM_WATCHDOG`); (2) the
+  target `build-tests` of mfem-mgis does not build the library of the
+  behaviours of the tests (`BehaviourTest`): the tests needing it abort;
+  (3) five parallel tests started while a job reached its time limit
+  failed in 0.1 s, and pass in another job: the last tests of a job
+  stopped by its limit are to be run again before concluding; (4)
+  on a MI300A shared by two runs of tests, `HeatTransferKernelsTest` (205
+  s alone) passes its limit of 240 s; (5) 24 tests at a time on a node
+  make the parallel tests time out (6 at a time with `--cpu-bind=none`).
+- Slower runs: 8 of the 80 runs of 1000 steps and one whole rolling run,
+  left out with the criterion stated before (2 % above the median of the
+  group and a late process), on every pair of nodes; 6 in AoS, 2 in SoA.
+- Node-hours: 17.9 for the two phases (12 allowed), 4.6 of them lost in
+  the four whole Charpy runs which stopped progressing.

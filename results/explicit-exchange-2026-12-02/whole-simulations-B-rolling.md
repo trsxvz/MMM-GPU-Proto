@@ -1,0 +1,18 @@
+| computation | processes | steps | wall (s) | loop (s) | initialisation and end (s) | ms per step | after the loop (s) | balance of the energies (relative) | ms per step up to step 1000 | ms per step over the tenths of the run: smallest to largest | integrate, residual, update (ms per step) | residual: difference between the processes (ms per step) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| xb-rolling-whole-6144162/r3-gpu-aos-byNODES-rep1 (gpu, aos) | 8 | 20497 | 184.4 | 171.4 | 13.0 | 8.3445 | 0.001 | 3.3e-15 | 8.186 | 8.308 to 8.369 | 5.688, 2.319, 0.033 | 0.114 |
+| xb-rolling-whole-6144162/r3-gpu-soa-byNODES-rep1 (gpu, soa) | 8 | 20497 | 146.4 | 133.6 | 12.8 | 6.5004 | 0.001 | 3.3e-15 | 6.259 | 6.393 to 6.809 | 3.797, 2.312, 0.032 | 0.197 |
+| xb-rolling-whole-6144162/r3-gpu-soa-byNODES-rep2 (gpu, soa) | 8 | 20497 | 146.7 | 133.9 | 12.8 | 6.5143 | 0.001 | 3.3e-15 | 6.306 | 6.430 to 6.846 | 3.793, 2.328, 0.032 | 0.141 |
+| xb-rolling-whole-6144162/r3-gpu-aos-byNODES-rep2 (gpu, aos) | 8 | 20497 | 205.5 | 192.0 | 13.4 | 9.3404 | 0.057 | 3.3e-15 | 9.259 | 9.311 to 9.361 | 6.331, 2.362, 0.030 | 0.620 |
+| xb-rolling-whole-6144162/r3-cpu-aos-byNODES-rep2 (cpu, aos) | 192 | 20497 | 2459.7 | 2388.4 | 71.2 | 116.5174 | 0.013 | -3.7e-15 | 117.491 | 115.431 to 121.233 | 88.316, 26.481, 0.311 | 0.501 |
+| xa-rolling-whole-6143522/r3-gpu-aos-byNODES-rep1 (gpu, aos) | 8 | 20497 | 183.9 | 171.0 | 12.9 | 8.3265 | 0.001 | 3.3e-15 | 8.180 | 8.262 to 8.351 | 5.677, 2.299, 0.033 | 0.133 |
+| xa-rolling-whole-6143522/r3-gpu-soa-byNODES-rep1 (gpu, soa) | 8 | 20497 | 148.1 | 132.6 | 15.5 | 6.4517 | 0.001 | 3.3e-15 | 6.289 | 6.348 to 6.502 | 3.836, 2.223, 0.033 | 0.224 |
+| xa-rolling-whole-6143522/r3-gpu-soa-byNODES-rep2 (gpu, soa) | 8 | 20497 | 144.3 | 131.0 | 13.3 | 6.3715 | 0.001 | 3.3e-15 | 6.188 | 6.324 to 6.435 | 3.754, 2.248, 0.032 | 0.220 |
+| xa-rolling-whole-6143522/r3-gpu-aos-byNODES-rep2 (gpu, aos) | 8 | 20497 | 185.0 | 172.2 | 12.8 | 8.3824 | 0.069 | 3.3e-15 | 8.319 | 8.338 to 8.422 | 5.669, 2.363, 0.033 | 0.112 |
+| g512-whole-2nodes-6139955/r3-gpu-aos-byNODES-rep1 (gpu, aos) | 8 | 20497 | 229.4 | 215.6 | 13.8 | 10.4992 | 0.001 | 3.3e-15 | 10.509 | 10.466 to 10.552 | 5.977, 2.430, 1.449 | 0.498 |
+| g512-whole-2nodes-6139955/r3-gpu-soa-byNODES-rep1 (gpu, soa) | 8 | 20497 | 165.7 | 152.0 | 13.7 | 7.3975 | 0.001 | 3.3e-15 | 7.360 | 7.383 to 7.424 | 3.539, 2.294, 1.181 | 0.161 |
+| g512-whole-2nodes-6139955/r3-cpu-aos-byNODES-rep1 (cpu, aos) | 192 | 20497 | 2747.6 | 2675.6 | 72.1 | 130.5173 | 0.013 | -3.7e-15 | 132.771 | 129.445 to 132.943 | 85.348, 26.539, 14.429 | 0.509 |
+
+- the same history bit for bit (40 lines, wall time left out): xb-rolling-whole-6144162/r3-gpu-aos-byNODES-rep1, xb-rolling-whole-6144162/r3-gpu-soa-byNODES-rep1, xb-rolling-whole-6144162/r3-gpu-soa-byNODES-rep2, xb-rolling-whole-6144162/r3-gpu-aos-byNODES-rep2, xa-rolling-whole-6143522/r3-gpu-aos-byNODES-rep1, xa-rolling-whole-6143522/r3-gpu-soa-byNODES-rep1, xa-rolling-whole-6143522/r3-gpu-soa-byNODES-rep2, xa-rolling-whole-6143522/r3-gpu-aos-byNODES-rep2, g512-whole-2nodes-6139955/r3-gpu-aos-byNODES-rep1, g512-whole-2nodes-6139955/r3-gpu-soa-byNODES-rep1
+- the same history bit for bit (40 lines, wall time left out): xb-rolling-whole-6144162/r3-cpu-aos-byNODES-rep2, g512-whole-2nodes-6139955/r3-cpu-aos-byNODES-rep1
+- histories of xb-rolling-whole-6144162/r3-gpu-aos-byNODES-rep1 (and the 9 with the same history) and xb-rolling-whole-6144162/r3-cpu-aos-byNODES-rep2 (and the 1 with the same history) (40 lines, wall time left out): different from line 1 on, largest difference of a column 4.5e-01 of its largest value
