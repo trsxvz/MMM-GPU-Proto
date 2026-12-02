@@ -78,6 +78,8 @@ set(mox2_test_options --no-post-processing --order 2 --mesh mesh/OneSphere.msh
 
 set(test "mox2")
 add_test(NAME ${test} COMMAND mox2 ${mox2_test_options})
+# all the tests of this example write the mean stresses in the same file
+set_tests_properties(${test} PROPERTIES RESOURCE_LOCK avgStress)
 
 # a direct solver (MUMPS, symmetric positive definite matrices) gives the
 # same mean stresses
@@ -95,8 +97,7 @@ if(MFEM_USE_PETSC)
   add_test(NAME ${test}-petsc
            COMMAND mox2 ${mox2_test_options}
                    --use-petsc --petsc-configuration-file petscrc)
-  # both tests write the mean stresses in the same file
-  set_tests_properties(${test} ${test}-petsc PROPERTIES RESOURCE_LOCK avgStress)
+  set_tests_properties(${test}-petsc PROPERTIES RESOURCE_LOCK avgStress)
 endif()
 
 # the same computation on a GPU, and with the behaviours integrated on the
