@@ -31,12 +31,14 @@ it may have no line in series.txt) is listed with what its history holds:
 last step written, wall time of the loop at this step, time per step along
 the run.
 
-Then the histories which hold the same steps are compared line by line,
-the wall time left out; if one of them is shorter (computation cut), its
-lines are compared with the first lines of the other one. For histories
-which differ (other number of processes: the sums over the processes are
-made in another order), the largest difference of a column is given,
-relative to the largest value of this column.
+Then the histories are compared line by line, the wall time left out:
+the computations which wrote the same history bit for bit are listed
+together, and one computation of each of these groups is compared with one
+of each other group holding the same steps; if one history is shorter
+(computation cut), its lines are compared with the first lines of the
+other one. For histories which differ (other number of processes: the sums
+over the processes are made in another order), the largest difference of a
+column is given, relative to the largest value of this column.
 """
 import glob
 import os
@@ -179,8 +181,23 @@ def main():
                   f"{v['per_step']:.4f} | {v['after']:.3f} | {balance} | "
                   f"{start} | {tenths} | {cells} | {spread} |")
     print()
-    for i, a in enumerate(histories):
-        for b in histories[i + 1:]:
+    # groups of computations which wrote the same history
+    groups = []
+    for h in histories:
+        for g in groups:
+            if g[0][4] == h[4]:
+                g.append(h)
+                break
+        else:
+            groups.append([h])
+    for g in groups:
+        if len(g) > 1:
+            print(f"- the same history bit for bit ({len(g[0][4])} lines, "
+                  "wall time left out): "
+                  + ", ".join(f"{h[0]}/{h[1]}" for h in g))
+    for i, ga in enumerate(groups):
+        for gb in groups[i + 1:]:
+            a, b = ga[0], gb[0]
             n = min(len(a[4]), len(b[4]))
             if n == 0 or a[4][n - 1][0] != b[4][n - 1][0]:
                 continue
@@ -202,7 +219,12 @@ def main():
                 result = (f"different from line {first + 1} on, largest "
                           f"difference of a column {largest:.1e} of its "
                           "largest value")
-            print(f"- histories of {a[0]}/{a[1]} and {b[0]}/{b[1]} "
+
+            def names(g):
+                return (f"{g[0][0]}/{g[0][1]}" + (
+                    f" (and the {len(g) - 1} with the same history)"
+                    if len(g) > 1 else ""))
+            print(f"- histories of {names(ga)} and {names(gb)} "
                   f"({lines}, wall time left out): {result}")
 
 

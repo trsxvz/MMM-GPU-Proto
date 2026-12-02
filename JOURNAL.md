@@ -10487,3 +10487,33 @@ impact test of the gallery of Manta).
     partition, and architectures on times;
   - a job limit set from the first steps leaves little margin: the AoS
     run took 3301 s for a limit of 3460 s, 2970 s having been expected.
+
+### 2026-12-02 (afternoon, continued), whole rolling test on the GPUs of two nodes: AoS total measured, ratio in one allocation
+
+- Request (phase 7): the AoS run of the whole rolling test on two nodes
+  was a slower run, and its ratio to SoA came from it; four runs on the 8
+  MI300A of two nodes in one job, AoS, SoA, SoA, AoS (job 6142321,
+  a[1024,1031], `FM_ALTERNATE=1` added to `measure.slurm`).
+- Loops over the 20,497 steps: 202.2 and 198.3 s in AoS (9.85 and 9.66 ms
+  per step), 150.7 and 151.5 s in SoA (7.34 and 7.37): means 200.3 and
+  151.1 s, **AoS / SoA 1.33** (1.34 and 1.31 for the two pairs; 1.29 in
+  the statistics on 1000 steps). Initialisation and end 13.2 to 13.9 s;
+  1.15 and 0.88 MJ for the two nodes. Against the cores of job 6139955
+  (other nodes): 13.4 times faster in AoS, 17.7 in SoA.
+- The four histories are the ones of the two GPU runs of job 6139955 bit
+  for bit (8 processes, other nodes).
+- Slower runs, criterion of the statistics (more than 2 % above the
+  median of the layout on two nodes, one process late): none here. The
+  first AoS run is 3.0 % above the median and 2 % above the second one,
+  without a late process (difference between the processes 0.14 ms for
+  0.50 in the slower run of job 6139955): kept, with the numbers without
+  it next to the mean (198.3 s, 1.31).
+- The headline tables of the whole tests leave out the two slower AoS
+  runs (422.3 s on one node, 215.6 s on two nodes) and list them with
+  their numbers and the reason.
+- `whole.py` lists together the computations which wrote the same
+  history.
+- Node-hours: 0.44 (allowance: about 0.5).
+- Trap: "more than 2 % above a median taken on other nodes" is not enough
+  to call a run slower: the AoS time changes by 2 % with the pair of
+  nodes; the late process in the sections of the step is the test.
