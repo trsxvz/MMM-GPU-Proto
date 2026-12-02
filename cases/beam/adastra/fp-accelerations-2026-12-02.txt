@@ -1,0 +1,33 @@
+# Computations of 02/12/2026 (job fm-acc-check, see JOURNAL.md): beam, one
+# MI300A. The executable given at the end of some lines is the beam built
+# from main 70363d5f, before the work on the accelerations.
+#
+# 1. A resolution which does not converge (maximum number of iterations)
+#    stops the program by mfem_mgis::abort: before, error of hipFree at the
+#    exit of the program, whatever the non linear solver
+common|-r 4 -n 4 -ls pcg-amg
+abort-old-cast3m|-nls fixed-point -k0 -mi 4 -els amg -acc cast3m||/lus/scratch/RES1/genden15/tchenaille/beam-build-2026-12-02/bin/beam
+abort-old-newton|-nls newton -mi 1||/lus/scratch/RES1/genden15/tchenaille/beam-build-2026-12-02/bin/beam
+abort-new-cast3m|-nls fixed-point -k0 -mi 4 -els amg -acc cast3m
+abort-new-newton|-nls newton -mi 1
+# 2. Refinement 5, one cycle of BoomerAMG per iteration unless stated: the
+#    accelerations with their robustness options
+common|-r 5 -n 10 -mi 3000 -nls fixed-point -fpm elastic -k0 -ls pcg-amg
+r5-amg1-cast3m|-els amg -acc cast3m
+r5-amg1-cast3m-safeguard|-els amg -acc cast3m -fpo AccelerationSafeguardFactor=1
+r5-amg1-anderson4-safeguard|-els amg -acc anderson -ad 4 -fpo AccelerationSafeguardFactor=1
+r5-amg1-anderson4-angles|-els amg -acc anderson -ad 4 -acco MinimumAngleSine=0.1
+r5-amg1-anderson4-damping|-els amg -acc anderson -ad 4 -acco Damping=0.5
+r5-amg1-anderson4-restart-factor|-els amg -acc anderson -ad 4 -fpo AccelerationRestartFactor=1
+r5-amg1-anderson4-restart-period|-els amg -acc anderson -ad 4 -fpo AccelerationRestartPeriod=10
+r5-amg1-alternate2delta-safeguard|-els amg -acc Alternate2Delta -fpo AccelerationSafeguardFactor=1
+r5-amg1-crossedsecant-safeguard|-els amg -acc CrossedSecant -fpo AccelerationSafeguardFactor=1
+r5-amg1-crossedsecant-divergence|-els amg -acc CrossedSecant -fpo MaximumNumberOfResidualIncreases=10
+r5-amg2-cast3m-safeguard|-els amg -amgo NumberOfCycles=2 -acc cast3m -fpo AccelerationSafeguardFactor=1
+r5-exact-anderson4-correction|-els pcg-amg -lt 1e-8 -acc anderson -ad 4 -fpo CorrectionRelativeTolerance=1e-6
+r5-amg1-relaxation|-els amg -acc Relaxation -acco Factor=1.3
+# 3. Settings of the cycle of BoomerAMG of K0 with the acceleration of
+#    Cast3M: aggressive coarsening, Chebyshev smoother
+r5-amg1-cast3m-aggressive|-els amg -amgo AggressiveCoarseningLevels=1 -acc cast3m
+r5-amg1-cast3m-chebyshev|-els amg -amgo RelaxationType=16 -acc cast3m
+r5-amg1-cast3m-aggressive-chebyshev|-els amg -amgo AggressiveCoarseningLevels=1,RelaxationType=16 -acc cast3m

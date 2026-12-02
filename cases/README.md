@@ -98,7 +98,17 @@ in float (`proto_select_tolerance`, justified in their `CMakeLists.txt`).
 The norm of the beam is compared within 2e-5 by default (1e-6 in double).
 
 Options of the beam added by the following work packages: fixed point and
-NewtonK0 (`-nls fixed-point -fpm newton-k0 -k0 -pk0`), adaptive tolerance
+NewtonK0 (`-nls fixed-point -fpm newton-k0 -k0 -pk0`), accelerations of
+the fixed point (`-acc <name>`, the name of an acceleration algorithm of
+mfem-mgis, `anderson` and `cast3m` standing for `Anderson` and `Cast3M`,
+with its options `-acco Name=value,...`, for instance
+`-acc Anderson -acco Depth=3,MinimumAngleSine=0.1`; `-ad` remains the depth
+of Anderson's methods), other options of the fixed point solver
+(`-fpo Name=value,...`: robustness of the accelerations, detection of the
+divergence, criterion on the correction, for instance
+`-fpo AccelerationSafeguardFactor=1,MaximumNumberOfResidualIncreases=5`),
+limited-memory BFGS method on the elastic operator (`-fpm lbfgs`, options
+`-fpo LBFGSHistorySize=5,LineSearch=Backtracking`), adaptive tolerance
 (`-alst EisenstatWalker1 -alsti 0.1`), multigrid of K0 (`-els amg|amgx`,
 `-amgo` options of BoomerAMG, `-amgxo`, `-amgxc`, `-amgxs` for AmgX),
 verbosity of the non linear solver (`-vl`), direct solver cuDSS on the GPU
@@ -124,6 +134,9 @@ Measurement scripts (results in `results/<work_package>-<case>-<date>/`):
 ssna303, ex8, bubble, cermet; variable `refinement`), `measure-L2.sh` to
 `measure-L7-thermal.sh` (one script per work package of the plan),
 `measure-beam-scaling.sh` (scaling of the beam, memory of the GPU),
+`beam/adastra/` (jobs of Adastra building the beam on a node and running a
+list of configurations of the fixed point on one MI300A, see its
+`README.md`),
 `measure-ssna303.sh` (ssna303 on 8 cores and on the GPU),
 `sweep-amgx-k0.sh` (configurations of AmgX on K0),
 `transfers-profile.sh` (copies between the host and the GPU, nsys),

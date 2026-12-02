@@ -46,6 +46,8 @@ int main(int argc, char** argv) {
   const char* tangent_linear_solver = "CGSolver";
   const char* adaptive_linear_solver_tolerance = "None";
   const char* acceleration = "anderson";
+  const char* acceleration_options = "";
+  const char* fixed_point_options = "";
   const char* elastic_operator_linear_solver = "problem";
   const char* amg_options = "";
   const char* amgx_configuration_file = "";
@@ -118,24 +120,44 @@ int main(int argc, char** argv) {
                  "Non linear solver: newton or fixed-point.");
   args.AddOption(&fixed_point_method, "-fpm", "--fixed-point-method",
                  "Method of the fixed point solver: elastic (fixed point on "
-                 "the elastic operator), modified-newton or newton-k0 "
+                 "the elastic operator), modified-newton, newton-k0 "
                  "(Newton, iterative solver of the tangent operator, -tls, "
                  "preconditioned by the linear solver of the elastic "
                  "operator, -els, with the tolerance of the linear solver, "
-                 "-lt; no acceleration).");
+                 "-lt; no acceleration) or lbfgs (limited-memory BFGS "
+                 "method, whose initial approximation of the inverse is the "
+                 "linear solver of the elastic operator, -els; no "
+                 "acceleration; options LBFGSHistorySize, "
+                 "LBFGSCurvatureThreshold, LBFGSRestartPeriod and LineSearch "
+                 "given by -fpo).");
   args.AddOption(&tangent_linear_solver, "-tls", "--tangent-linear-solver",
                  "Iterative solver of MFEM of the tangent operator of the "
                  "newton-k0 method: CGSolver, GMRESSolver, FGMRESSolver, "
                  "BiCGSTABSolver, MINRESSolver or SLISolver.");
   args.AddOption(&acceleration, "-acc", "--acceleration",
-                 "Acceleration of the fixed point solver: none, anderson, "
-                 "cast3m, or one of the other accelerations of mfem-mgis "
-                 "ported from MTest: UAnderson, FAnderson (depth -ad), "
-                 "Secant, CrossedSecant, AlternateSecant, IronsTuck, "
+                 "Acceleration of the fixed point solver: none, or the name "
+                 "of an acceleration algorithm of mfem-mgis (see its "
+                 "AccelerationAlgorithmFactory), for instance Anderson, "
+                 "UAnderson, FAnderson, Cast3M, Relaxation, Secant, "
+                 "CrossedSecant, AlternateSecant, IronsTuck, Steffensen, "
                  "CrossedDelta2, Crossed2Delta, Crossed2Deltabis, "
-                 "AlternateDelta2, Alternate2Delta.");
+                 "AlternateDelta2 or Alternate2Delta; anderson and cast3m "
+                 "stand for Anderson and Cast3M.");
+  args.AddOption(&acceleration_options, "-acco", "--acceleration-options",
+                 "Options of the acceleration, as Name=value separated by "
+                 "commas (see the acceleration algorithms of mfem-mgis), for "
+                 "instance Depth=3,MinimumAngleSine=0.1 for Anderson or "
+                 "Factor=1.3 for Relaxation.");
   args.AddOption(&anderson_depth, "-ad", "--anderson-depth",
-                 "Depth of Anderson's method.");
+                 "Depth of Anderson's method (Anderson, UAnderson, "
+                 "FAnderson), unless given by -acco.");
+  args.AddOption(&fixed_point_options, "-fpo", "--fixed-point-options",
+                 "Other options of the fixed point solver, as Name=value "
+                 "separated by commas (see the FixedPoint solver of "
+                 "mfem-mgis), for instance the robustness options "
+                 "AccelerationSafeguardFactor=1,AccelerationRestartPeriod=20,"
+                 "MaximumNumberOfResidualIncreases=5 or the criterion on the "
+                 "correction CorrectionRelativeTolerance=1e-6.");
   args.AddOption(&elastic_operator_linear_solver, "-els",
                  "--elastic-operator-linear-solver",
                  "Linear solver of the elastic operator of the fixed point "
@@ -318,18 +340,21 @@ int main(int argc, char** argv) {
     if (nls == "fixed-point") {
       const auto fpm = std::string_view{fixed_point_method};
       if ((fpm != "elastic") && (fpm != "modified-newton") &&
-          (fpm != "newton-k0")) {
+          (fpm != "newton-k0") && (fpm != "lbfgs")) {
         std::cerr << "invalid method of the fixed point solver '" << fpm
                   << "'\n";
         abort(EXIT_FAILURE);
       }
-      auto options = Parameters{
-          {"Method", fpm == "elastic"           ? "ElasticOperator"
-                     : fpm == "modified-newton" ? "ModifiedNewton"
-                                                : "NewtonK0"},
-          {"ElasticOperatorUpdate",
-           elastic_operator_once ? "Once" : "EachResolution"}};
+      auto options =
+          Parameters{{"Method", fpm == "elastic"           ? "ElasticOperator"
+                                : fpm == "modified-newton" ? "ModifiedNewton"
+                                : fpm == "newton-k0"       ? "NewtonK0"
+                                                           : "LBFGS"},
+                     {"ElasticOperatorUpdate",
+                      elastic_operator_once ? "Once" : "EachResolution"}};
       const auto a = std::string{acceleration};
+      const auto accelerated =
+          (fpm != "newton-k0") && (fpm != "lbfgs") && (a != "none");
       if (fpm == "newton-k0") {
         options.insert(
             ctx, "TangentLinearSolver",
@@ -337,29 +362,31 @@ int main(int argc, char** argv) {
                         Parameters{{"RelativeTolerance", linear_tolerance},
                                    {"MaximumNumberOfIterations", 2000}}}}) |
             or_die;
-      } else if (a == "anderson") {
+      } else if (accelerated) {
+        // name of an acceleration algorithm of the factory of mfem-mgis,
+        // which refuses the unknown ones, with its options
+        const auto name = (a == "anderson")
+                              ? std::string{"Anderson"}
+                              : ((a == "cast3m") ? std::string{"Cast3M"} : a);
+        auto acceleration_parameters =
+            parseNameValueOptions(acceleration_options, "the acceleration");
+        if (((name == "Anderson") || (name == "UAnderson") ||
+             (name == "FAnderson")) &&
+            (!contains(acceleration_parameters, "Depth"))) {
+          acceleration_parameters.insert(ctx, "Depth", anderson_depth) | or_die;
+        }
         options.insert(ctx, "Acceleration",
-                       Parameters{{"Anderson",
-                                   Parameters{{"Depth", anderson_depth}}}}) |
+                       Parameters{{name, acceleration_parameters}}) |
             or_die;
-      } else if (a == "cast3m") {
-        options.insert(ctx, "Acceleration", "Cast3M") | or_die;
-      } else if ((a == "UAnderson") || (a == "FAnderson")) {
-        options.insert(
-            ctx, "Acceleration",
-            Parameters{{a, Parameters{{"Depth", anderson_depth}}}}) |
-            or_die;
-      } else if ((a == "Secant") || (a == "CrossedSecant") ||
-                 (a == "AlternateSecant") || (a == "IronsTuck") ||
-                 (a == "CrossedDelta2") || (a == "Crossed2Delta") ||
-                 (a == "Crossed2Deltabis") || (a == "AlternateDelta2") ||
-                 (a == "Alternate2Delta")) {
-        // accelerations of MTest (Ramière and Helfer, 2015), with their
-        // default options
-        options.insert(ctx, "Acceleration", a) | or_die;
-      } else if (a != "none") {
-        std::cerr << "invalid acceleration '" << a << "'\n";
-        abort(EXIT_FAILURE);
+      }
+      if ((!accelerated) && (!std::string_view{acceleration_options}.empty()) &&
+          (mfem::Mpi::Root())) {
+        std::cerr << "warning: the option -acco is ignored (no acceleration)\n";
+      }
+      // other options of the fixed point solver
+      for (const auto& [k, v] : parseNameValueOptions(
+               fixed_point_options, "the fixed point solver")) {
+        options.insert(ctx, k, v) | or_die;
       }
       const auto els = std::string{elastic_operator_linear_solver};
       if (els == "amg") {
@@ -433,6 +460,11 @@ int main(int argc, char** argv) {
     } else if (nls != "newton") {
       std::cerr << "invalid non linear solver '" << nls << "'\n";
       abort(EXIT_FAILURE);
+    } else if (((!std::string_view{acceleration_options}.empty()) ||
+                (!std::string_view{fixed_point_options}.empty())) &&
+               (mfem::Mpi::Root())) {
+      std::cerr << "warning: the options -acco and -fpo are ignored (Newton "
+                   "solver)\n";
     }
     auto problem =
         construct<NonLinearEvolutionProblem>(ctx, parameters) | or_die;
