@@ -1,0 +1,1927 @@
+From 8f390c17149b9b9e93422a760aa8e0c9d1fcf440 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Wed, 2 Dec 2026 05:35:36 +0100
+Subject: [PATCH] Explicit dynamics: central difference scheme with a lumped
+ mass matrix
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The non linear solvers find the unknowns cancelling the residual of a
+problem. `CentralDifferenceTimeIntegrator` integrates the dynamics of the
+same problem in time instead, without linear system: a time step computes
+the residual once, as the solvers do (setup of the problem, integration
+of the behaviours without tangent operator, inner forces and boundary
+conditions; by batches and by kernels, on the device, if the problem is
+set so), and updates the displacements, the velocities and the
+accelerations by kernels (`ExplicitDynamicsKernels.cxx`):
+
+  v += dt a / 2, u += dt v      (velocities at the middle of the step)
+  a = -r(u) / m                 (m: lumped mass)
+  kinematic constraints
+  v += dt a / 2
+
+The unknowns of the problem are the displacements; the integrator holds
+the velocities and the accelerations (true degrees of freedom). The
+caller updates the problem after each step, as after a resolution.
+
+Kinematic constraints: a function given by `setKinematicConstraints` is
+called after the computation of the accelerations without constraints,
+with the time of the beginning of the step, the time increment, the
+displacements, the velocities at the middle of the step, the
+accelerations and the lumped mass (valid on the device). It modifies the
+accelerations so that the velocities at the middle of the next step,
+`v + dt a`, satisfy the constraints: a contact with an analytical surface
+sets the normal velocity of the nodes which would cross it. A failure on
+one process is seen by all of them.
+
+Energies (`setEnergiesComputation`, `getEnergies`): the kinetic energy,
+the work of the residual and the work of the reactions of the
+constraints, `m a + r`, integrated by the trapezoidal rule, from five sums
+over the degrees of freedom computed with the last update of the
+velocities by one reduction per step (`mfem::reduce`); the sums of the
+processes are only added when the energies are asked. With a constant
+time increment, the scheme keeps `v⁻ . m v⁺ / 2 + W(r) - W(m a + r)` up to
+round-off errors, `v⁻` and `v⁺` being the velocities at the middle of the
+steps around a time: the balance checks a computation.
+
+`computeHRZLumpedMassMatrix`: mass matrix lumped by the method of Hinton,
+Rock and Zienkiewicz (diagonal of the consistent mass matrix of each
+element scaled so that its sum is the mass of the element), from the mass
+density of each material. A kernel computes the masses of the nodes of
+the elements from the values of the shape functions and the determinants
+of the jacobians (`batch::computeElementsGeometry`); the element
+restriction of MFEM assembles them. The rule is the one of the mass
+integrator of MFEM, or the one of `IntegrationRuleOrder`.
+
+`getSmallestEdgeLength`, `computeCriticalTimeStep`: smallest distance
+between the two vertices of an edge of the mesh, and its ratio to a wave
+speed given by the caller (estimate of the critical time step).
+
+CentralDifferenceTimeIntegratorTest: an elastic bar without Poisson
+effect (unit cube, 8 elements per edge) clamped at one end and thrown
+towards it. The lumped masses add up to the mass of the bar, the ones of
+the corners and of the inner nodes are the expected ones; the critical
+time step is the size of an element divided by the wave speed; with this
+time step, the scheme propagates the wave exactly: the displacements are
+the analytical ones at each step up to round-off errors, the balance of
+the energies is satisfied, the work of the residual is the elastic
+energy; a function then stops the free end: it receives the times and the
+time increments of the steps, the end does not move any more, the balance
+is satisfied with the work of the constraints. The same steps computed
+without the energies (other kernel of the velocities) give the same
+displacements. Sequential and parallel, on
+the host and on the debug device of MFEM; with the environment of the
+tests, by batches, with the kernels, in the layouts and on a GPU.
+---
+ CHANGELOG.md                                  |  13 +
+ docs/source/user_guide/explicit_dynamics.rst  | 113 +++++
+ docs/source/user_guide/user_guide.rst         |   1 +
+ include/CMakeLists.txt                        |   3 +
+ .../CentralDifferenceTimeIntegrator.hxx       | 232 ++++++++++
+ include/MFEMMGIS/CriticalTimeStep.hxx         |  50 +++
+ include/MFEMMGIS/LumpedMassMatrix.hxx         |  55 +++
+ src/CMakeLists.txt                            |   6 +-
+ src/CentralDifferenceTimeIntegrator.cxx       | 211 +++++++++
+ src/CriticalTimeStep.cxx                      | 128 ++++++
+ src/ExplicitDynamicsKernels.cxx               | 139 ++++++
+ src/ExplicitDynamicsKernels.hxx               | 144 ++++++
+ src/LumpedMassMatrix.cxx                      | 160 +++++++
+ tests/CMakeLists.txt                          |  26 ++
+ tests/CentralDifferenceTimeIntegratorTest.cxx | 418 ++++++++++++++++++
+ 15 files changed, 1698 insertions(+), 1 deletion(-)
+ create mode 100644 docs/source/user_guide/explicit_dynamics.rst
+ create mode 100644 include/MFEMMGIS/CentralDifferenceTimeIntegrator.hxx
+ create mode 100644 include/MFEMMGIS/CriticalTimeStep.hxx
+ create mode 100644 include/MFEMMGIS/LumpedMassMatrix.hxx
+ create mode 100644 src/CentralDifferenceTimeIntegrator.cxx
+ create mode 100644 src/CriticalTimeStep.cxx
+ create mode 100644 src/ExplicitDynamicsKernels.cxx
+ create mode 100644 src/ExplicitDynamicsKernels.hxx
+ create mode 100644 src/LumpedMassMatrix.cxx
+ create mode 100644 tests/CentralDifferenceTimeIntegratorTest.cxx
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 9d33219f..7471142c 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -142,6 +142,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+   forces to the host, the same at each computation
+   (`addThermodynamicForcesIntegralsByGroupsByKernels`,
+   `batch::makePointsGroups`, `batch::addWeightedSumsByGroups`)
++- explicit dynamics: `CentralDifferenceTimeIntegrator` integrates the
++  dynamics of a non linear evolution problem by the central difference
++  scheme with a lumped mass matrix (one integration of the behaviours
++  without tangent operator and one residual per time step, computed as the
++  non linear solvers do, by batches and by kernels if the problem is set
++  so; updates by kernels, on the device if a device is enabled), with a
++  function applying kinematic constraints after the computation of the
++  accelerations (`setKinematicConstraints`, for instance a contact with an
++  analytical surface) and the balance of the energies (`getEnergies`);
++  `computeHRZLumpedMassMatrix` computes the mass matrix lumped by the
++  method of Hinton, Rock and Zienkiewicz by a kernel;
++  `computeCriticalTimeStep` and `getSmallestEdgeLength` estimate the
++  critical time step
+ 
+ ### Changed
+ 
+diff --git a/docs/source/user_guide/explicit_dynamics.rst b/docs/source/user_guide/explicit_dynamics.rst
+new file mode 100644
+index 00000000..5b2f97d8
+--- /dev/null
++++ b/docs/source/user_guide/explicit_dynamics.rst
+@@ -0,0 +1,113 @@
++.. _mfem_mgis_explicit_dynamics:
++
++=================
++Explicit dynamics
++=================
++
++.. contents::
++    :depth: 2
++    :local:
++
++Overview
++========
++
++The non linear solvers of :code:`mfem-mgis` find the unknowns which cancel
++the residual of a problem. The class
++:code:`CentralDifferenceTimeIntegrator` integrates the dynamics of the same
++problem in time instead, by the central difference scheme with a lumped
++(diagonal) mass matrix: no linear system is solved. A time step computes
++the residual once, as the non linear solvers do: the behaviours are
++integrated without tangent operator, by batches if the problem is set so,
++and the inner forces are computed by kernels, on the device of
++:code:`MFEM` if one is enabled (see
++:ref:`mfem_mgis_batch_computations`). The updates of the displacements, of
++the velocities and of the accelerations are kernels too.
++
++Three functions and classes are provided:
++
++- :code:`computeHRZLumpedMassMatrix` computes the lumped mass of each
++  degree of freedom by the method of Hinton, Rock and Zienkiewicz (the
++  diagonal of the consistent mass matrix of each element, scaled so that
++  the masses of its nodes add up to its mass), from the mass density of
++  each material. The masses of the elements are computed by a kernel. The
++  integration rule is the one of the mass integrator of :code:`MFEM`, or
++  the rule of the order given by the :code:`IntegrationRuleOrder` parameter
++  of the finite element discretization.
++- :code:`computeCriticalTimeStep` estimates the critical time step: the
++  smallest distance between the two vertices of an edge of the mesh
++  (:code:`getSmallestEdgeLength`) divided by a wave speed given by the
++  caller. The time step is this estimate multiplied by a safety factor.
++- :code:`CentralDifferenceTimeIntegrator` advances the unknowns of a
++  :code:`NonLinearEvolutionProblem`, which are the displacements, and holds
++  the velocities and the accelerations.
++
++The time step
++=============
++
++From the displacements :math:`u`, the velocities :math:`v` and the
++accelerations :math:`a` at the time :math:`t`, a call to :code:`advance`
++computes them at :math:`t + \Delta t`:
++
++1. :math:`v \leftarrow v + \Delta t\, a / 2` (velocities at the middle of
++   the step) and :math:`u \leftarrow u + \Delta t\, v`;
++2. setup of the problem (time increment of the behaviours, values imposed
++   by the Dirichlet boundary conditions), integration of the behaviours and
++   residual :math:`r` (inner forces minus the forces of the boundary
++   conditions of the problem);
++3. :math:`a \leftarrow -r / m`, :math:`m` being the lumped mass;
++4. kinematic constraints, if any (see below);
++5. :math:`v \leftarrow v + \Delta t\, a / 2`.
++
++The caller then updates the problem, as after a resolution, so that the
++states of the materials at the end of the step become the ones of the
++beginning of the next step:
++
++.. code-block:: cpp
++
++   auto mass = mfem::Vector{};
++   computeHRZLumpedMassMatrix(ctx, mass, fed, {{1, rho}}) | or_die;
++   const auto dtc =
++       computeCriticalTimeStep(ctx, fed, std::sqrt(young / rho)) | or_die;
++   const auto dt = 0.9 * dtc;
++   auto integrator = CentralDifferenceTimeIntegrator{problem, std::move(mass)};
++   for (auto t = real{}; t < tmax; t += dt) {
++     integrator.advance(ctx, t, dt) | or_die;
++     problem.update(ctx) | or_die;
++   }
++
++The residual is null for the degrees of freedom handled by the Dirichlet
++boundary conditions of the problem: their displacements are the imposed
++ones, their velocities and accelerations remain null. The velocities and
++the accelerations are null at the beginning unless the caller sets them
++(:code:`getVelocities`, :code:`getAccelerations`). A time step can't be
++reverted.
++
++Kinematic constraints
++=====================
++
++A function given by :code:`setKinematicConstraints` is called after the
++computation of the accelerations without constraints, with the time at the
++beginning of the step, the time increment, the displacements at the end of
++the step, the velocities at its middle, the accelerations and the lumped
++mass (true degrees of freedom, valid on the device if a device is enabled).
++It modifies the accelerations so that the velocities at the middle of the
++next step, :math:`v + \Delta t\, a`, satisfy the constraints: a contact
++with an analytical surface sets the normal velocity of the nodes which
++would cross it, for instance. The function is called by each process, and
++can be a kernel.
++
++Energies
++========
++
++When their computation is enabled (:code:`setEnergiesComputation`, one
++more reduction over the degrees of freedom per step), :code:`getEnergies`
++returns the kinetic energy, the work of the residual of the problem and the
++work of the reactions of the constraints, :math:`m\, a + r`, since the
++first step, the works being integrated by the trapezoidal rule. With a
++constant time increment, the scheme keeps the sum of the work of the
++residual and of the kinetic energy defined by the velocities at the middle
++of the two steps around a time, minus the work of the constraints, up to
++round-off errors: this balance checks a computation. This kinetic energy
++is the usual one minus :math:`\Delta t^2\, a \cdot m\, a / 8`: when it
++becomes negative, the accelerations are not resolved by the time
++increment, as an unstable time step gives.
+diff --git a/docs/source/user_guide/user_guide.rst b/docs/source/user_guide/user_guide.rst
+index 59fa51f7..d09118e0 100644
+--- a/docs/source/user_guide/user_guide.rst
++++ b/docs/source/user_guide/user_guide.rst
+@@ -17,6 +17,7 @@ User guide
+    nonlinear_algorithms.rst
+    linear_solvers.rst
+    batch_computations.rst
++   explicit_dynamics.rst
+    partial_quadrature_functions/partial_quadrature_spaces_and_functions.rst
+    glossary.rst
+    help.rst
+diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
+index 6b80864c..667ea8c7 100644
+--- a/include/CMakeLists.txt
++++ b/include/CMakeLists.txt
+@@ -157,6 +157,9 @@ mfem_mgis_header(MFEMMGIS/PostProcessing CurvesPostProcessing.hxx)
+ mfem_mgis_header(MFEMMGIS/PostProcessing PointsSetCurves.hxx)
+ mfem_mgis_header(MFEMMGIS/PostProcessing PointsSetCurvesWriter.hxx)
+ mfem_mgis_header(MFEMMGIS/PostProcessing PointsSetCurvesPostProcessing.hxx)
++mfem_mgis_header(MFEMMGIS LumpedMassMatrix.hxx)
++mfem_mgis_header(MFEMMGIS CriticalTimeStep.hxx)
++mfem_mgis_header(MFEMMGIS CentralDifferenceTimeIntegrator.hxx)
+ 
+ if(MGIS_FUNCTION_SUPPORT AND MGIS_HAVE_TFEL)
+   mfem_mgis_header(MFEMMGIS MechanicalPostProcessings.hxx)
+diff --git a/include/MFEMMGIS/CentralDifferenceTimeIntegrator.hxx b/include/MFEMMGIS/CentralDifferenceTimeIntegrator.hxx
+new file mode 100644
+index 00000000..856e0cbd
+--- /dev/null
++++ b/include/MFEMMGIS/CentralDifferenceTimeIntegrator.hxx
+@@ -0,0 +1,232 @@
++/*!
++ * \file   include/MFEMMGIS/CentralDifferenceTimeIntegrator.hxx
++ * \brief  This file declares the `CentralDifferenceTimeIntegrator` class
++ * \date   02/12/2026
++ */
++
++#ifndef LIB_MFEM_MGIS_CENTRALDIFFERENCETIMEINTEGRATOR_HXX
++#define LIB_MFEM_MGIS_CENTRALDIFFERENCETIMEINTEGRATOR_HXX
++
++#include <functional>
++#include "mfem/general/array.hpp"
++#include "mfem/linalg/vector.hpp"
++#include "MFEMMGIS/Config.hxx"
++
++namespace mfem_mgis {
++
++  // forward declarations
++  struct NonLinearEvolutionProblem;
++  template <bool parallel>
++  struct NonLinearEvolutionProblemImplementation;
++
++  /*!
++   * \brief sums over the true degrees of freedom of a process at the end of
++   * a time step of the central difference scheme, accumulated in double,
++   * from which the energies are computed (see
++   * `CentralDifferenceTimeIntegrator::getEnergies`)
++   */
++  struct CentralDifferenceSums {
++    //! \brief `r . v`, `r . a`, `m v . a`, `m a . a` and `m v . v`
++    double values[5];
++  };
++
++  /*!
++   * \brief explicit time integration of the dynamics of a non linear
++   * evolution problem by the central difference scheme, with a lumped
++   * (diagonal) mass matrix.
++   *
++   * The unknowns of the problem are the displacements `u`. The integrator
++   * holds the velocities `v` and the accelerations `a` (true degrees of
++   * freedom, null at the beginning unless the caller sets them), and
++   * advances the unknowns at the end of the time step of the problem. A
++   * time step from `t` to `t + dt` is:
++   *
++   * 1. `v += dt a / 2` (velocities at the middle of the step), then
++   *    `u += dt v` (displacements at the end of the step);
++   * 2. setup of the problem (time increment of the behaviours, values
++   *    imposed by its Dirichlet boundary conditions at the end of the
++   *    step), integration of the behaviours without tangent operator and
++   *    residual `r` of the problem (inner forces minus the forces of its
++   *    boundary conditions), computed as the non linear solvers do: by
++   *    batches and by kernels, on the device, if the problem is set so;
++   * 3. `a = -r / m`, `m` being the lumped mass;
++   * 4. kinematic constraints, if any (see `setKinematicConstraints`): the
++   *    accelerations are modified so that the velocities at the middle of
++   *    the next step, `v + dt a`, satisfy them;
++   * 5. `v += dt a / 2` (velocities at the end of the step).
++   *
++   * The updates are made by kernels, on the device if a device is enabled.
++   * The caller then updates the problem (`NonLinearEvolutionProblem::
++   * update`), as after a resolution: the states of the materials at the end
++   * of the step become the ones of the beginning of the next step. A time
++   * step can't be reverted.
++   *
++   * The residual is null for the degrees of freedom handled by the
++   * Dirichlet boundary conditions of the problem: their displacements are
++   * the imposed ones, and their velocities and accelerations remain null.
++   */
++  struct MFEM_MGIS_EXPORT CentralDifferenceTimeIntegrator {
++    /*!
++     * \brief state given to the kinematic constraints, after the
++     * computation of the accelerations without constraints. The vectors are
++     * the ones of the true degrees of freedom, in the ordering of the
++     * unknowns, valid on the device if a device is enabled.
++     */
++    struct PredictedState {
++      //! \brief time at the beginning of the time step
++      const real t;
++      //! \brief time increment
++      const real dt;
++      //! \brief displacements at the end of the time step
++      const mfem::Vector& u;
++      //! \brief velocities at the middle of the time step
++      const mfem::Vector& v;
++      /*!
++       * \brief accelerations at the end of the time step, computed without
++       * the constraints, to be modified. The velocities at the middle of
++       * the next time step are `v + dt a`, and the displacements at its
++       * end `u + dt (v + dt a)`, if the time increment is the same.
++       */
++      mfem::Vector& a;
++      //! \brief lumped mass
++      const mfem::Vector& m;
++    };
++    /*!
++     * \brief function applying kinematic constraints: it modifies the
++     * accelerations of the predicted state, and returns true on success. It
++     * is called by each process.
++     */
++    using KinematicConstraints =
++        std::function<bool(Context&, const PredictedState&)>;
++    /*!
++     * \brief energies at the end of the last time step, summed over the
++     * processes. The scheme satisfies `half_step_kinetic_energy +
++     * internal_work - constraints_work = constant` up to round-off errors
++     * if the time increment is constant, and the same balance with
++     * `kinetic_energy` up to `dt² a . m a / 8`.
++     */
++    struct Energies {
++      //! \brief kinetic energy, `v . m v / 2`
++      real kinetic_energy = real{};
++      /*!
++       * \brief kinetic energy defined by the velocities at the middle of
++       * the last time step and of the next one, `v⁻ . m v⁺ / 2`. It is the
++       * kinetic energy minus `dt² a . m a / 8`: a negative value reveals
++       * accelerations which the time increment does not resolve, as an
++       * unstable time step gives.
++       */
++      real half_step_kinetic_energy = real{};
++      /*!
++       * \brief work of the residual of the problem since the first time
++       * step (inner forces minus the forces of its boundary conditions),
++       * integrated by the trapezoidal rule, the residual being assumed to
++       * be null in the initial state
++       */
++      real internal_work = real{};
++      /*!
++       * \brief work of the reactions of the kinematic constraints, `m a +
++       * r`, since the first time step, integrated by the trapezoidal rule
++       */
++      real constraints_work = real{};
++    };
++    /*!
++     * \brief constructor
++     * \param[in] p: problem. Its unknowns at the end of the time step are
++     * the initial displacements.
++     * \param[in] m: lumped mass of each true degree of freedom (see
++     * `computeHRZLumpedMassMatrix`)
++     */
++    CentralDifferenceTimeIntegrator(NonLinearEvolutionProblem& p,
++                                    mfem::Vector m);
++    /*!
++     * \brief sets the function applying the kinematic constraints
++     * \param[in] c: function, none if empty
++     */
++    void setKinematicConstraints(KinematicConstraints c) noexcept;
++    /*!
++     * \brief enables or disables the computation of the energies (disabled
++     * by default), which adds a reduction over the degrees of freedom to
++     * each time step. The energies are only meaningful if their computation
++     * is enabled before the first time step.
++     * \param[in] b: if true, the energies are computed
++     */
++    void setEnergiesComputation(const bool b) noexcept;
++    /*!
++     * \brief advances the unknowns of the problem at the end of the time
++     * step, the velocities and the accelerations by one time step
++     * \return true on success, on all the processes
++     * \param[in, out] ctx: execution context
++     * \param[in] t: time at the beginning of the time step
++     * \param[in] dt: time increment
++     */
++    [[nodiscard]] bool advance(Context& ctx,
++                               const real t,
++                               const real dt) noexcept;
++    //! \return the velocities
++    [[nodiscard]] mfem::Vector& getVelocities() noexcept;
++    //! \return the velocities
++    [[nodiscard]] const mfem::Vector& getVelocities() const noexcept;
++    //! \return the accelerations
++    [[nodiscard]] mfem::Vector& getAccelerations() noexcept;
++    //! \return the accelerations
++    [[nodiscard]] const mfem::Vector& getAccelerations() const noexcept;
++    //! \return the lumped mass
++    [[nodiscard]] const mfem::Vector& getLumpedMass() const noexcept;
++    /*!
++     * \return the energies at the end of the last time step (see
++     * `setEnergiesComputation`), summed over the processes
++     */
++    [[nodiscard]] Energies getEnergies() const;
++    //! \brief destructor
++    ~CentralDifferenceTimeIntegrator();
++
++   private:
++    /*!
++     * \brief implementation of `advance`
++     * \tparam parallel: if true, the computation is parallel
++     * \param[in, out] ctx: execution context
++     * \param[in, out] p: implementation of the problem
++     * \param[in] t: time at the beginning of the time step
++     * \param[in] dt: time increment
++     */
++    template <bool parallel>
++    [[nodiscard]] bool advance(
++        Context& ctx,
++        NonLinearEvolutionProblemImplementation<parallel>& p,
++        const real t,
++        const real dt);
++    /*!
++     * \brief adds the contributions of a time step to the works and
++     * updates the kinetic energies
++     * \param[in] s: sums at the end of the time step
++     * \param[in] dt: time increment
++     */
++    void updateEnergies(const CentralDifferenceSums& s, const real dt) noexcept;
++    //! \brief problem
++    NonLinearEvolutionProblem& problem;
++    //! \brief lumped mass
++    mfem::Vector mass;
++    //! \brief velocities
++    mfem::Vector velocities;
++    //! \brief accelerations
++    mfem::Vector accelerations;
++    //! \brief residual of the problem at the end of the last time step
++    mfem::Vector residual;
++    //! \brief kinematic constraints
++    KinematicConstraints constraints;
++    //! \brief if true, the energies are computed
++    bool energies_computation = false;
++    //! \brief sums at the end of the previous time step
++    CentralDifferenceSums previous_sums = {};
++    //! \brief energies of this process
++    double kinetic_energy = 0;
++    double half_step_kinetic_energy = 0;
++    double internal_work = 0;
++    double constraints_work = 0;
++    //! \brief workspace of the reduction computing the sums
++    mfem::Array<CentralDifferenceSums> workspace;
++  };  // end of struct CentralDifferenceTimeIntegrator
++
++}  // end of namespace mfem_mgis
++
++#endif /* LIB_MFEM_MGIS_CENTRALDIFFERENCETIMEINTEGRATOR_HXX */
+diff --git a/include/MFEMMGIS/CriticalTimeStep.hxx b/include/MFEMMGIS/CriticalTimeStep.hxx
+new file mode 100644
+index 00000000..e1b87600
+--- /dev/null
++++ b/include/MFEMMGIS/CriticalTimeStep.hxx
+@@ -0,0 +1,50 @@
++/*!
++ * \file   include/MFEMMGIS/CriticalTimeStep.hxx
++ * \brief  This file declares the estimate of the critical time step of the
++ * explicit time integrators
++ * \date   02/12/2026
++ */
++
++#ifndef LIB_MFEM_MGIS_CRITICALTIMESTEP_HXX
++#define LIB_MFEM_MGIS_CRITICALTIMESTEP_HXX
++
++#include <optional>
++#include "MFEMMGIS/Config.hxx"
++
++namespace mfem_mgis {
++
++  // forward declaration
++  struct FiniteElementDiscretization;
++
++  /*!
++   * \return the smallest distance between the two vertices of an edge of
++   * an element of the mesh (characteristic length of the mesh), the same on
++   * all the processes
++   * \param[in, out] ctx: execution context
++   * \param[in] fed: finite element discretization
++   */
++  MFEM_MGIS_EXPORT [[nodiscard]] std::optional<real> getSmallestEdgeLength(
++      Context& ctx, const FiniteElementDiscretization& fed) noexcept;
++
++  /*!
++   * \brief estimate of the critical time step of the explicit time
++   * integrators (condition of Courant, Friedrichs and Lewy): the time taken
++   * by a wave to travel along the smallest edge of the mesh (see
++   * `getSmallestEdgeLength`). The time step of a computation is this
++   * estimate multiplied by a safety factor lower than one, which depends on
++   * the speed chosen: the estimate is not a bound of the stability limit of
++   * the central difference scheme.
++   * \return the estimate, the same on all the processes
++   * \param[in, out] ctx: execution context
++   * \param[in] fed: finite element discretization
++   * \param[in] c: speed of the waves, for instance `√(E / ρ)` (bars) or
++   * `√((λ + 2 μ) / ρ)` (dilatational waves)
++   */
++  MFEM_MGIS_EXPORT [[nodiscard]] std::optional<real> computeCriticalTimeStep(
++      Context& ctx,
++      const FiniteElementDiscretization& fed,
++      const real c) noexcept;
++
++}  // end of namespace mfem_mgis
++
++#endif /* LIB_MFEM_MGIS_CRITICALTIMESTEP_HXX */
+diff --git a/include/MFEMMGIS/LumpedMassMatrix.hxx b/include/MFEMMGIS/LumpedMassMatrix.hxx
+new file mode 100644
+index 00000000..04a0ddb9
+--- /dev/null
++++ b/include/MFEMMGIS/LumpedMassMatrix.hxx
+@@ -0,0 +1,55 @@
++/*!
++ * \file   include/MFEMMGIS/LumpedMassMatrix.hxx
++ * \brief  This file declares the computation of the lumped (diagonal) mass
++ * matrix used by the explicit time integrators
++ * \date   02/12/2026
++ */
++
++#ifndef LIB_MFEM_MGIS_LUMPEDMASSMATRIX_HXX
++#define LIB_MFEM_MGIS_LUMPEDMASSMATRIX_HXX
++
++#include <map>
++#include "mfem/linalg/vector.hpp"
++#include "MFEMMGIS/Config.hxx"
++
++namespace mfem_mgis {
++
++  // forward declaration
++  struct FiniteElementDiscretization;
++
++  /*!
++   * \brief computes the diagonal mass matrix lumped by the method of Hinton,
++   * Rock and Zienkiewicz (HRZ): the diagonal of the consistent mass matrix
++   * of each element, scaled so that the masses of the nodes of the element
++   * add up to its mass, for each component of the unknowns.
++   *
++   * The masses of the elements are computed by a kernel, on the device if a
++   * device is enabled, from the values of the shape functions at the
++   * integration points (`mfem::DofToQuad`) and from the determinants of the
++   * jacobians of the element transformations (see
++   * `batch::computeElementsGeometry`), then assembled by the element
++   * restriction of MFEM. The integration rule is the one of the mass
++   * integrator of MFEM (order `2 p + w`, `p` being the order of the element
++   * and `w` the order of the determinant of its transformation), or the rule
++   * of the order given by the `IntegrationRuleOrder` parameter of the finite
++   * element discretization (see `applyIntegrationRuleOrder`).
++   *
++   * \return true on success, on all the processes
++   * \param[in, out] ctx: execution context
++   * \param[out] m: lumped mass of each true degree of freedom, in the
++   * ordering of the unknowns (the components of a node have the same mass).
++   * In the memory of MFEM, valid on the device if a device is enabled.
++   * \param[in] fed: finite element discretization. The elements of its mesh
++   * must have the same geometry.
++   * \param[in] rho: mass density of each material (attribute of the
++   * elements)
++   */
++  MFEM_MGIS_EXPORT [[nodiscard]] bool computeHRZLumpedMassMatrix(
++      Context& ctx,
++      mfem::Vector& m,
++      const FiniteElementDiscretization& fed,
++      const std::map<size_type, real>& rho) noexcept;
++
++}  // end of namespace mfem_mgis
++
++#endif /* LIB_MFEM_MGIS_LUMPEDMASSMATRIX_HXX */
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 12ea06c8..3e2eeb77 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -154,6 +154,9 @@ list(APPEND MFEMMGIS_SOURCES
+   PointsSetCurves.cxx
+   PointsSetCurvesWriter.cxx
+   PointsSetCurvesPostProcessing.cxx
++  LumpedMassMatrix.cxx
++  CriticalTimeStep.cxx
++  CentralDifferenceTimeIntegrator.cxx
+ )
+ 
+ if(MGIS_HAVE_TFEL)
+@@ -190,7 +193,8 @@ set(MFEMMGIS_DEVICE_SOURCES
+   Batch/FaltusKernels.cxx
+   Batch/ElementsGeometryKernels.cxx
+   Batch/GlobalStiffnessMatrixKernels.cxx
+-  NodalBlockJacobiKernels.cxx)
++  NodalBlockJacobiKernels.cxx
++  ExplicitDynamicsKernels.cxx)
+ # scaling and conversions of the vectors exchanged with AmgX (single
+ # precision)
+ if(MFEM_MGIS_HAVE_AMGX)
+diff --git a/src/CentralDifferenceTimeIntegrator.cxx b/src/CentralDifferenceTimeIntegrator.cxx
+new file mode 100644
+index 00000000..9559d193
+--- /dev/null
++++ b/src/CentralDifferenceTimeIntegrator.cxx
+@@ -0,0 +1,211 @@
++/*!
++ * \file   src/CentralDifferenceTimeIntegrator.cxx
++ * \brief  This file implements the `CentralDifferenceTimeIntegrator` class
++ * \date   02/12/2026
++ */
++
++#include <tuple>
++#include <utility>
++#include "MGIS/Raise.hxx"
++#include "MGIS/Profiling.hxx"
++#include "mfem/general/device.hpp"
++#include "MFEMMGIS/MPI.hxx"
++#include "MFEMMGIS/Profiler.hxx"
++#include "MFEMMGIS/TimeStepStage.hxx"
++#include "MFEMMGIS/IntegrationType.hxx"
++#include "MFEMMGIS/FiniteElementDiscretization.hxx"
++#include "MFEMMGIS/NonLinearEvolutionProblem.hxx"
++#include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
++#include "MFEMMGIS/CentralDifferenceTimeIntegrator.hxx"
++#include "ExplicitDynamicsKernels.hxx"
++
++namespace mfem_mgis {
++
++  CentralDifferenceTimeIntegrator::CentralDifferenceTimeIntegrator(
++      NonLinearEvolutionProblem& p, mfem::Vector m)
++      : problem(p), mass(std::move(m)) {
++    const auto n = getTrueVSize(p.getFiniteElementDiscretization());
++    if (this->mass.Size() != n) {
++      raise(
++          "CentralDifferenceTimeIntegrator: the size of the lumped mass is "
++          "not the number of true degrees of freedom of the problem");
++    }
++    this->mass.UseDevice(true);
++    for (auto* const v :
++         {&(this->velocities), &(this->accelerations), &(this->residual)}) {
++      v->UseDevice(true);
++      v->SetSize(n);
++      *v = real{0};
++    }
++  }  // end of CentralDifferenceTimeIntegrator
++
++  void CentralDifferenceTimeIntegrator::setKinematicConstraints(
++      KinematicConstraints c) noexcept {
++    this->constraints = std::move(c);
++  }  // end of setKinematicConstraints
++
++  void CentralDifferenceTimeIntegrator::setEnergiesComputation(
++      const bool b) noexcept {
++    this->energies_computation = b;
++  }  // end of setEnergiesComputation
++
++  bool CentralDifferenceTimeIntegrator::advance(Context& ctx,
++                                                const real t,
++                                                const real dt) noexcept {
++    CatchTimeSection(ctx, "CDTI::advance");
++    // the integration of the behaviours, the kernels of the residual and
++    // the boundary conditions report their errors by exceptions
++    try {
++      const auto fed = this->problem.getFiniteElementDiscretization();
++      if (fed.describesAParallelComputation()) {
++#ifdef MFEM_USE_MPI
++        return this->advance(ctx, this->problem.getImplementation<true>(), t,
++                             dt);
++#else  /* MFEM_USE_MPI */
++        reportUnsupportedParallelComputations();
++#endif /* MFEM_USE_MPI */
++      }
++      return this->advance(ctx, this->problem.getImplementation<false>(), t,
++                           dt);
++    } catch (...) {
++      return registerExceptionInErrorBacktrace(ctx);
++    }
++  }  // end of advance
++
++  template <bool parallel>
++  bool CentralDifferenceTimeIntegrator::advance(
++      Context& ctx,
++      NonLinearEvolutionProblemImplementation<parallel>& p,
++      const real t,
++      const real dt) {
++    const auto use_device = mfem::Device::IsEnabled();
++    auto& u = p.getUnknowns(ets);
++    auto& v = this->velocities;
++    auto& a = this->accelerations;
++    auto& r = this->residual;
++    const auto n = u.Size();
++    {
++      CatchTimeSection(ctx, "CDTI::predict");
++      internals::launchCentralDifferencePredictorKernel(
++          u.ReadWrite(use_device), v.ReadWrite(use_device), a.Read(use_device),
++          dt, n, use_device);
++    }
++    {
++      // time increment of the behaviours, imposed displacements
++      CatchTimeSection(ctx, "CDTI::setup");
++      if (!p.setup(ctx, t, dt)) {
++        return false;
++      }
++    }
++    {
++      CatchTimeSection(ctx, "CDTI::integrate");
++      // the result is the same on all the processes
++      if (!p.integrate(u, IntegrationType::INTEGRATION_NO_TANGENT_OPERATOR,
++                       {})) {
++        return ctx.registerErrorMessage(
++            "CentralDifferenceTimeIntegrator::advance: integration of the "
++            "behaviours failed");
++      }
++    }
++    {
++      CatchTimeSection(ctx, "CDTI::residual");
++      p.Mult(u, r);
++    }
++    {
++      CatchTimeSection(ctx, "CDTI::accelerations");
++      internals::launchCentralDifferenceAccelerationsKernel(
++          a.Write(use_device), r.Read(use_device),
++          this->mass.Read(use_device), n, use_device);
++    }
++    if (this->constraints) {
++      CatchTimeSection(ctx, "CDTI::constraints");
++      auto success = false;
++      try {
++        success = this->constraints(
++            ctx, PredictedState{t, dt, u, v, a, this->mass});
++      } catch (...) {
++        std::ignore = registerExceptionInErrorBacktrace(ctx);
++      }
++      if (!isTrueOnAllProcesses(p.getFiniteElementDiscretization(),
++                                success)) {
++        return false;
++      }
++    }
++    {
++      CatchTimeSection(ctx, "CDTI::correct");
++      if (this->energies_computation) {
++        const auto s = internals::launchCentralDifferenceCorrectorKernel(
++            v.ReadWrite(use_device), a.Read(use_device), r.Read(use_device),
++            this->mass.Read(use_device), dt, n, this->workspace, use_device);
++        this->updateEnergies(s, dt);
++      } else {
++        internals::launchCentralDifferenceCorrectorKernel(
++            v.ReadWrite(use_device), a.Read(use_device), dt, n, use_device);
++      }
++    }
++    return true;
++  }  // end of advance
++
++  void CentralDifferenceTimeIntegrator::updateEnergies(
++      const CentralDifferenceSums& s, const real dt) noexcept {
++    // `v . x` for the velocities at the middle of the time step is
++    // `(v + dt a / 2) . x` at its beginning and `(v - dt a / 2) . x` at its
++    // end, `v` and `a` being the velocities and the accelerations at these
++    // times: the works are the integrals of the powers at the beginning and
++    // at the end of the time step by the trapezoidal rule
++    const auto h = static_cast<double>(dt) / 2;
++    const auto& p = this->previous_sums.values;
++    const auto& c = s.values;
++    const auto residual_work = h * ((p[0] + h * p[1]) + (c[0] - h * c[1]));
++    const auto inertia_work = h * ((p[2] + h * p[3]) + (c[2] - h * c[3]));
++    this->internal_work += residual_work;
++    this->constraints_work += residual_work + inertia_work;
++    this->kinetic_energy = c[4] / 2;
++    this->half_step_kinetic_energy = (c[4] - h * h * c[3]) / 2;
++    this->previous_sums = s;
++  }  // end of updateEnergies
++
++  mfem::Vector& CentralDifferenceTimeIntegrator::getVelocities() noexcept {
++    return this->velocities;
++  }  // end of getVelocities
++
++  const mfem::Vector& CentralDifferenceTimeIntegrator::getVelocities()
++      const noexcept {
++    return this->velocities;
++  }  // end of getVelocities
++
++  mfem::Vector& CentralDifferenceTimeIntegrator::getAccelerations() noexcept {
++    return this->accelerations;
++  }  // end of getAccelerations
++
++  const mfem::Vector& CentralDifferenceTimeIntegrator::getAccelerations()
++      const noexcept {
++    return this->accelerations;
++  }  // end of getAccelerations
++
++  const mfem::Vector& CentralDifferenceTimeIntegrator::getLumpedMass()
++      const noexcept {
++    return this->mass;
++  }  // end of getLumpedMass
++
++  CentralDifferenceTimeIntegrator::Energies
++  CentralDifferenceTimeIntegrator::getEnergies() const {
++    double e[4] = {this->kinetic_energy, this->half_step_kinetic_energy,
++                   this->internal_work, this->constraints_work};
++#ifdef MFEM_USE_MPI
++    const auto fed = this->problem.getFiniteElementDiscretization();
++    if (fed.describesAParallelComputation()) {
++      MPI_Allreduce(MPI_IN_PLACE, e, 4, MPI_DOUBLE, MPI_SUM,
++                    fed.getMesh<true>().GetComm());
++    }
++#endif /* MFEM_USE_MPI */
++    return {.kinetic_energy = static_cast<real>(e[0]),
++            .half_step_kinetic_energy = static_cast<real>(e[1]),
++            .internal_work = static_cast<real>(e[2]),
++            .constraints_work = static_cast<real>(e[3])};
++  }  // end of getEnergies
++
++  CentralDifferenceTimeIntegrator::~CentralDifferenceTimeIntegrator() =
++      default;
++
++}  // end of namespace mfem_mgis
+diff --git a/src/CriticalTimeStep.cxx b/src/CriticalTimeStep.cxx
+new file mode 100644
+index 00000000..c71fd5ae
+--- /dev/null
++++ b/src/CriticalTimeStep.cxx
+@@ -0,0 +1,128 @@
++/*!
++ * \file   src/CriticalTimeStep.cxx
++ * \brief  This file implements the estimate of the critical time step of
++ * the explicit time integrators
++ * \date   02/12/2026
++ */
++
++#include <cmath>
++#include <array>
++#include <tuple>
++#include <limits>
++#include <algorithm>
++#include "MGIS/Raise.hxx"
++#include "mfem/fem/geom.hpp"
++#include "mfem/fem/eltrans.hpp"
++#include "mfem/mesh/mesh.hpp"
++#ifdef MFEM_USE_MPI
++#include "mfem/mesh/pmesh.hpp"
++#endif /* MFEM_USE_MPI */
++#include "MFEMMGIS/MPI.hxx"
++#include "MFEMMGIS/FiniteElementDiscretization.hxx"
++#include "MFEMMGIS/CriticalTimeStep.hxx"
++
++namespace mfem_mgis {
++
++  /*!
++   * \return the square of the smallest distance between the two vertices of
++   * an edge of an element of the mesh of a process, the largest real number
++   * if the mesh has no element
++   * \param[in] mesh: mesh
++   */
++  static real getSquareOfSmallestEdgeLength(const mfem::Mesh& mesh) {
++    // largest number of vertices of an element of MFEM (hexahedron)
++    constexpr auto maximum_number_of_vertices = 8;
++    const auto sdim = mesh.SpaceDimension();
++    // the vertices of a mesh with nodes are given by its nodes, through the
++    // transformations of its elements
++    const auto has_nodes = mesh.GetNodes() != nullptr;
++    auto tr = mfem::IsoparametricTransformation{};
++    auto x = mfem::Vector(3);
++    auto xv = std::array<std::array<real, 3>, maximum_number_of_vertices>{};
++    auto h2 = std::numeric_limits<real>::max();
++    for (int e = 0; e != mesh.GetNE(); ++e) {
++      const auto* const element = mesh.GetElement(e);
++      const auto nv = element->GetNVertices();
++      if (nv > maximum_number_of_vertices) {
++        raise("getSmallestEdgeLength: unsupported element");
++      }
++      if (has_nodes) {
++        mesh.GetElementTransformation(e, &tr);
++        const auto& vertices =
++            *(mfem::Geometries.GetVertices(element->GetGeometryType()));
++        for (int i = 0; i != nv; ++i) {
++          tr.Transform(vertices.IntPoint(i), x);
++          for (int c = 0; c != sdim; ++c) {
++            xv[i][c] = x[c];
++          }
++        }
++      } else {
++        const auto* const v = element->GetVertices();
++        for (int i = 0; i != nv; ++i) {
++          const auto* const xi = mesh.GetVertex(v[i]);
++          for (int c = 0; c != sdim; ++c) {
++            xv[i][c] = xi[c];
++          }
++        }
++      }
++      auto update = [&h2, &xv, sdim](const int i, const int j) {
++        auto d2 = real{};
++        for (int c = 0; c != sdim; ++c) {
++          d2 += (xv[i][c] - xv[j][c]) * (xv[i][c] - xv[j][c]);
++        }
++        h2 = std::min(h2, d2);
++      };
++      if (element->GetNEdges() == 0) {
++        // segment
++        update(0, 1);
++      }
++      for (int k = 0; k != element->GetNEdges(); ++k) {
++        const auto* const ev = element->GetEdgeVertices(k);
++        update(ev[0], ev[1]);
++      }
++    }
++    return h2;
++  }  // end of getSquareOfSmallestEdgeLength
++
++  std::optional<real> getSmallestEdgeLength(
++      Context& ctx, const FiniteElementDiscretization& fed) noexcept {
++    try {
++      auto h2 = real{};
++      if (fed.describesAParallelComputation()) {
++#ifdef MFEM_USE_MPI
++        const auto& mesh = fed.getMesh<true>();
++        const auto local = getSquareOfSmallestEdgeLength(mesh);
++        MPI_Allreduce(&local, &h2, 1, mpi_type<real>, MPI_MIN, mesh.GetComm());
++#else  /* MFEM_USE_MPI */
++        reportUnsupportedParallelComputations();
++#endif /* MFEM_USE_MPI */
++      } else {
++        h2 = getSquareOfSmallestEdgeLength(fed.getMesh<false>());
++      }
++      if (h2 == std::numeric_limits<real>::max()) {
++        return ctx.registerErrorMessage(
++            "getSmallestEdgeLength: the mesh has no element");
++      }
++      return std::sqrt(h2);
++    } catch (...) {
++      std::ignore = registerExceptionInErrorBacktrace(ctx);
++    }
++    return {};
++  }  // end of getSmallestEdgeLength
++
++  std::optional<real> computeCriticalTimeStep(
++      Context& ctx,
++      const FiniteElementDiscretization& fed,
++      const real c) noexcept {
++    if (!(c > real{0})) {
++      return ctx.registerErrorMessage(
++          "computeCriticalTimeStep: the speed of the waves is not positive");
++    }
++    const auto oh = getSmallestEdgeLength(ctx, fed);
++    if (isInvalid(oh)) {
++      return {};
++    }
++    return *oh / c;
++  }  // end of computeCriticalTimeStep
++
++}  // end of namespace mfem_mgis
+diff --git a/src/ExplicitDynamicsKernels.cxx b/src/ExplicitDynamicsKernels.cxx
+new file mode 100644
+index 00000000..f69ce61b
+--- /dev/null
++++ b/src/ExplicitDynamicsKernels.cxx
+@@ -0,0 +1,139 @@
++/*!
++ * \file   src/ExplicitDynamicsKernels.cxx
++ * \brief  This file implements the kernels of the explicit dynamics: lumped
++ * mass matrix and updates of the central difference scheme. It contains
++ * kernels of MFEM: it is compiled as CUDA or HIP code when MFEM is compiled
++ * with CUDA or HIP (see `src/CMakeLists.txt`).
++ * \date   02/12/2026
++ */
++
++#include <cstddef>
++#include "mfem/general/forall.hpp"
++#include "mfem/general/reducers.hpp"
++#include "ExplicitDynamicsKernels.hxx"
++
++namespace mfem_mgis::internals {
++
++  void launchHRZLumpedMassKernel(const HRZLumpedMassKernelArguments& a,
++                                 const bool use_device) {
++    mfem::forall_switch(
++        use_device, a.number_of_elements, [a] MFEM_HOST_DEVICE(int k) {
++          const auto e = static_cast<std::size_t>(k);
++          const auto nq = static_cast<std::size_t>(a.nq);
++          const auto nd = static_cast<std::size_t>(a.nd);
++          const auto vdim = static_cast<std::size_t>(a.vdim);
++          const auto* const detJ = a.determinants + nq * e;
++          auto* const me = a.values + nd * vdim * e;
++          // diagonal of the consistent mass matrix of a component, without
++          // the mass density, and volume of the element
++          auto trace = real{};
++          for (std::size_t i = 0; i != nd; ++i) {
++            auto d = real{};
++            for (std::size_t q = 0; q != nq; ++q) {
++              const auto N = a.shape_functions[q + nq * i];
++              d += a.weights[q] * detJ[q] * (N * N);
++            }
++            me[i] = d;
++            trace += d;
++          }
++          auto volume = real{};
++          for (std::size_t q = 0; q != nq; ++q) {
++            volume += a.weights[q] * detJ[q];
++          }
++          const auto scaling = a.densities[e] * volume / trace;
++          for (std::size_t i = 0; i != nd; ++i) {
++            const auto mi = scaling * me[i];
++            for (std::size_t c = 0; c != vdim; ++c) {
++              me[i + nd * c] = mi;
++            }
++          }
++        });
++  }  // end of launchHRZLumpedMassKernel
++
++  void launchCentralDifferencePredictorKernel(real* const u,
++                                              real* const v,
++                                              const real* const a,
++                                              const real dt,
++                                              const int n,
++                                              const bool use_device) {
++    mfem::forall_switch(use_device, n, [u, v, a, dt] MFEM_HOST_DEVICE(int i) {
++      const auto vi = v[i] + dt * a[i] / 2;
++      v[i] = vi;
++      u[i] += dt * vi;
++    });
++  }  // end of launchCentralDifferencePredictorKernel
++
++  void launchCentralDifferenceAccelerationsKernel(real* const a,
++                                                  const real* const r,
++                                                  const real* const m,
++                                                  const int n,
++                                                  const bool use_device) {
++    mfem::forall_switch(use_device, n, [a, r, m] MFEM_HOST_DEVICE(int i) {
++      a[i] = -r[i] / m[i];
++    });
++  }  // end of launchCentralDifferenceAccelerationsKernel
++
++  void launchCentralDifferenceCorrectorKernel(real* const v,
++                                              const real* const a,
++                                              const real dt,
++                                              const int n,
++                                              const bool use_device) {
++    mfem::forall_switch(use_device, n, [v, a, dt] MFEM_HOST_DEVICE(int i) {
++      v[i] += dt * a[i] / 2;
++    });
++  }  // end of launchCentralDifferenceCorrectorKernel
++
++  namespace {
++
++    //! \brief reducer adding two sets of sums (see `mfem::SumReducer`)
++    struct CentralDifferenceSumsReducer {
++      //! \brief type of the values reduced
++      using value_type = CentralDifferenceSums;
++      //! \brief adds the sums `b` to the sums `a`
++      static MFEM_HOST_DEVICE void Join(value_type& a, const value_type& b) {
++        for (int c = 0; c != 5; ++c) {
++          a.values[c] += b.values[c];
++        }
++      }
++      //! \brief sets the sums to zero
++      static MFEM_HOST_DEVICE void SetInitialValue(value_type& a) {
++        for (int c = 0; c != 5; ++c) {
++          a.values[c] = 0;
++        }
++      }
++    };
++
++  }  // end of namespace
++
++  CentralDifferenceSums launchCentralDifferenceCorrectorKernel(
++      real* const v,
++      const real* const a,
++      const real* const r,
++      const real* const m,
++      const real dt,
++      const int n,
++      CentralDifferenceSumsWorkspace& w,
++      const bool use_device) {
++    auto sums = CentralDifferenceSums{};
++    // each degree of freedom is processed once: its velocity is updated by
++    // the thread which adds its contributions to the sums
++    mfem::reduce(
++        n, sums,
++        [v, a, r, m, dt] MFEM_HOST_DEVICE(const int i,
++                                          CentralDifferenceSums& s) {
++          const auto ai = a[i];
++          const auto vi = v[i] + dt * ai / 2;
++          v[i] = vi;
++          const auto ri = static_cast<double>(r[i]);
++          const auto mi = static_cast<double>(m[i]);
++          s.values[0] += ri * vi;
++          s.values[1] += ri * ai;
++          s.values[2] += mi * vi * ai;
++          s.values[3] += mi * ai * ai;
++          s.values[4] += mi * vi * vi;
++        },
++        CentralDifferenceSumsReducer{}, use_device, w);
++    return sums;
++  }  // end of launchCentralDifferenceCorrectorKernel
++
++}  // end of namespace mfem_mgis::internals
+diff --git a/src/ExplicitDynamicsKernels.hxx b/src/ExplicitDynamicsKernels.hxx
+new file mode 100644
+index 00000000..12b7f805
+--- /dev/null
++++ b/src/ExplicitDynamicsKernels.hxx
+@@ -0,0 +1,144 @@
++/*!
++ * \file   src/ExplicitDynamicsKernels.hxx
++ * \brief  This file declares the kernels of the explicit dynamics: lumped
++ * mass matrix and updates of the central difference scheme (internal
++ * header)
++ * \date   02/12/2026
++ */
++
++#ifndef LIB_MFEM_MGIS_SRC_EXPLICITDYNAMICSKERNELS_HXX
++#define LIB_MFEM_MGIS_SRC_EXPLICITDYNAMICSKERNELS_HXX
++
++#include "mfem/general/array.hpp"
++#include "MFEMMGIS/Config.hxx"
++#include "MFEMMGIS/CentralDifferenceTimeIntegrator.hxx"
++
++namespace mfem_mgis::internals {
++
++  /*!
++   * \brief arguments of the kernel computing the masses of the nodes of the
++   * elements lumped by the method of Hinton, Rock and Zienkiewicz
++   */
++  struct HRZLumpedMassKernelArguments {
++    /*!
++     * \brief values of the shape functions at the integration points
++     * (`nq x nd`, layout of `mfem::DofToQuad` in the `FULL` mode)
++     */
++    const real* shape_functions = nullptr;
++    //! \brief determinants of the jacobians (`nq x ne`)
++    const real* determinants = nullptr;
++    //! \brief weights of the integration points (`nq`)
++    const real* weights = nullptr;
++    //! \brief mass densities of the elements (`ne`)
++    const real* densities = nullptr;
++    /*!
++     * \brief masses element by element, in the layout of the element
++     * restriction of MFEM (`nd x vdim x ne`)
++     */
++    real* values = nullptr;
++    //! \brief number of elements
++    int number_of_elements = 0;
++    //! \brief number of degrees of freedom per element and per component
++    int nd = 0;
++    //! \brief number of integration points per element
++    int nq = 0;
++    //! \brief number of components of the unknowns
++    int vdim = 0;
++  };
++
++  /*!
++   * \brief launches the kernel computing the lumped masses of the nodes of
++   * the elements: one thread per element computes the diagonal of its
++   * consistent mass matrix, `ρ Σ w det J N²`, and scales it by the mass of
++   * the element divided by the sum of this diagonal
++   * \param[in] a: arguments
++   * \param[in] use_device: if true, the kernel runs on the device (if a
++   * device is enabled), and the pointers of the arguments are located on the
++   * device
++   */
++  void launchHRZLumpedMassKernel(const HRZLumpedMassKernelArguments& a,
++                                 const bool use_device);
++
++  /*!
++   * \brief launches the kernel of the first half of a step of the central
++   * difference scheme, one thread per degree of freedom: velocities at the
++   * middle of the step, `v += dt a / 2`, then displacements at its end,
++   * `u += dt v`
++   * \param[in, out] u: displacements
++   * \param[in, out] v: velocities
++   * \param[in] a: accelerations at the beginning of the step
++   * \param[in] dt: time increment
++   * \param[in] n: number of degrees of freedom
++   * \param[in] use_device: if true, the kernel runs on the device
++   */
++  void launchCentralDifferencePredictorKernel(real* const u,
++                                              real* const v,
++                                              const real* const a,
++                                              const real dt,
++                                              const int n,
++                                              const bool use_device);
++  /*!
++   * \brief launches the kernel computing the accelerations from the
++   * residual and the lumped mass, `a = -r / m`, one thread per degree of
++   * freedom
++   * \param[out] a: accelerations
++   * \param[in] r: residual (inner forces minus external forces)
++   * \param[in] m: lumped mass
++   * \param[in] n: number of degrees of freedom
++   * \param[in] use_device: if true, the kernel runs on the device
++   */
++  void launchCentralDifferenceAccelerationsKernel(real* const a,
++                                                  const real* const r,
++                                                  const real* const m,
++                                                  const int n,
++                                                  const bool use_device);
++  /*!
++   * \brief launches the kernel of the second half of a step of the central
++   * difference scheme: velocities at the end of the step, `v += dt a / 2`,
++   * one thread per degree of freedom
++   * \param[in, out] v: velocities
++   * \param[in] a: accelerations at the end of the step
++   * \param[in] dt: time increment
++   * \param[in] n: number of degrees of freedom
++   * \param[in] use_device: if true, the kernel runs on the device
++   */
++  void launchCentralDifferenceCorrectorKernel(real* const v,
++                                              const real* const a,
++                                              const real dt,
++                                              const int n,
++                                              const bool use_device);
++
++  /*!
++   * \brief workspace of the reduction computing the sums of the energies,
++   * kept by the caller between the calls (see `mfem::reduce`)
++   */
++  using CentralDifferenceSumsWorkspace = mfem::Array<CentralDifferenceSums>;
++
++  /*!
++   * \brief launches the kernel of the second half of a step of the central
++   * difference scheme, as `launchCentralDifferenceCorrectorKernel`, and
++   * computes the sums of the energies with the new velocities by the same
++   * reduction over the degrees of freedom
++   * \return the sums
++   * \param[in, out] v: velocities
++   * \param[in] a: accelerations at the end of the step
++   * \param[in] r: residual at the end of the step
++   * \param[in] m: lumped mass
++   * \param[in] dt: time increment
++   * \param[in] n: number of degrees of freedom
++   * \param[in, out] w: workspace of the reduction
++   * \param[in] use_device: if true, the kernel runs on the device
++   */
++  [[nodiscard]] CentralDifferenceSums launchCentralDifferenceCorrectorKernel(
++      real* const v,
++      const real* const a,
++      const real* const r,
++      const real* const m,
++      const real dt,
++      const int n,
++      CentralDifferenceSumsWorkspace& w,
++      const bool use_device);
++
++}  // end of namespace mfem_mgis::internals
++
++#endif /* LIB_MFEM_MGIS_SRC_EXPLICITDYNAMICSKERNELS_HXX */
+diff --git a/src/LumpedMassMatrix.cxx b/src/LumpedMassMatrix.cxx
+new file mode 100644
+index 00000000..f1ca34e6
+--- /dev/null
++++ b/src/LumpedMassMatrix.cxx
+@@ -0,0 +1,160 @@
++/*!
++ * \file   src/LumpedMassMatrix.cxx
++ * \brief  This file implements the computation of the lumped mass matrix
++ * \date   02/12/2026
++ */
++
++#include <tuple>
++#include <string>
++#include <cstdint>
++#include "mfem/general/device.hpp"
++#include "mfem/fem/fespace.hpp"
++#include "mfem/fem/restriction.hpp"
++#include "mfem/fem/intrules.hpp"
++#include "mfem/mesh/mesh.hpp"
++#ifdef MFEM_USE_MPI
++#include "mfem/fem/pfespace.hpp"
++#endif /* MFEM_USE_MPI */
++#include "MFEMMGIS/MPI.hxx"
++#include "MFEMMGIS/FiniteElementDiscretization.hxx"
++#include "MFEMMGIS/Batch/ElementsGeometry.hxx"
++#include "MFEMMGIS/LumpedMassMatrix.hxx"
++#include "ExplicitDynamicsKernels.hxx"
++
++namespace mfem_mgis {
++
++  /*!
++   * \brief computes the lumped masses of the degrees of freedom of the
++   * finite element space of a process (local vector), from its elements
++   * \return true on success
++   * \param[in, out] ctx: execution context
++   * \param[out] ml: lumped masses
++   * \param[in] fed: finite element discretization
++   * \param[in] fes: finite element space
++   * \param[in] rho: mass density of each material
++   */
++  static bool computeLocalHRZLumpedMasses(
++      Context& ctx,
++      mfem::Vector& ml,
++      const FiniteElementDiscretization& fed,
++      const mfem::FiniteElementSpace& fes,
++      const std::map<size_type, real>& rho) {
++    const auto* const name = "computeHRZLumpedMassMatrix";
++    ml.UseDevice(true);
++    ml.SetSize(fes.GetVSize());
++    ml = real{0};
++    if (fes.GetNE() == 0) {
++      return true;
++    }
++    const auto& mesh = *(fes.GetMesh());
++    const auto* const fe = fes.GetTypicalFE();
++    // rule of the mass integrator of MFEM, or the one of the order given
++    // to the discretization
++    const auto order =
++        2 * fe->GetOrder() + fes.GetElementTransformation(0)->OrderW();
++    const auto& ir = applyIntegrationRuleOrder(
++        fed, *fe, mfem::IntRules.Get(fe->GetGeomType(), order));
++    auto g = batch::ElementsGeometry{};
++    if (!batch::computeElementsGeometry(ctx, g, fes, ir)) {
++      return false;
++    }
++    auto densities = mfem::Vector{};
++    densities.UseDevice(true);
++    densities.SetSize(g.ne);
++    auto* const d = densities.HostWrite();
++    for (int e = 0; e != g.ne; ++e) {
++      const auto p = rho.find(mesh.GetAttribute(e));
++      if (p == rho.end()) {
++        return ctx.registerErrorMessage(
++            std::string{name} + ": no mass density given for the material " +
++            std::to_string(mesh.GetAttribute(e)));
++      }
++      if (!(p->second > real{0})) {
++        return ctx.registerErrorMessage(
++            std::string{name} + ": the mass density of the material " +
++            std::to_string(p->first) + " is not positive");
++      }
++      d[e] = p->second;
++    }
++    const auto* const restriction =
++        fes.GetElementRestriction(mfem::ElementDofOrdering::NATIVE);
++    auto a = internals::HRZLumpedMassKernelArguments{};
++    a.number_of_elements = g.ne;
++    a.nd = g.nd;
++    a.nq = g.nq;
++    a.vdim = fes.GetVDim();
++    if (std::int64_t{a.nd} * a.vdim * a.number_of_elements !=
++        std::int64_t{restriction->Height()}) {
++      return ctx.registerErrorMessage(
++          std::string{name} +
++          ": unexpected number of values element by element");
++    }
++    auto me = mfem::Vector{};
++    me.UseDevice(true);
++    me.SetSize(restriction->Height());
++    const auto use_device = mfem::Device::IsEnabled();
++    a.shape_functions = g.maps->B.Read(use_device);
++    a.determinants = g.jacobians->detJ.Read(use_device);
++    a.weights = g.weights.Read(use_device);
++    a.densities = densities.Read(use_device);
++    a.values = me.Write(use_device);
++    internals::launchHRZLumpedMassKernel(a, use_device);
++    restriction->MultTranspose(me, ml);
++    return true;
++  }  // end of computeLocalHRZLumpedMasses
++
++  /*!
++   * \brief implementation of `computeHRZLumpedMassMatrix`
++   * \tparam parallel: if true, the computation is parallel
++   */
++  template <bool parallel>
++  static bool computeHRZLumpedMassMatrixImplementation(
++      Context& ctx,
++      mfem::Vector& m,
++      const FiniteElementDiscretization& fed,
++      const std::map<size_type, real>& rho) {
++    const auto& fes = fed.getFiniteElementSpace<parallel>();
++    auto ml = mfem::Vector{};
++    auto success = false;
++    try {
++      success = computeLocalHRZLumpedMasses(ctx, ml, fed, fes, rho);
++    } catch (...) {
++      std::ignore = registerExceptionInErrorBacktrace(ctx);
++    }
++    // the masses of the nodes shared between processes are exchanged if all
++    // the processes computed theirs
++    if (!isTrueOnAllProcesses(fed, success)) {
++      return false;
++    }
++    m.UseDevice(true);
++    m.SetSize(fes.GetTrueVSize());
++    const auto* const P = fes.GetProlongationMatrix();
++    if (P != nullptr) {
++      P->MultTranspose(ml, m);
++    } else {
++      m = ml;
++    }
++    return true;
++  }  // end of computeHRZLumpedMassMatrixImplementation
++
++  bool computeHRZLumpedMassMatrix(
++      Context& ctx,
++      mfem::Vector& m,
++      const FiniteElementDiscretization& fed,
++      const std::map<size_type, real>& rho) noexcept {
++    try {
++      if (fed.describesAParallelComputation()) {
++#ifdef MFEM_USE_MPI
++        return computeHRZLumpedMassMatrixImplementation<true>(ctx, m, fed,
++                                                              rho);
++#else  /* MFEM_USE_MPI */
++        reportUnsupportedParallelComputations();
++#endif /* MFEM_USE_MPI */
++      }
++      return computeHRZLumpedMassMatrixImplementation<false>(ctx, m, fed, rho);
++    } catch (...) {
++      return registerExceptionInErrorBacktrace(ctx);
++    }
++  }  // end of computeHRZLumpedMassMatrix
++
++}  // end of namespace mfem_mgis
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index ed6bc694..a5ef2c3f 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -731,6 +731,32 @@ if(MFEM_MGIS_HAVE_TFEL)
+              COMMAND WeightedSumsTest --device cuda)
+   endif()
+ 
++  # CentralDifferenceTimeIntegratorTest executable: lumped mass matrix,
++  # critical time step and central difference scheme (explicit dynamics) on
++  # an elastic bar whose wave is propagated exactly, balance of the
++  # energies, kinematic constraints, on the host and on the debug device of
++  # MFEM
++  add_test_executable(CentralDifferenceTimeIntegratorTest)
++
++  # Helper function for CentralDifferenceTimeIntegratorTest
++  function(add_central_difference_time_integrator_test suffix)
++    set(test "CentralDifferenceTimeIntegratorTest${suffix}")
++    set(params "--mesh" "${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh"
++               "--library" "$<TARGET_FILE:BehaviourTest>" ${ARGN})
++    add_test(NAME ${test}
++             COMMAND ./CentralDifferenceTimeIntegratorTest ${params})
++    set_property(TEST ${test} PROPERTY DEPENDS BehaviourTest)
++    if(MFEM_USE_MPI)
++      add_test(NAME ${test}P
++               COMMAND mpirun -n 2 ./CentralDifferenceTimeIntegratorTest
++                       ${params} "--parallel")
++      set_property(TEST ${test}P PROPERTY DEPENDS BehaviourTest)
++    endif(MFEM_USE_MPI)
++  endfunction()
++
++  add_central_difference_time_integrator_test("")
++  add_central_difference_time_integrator_test("-debug" --device debug)
++
+   # StateManagerTest executable
+   add_tfel_test_executable(StateManagerTest)
+ 
+diff --git a/tests/CentralDifferenceTimeIntegratorTest.cxx b/tests/CentralDifferenceTimeIntegratorTest.cxx
+new file mode 100644
+index 00000000..f4e48c90
+--- /dev/null
++++ b/tests/CentralDifferenceTimeIntegratorTest.cxx
+@@ -0,0 +1,418 @@
++/*!
++ * \file   CentralDifferenceTimeIntegratorTest.cxx
++ * \brief  Test of the explicit dynamics: lumped mass matrix
++ * (`computeHRZLumpedMassMatrix`), estimate of the critical time step
++ * (`computeCriticalTimeStep`) and central difference scheme
++ * (`CentralDifferenceTimeIntegrator`).
++ *
++ * The unit cube, refined three times (8 elements per edge), is an elastic
++ * bar of axis x without Poisson effect, clamped along x on its face x = 0
++ * and thrown towards this face with a uniform velocity `v0`: a wave of
++ * speed `c = √(E / ρ)` leaves the clamped face, behind which the bar is at
++ * rest, `u = v0 min(t, x / c)`.
++ *
++ * - Lumped mass: the masses of the nodes add up to the mass of the cube for
++ *   each component; the smallest one is the one of a corner, `ρ h³ / 8`, the
++ *   largest one the one of an inner node, `ρ h³` (HRZ and the sums of the
++ *   rows of the mass matrix are the same on cubes); a material without mass
++ *   density is refused.
++ * - Critical time step: the edge of an element divided by `c`.
++ * - Central difference scheme: with the lumped mass and a time step equal
++ *   to the critical one, the scheme propagates the wave exactly on this
++ *   mesh: the displacements are the analytical ones at each step, up to
++ *   round-off errors, until the wave reaches the free end. The balance of
++ *   the energies is satisfied at each step, the work of the residual is the
++ *   elastic energy `u . r / 2`, and the work of the constraints is null.
++ * - Kinematic constraints: a function then stops the nodes of the face
++ *   x = 1 along x (it sets their accelerations so that their velocities at
++ *   the middle of the next step are null). It receives the times and the
++ *   time increments of the steps; these nodes do not move after the first
++ *   constrained step, the balance of the energies is satisfied with the
++ *   work of the constraints, which is negative.
++ *
++ * The computations are made as the environment tells (integration point by
++ * point or by batches, kernels, device, layouts), and in parallel with the
++ * `--parallel` option.
++ * \date   02/12/2026
++ */
++
++#include <cmath>
++#include <limits>
++#include <string>
++#include <vector>
++#include <utility>
++#include <cstdlib>
++#include <iostream>
++#include <algorithm>
++#include "mfem/general/device.hpp"
++#include "mfem/general/optparser.hpp"
++#include "mfem/linalg/vector.hpp"
++#include "MGIS/Behaviour/MaterialDataManager.hxx"
++#include "MFEMMGIS/Config.hxx"
++#include "MFEMMGIS/MPI.hxx"
++#include "MFEMMGIS/Parameters.hxx"
++#include "MFEMMGIS/Material.hxx"
++#include "MFEMMGIS/FiniteElementDiscretization.hxx"
++#include "MFEMMGIS/NonLinearEvolutionProblem.hxx"
++#include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
++#include "MFEMMGIS/LumpedMassMatrix.hxx"
++#include "MFEMMGIS/CriticalTimeStep.hxx"
++#include "MFEMMGIS/CentralDifferenceTimeIntegrator.hxx"
++#include "Tolerance.hxx"
++
++//! \brief number of failed checks
++static int failures = 0;
++
++static void check(const bool b, const std::string& msg) {
++  if (!b) {
++    std::cerr << "check failed: " << msg << '\n';
++    ++failures;
++  }
++}  // end of check
++
++/*!
++ * \brief reduces values over the processes
++ * \tparam parallel: if true, the computations are parallel
++ * \param[in, out] v: values
++ * \param[in] n: number of values
++ * \param[in] op: operation (`MPI_SUM`, `MPI_MIN`, `MPI_MAX`)
++ */
++template <bool parallel, typename Operation>
++static void reduceOverProcesses(double* const v,
++                               const int n,
++                               const Operation op) {
++  if constexpr (parallel) {
++#ifdef MFEM_USE_MPI
++    MPI_Allreduce(MPI_IN_PLACE, v, n, MPI_DOUBLE, op, MPI_COMM_WORLD);
++#endif /* MFEM_USE_MPI */
++  }
++  static_cast<void>(v);
++  static_cast<void>(n);
++  static_cast<void>(op);
++}  // end of reduceOverProcesses
++
++#ifdef MFEM_USE_MPI
++#define TEST_SUM MPI_SUM
++#define TEST_MIN MPI_MIN
++#define TEST_MAX MPI_MAX
++#else /* MFEM_USE_MPI */
++#define TEST_SUM 0
++#define TEST_MIN 1
++#define TEST_MAX 2
++#endif /* MFEM_USE_MPI */
++
++template <bool parallel>
++static void test(mfem_mgis::Context& ctx,
++                 const char* const mesh,
++                 const char* const library) {
++  using namespace mfem_mgis;
++  auto or_die = ctx.getFatalFailureHandler();
++  // number of elements per edge, size of the elements
++  constexpr auto N = 8;
++  constexpr auto h = 1. / N;
++  constexpr auto rho = 7800.;
++  constexpr auto young_modulus = 2e11;
++  constexpr auto v0 = -5.;
++  const auto c = std::sqrt(young_modulus / rho);
++  // round-off errors of the sums, larger in single precision
++  constexpr auto eps = double{mfem_mgis::unit_tests::tolerance(1e-11, 1e-3)};
++  auto parameters = Parameters{{"MeshFileName", mesh},
++                               {"FiniteElementFamily", "H1"},
++                               {"FiniteElementOrder", 1},
++                               {"UnknownsSize", 3},
++                               {"NumberOfUniformRefinements", 3},
++                               {"Hypothesis", "Tridimensional"},
++                               {"IntegrationRuleOrder", 3},
++                               {"Parallel", parallel}};
++  auto problem = construct<NonLinearEvolutionProblem>(ctx, parameters) | or_die;
++  problem.addBehaviourIntegrator(ctx, "Mechanics", 1, library,
++                                 "IsotropicLinearElasticity") |
++      or_die;
++  auto& material = problem.getMaterial(ctx, 1, 0) | or_die;
++  for (auto* s : {&material.s0, &material.s1}) {
++    using namespace mgis::behaviour;
++    setMaterialProperty(ctx, *s, "FirstLameCoefficient", 0.) | or_die;
++    setMaterialProperty(ctx, *s, "ShearModulus", young_modulus / 2) | or_die;
++    setExternalStateVariable(ctx, *s, "Temperature", 293.15) | or_die;
++  }
++  // face x = 0 clamped along x
++  problem.addUniformDirichletBoundaryCondition(
++      ctx, {{"Boundary", 5}, {"Component", 0}}) |
++      or_die;
++  auto fed = problem.getFiniteElementDiscretization();
++  auto& fes = fed.template getFiniteElementSpace<parallel>();
++  const auto n = fes.GetTrueVSize();
++  const auto nn = n / 3;
++  const auto by_nodes = fes.GetOrdering() == mfem::Ordering::byNODES;
++  // true degree of freedom of a component of a node
++  auto dof = [by_nodes, nn](const int i, const int k) {
++    return by_nodes ? i + k * nn : 3 * i + k;
++  };
++  // coordinates of the nodes
++  auto xg = GridFunction<parallel>(&fes);
++  fes.GetMesh()->GetNodes(xg);
++  auto x = mfem::Vector(n);
++  xg.GetTrueDofs(x);
++  x.HostRead();
++  // lumped mass
++  auto mass = mfem::Vector{};
++  {
++    auto refused = Context{};
++    check(!computeHRZLumpedMassMatrix(refused, mass, fed, {{2, rho}}),
++          "a material without mass density is not refused");
++  }
++  computeHRZLumpedMassMatrix(ctx, mass, fed, {{1, rho}}) | or_die;
++  check(mass.Size() == n, "unexpected size of the lumped mass");
++  {
++    const auto* const m = mass.HostRead();
++    double sums[3] = {0, 0, 0};
++    double smallest[1] = {std::numeric_limits<double>::max()};
++    double largest[1] = {0};
++    for (int i = 0; i != nn; ++i) {
++      for (int k = 0; k != 3; ++k) {
++        sums[k] += m[dof(i, k)];
++        check(m[dof(i, k)] == m[dof(i, 0)],
++              "the components of a node do not have the same mass");
++      }
++      smallest[0] = std::min(smallest[0], double{m[dof(i, 0)]});
++      largest[0] = std::max(largest[0], double{m[dof(i, 0)]});
++    }
++    reduceOverProcesses<parallel>(sums, 3, TEST_SUM);
++    reduceOverProcesses<parallel>(smallest, 1, TEST_MIN);
++    reduceOverProcesses<parallel>(largest, 1, TEST_MAX);
++    for (int k = 0; k != 3; ++k) {
++      check(std::abs(sums[k] - rho) < eps * rho,
++            "the masses of the nodes do not add up to the mass of the cube "
++            "(" + std::to_string(sums[k]) + ")");
++    }
++    check(std::abs(smallest[0] - rho * h * h * h / 8) < eps * rho * h * h * h,
++          "unexpected mass of the corners (" + std::to_string(smallest[0]) +
++              ")");
++    check(std::abs(largest[0] - rho * h * h * h) < eps * rho * h * h * h,
++          "unexpected mass of the inner nodes (" + std::to_string(largest[0]) +
++              ")");
++  }
++  // critical time step
++  const auto dt = computeCriticalTimeStep(ctx, fed, c) | or_die;
++  check(std::abs(dt - h / c) < 1e-12 * h / c,
++        "unexpected critical time step (" + std::to_string(dt) + ")");
++  {
++    auto refused = Context{};
++    check(isInvalid(computeCriticalTimeStep(refused, fed, 0)),
++          "a null speed of the waves is not refused");
++  }
++  // central difference scheme
++  auto integrator = CentralDifferenceTimeIntegrator{problem, mass};
++  integrator.setEnergiesComputation(true);
++  auto kinetic_energy = double{};
++  {
++    auto& v = integrator.getVelocities();
++    auto* const values = v.HostReadWrite();
++    const auto* const m = mass.HostRead();
++    for (int i = 0; i != nn; ++i) {
++      if (x[dof(i, 0)] > h / 2) {
++        values[dof(i, 0)] = v0;
++        kinetic_energy += m[dof(i, 0)] * v0 * v0 / 2;
++      }
++    }
++    reduceOverProcesses<parallel>(&kinetic_energy, 1, TEST_SUM);
++  }
++  auto& p = problem.template getImplementation<parallel>();
++  const auto& u = problem.getUnknowns(ets);
++  auto r = mfem::Vector(n);
++  r.UseDevice(true);
++  // largest difference to `f(x, component)` of the displacements
++  auto difference = [&](const auto& f) {
++    const auto* const values = u.HostRead();
++    double d[1] = {0};
++    for (int i = 0; i != nn; ++i) {
++      for (int k = 0; k != 3; ++k) {
++        d[0] = std::max(
++            d[0], std::abs(values[dof(i, k)] - f(double{x[dof(i, 0)]}, k)));
++      }
++    }
++    reduceOverProcesses<parallel>(d, 1, TEST_MAX);
++    return d[0];
++  };
++  auto t = real{};
++  const auto scale = std::abs(v0) / c;
++  for (int step = 1; step != N; ++step) {
++    integrator.advance(ctx, t, dt) | or_die;
++    problem.update(ctx) | or_die;
++    t += dt;
++    const auto d = difference([&](const double xi, const int k) {
++      return k == 0 ? v0 * std::min(double{t}, xi / c) : 0.;
++    });
++    check(d < eps * scale, "step " + std::to_string(step) +
++                               ": the displacements are not the ones of the "
++                               "wave (difference " +
++                               std::to_string(d / scale) + ")");
++    const auto e = integrator.getEnergies();
++    check(std::abs(e.half_step_kinetic_energy + e.internal_work -
++                   e.constraints_work - kinetic_energy) <
++              eps * kinetic_energy,
++          "step " + std::to_string(step) +
++              ": the balance of the energies is not satisfied");
++    check(std::abs(e.constraints_work) < eps * kinetic_energy,
++          "step " + std::to_string(step) +
++              ": the work of the constraints is not null");
++    // elastic energy
++    p.Mult(u, r);
++    double elastic_energy[1] = {mfem::InnerProduct(u, r) / 2};
++    reduceOverProcesses<parallel>(elastic_energy, 1, TEST_SUM);
++    check(std::abs(e.internal_work - elastic_energy[0]) < eps * kinetic_energy,
++          "step " + std::to_string(step) +
++              ": the work of the residual is not the elastic energy (" +
++              std::to_string(e.internal_work) + " and " +
++              std::to_string(elastic_energy[0]) + ")");
++    check(e.internal_work > 0.05 * step * kinetic_energy,
++          "step " + std::to_string(step) + ": unexpected elastic energy");
++  }
++  // kinematic constraints: the face x = 1 is stopped along x
++  auto calls = std::vector<std::pair<real, real>>{};
++  integrator.setKinematicConstraints(
++      [&](Context&, const CentralDifferenceTimeIntegrator::PredictedState& s) {
++        calls.push_back({s.t, s.dt});
++        const auto* const v = s.v.HostRead();
++        auto* const a = s.a.HostReadWrite();
++        for (int i = 0; i != nn; ++i) {
++          if (x[dof(i, 0)] > 1 - h / 2) {
++            a[dof(i, 0)] = -v[dof(i, 0)] / s.dt;
++          }
++        }
++        return true;
++      });
++  auto face_displacement = [&] {
++    const auto* const values = u.HostRead();
++    double d[2] = {std::numeric_limits<double>::max(), 0};
++    for (int i = 0; i != nn; ++i) {
++      if (x[dof(i, 0)] > 1 - h / 2) {
++        d[0] = std::min(d[0], double{values[dof(i, 0)]});
++        d[1] = std::max(d[1], double{values[dof(i, 0)]});
++      }
++    }
++    reduceOverProcesses<parallel>(d, 1, TEST_MIN);
++    reduceOverProcesses<parallel>(d + 1, 1, TEST_MAX);
++    return std::pair{d[0], d[1]};
++  };
++  auto stopped = std::pair<double, double>{};
++  auto invariant = double{};
++  for (int step = 0; step != 4; ++step) {
++    integrator.advance(ctx, t, dt / 2) | or_die;
++    problem.update(ctx) | or_die;
++    const auto es = integrator.getEnergies();
++    const auto balance =
++        es.half_step_kinetic_energy + es.internal_work - es.constraints_work;
++    if (step == 0) {
++      // the face moves during the first step, then stays where it is
++      stopped = face_displacement();
++      // the time increment changes at this step: the balance of the
++      // energies is exact from the next one
++      invariant = balance;
++    } else {
++      const auto d = face_displacement();
++      check((std::abs(d.first - stopped.first) < eps * scale) &&
++                (std::abs(d.second - stopped.second) < eps * scale),
++            "the constrained face moves");
++      check(std::abs(balance - invariant) < eps * kinetic_energy,
++            "the balance of the energies is not satisfied with the "
++            "constraints");
++    }
++    t += dt / 2;
++  }
++  check(calls.size() == 4, "unexpected number of calls of the constraints");
++  for (std::size_t i = 0; i != calls.size(); ++i) {
++    const auto expected = (N - 1) * dt + static_cast<real>(i) * dt / 2;
++    check((std::abs(calls[i].first - expected) < 1e-6 * dt) &&
++              (calls[i].second == dt / 2),
++          "unexpected time or time increment given to the constraints");
++  }
++  const auto e = integrator.getEnergies();
++  check(e.constraints_work < -0.01 * kinetic_energy,
++        "unexpected work of the constraints (" +
++            std::to_string(e.constraints_work) + ")");
++  // with the kinetic energy at the times of the steps, the balance is
++  // satisfied up to `dt² a . m a / 8`
++  check(std::abs(e.kinetic_energy + e.internal_work - e.constraints_work -
++                 kinetic_energy) < 0.2 * kinetic_energy,
++        "unexpected balance of the energies with the constraints");
++  // without the energies, the velocities are advanced by another kernel:
++  // the same steps from the same state give the same displacements
++  {
++    auto& unknowns = problem.getUnknowns(ets);
++    auto& velocities = integrator.getVelocities();
++    auto& accelerations = integrator.getAccelerations();
++    const auto initial_unknowns = mfem::Vector(unknowns);
++    const auto initial_velocities = mfem::Vector(velocities);
++    const auto initial_accelerations = mfem::Vector(accelerations);
++    auto advance = [&] {
++      for (int step = 0; step != 3; ++step) {
++        integrator.advance(ctx, t, dt / 2) | or_die;
++        problem.update(ctx) | or_die;
++      }
++    };
++    advance();
++    auto differences = mfem::Vector(unknowns);
++    unknowns = initial_unknowns;
++    velocities = initial_velocities;
++    accelerations = initial_accelerations;
++    integrator.setEnergiesComputation(false);
++    advance();
++    double moved[1] = {0};
++    {
++      // the steps move the nodes
++      auto steps = mfem::Vector(unknowns);
++      steps -= initial_unknowns;
++      moved[0] = steps.Normlinf();
++    }
++    differences -= unknowns;
++    double difference[1] = {differences.Normlinf()};
++    reduceOverProcesses<parallel>(moved, 1, TEST_MAX);
++    reduceOverProcesses<parallel>(difference, 1, TEST_MAX);
++    check(moved[0] > 1e-3 * scale,
++          "the steps without the energies do not move the nodes");
++    check(difference[0] < eps * scale,
++          "the displacements computed without the energies are not the ones "
++          "computed with them (difference " +
++              std::to_string(difference[0] / scale) + ")");
++  }
++  // a lumped mass of another size is refused
++  auto refused = false;
++  try {
++    auto wrong = CentralDifferenceTimeIntegrator{problem, mfem::Vector(n + 1)};
++  } catch (...) {
++    refused = true;
++  }
++  check(refused, "a lumped mass of another size is not refused");
++}  // end of test
++
++int main(int argc, char** argv) {
++  using namespace mfem_mgis;
++  initialize(argc, argv);
++  const char* mesh = "cube.mesh";
++  const char* library = "src/libBehaviourTest.so";
++  auto parallel = false;
++  auto args = mfem::OptionsParser(argc, argv);
++  declareDefaultOptions(args);
++  args.AddOption(&mesh, "-m", "--mesh", "mesh of the unit cube");
++  args.AddOption(&library, "-l", "--library", "behaviour library");
++  args.AddOption(&parallel, "-p", "--parallel", "-no-p", "--no-parallel",
++                 "parallel computations");
++  args.Parse();
++  if (!args.Good()) {
++    args.PrintUsage(std::cerr);
++    return EXIT_FAILURE;
++  }
++  auto ctx = Context{};
++  if (parallel) {
++#ifdef MFEM_USE_MPI
++    test<true>(ctx, mesh, library);
++#else  /* MFEM_USE_MPI */
++    check(false, "parallel computations require MPI");
++#endif /* MFEM_USE_MPI */
++  } else {
++    test<false>(ctx, mesh, library);
++  }
++  std::cout << (failures == 0 ? "success" : "failure") << '\n';
++  return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
++}  // end of main
+-- 
+2.34.1
+

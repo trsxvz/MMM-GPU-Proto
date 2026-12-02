@@ -142,6 +142,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   forces to the host, the same at each computation
   (`addThermodynamicForcesIntegralsByGroupsByKernels`,
   `batch::makePointsGroups`, `batch::addWeightedSumsByGroups`)
+- explicit dynamics: `CentralDifferenceTimeIntegrator` integrates the
+  dynamics of a non linear evolution problem by the central difference
+  scheme with a lumped mass matrix (one integration of the behaviours
+  without tangent operator and one residual per time step, computed as the
+  non linear solvers do, by batches and by kernels if the problem is set
+  so; updates by kernels, on the device if a device is enabled), with a
+  function applying kinematic constraints after the computation of the
+  accelerations (`setKinematicConstraints`, for instance a contact with an
+  analytical surface) and the balance of the energies (`getEnergies`);
+  `computeHRZLumpedMassMatrix` computes the mass matrix lumped by the
+  method of Hinton, Rock and Zienkiewicz by a kernel;
+  `computeCriticalTimeStep` and `getSmallestEdgeLength` estimate the
+  critical time step
 
 ### Changed
 

@@ -731,6 +731,32 @@ if(MFEM_MGIS_HAVE_TFEL)
              COMMAND WeightedSumsTest --device cuda)
   endif()
 
+  # CentralDifferenceTimeIntegratorTest executable: lumped mass matrix,
+  # critical time step and central difference scheme (explicit dynamics) on
+  # an elastic bar whose wave is propagated exactly, balance of the
+  # energies, kinematic constraints, on the host and on the debug device of
+  # MFEM
+  add_test_executable(CentralDifferenceTimeIntegratorTest)
+
+  # Helper function for CentralDifferenceTimeIntegratorTest
+  function(add_central_difference_time_integrator_test suffix)
+    set(test "CentralDifferenceTimeIntegratorTest${suffix}")
+    set(params "--mesh" "${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh"
+               "--library" "$<TARGET_FILE:BehaviourTest>" ${ARGN})
+    add_test(NAME ${test}
+             COMMAND ./CentralDifferenceTimeIntegratorTest ${params})
+    set_property(TEST ${test} PROPERTY DEPENDS BehaviourTest)
+    if(MFEM_USE_MPI)
+      add_test(NAME ${test}P
+               COMMAND mpirun -n 2 ./CentralDifferenceTimeIntegratorTest
+                       ${params} "--parallel")
+      set_property(TEST ${test}P PROPERTY DEPENDS BehaviourTest)
+    endif(MFEM_USE_MPI)
+  endfunction()
+
+  add_central_difference_time_integrator_test("")
+  add_central_difference_time_integrator_test("-debug" --device debug)
+
   # StateManagerTest executable
   add_tfel_test_executable(StateManagerTest)
 
