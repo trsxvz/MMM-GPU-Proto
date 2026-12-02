@@ -3,7 +3,8 @@
 dynamics (Charpy impact test, rolling of a billet) measured by
 measure.slurm in several allocations.
 
-usage: statistics.py [--without <directory>:<run>]... <results directory>...
+usage: statistics.py [--ordering <ordering>] [--without <directory>:<run>]...
+                     <results directory>...
 
 Each directory is the one of a job (series.txt, one line per computation;
 jobs.log of its campaign is not needed). The computations of all the
@@ -25,7 +26,9 @@ directories must be the same case on the same number of nodes. Prints
 
 No run is left out unless it is named by --without (to be justified where
 the table is used): the statistics are then printed for all the runs and
-without the named ones.
+without the named ones. With --ordering, only the computations made with
+this ordering of the unknowns (byNODES or byVDIM) are read, for jobs which
+measured both.
 """
 import os
 import random
@@ -33,17 +36,20 @@ import statistics
 import sys
 
 
-def read(directory):
-    """runs of a job: list of (name, mode, layout, time per step)"""
+def read(directory, ordering=None):
+    """runs of a job: list of (name, mode, layout, time per step), for an
+    ordering of the unknowns if given"""
     runs = []
     with open(os.path.join(directory, "series.txt")) as f:
         for line in f:
             fields = line.split()
             if len(fields) < 8:
                 continue
-            name, mode, layout, _, _, status = fields[:6]
+            name, mode, layout, order, _, status = fields[:6]
             values = dict(x.split("=", 1) for x in fields[7:] if "=" in x)
             if name == "warmup" or name.endswith("-trace"):
+                continue
+            if ordering is not None and order != ordering:
                 continue
             if status != "0" or "per_step" not in values:
                 print(f"{directory}: run {name} failed (status {status}), "
@@ -148,12 +154,16 @@ def report(jobs, title):
 def main():
     arguments = sys.argv[1:]
     without = []
-    while arguments and arguments[0] == "--without":
-        without.append(tuple(arguments[1].rsplit(":", 1)))
+    ordering = None
+    while arguments and arguments[0] in ("--without", "--ordering"):
+        if arguments[0] == "--ordering":
+            ordering = arguments[1]
+        else:
+            without.append(tuple(arguments[1].rsplit(":", 1)))
         arguments = arguments[2:]
     if not arguments:
         sys.exit(__doc__)
-    jobs = [(os.path.basename(os.path.normpath(d)), read(d))
+    jobs = [(os.path.basename(os.path.normpath(d)), read(d, ordering))
             for d in arguments]
     report(jobs, "All the runs")
     if without:

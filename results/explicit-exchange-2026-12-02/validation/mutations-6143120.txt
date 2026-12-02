@@ -1,0 +1,14 @@
+18:01:19
+original sources: 100% tests passed, 0 tests failed out of 2
+x1: detected (0% tests passed, 2 tests failed out of 2; 34 checks failed: check failed: IsotropicLinearHardeningPlasticity (point by point), exchange of the states: views of MGIS not e)
+x2: detected (0% tests passed, 2 tests failed out of 2; 50 checks failed: check failed: IsotropicLinearHardeningPlasticity (point by point), exchange of the states: views of MGIS not e)
+x3: detected (0% tests passed, 2 tests failed out of 2; 140 checks failed: check failed: IsotropicLinearHardeningPlasticity (point by point), exchange of the states: views of MGIS excha)
+x4: detected (0% tests passed, 2 tests failed out of 2; 248 checks failed: check failed: IsotropicLinearHardeningPlasticity (point by point), exchange of the states: not outdated)
+x5: detected (0% tests passed, 2 tests failed out of 2; 60 checks failed: check failed: IsotropicLinearHardeningPlasticity (point by point), exchange of the states: state at the end re)
+x6: detected (0% tests passed, 2 tests failed out of 2; 32 checks failed: check failed: IsotropicLinearHardeningPlasticity (point by point), exchange of the states: not restored by the)
+x7: detected (0% tests passed, 1 tests failed out of 1; 74 checks failed: check failed: IsotropicLinearHardeningPlasticity (point by point), exchange of the states: state at the end se)
+x8: detected (0% tests passed, 1 tests failed out of 1; 74 checks failed: check failed: IsotropicLinearHardeningPlasticity (point by point), exchange of the states: state at the end se)
+x9: detected (0% tests passed, 2 tests failed out of 2; 6 checks failed: check failed: exchange: state at the end after the update)
+restored sources: status 0, 100% tests passed, 0 tests failed out of 2
+9 mutations detected out of 9
+18:05:56

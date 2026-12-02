@@ -1,0 +1,4 @@
+charpy, cpu: 300 lines, first different line 48, largest difference of a column relative to its largest value 8.5e-15 (half_step_kinetic_energy, line 286)
+charpy, gpu: 300 lines, first different line 48, largest difference of a column relative to its largest value 6.0e-16 (half_step_kinetic_energy, line 300)
+rolling, cpu: 400 lines, first different line 1, largest difference of a column relative to its largest value 9.7e-16 (half_step_kinetic_energy, line 397)
+rolling, gpu: 400 lines, first different line 1, largest difference of a column relative to its largest value 4.0e-16 (internal_work, line 392)
