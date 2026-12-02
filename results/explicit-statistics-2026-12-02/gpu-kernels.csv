@@ -1,5 +1,5 @@
-case,nodes,layout,kind,source,steps,kernels,behaviour,gradients,unknowns_derivatives,inner_forces,restriction_transpose,restriction,update_copies,scheme,case,vectors,other
-charpy,1,aos,first-1000-steps,6138098,1000,15.7600,3.1700,2.2000,3.6300,1.6600,1.8500,0.2300,2.3900,0.2000,0.0200,0.3200,0.0900
-charpy,1,soa,first-1000-steps,6138098,1000,12.4200,2.2100,1.2400,2.0500,1.6300,2.0200,0.2300,2.3700,0.2200,0.0200,0.3500,0.0800
-rolling,1,aos,first-1000-steps,6138630,1000,17.1200,3.2500,3.0300,3.6600,1.6100,2.1800,0.2300,2.4900,0.2200,0.0100,0.3500,0.0900
-rolling,1,soa,first-1000-steps,6138630,1000,12.8800,2.3800,1.1600,2.2100,1.7200,2.1200,0.2300,2.3900,0.2200,0.0100,0.3600,0.0800
+code,case,nodes,layout,ordering,kind,source,steps,kernels,behaviour,gradients,unknowns_derivatives,inner_forces,restriction_transpose,restriction,update_copies,scheme,case,vectors,other
+copies,charpy,1,aos,byNODES,first-1000-steps,6138098,1000,15.7600,3.1700,2.2000,3.6300,1.6600,1.8500,0.2300,2.3900,0.2000,0.0200,0.3200,0.0900
+copies,charpy,1,soa,byNODES,first-1000-steps,6138098,1000,12.4200,2.2100,1.2400,2.0500,1.6300,2.0200,0.2300,2.3700,0.2200,0.0200,0.3500,0.0800
+copies,rolling,1,aos,byNODES,first-1000-steps,6138630,1000,17.1200,3.2500,3.0300,3.6600,1.6100,2.1800,0.2300,2.4900,0.2200,0.0100,0.3500,0.0900
+copies,rolling,1,soa,byNODES,first-1000-steps,6138630,1000,12.8800,2.3800,1.1600,2.2100,1.7200,2.1200,0.2300,2.3900,0.2200,0.0100,0.3600,0.0800

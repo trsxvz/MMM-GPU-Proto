@@ -4,10 +4,16 @@ of explicit dynamics, as CSV lines (one line per configuration), to draw
 charts from files.
 
 usage: step-csv.py header phases|kernels
-       step-csv.py phases <case> <nodes> <architecture> <layout> <kind>
-                   <source> <output of a computation>...
-       step-csv.py kernels <case> <nodes> <layout> <kind> <source>
-                   <table of kernels.py>
+       step-csv.py phases <code> <case> <nodes> <architecture> <layout>
+                   <ordering> <kind> <source> <output of a computation>...
+       step-csv.py kernels <code> <case> <nodes> <layout> <ordering> <kind>
+                   <source> <table of kernels.py>
+
+The first columns name the configuration: state of the code (for instance
+`copies`: states of the materials updated by copy; `exchange`: by exchange
+of their arrays), case, number of nodes, architecture (`cores`, `gpus`),
+layout of the data of the points (`aos`, `soa`), ordering of the unknowns
+(`byNODES`, `byVDIM`), steps measured (`kind`) and jobs (`source`).
 
 phases: one line, mean over the given computations (the runs of one
 configuration: outputs of the programs with the profile of mfem-mgis) of
@@ -95,11 +101,11 @@ def read_output(path):
 
 
 def phases(args):
-    case, nodes, architecture, layout, kind, source = args[:6]
-    runs = [read_output(p) for p in args[6:]]
+    labels = args[:8]
+    runs = [read_output(p) for p in args[8:]]
     runs = [r for r in runs if "loop" in r and "steps" in r]
     if not runs:
-        sys.exit("no complete computation in " + " ".join(args[6:]))
+        sys.exit("no complete computation in " + " ".join(args[8:]))
     n = len(runs)
 
     def mean(f):
@@ -110,12 +116,12 @@ def phases(args):
              for _, k in SECTIONS]
     values = [loop, mean(lambda r: r["per_step"])] + cells + [
         loop - sum(cells), mean(lambda r: 1e3 * r["first"])]
-    print(",".join([case, nodes, architecture, layout, kind, source, str(n),
-                    str(steps)] + [f"{x:.4f}" for x in values]))
+    print(",".join(labels + [str(n), str(steps)] +
+                   [f"{x:.4f}" for x in values]))
 
 
 def kernels(args):
-    case, nodes, layout, kind, source, path = args[:6]
+    labels, path = args[:7], args[7]
     times = {g: 0. for g, _ in GROUPS}
     times["other"] = 0.
     steps = 0
@@ -144,23 +150,22 @@ def kernels(args):
         sys.exit("no kernel of the behaviour in " + path)
     names = [g for g, _ in GROUPS] + ["other"]
     total = sum(times.values())
-    print(",".join([case, nodes, layout, kind, source, str(steps)] +
-                   [f"{1e3 * total / steps:.4f}"] +
+    print(",".join(labels + [str(steps)] + [f"{1e3 * total / steps:.4f}"] +
                    [f"{1e3 * times[g] / steps:.4f}" for g in names]))
 
 
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "header":
         if sys.argv[2] == "phases":
-            print("case,nodes,architecture,layout,kind,source,runs,steps,"
-                  "loop,per_step," + ",".join(n for n, _ in SECTIONS) +
-                  ",other,first_step")
+            print("code,case,nodes,architecture,layout,ordering,kind,source,"
+                  "runs,steps,loop,per_step," +
+                  ",".join(n for n, _ in SECTIONS) + ",other,first_step")
         else:
-            print("case,nodes,layout,kind,source,steps,kernels," +
-                  ",".join(g for g, _ in GROUPS) + ",other")
-    elif len(sys.argv) > 8 and sys.argv[1] == "phases":
+            print("code,case,nodes,layout,ordering,kind,source,steps,"
+                  "kernels," + ",".join(g for g, _ in GROUPS) + ",other")
+    elif len(sys.argv) > 10 and sys.argv[1] == "phases":
         phases(sys.argv[2:])
-    elif len(sys.argv) == 8 and sys.argv[1] == "kernels":
+    elif len(sys.argv) == 10 and sys.argv[1] == "kernels":
         kernels(sys.argv[2:])
     else:
         sys.exit(__doc__)
