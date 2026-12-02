@@ -163,6 +163,56 @@ add_test(NAME UniaxialPolycrystalTest-MaximumIterations
 set_tests_properties(UniaxialPolycrystalTest-MaximumIterations PROPERTIES
   PASS_REGULAR_EXPRESSION "dividing time step by 2"
   FAIL_REGULAR_EXPRESSION "Fixed point iteration  2")
+# fixed point on the elastic operator (non linear solver FixedPoint),
+# assembled once and solved by one cycle of BoomerAMG, the behaviour being
+# integrated without tangent operator: accelerated by Anderson's method,
+# with options of the acceleration and of the fixed point solver of
+# mfem-mgis (accelerated estimates rejected if the residual increases,
+# resolution failed after ten increases of the residual). Same axial
+# stress, with the crystal plasticity law and with its elastic part, the
+# iterations being the ones of the fixed point solver (expected in the
+# output, which reveals an ignored option; a mismatch of the axial stress
+# or a failure of the command is reported by cmake/run-and-check.py).
+set(_polycrystal_fixed_point
+  --non-linear-solver FixedPoint --non-linear-solver-maximum-iterations 200
+  --acceleration Anderson --acceleration-parameters Depth=3
+  --fixed-point-parameters
+  AccelerationSafeguardFactor=1,MaximumNumberOfResidualIncreases=10)
+mm_opera_hpc_add_checked_test(NAME UniaxialPolycrystalTest-FixedPoint
+  FILE polycrystal-test-fixed-point.res ${_polycrystal_checks}
+  COMMAND $<TARGET_FILE:uniaxial-polycrystal> ${_polycrystal_options}
+          --macroscopic-stress-output-file polycrystal-test-fixed-point.res
+          ${_polycrystal_fixed_point})
+mm_opera_hpc_add_checked_test(
+  NAME UniaxialPolycrystalTest-FixedPoint-SaintVenantKirchhoff
+  FILE polycrystal-test-fixed-point-svk.res ${_polycrystal_checks}
+  COMMAND $<TARGET_FILE:uniaxial-polycrystal> ${_polycrystal_options}
+          --macroscopic-stress-output-file polycrystal-test-fixed-point-svk.res
+          --behaviour Mono_UO2_SaintVenantKirchhoff
+          ${_polycrystal_fixed_point})
+set_tests_properties(UniaxialPolycrystalTest-FixedPoint
+  UniaxialPolycrystalTest-FixedPoint-SaintVenantKirchhoff PROPERTIES
+  PASS_REGULAR_EXPRESSION "Fixed point iteration  3 : "
+  FAIL_REGULAR_EXPRESSION "MISMATCH;run-and-check.py: ;no row ;Traceback")
+# limited-memory BFGS method on the elastic operator (non linear solver
+# LBFGS), with a history of five pairs: same axial stress
+mm_opera_hpc_add_checked_test(NAME UniaxialPolycrystalTest-LBFGS
+  FILE polycrystal-test-lbfgs.res ${_polycrystal_checks}
+  COMMAND $<TARGET_FILE:uniaxial-polycrystal> ${_polycrystal_options}
+          --macroscopic-stress-output-file polycrystal-test-lbfgs.res
+          --non-linear-solver LBFGS --non-linear-solver-maximum-iterations 200
+          --fixed-point-parameters LBFGSHistorySize=5)
+set_tests_properties(UniaxialPolycrystalTest-LBFGS PROPERTIES
+  PASS_REGULAR_EXPRESSION "Fixed point iteration  3 : "
+  FAIL_REGULAR_EXPRESSION "MISMATCH;run-and-check.py: ;no row ;Traceback")
+# the acceleration requires the FixedPoint non linear solver (the unknown
+# accelerations and options are refused by mfem-mgis, whose tests check it)
+add_test(NAME UniaxialPolycrystalTest-Acceleration-Invalid
+  COMMAND $<TARGET_FILE:uniaxial-polycrystal> ${_polycrystal_options}
+          --macroscopic-stress-output-file polycrystal-test-acceleration-invalid.res
+          --acceleration Anderson)
+set_tests_properties(UniaxialPolycrystalTest-Acceleration-Invalid PROPERTIES
+  PASS_REGULAR_EXPRESSION "error: --acceleration requires the FixedPoint")
 # line search of the non linear solver (NewtonK0, tolerance of Eisenstat and
 # Walker): same axial stress
 mm_opera_hpc_add_checked_test(NAME UniaxialPolycrystalTest-LineSearch

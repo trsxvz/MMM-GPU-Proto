@@ -80,11 +80,35 @@ struct NumericalParameters {
   //! \brief default tolerance for the convergence of the linear solver
   mfem_mgis::real linear_solver_tolerance = mfem_mgis::real{1e-12};
   /*!
-   * \brief non linear solver: `Newton`, or `NewtonK0` (Newton's method, the
+   * \brief non linear solver: `Newton`, `NewtonK0` (Newton's method, the
    * conjugate gradient being preconditioned by BoomerAMG built once on the
-   * elastic operator, see the `FixedPoint` solver of mfem-mgis)
+   * elastic operator, see the `FixedPoint` solver of mfem-mgis) or
+   * `FixedPoint` (fixed point iterations on the elastic operator, assembled
+   * once: the behaviour is integrated without tangent operator, see the
+   * `ElasticOperator` method of the `FixedPoint` solver of mfem-mgis) or
+   * `LBFGS` (limited-memory BFGS method whose initial approximation of the
+   * inverse is the linear solver of the elastic operator, see the `LBFGS`
+   * method of the same solver)
    */
   const char *non_linear_solver = "Newton";
+  /*!
+   * \brief acceleration of the `FixedPoint` non linear solver: `None`, or
+   * the name of an acceleration algorithm of mfem-mgis (`Anderson`,
+   * `Cast3M`, `Alternate2Delta`...)
+   */
+  const char *acceleration = "None";
+  /*!
+   * \brief options of the acceleration, as `name=value` separated by
+   * commas, with the names of mfem-mgis
+   */
+  const char *acceleration_parameters = "";
+  /*!
+   * \brief other options of the `FixedPoint` solver of mfem-mgis (non
+   * linear solvers `FixedPoint`, `LBFGS` and `NewtonK0`), as `name=value`
+   * separated by commas: robustness of the accelerations, detection of the
+   * divergence, criterion on the correction, options of the `LBFGS` method
+   */
+  const char *fixed_point_parameters = "";
   /*!
    * \brief maximum number of iterations of the non linear solver for each
    * resolution of the microscopic equilibrium: a resolution which does not
@@ -121,9 +145,9 @@ struct NumericalParameters {
    */
   mfem_mgis::real adaptive_linear_solver_maximum_tolerance = -1;
   /*!
-   * \brief linear solver of the elastic operator of `NewtonK0`:
-   * `HypreBoomerAMG` or `AmgX` (one cycle of the multigrid of AmgX, which
-   * requires mfem-mgis compiled with AmgX)
+   * \brief linear solver of the elastic operator of `NewtonK0`, of
+   * `FixedPoint` and of `LBFGS`: `HypreBoomerAMG` or `AmgX` (one cycle of
+   * the multigrid of AmgX, which requires mfem-mgis compiled with AmgX)
    */
   const char* elastic_operator_linear_solver = "HypreBoomerAMG";
   /*!
@@ -242,6 +266,7 @@ struct TestParameters : MeshParameters,
 static void parseCommandLineArguments(mfem::OptionsParser &, TestParameters &);
 static mfem_mgis::Parameter getElasticOperatorLinearSolver(
     const NumericalParameters&);
+static mfem_mgis::Parameters parseNameValueParameters(const std::string &);
 static void addPostProcessings(mfem_mgis::attributes::MayAbort,
                                mfem_mgis::Context &,
                                mfem_mgis::PeriodicNonLinearEvolutionProblem &,
@@ -322,6 +347,10 @@ int main(int argc, char *argv[]) {
       (std::string_view{p.linear_solver} == "MUMPSSolver") ||
       (std::string_view{p.linear_solver} == "CuDSSSolver");
   const auto newton_k0 = std::string_view{p.non_linear_solver} == "NewtonK0";
+  const auto lbfgs = std::string_view{p.non_linear_solver} == "LBFGS";
+  // fixed point on the elastic operator, or limited-memory BFGS method
+  const auto fixed_point =
+      (std::string_view{p.non_linear_solver} == "FixedPoint") || lbfgs;
   if (mfem_mgis::usePETSc()) {
     if ((direct_solver) || (p.reuse_analysis)) {
       mfem_mgis::Profiler::Utils::Message(
@@ -335,6 +364,13 @@ int main(int argc, char *argv[]) {
           "warning: the options --linear-solver and --reuse-analysis are "
           "ignored by NewtonK0 (its tangent systems are solved by a "
           "conjugate gradient preconditioned by the elastic operator)");
+    }
+  } else if (fixed_point) {
+    if ((direct_solver) || (p.reuse_analysis)) {
+      mfem_mgis::Profiler::Utils::Message(
+          "warning: the options --linear-solver and --reuse-analysis are "
+          "ignored by FixedPoint and LBFGS (their corrections are given by "
+          "the linear solver of the elastic operator)");
     }
   } else if (direct_solver) {
     // the adaptive tolerance requires an iterative solver
@@ -399,19 +435,56 @@ int main(int argc, char *argv[]) {
         "PETSc");
     std::exit(EXIT_FAILURE);
   }
-  if (std::string_view{p.non_linear_solver} == "NewtonK0") {
+  // acceleration and other options of the fixed point solver of mfem-mgis
+  const auto accelerated = std::string_view{p.acceleration} != "None";
+  if (accelerated && ((!fixed_point) || lbfgs)) {
+    mfem_mgis::Profiler::Utils::Message(
+        "error: --acceleration requires the FixedPoint non linear solver");
+    std::exit(EXIT_FAILURE);
+  }
+  if ((!accelerated) &&
+      (!std::string_view{p.acceleration_parameters}.empty())) {
+    mfem_mgis::Profiler::Utils::Message(
+        "error: --acceleration-parameters requires an acceleration "
+        "(--acceleration)");
+    std::exit(EXIT_FAILURE);
+  }
+  if ((!std::string_view{p.fixed_point_parameters}.empty()) &&
+      (!(fixed_point || newton_k0))) {
+    mfem_mgis::Profiler::Utils::Message(
+        "error: --fixed-point-parameters requires the FixedPoint, LBFGS or "
+        "NewtonK0 non linear solver");
+    std::exit(EXIT_FAILURE);
+  }
+  if (newton_k0 || fixed_point) {
     // the behaviour does not provide its prediction operator: the elastic
     // operator is given by an integration
-    const auto tangent_linear_solver_options = mfem_mgis::Parameters{
-        {"RelativeTolerance", p.linear_solver_tolerance},
-        {"MaximumNumberOfIterations", 2000}};
     auto options = mfem_mgis::Parameters{
-        {"Method", "NewtonK0"},
+        {"Method",
+         newton_k0 ? "NewtonK0" : (lbfgs ? "LBFGS" : "ElasticOperator")},
         {"ElasticOperatorComputation", "Integration"},
         {"ElasticOperatorUpdate", "Once"},
-        {"ElasticOperatorLinearSolver", getElasticOperatorLinearSolver(p)},
-        {"TangentLinearSolver",
-         mfem_mgis::Parameters{{"CGSolver", tangent_linear_solver_options}}}};
+        {"ElasticOperatorLinearSolver", getElasticOperatorLinearSolver(p)}};
+    if (newton_k0) {
+      const auto tangent_linear_solver_options = mfem_mgis::Parameters{
+          {"RelativeTolerance", p.linear_solver_tolerance},
+          {"MaximumNumberOfIterations", 2000}};
+      options.insert(
+          ctx, "TangentLinearSolver",
+          mfem_mgis::Parameters{{"CGSolver", tangent_linear_solver_options}}) |
+          or_die;
+    } else if (accelerated) {
+      // the unknown algorithms and options are refused by mfem-mgis
+      options.insert(ctx, "Acceleration",
+                     mfem_mgis::Parameters{
+                         {p.acceleration, parseNameValueParameters(
+                                              p.acceleration_parameters)}}) |
+          or_die;
+    }
+    for (const auto &[k, v] :
+         parseNameValueParameters(p.fixed_point_parameters)) {
+      options.insert(ctx, k, v) | or_die;
+    }
     for (const auto &[k, v] : non_linear_solver_options) {
       options.insert(ctx, k, v) | or_die;
     }
@@ -427,7 +500,8 @@ int main(int argc, char *argv[]) {
     }
   } else {
     mfem_mgis::Profiler::Utils::Message(
-        "error: invalid non linear solver (expected Newton or NewtonK0)");
+        "error: invalid non linear solver (expected Newton, NewtonK0, "
+        "FixedPoint or LBFGS)");
     std::exit(EXIT_FAILURE);
   }
   auto problem =
@@ -535,7 +609,30 @@ static void parseCommandLineArguments(mfem::OptionsParser &args,
                  "--linear-solver-preconditioner",
                  "preconditioner of the linear solver to be used");
   args.AddOption(&p.non_linear_solver, "", "--non-linear-solver",
-                 "non linear solver: Newton (default) or NewtonK0");
+                 "non linear solver: Newton (default), NewtonK0, FixedPoint "
+                 "(fixed point iterations on the elastic operator, assembled "
+                 "once and solved by --elastic-operator-linear-solver, the "
+                 "behaviour being integrated without tangent operator) or "
+                 "LBFGS (limited-memory BFGS method started from the same "
+                 "linear solver of the elastic operator; it assumes a "
+                 "symmetric tangent operator)");
+  args.AddOption(&p.acceleration, "", "--acceleration",
+                 "acceleration of the FixedPoint non linear solver: None "
+                 "(default) or the name of an acceleration algorithm of "
+                 "mfem-mgis, for instance Anderson, Cast3M, Alternate2Delta, "
+                 "CrossedSecant or Relaxation");
+  args.AddOption(&p.acceleration_parameters, "", "--acceleration-parameters",
+                 "options of the acceleration, as name=value separated by "
+                 "commas, for instance Depth=3,MinimumAngleSine=0.1 for "
+                 "Anderson");
+  args.AddOption(&p.fixed_point_parameters, "", "--fixed-point-parameters",
+                 "other options of the FixedPoint solver of mfem-mgis (non "
+                 "linear solvers FixedPoint, LBFGS and NewtonK0), as "
+                 "name=value separated by commas, for instance "
+                 "AccelerationSafeguardFactor=1,"
+                 "MaximumNumberOfResidualIncreases=5 (a resolution whose "
+                 "residual increases during 5 iterations fails, and the "
+                 "time step is divided by two) or LBFGSHistorySize=5");
   args.AddOption(&p.non_linear_solver_maximum_iterations, "",
                  "--non-linear-solver-maximum-iterations",
                  "maximum number of iterations of the non linear solver for "
@@ -566,9 +663,9 @@ static void parseCommandLineArguments(mfem::OptionsParser &args,
                  "maximum adaptive tolerance, the default one (0.9) if -1");
   args.AddOption(&p.elastic_operator_linear_solver, "",
                  "--elastic-operator-linear-solver",
-                 "linear solver of the elastic operator of NewtonK0: "
-                 "HypreBoomerAMG (default) or AmgX (one cycle of the "
-                 "multigrid of AmgX)");
+                 "linear solver of the elastic operator of NewtonK0, of "
+                 "FixedPoint and of LBFGS: HypreBoomerAMG (default) or AmgX "
+                 "(one cycle of the multigrid of AmgX)");
   args.AddOption(&p.hypre_boomeramg_parameters, "",
                  "--hypre-boomeramg-parameters",
                  "options of the BoomerAMG preconditioner of hypre of the "
