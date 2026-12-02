@@ -24,6 +24,22 @@ Times are the ones of Adastra (CET).
   sensitivity study; non-law point kernels reported separately; TFEL of the
   repository (20-24/11) as a lever (done, see below).
 
+## Phase 7 (coordinator, 16:27; main is `81a365b4`, same as this branch)
+
+Requested: the whole rolling test (512 x 128 x 128, 20,497 steps) on the 8
+MI300A of two nodes, GPUs only, four runs AoS, SoA, SoA, AoS in one job,
+for a measured AoS total on two nodes and a ratio AoS / SoA in the same
+allocation; slower runs (more than 2 % above the median of the statistics
+of phase 5 for two nodes and the layout: 9.565 ms in AoS, 7.477 in SoA,
+with the signature on the host side) excluded from the headline and
+listed with their numbers. About 0.5 node-hour.
+
+State at 16:30: job 6142321 submitted at 16:29 (2 nodes, limit 25 minutes;
+executables and options of the GPU runs of job 6139955; `measure.slurm`
+with `FM_ALTERNATE=1`, which reverses the order of the layouts on the even
+repetitions). Thresholds of the slower runs: 9.756 ms per step in AoS,
+7.627 in SoA.
+
 ## Phase 6 (coordinator, 11:20; main is `3089e4ba`, same as this branch)
 
 Requested: whole simulations of the two cases: 1. Charpy r3, the whole 1
