@@ -1,7 +1,7 @@
 /*!
  * \file   cases/beam/solver-options.hxx
- * \brief  Options of the multigrids (BoomerAMG, AmgX) given on the command
- * line of the beam cases
+ * \brief  Options given as `Name=value` on the command line of the beam
+ * cases: multigrids (BoomerAMG, AmgX), accelerations and fixed point solver
  */
 
 #ifndef LIB_CASES_BEAM_SOLVER_OPTIONS_HXX

@@ -1,0 +1,25 @@
+# Computations of 02/12/2026 (job fm-acc-lbfgs, see JOURNAL.md): limited-memory
+# BFGS method on the elastic operator of the beam, one MI300A.
+#
+# 1. Refinement 5: linear solvers of the elastic operator (one or two cycles
+#    of BoomerAMG, conjugate gradient to 1e-2 or to 1e-8), options of the
+#    method, and references (acceleration of Cast3M, NewtonK0)
+common|-r 5 -n 10 -mi 3000 -nls fixed-point -k0 -ls pcg-amg
+r5-amg1-lbfgs|-fpm lbfgs -els amg
+r5-amg1-lbfgs-line-search|-fpm lbfgs -els amg -fpo LineSearch=Backtracking
+r5-amg1-lbfgs-history5|-fpm lbfgs -els amg -fpo LBFGSHistorySize=5
+r5-amg1-lbfgs-history20|-fpm lbfgs -els amg -fpo LBFGSHistorySize=20
+r5-amg2-lbfgs|-fpm lbfgs -els amg -amgo NumberOfCycles=2
+r5-amg1-lbfgs-chebyshev|-fpm lbfgs -els amg -amgo RelaxationType=16
+r5-pcg2-lbfgs|-fpm lbfgs -els pcg-amg -lt 1e-2
+r5-exact-lbfgs|-fpm lbfgs -els pcg-amg -lt 1e-8
+r5-pcg2-cast3m|-els pcg-amg -lt 1e-2 -acc cast3m
+r5-newtonk0|-fpm newton-k0 -els amg -lt 1e-4
+# 2. A resolution which does not converge stops the program by
+#    mfem_mgis::abort, with the beam built from main 70363d5f, before the
+#    change of abort (the first two computations of the job fm-acc-check,
+#    which did not start in 90 s, made again)
+common|-r 4 -n 4 -ls pcg-amg
+abort-old-cast3m|-nls fixed-point -k0 -mi 4 -els amg -acc cast3m||/lus/scratch/RES1/genden15/tchenaille/beam-build-2026-12-02/bin/beam
+abort-old-newton|-nls newton -mi 1||/lus/scratch/RES1/genden15/tchenaille/beam-build-2026-12-02/bin/beam
+abort-new-newton|-nls newton -mi 1

@@ -133,6 +133,37 @@ foreach(_backend ${beam-behaviours_BACKENDS})
   endif()
 endforeach()
 
+# fixed point on the elastic operator, assembled once and solved by the
+# linear solver of the problem: accelerations given by their names in the
+# factory of mfem-mgis, with their options (-acco) and the robustness
+# options of the fixed point solver (-fpo); the unknown names and options
+# are refused by mfem-mgis
+set(fixed_point -r 1 -n 2 -nls fixed-point -k0 -mi 500 -en ${norm})
+add_test(NAME beam-fixed-point-anderson
+  COMMAND mpirun -n 2 ./beam ${fixed_point} -acc anderson -ad 3)
+add_test(NAME beam-fixed-point-alternate-2-delta
+  COMMAND mpirun -n 2 ./beam ${fixed_point} -acc Alternate2Delta)
+add_test(NAME beam-fixed-point-options
+  COMMAND mpirun -n 2 ./beam ${fixed_point} -acc Anderson
+          -acco Depth=3,MinimumAngleSine=0.1,Damping=0.9
+          -fpo AccelerationSafeguardFactor=1,AccelerationRestartPeriod=20,MaximumNumberOfResidualIncreases=10,CorrectionRelativeTolerance=1e-6)
+add_test(NAME beam-fixed-point-relaxation
+  COMMAND mpirun -n 2 ./beam ${fixed_point} -acc Relaxation
+          -acco Factor=1.2)
+# limited-memory BFGS method, with its default options, and with a history
+# of five pairs and the line search
+add_test(NAME beam-fixed-point-lbfgs
+  COMMAND mpirun -n 2 ./beam ${fixed_point} -fpm lbfgs)
+add_test(NAME beam-fixed-point-lbfgs-options
+  COMMAND mpirun -n 2 ./beam ${fixed_point} -fpm lbfgs
+          -fpo LBFGSHistorySize=5,LBFGSCurvatureThreshold=1e-6,LineSearch=Backtracking)
+add_test(NAME beam-fixed-point-unknown-acceleration
+  COMMAND mpirun -n 2 ./beam ${fixed_point} -acc Unknown)
+add_test(NAME beam-fixed-point-unknown-option
+  COMMAND mpirun -n 2 ./beam ${fixed_point} -acc Cast3M -acco Depth=3)
+set_tests_properties(beam-fixed-point-unknown-acceleration
+                     beam-fixed-point-unknown-option PROPERTIES WILL_FAIL ON)
+
 # resolution of the elastic operator of the beam (operator K0 of the
 # NewtonK0 method) by the linear solvers of the factory: setup and
 # resolutions timed separately

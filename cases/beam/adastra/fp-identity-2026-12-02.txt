@@ -1,0 +1,22 @@
+# Computations of 02/12/2026 (job fm-acc-identity, see JOURNAL.md): same
+# results before and after where a computation on the GPU gives the same
+# results at each run (ordered assembly, hypre on the host), beam, one
+# MI300A, refinement 4. The executables given at the end of the lines are
+# the beam built from main 70363d5f (before the work on the accelerations)
+# and the one built before the LBFGS method (job fm-acc-build); the other
+# computations use the final one (job fm-acc-build2).
+common|-r 4 -n 4 -mi 3000 -nls fixed-point -k0 -ls pcg-amg -els amg -vl 0 --execution mixed --linear-solvers-execution cpu
+cast3m-main|-acc cast3m|MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered|/lus/scratch/RES1/genden15/tchenaille/beam-build-2026-12-02/bin/beam
+cast3m-accelerations|-acc cast3m|MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered|/lus/scratch/RES1/genden15/tchenaille/fm-acc-2026-12-02/bin/beam
+cast3m-final|-acc cast3m|MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered
+cast3m-final-2|-acc cast3m|MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered
+anderson4-main|-acc anderson -ad 4|MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered|/lus/scratch/RES1/genden15/tchenaille/beam-build-2026-12-02/bin/beam
+anderson4-final|-acc anderson -ad 4|MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered
+alternatesecant-main|-acc AlternateSecant|MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered|/lus/scratch/RES1/genden15/tchenaille/beam-build-2026-12-02/bin/beam
+alternatesecant-final|-acc AlternateSecant|MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered
+# the two computations with NewtonK0 were refused: its conjugate gradient of
+# MFEM computes on the GPU, which --linear-solvers-execution cpu forbids
+newtonk0-main|-fpm newton-k0 -lt 1e-4|MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered|/lus/scratch/RES1/genden15/tchenaille/beam-build-2026-12-02/bin/beam
+newtonk0-final|-fpm newton-k0 -lt 1e-4|MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered
+lbfgs-final|-fpm lbfgs|MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered
+lbfgs-final-2|-fpm lbfgs|MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered
