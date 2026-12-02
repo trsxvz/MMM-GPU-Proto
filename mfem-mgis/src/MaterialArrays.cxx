@@ -236,7 +236,48 @@ namespace mfem_mgis {
     return i;
   }  // end of getInitializer
 
+  bool MaterialArrays::exchangeStates() noexcept {
+    if (this->state_at_end_of_time_step_outdated) {
+      return false;
+    }
+    for (auto& arrays : this->state_arrays) {
+      arrays[0].Swap(arrays[1]);
+    }
+    this->state_at_end_of_time_step_outdated = true;
+    return true;
+  }  // end of exchangeStates
+
+  bool MaterialArrays::isStateAtEndOfTimeStepOutdated() const noexcept {
+    return this->state_at_end_of_time_step_outdated;
+  }  // end of isStateAtEndOfTimeStepOutdated
+
+  void MaterialArrays::restoreStateAtEndOfTimeStep() const {
+    if (!this->state_at_end_of_time_step_outdated) {
+      return;
+    }
+    for (auto& arrays : this->state_arrays) {
+      const auto& bts_values = arrays[0];
+      auto& ets_values = arrays[1];
+      if (bts_values.Size() == 0) {
+        continue;
+      }
+      if (bts_values.GetMemory().DeviceIsValid()) {
+        // copy on the device, where the array stays
+        ets_values = bts_values;
+      } else {
+        std::copy_n(bts_values.HostRead(), bts_values.Size(),
+                    ets_values.HostWrite());
+      }
+    }
+    this->state_at_end_of_time_step_outdated = false;
+  }  // end of restoreStateAtEndOfTimeStep
+
+  void MaterialArrays::discardStateAtEndOfTimeStep() noexcept {
+    this->state_at_end_of_time_step_outdated = false;
+  }  // end of discardStateAtEndOfTimeStep
+
   void MaterialArrays::synchronizeOnHost() {
+    this->restoreStateAtEndOfTimeStep();
     for (auto& arrays : this->state_arrays) {
       for (auto& v : arrays) {
         static_cast<void>(getHostView(v));
@@ -246,6 +287,7 @@ namespace mfem_mgis {
   }  // end of synchronizeOnHost
 
   void MaterialArrays::synchronizeOnHostForReading() const {
+    this->restoreStateAtEndOfTimeStep();
     auto read = [](const mfem::Vector& v) {
       if (v.Size() != 0) {
         static_cast<void>(
@@ -283,11 +325,19 @@ namespace mfem_mgis {
 
   const mfem::Vector& MaterialArrays::getArray(const StateArray a,
                                                const TimeStepStage s) const {
+    // an outdated state at the end of the time step is restored by its
+    // first access
+    if (s == TimeStepStage::END_OF_TIME_STEP) {
+      this->restoreStateAtEndOfTimeStep();
+    }
     return this->state_arrays[getArrayIndex(a)][getStateIndex(s)];
   }  // end of getArray
 
   mfem::Vector& MaterialArrays::getMutableArray(const StateArray a,
                                                 const TimeStepStage s) {
+    if (s == TimeStepStage::END_OF_TIME_STEP) {
+      this->restoreStateAtEndOfTimeStep();
+    }
     return this->state_arrays[getArrayIndex(a)][getStateIndex(s)];
   }  // end of getMutableArray
 

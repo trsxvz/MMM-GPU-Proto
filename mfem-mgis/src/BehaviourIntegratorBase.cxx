@@ -1133,6 +1133,11 @@ namespace mfem_mgis {
   void BehaviourIntegratorBase::copyStatesOnDevice(const bool u) {
     using StateArrayKind = mfem_mgis::MaterialArrays::StateArray;
     auto& arrays = this->getArrays();
+    if (!u) {
+      // the state at the end of the time step is overwritten by a revert:
+      // it is not restored first if the states were exchanged
+      arrays.discardStateAtEndOfTimeStep();
+    }
     // view of the arrays on the host, whose views of the states and of the
     // tangent operator blocks are replaced by views of the copies on the
     // device; the material properties and the external state variables are
@@ -1333,7 +1338,11 @@ namespace mfem_mgis {
   }  // end of revert
 
   void BehaviourIntegratorBase::update() {
-    if (this->integratesBatchesOnDevice()) {
+    if (this->getStatesUpdatePolicy() == StatesUpdatePolicy::EXCHANGE) {
+      // no copy, on the host or on the device (the arrays stay where they
+      // are)
+      this->exchangeMaterialStates();
+    } else if (this->integratesBatchesOnDevice()) {
       this->copyStatesOnDevice(true);
     } else {
       this->updateMaterialStates({.zero_tangent_operator_blocks = false});

@@ -155,6 +155,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   method of Hinton, Rock and Zienkiewicz by a kernel;
   `computeCriticalTimeStep` and `getSmallestEdgeLength` estimate the
   critical time step
+- update of the states of a material by exchange of the arrays of its two
+  states instead of their copy (`Material::setStatesUpdatePolicy`,
+  `Material::exchangeMaterialStates`; default policy given by the
+  environment variable `MFEM_MGIS_STATES_UPDATE_POLICY`, `Copy` or
+  `Exchange`): the update of a behaviour integrator then reads and writes
+  no value, on the host or on the device. The state at the end of the time
+  step, outdated by the exchange, is computed again by the next
+  integration of the behaviours; a code reading it before through the
+  accessors or after a synchronization on the host finds the state at the
+  beginning of the time step, as after a copy
+  (`MaterialArrays::restoreStateAtEndOfTimeStep`). The copy stays the
+  default: the pointers on the arrays of a state kept across the time
+  steps designate the other state after an exchange.
 
 ### Changed
 
