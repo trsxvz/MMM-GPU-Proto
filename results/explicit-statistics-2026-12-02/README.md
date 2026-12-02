@@ -54,6 +54,34 @@ One run in twelve is 2 to 12 % slower than the others of its group, as
 often in SoA as in AoS (see "Slower runs"): these runs are kept in the
 means, the standard deviations and the intervals above.
 
+Whole simulations (02/12 afternoon; time of the loop over all the steps,
+measured; details in the results README of each case):
+
+| | steps | initialisation and end | cores, AoS | GPUs, AoS | GPUs, SoA | GPUs: AoS / SoA | GPUs in SoA against cores in AoS |
+|---|---|---|---|---|---|---|---|
+| Charpy, 8.8 M hexahedra, 1 ms, two nodes (one job per layout, other nodes) | 327,865 | 14 s | not run (14 to 16 hours, estimate) | 3301.0 s (10.07 ms per step) | 2493.9 s (7.61 ms per step) | **1.32** | not measured |
+| rolling, 8.4 M hexahedra, 0.02 s, two nodes (one allocation) | 20,497 | 14 s on the GPUs, 72 s on the cores | **2675.6 s** (130.5 ms per step) | 215.6 s (10.50 ms per step; slower run) | **152.0 s** (7.40 ms per step) | 1.42 with this slower AoS run | **17.6** (12.4 for the GPUs in AoS) |
+| rolling, one node (two jobs) | 20,497 | 16 to 18 s | not run (86 minutes, estimate) | 363.6 s; 422.3 s (slower run) | 288.4 and 293.3 s | 1.26; 1.44 with the slower run | |
+
+- Same histories in AoS and in SoA bit for bit on the same number of
+  processes, for both cases (327 lines over 327,865 steps for the Charpy
+  case); balances of the energies 2e-14 and 3e-15 of the largest energy.
+- Rolling case: the whole test costs per step what its first 1000 steps
+  cost (130.5 ms for 133.9 on the cores, 7.40 for 7.48 on the GPUs in
+  SoA), and the ratio of the whole test, 17.6, is the one of the table
+  above (17.9). Its AoS run on the GPUs is one of the slower runs (+ 10
+  %); it is kept and was not run again.
+- Charpy case: the steps of the whole simulation cost 12 % (AoS) and 9 %
+  (SoA) more than the first 1000 (10.07 and 7.61 ms for 9.02 and 6.97 over
+  the first 1000 steps of the same runs). The striker reaches the specimen
+  at step 650 to 700 and the steps before the impact are cheaper, on the
+  GPUs and on the cores, in both layouts (cause not identified): the
+  table of the 1000 steps above compares layouts and architectures on the
+  same steps, it does not give the time per step of a whole simulation of
+  this case. Neither whole simulation is one of the slower runs. Their
+  ratio, 1.32, is above the 1.26 of the 1000 steps; the two layouts ran on
+  different pairs of nodes (1.295 already over their first 1000 steps).
+
 ## Protocol
 
 - Executables: `cases/charpy` and `cases/rolling` of the repository after
@@ -231,6 +259,14 @@ GPU runs of this campaign say:
   process); a run of a few minutes can be 16 % slower (one whole
   simulation out of four).
 - Manta itself was not run.
+- Charpy case: the 1000 steps hold about 700 steps before the impact of
+  the striker, cheaper than the following ones (which cost 7 to 9 % more
+  on the GPUs and 15 to 24 % more on the cores at step 1000; histories of
+  job 6138098). On the
+  steps 850 to 1000 of that job the GPUs in SoA are 22.5 to 22.8 times
+  faster than the cores in AoS (20.4 over its 1000 steps) and 1.28 to 1.30
+  times faster than the GPUs in AoS: the ratios of the table hold or
+  improve after the impact, the times per step do not.
 
 ## Files
 

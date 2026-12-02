@@ -10402,3 +10402,88 @@ impact test of the gallery of Manta).
   - the idle clocks of the four GPUs of a node differ (fclk 1600 to 2000
     MHz, mclk 1100 to 1300 MHz) and say nothing: under load they are the
     same.
+
+### 2026-12-02 (afternoon), explicit dynamics on the MI300A: whole simulations of the two cases of Manta
+
+- Request (phase 6 of the coordinator): whole-simulation numbers for the
+  two cases, the Charpy impact test on its mesh refined three times (8.8 M
+  hexahedra, the whole 1 ms) on the GPUs in AoS and in SoA, and the rolling
+  test on 512 x 128 x 128 hexahedra on the cores in AoS against the GPUs.
+  Results in `results/charpy-explicit-2026-12-02`,
+  `results/rolling-explicit-2026-12-02` and at the top of
+  `results/explicit-statistics-2026-12-02`.
+- Charpy, 327,865 steps on the 8 MI300A of two nodes, one job per layout
+  on different nodes (6140042 and 6139954): loop of 3301.0 s in AoS (10.07
+  ms per step) and 2493.9 s in SoA (7.61 ms per step), ratio 1.32;
+  initialisation and end 13.6 and 13.5 s; same histories bit for bit (327
+  lines, 17 quantities); balance of the energies -1.4e-12 J for 57.6 J;
+  deflection 4.9987 mm, work of the inner forces 57.46 J (5 % under the
+  mesh refined twice: still not converged); 18.5 and 14.3 MJ for the two
+  nodes. The cores were not run (14 to 16 hours on two nodes, estimate).
+- **The time per step of the whole Charpy simulation is 12 % (AoS) and 9 %
+  (SoA) above the one of its first 1000 steps** (9.02 and 6.97 ms in the
+  same runs, as in the statistics). The striker reaches the specimen
+  between steps 650 and 700 of r3, and the steps before the impact are
+  cheaper, on the GPUs and on the cores, in both layouts: on one node (job
+  6138098, histories every 50 steps) the GPUs go from 17.1 to 18.5 ms in
+  AoS and from 13.35 to 14.4 in SoA, the cores from 261 to 325 ms in AoS
+  and from 420 to 482 in SoA. The measurements on 1000 steps hold 700
+  cheap steps: their ratios stand (on the steps 850 to 1000 the GPUs in
+  SoA are 22.5 times faster than the cores in AoS, for 20.4 over the 1000
+  steps, and 1.28 to 1.30 times faster than in AoS), their times per step
+  are not the ones of a whole simulation. The sentence of the results
+  README which said the contrary is corrected in place. Cause not
+  identified: the law has no iteration, the clock and the power of a GPU
+  do not change at the impact (samples of job 6139194); the residual and
+  the update take 10 to 15 % and 2 to 10 % more over the whole simulation
+  than over 1000 steps, the integration of the behaviour does not.
+- Neither Charpy run is one of the slower runs (first 1000 steps at the
+  medians of the statistics, usual difference between the processes). The
+  two layouts ran on different pairs of nodes: 1.295 already over their
+  first 1000 steps, 1.30 to 1.35 along the tenths of the run, for 1.26
+  (1.24 to 1.28) in the statistics.
+- Rolling test, 20,497 steps, two nodes, one allocation (6139955): 2675.6
+  s on the 192 cores in AoS (130.5 ms per step), 152.0 s on the 8 MI300A
+  in SoA (7.40 ms per step), 215.6 s in AoS (10.50 ms per step):
+  **the GPUs in SoA are 17.6 times faster than the cores in AoS on the
+  whole test** (17.9 in the statistics on 1000 steps; 16.6 with the
+  initialisations, 72 s on the cores and 14 s on the GPUs), with 9.3 times
+  less energy (8.36 and 0.89 MJ). The time per step of this case does not
+  change along the test (roll on the billet from the first step). The
+  cores of one node (86 minutes) were not run: the queue started no job of
+  more than one hour before the next day.
+- The AoS run on the GPUs of this allocation is one of the slower runs (+
+  10 % from its first steps, signature of the statistics): kept, not run
+  again (allowance of node-hours exceeded). The ratio of the layouts is
+  1.42 with it (1.29 in the statistics on two nodes).
+- The histories of the rolling test on 512 x 128 x 128 hexahedra depend
+  on the number of processes: 4, 8 and 192 processes give three histories,
+  which separate from 1e-12 at step 500 to 1e-4 to 1e-2 after step 3000
+  (1.8 % at most on the force of the roll, 0.3 % on the work of the inner
+  forces). AoS and SoA on the same processes stay the same bit for bit.
+  The test on this grid amplifies the round-off (contact, upper layer
+  crushed); on the grid of Manta all the settings agree to 2e-15.
+- A first AoS job of the Charpy case (6139953) wrote nothing in 8 minutes
+  after a normal warm-up run, and was cancelled; submitted again on other
+  nodes, it ran. Second GPU run of this case which stops progressing; not
+  explained.
+- The connection to Adastra was lost from 11:48 to 16:05 (VPN of the
+  laptop): the jobs ran by themselves, their limits (3460 s for a loop of
+  3301 s in AoS) held.
+- Scripts: `cases/charpy/adastra/whole.py` (times, initialisation,
+  balance, time per step along the run and over the first 1000 steps,
+  sections, comparison of the histories, runs cut before their end);
+  `measure.slurm`: `FM_CPU_LAYOUTS`, `FM_WARMUP`.
+- Node-hours: 5.3 (allowance: about 4.5): 0.3 in the cancelled job, 0.3
+  for the rolling test on two nodes with its GPU runs, 0.3 because the
+  steps of the Charpy case cost more than the first 1000.
+- Traps:
+  - a fixed number of steps from the start measures the start: check on a
+    history written every few steps that the cost of a step is settled
+    before using it for a whole simulation (here the impact comes at step
+    650 to 700 of 1000);
+  - a whole simulation with contact on a fine grid is not reproducible to
+    the last digits between two partitions: compare layouts on the same
+    partition, and architectures on times;
+  - a job limit set from the first steps leaves little margin: the AoS
+    run took 3301 s for a limit of 3460 s, 2970 s having been expected.

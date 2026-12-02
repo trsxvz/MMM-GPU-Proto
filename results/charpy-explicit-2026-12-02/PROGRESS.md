@@ -31,6 +31,49 @@ ms on the GPUs in AoS and in SoA (2 nodes, one job per layout); 2. rolling
 512 x 128 x 128, the whole test on the cores in AoS; 3. tables in the
 results READMEs, journal. About 4.5 node-hours.
 
+State at 16:25: **end of phase 6, ready to merge** (branch
+`worktree-agent-a088316a00be584d4`, on top of main `3089e4ba`; only
+results, documentation and two measurement scripts changed, no source of
+the cases or of the libraries: no test to run again). The connection came
+back at 16:05; the three jobs had finished by themselves.
+
+| whole simulation, loop over the steps | steps | initialisation and end | cores, AoS | GPUs, AoS | GPUs, SoA | GPUs: AoS / SoA | GPUs SoA against cores AoS |
+|---|---|---|---|---|---|---|---|
+| Charpy r3 (8.8 M hexahedra), 1 ms, two nodes, one job per layout | 327,865 | 13.6 and 13.5 s | not run | 3301.0 s (10.07 ms per step) | 2493.9 s (7.61 ms per step) | 1.32 | not measured |
+| rolling 512 x 128 x 128, 0.02 s, two nodes, one allocation | 20,497 | 14 s (GPUs), 72 s (cores) | 2675.6 s (130.5 ms per step) | 215.6 s (slower run) | 152.0 s (7.40 ms per step) | 1.42 (slower AoS run) | 17.6 |
+
+- Charpy: same histories bit for bit in AoS and SoA (327 lines), balance
+  of the energies -1.4e-12 J for 57.6 J; neither run is a slower run. The
+  steps of the whole simulation cost 12 % (AoS) and 9 % (SoA) more than
+  the first 1000 (9.02 and 6.97 ms in the same runs, as in the statistics
+  of phase 5): the steps before the impact of the striker (step 650 to
+  700) are cheaper, on the GPUs and on the cores, in both layouts; cause
+  not identified. A sentence of the Charpy README which said that the
+  fixed numbers of steps stand for the whole simulation is corrected in
+  place, and the headline of the statistics says it. The two layouts ran
+  on different nodes (1.295 already over their first 1000 steps).
+- Rolling: the estimate of the cores is replaced by a measurement on two
+  nodes (the queue started no job of more than one hour before tomorrow):
+  17.6 times less on the 8 MI300A in SoA than on the 192 cores in AoS
+  (17.9 in the statistics), 9.3 times less energy. The cost of a step does
+  not change along this test. The AoS run on the GPUs is a slower run (+
+  10 %, signature of phase 5), kept, **not run again**: 0.17 node-hour,
+  to be approved if you want it. The histories on 4, 8 and 192 processes
+  differ at 1e-3 to 1e-2 after 3000 steps on this grid (round-off
+  amplified by the contact); AoS and SoA on the same processes are the
+  same bit for bit.
+- First AoS job of the Charpy case (6139953) cancelled after 9 minutes
+  without a line of history, run again on other nodes (6140042).
+- Node-hours of this phase: 5.3 for 4.5 allowed (0.3 cancelled job, 0.3
+  rolling on two nodes with its GPU runs, 0.3 Charpy steps dearer than
+  expected). No job left; nothing left to clean on Adastra but the
+  campaign directory `stats-2026-12-02`, kept with the outputs.
+- Not done, proposed: a second AoS run of the whole rolling test on two
+  nodes (0.17 node-hour); a kernel trace of the Charpy case split at the
+  impact, and a run of the cores with the denormal numbers flushed to
+  zero, to explain the cheaper steps before the impact (0.1 to 0.3
+  node-hour); the cores on the whole Charpy simulation (not asked).
+
 State at 12:30: the cluster is still unreachable (retries at 12:03, 12:16
 and 12:27, one every 10 minutes as asked, no authentication attempted).
 Found meanwhile in the outputs fetched at 11:43 and in the runs of the

@@ -38,6 +38,23 @@ measurements of the morning (3 runs per layout, one allocation); one of
 their numbers was wrong and is corrected in place (the AoS run on two
 nodes at 13.58 ms per step: an error of the timing).
 
+Whole test on this grid (0.02 s, 20,497 steps), time of the loop over the
+steps, measured (02/12 afternoon for the two nodes, see "Whole simulation
+(0.02 s)"):
+
+| | steps | initialisation and end | cores, AoS | GPUs, AoS | GPUs, SoA | GPUs: AoS / SoA | GPUs in SoA against cores in AoS |
+|---|---|---|---|---|---|---|---|
+| one node (4 MI300A; jobs 6138737 and 6138968) | 20,497 | 16 to 18 s | not run (86 minutes at the 251 ms per step of the first 1000 steps: estimate) | 363.6 s; 422.3 s (slower run) | 288.4 and 293.3 s | 1.26; 1.44 with the slower run | |
+| two nodes (8 MI300A or 192 cores, same allocation; job 6139955) | 20,497 | 14 s on the GPUs, 72 s on the cores | **2675.6 s** (44.6 minutes; 130.5 ms per step) | 215.6 s (10.50 ms per step; slower run) | **152.0 s** (7.40 ms per step) | 1.42 with this slower AoS run (1.29 in the statistics) | **17.6** (12.4 for the GPUs in AoS) |
+
+With the initialisation, the whole wall time on two nodes is 2747.6 s on
+the cores, 165.7 s on the GPUs in SoA (16.6 times less) and 229.4 s in AoS
+(12.0). Energy of the two nodes during the runs (counters of Slurm): 8.36
+MJ on the cores, 0.89 MJ on the GPUs in SoA (9.3 times less), 1.25 MJ in
+AoS. The AoS run on the GPUs of this allocation is one of the slower runs
+(one in twelve); it is kept, and was not run again (allowance of
+node-hours).
+
 ## Summary
 
 - **The reference of Manta is reproduced with 15 digits.** The six values
@@ -68,8 +85,12 @@ nodes at 13.58 ms per step: an error of the timing).
   (AoS is the layout of Manta): Manta itself was not run.
 - **The whole test on 8.4 M hexahedra takes 5 minutes on 4 MI300A**
   (20,497 steps: 288 and 293 s in SoA, 364 and 422 s in AoS, two jobs),
-  with the same histories in the two layouts bit for bit. The 96 cores of
-  the node would take about 86 minutes in AoS (252 ms per step; not run).
+  with the same histories in the two layouts bit for bit. **On two nodes
+  it takes 152 s on the 8 MI300A in SoA and 2676 s (45 minutes) on the 192
+  cores in AoS, measured in the same allocation: 17.6 times less** (216 s
+  on the GPUs in AoS, a slower run). The 96 cores of one node were not
+  run (about 86 minutes in AoS at 251 ms per step: the queue started no
+  job of more than one hour that day).
 - **The test is not a rolling simulation on fine grids.** Its solution
   changes with the grid (the upper layer of elements is crushed from 24 x
   6 x 6 hexahedra on): the refined grids measure the cost of a step.
@@ -224,8 +245,70 @@ the two orders:
   one process being late at every step while the kernels of the GPUs take
   the same time. The ratio of the layouts on a whole simulation is 1.26
   with the two runs at the usual speed, 1.44 with this one.
-- The cores were not run: 20,497 steps at 252 ms would take 86 minutes in
-  AoS.
+- The cores of one node were not run: 20,497 steps at 251 ms would take
+  86 minutes in AoS, and the queue started no job of more than one hour
+  before the next day (`sbatch --test-only`). The cores were run on two
+  nodes, with the GPUs of the same nodes (below).
+
+Two nodes, same allocation (02/12 afternoon, job 6139955, a[1010,1067]):
+the whole test on the 8 MI300A in AoS, then in SoA, then on the 192 cores
+in AoS (the layout of Manta), history every 500 steps
+(`whole-simulations.md`, table of `cases/charpy/adastra/whole.py`):
+
+| two nodes | 192 cores, AoS | 8 MI300A, AoS | 8 MI300A, SoA |
+|---|---|---|---|
+| whole wall time of the command | 2747.6 s | 229.4 s | 165.7 s |
+| initialisation and end (wall time without the loop) | 72.1 s | 13.8 s | 13.7 s |
+| loop over the 20,497 steps | 2675.6 s | 215.6 s | 152.0 s |
+| per step, whole test | 130.52 ms | 10.50 ms | 7.40 ms |
+| per step, first 1000 steps of the run | 132.8 ms | 10.51 ms | 7.36 ms |
+| per step in the statistics (1000 steps, two nodes) | 133.9 (133.5 and 134.2) | 9.64 ± 0.21 (median 9.57) | 7.48 ± 0.03 |
+| per step over each tenth of the run, smallest to largest | 129.4 to 132.9 ms | 10.47 to 10.55 ms | 7.38 to 7.42 ms |
+| integration of the behaviour, residual, update (ms per step) | 85.3, 26.5, 14.4 | 5.98, 2.43, 1.45 | 3.54, 2.29, 1.18 |
+| balance of the energies | -9.1e-11 J (4e-15) | 8.0e-11 J (3e-15) | the same |
+| energy of the two nodes during the run (counters of Slurm) | 8.36 MJ | 1.25 MJ | 0.89 MJ |
+| loop: cores in AoS against this run | 1 | 12.4 | **17.6** |
+| whole wall time: cores in AoS against this run | 1 | 12.0 | 16.6 |
+
+- The estimate is replaced by a measurement: the whole test takes 2675.6
+  s on the 192 cores in AoS and 152.0 s on the 8 MI300A of the same nodes
+  in SoA, 17.6 times less (17.9 in the statistics on the first 1000
+  steps), with 9.3 times less energy.
+- The time per step of the whole test is the one of its first 1000 steps,
+  on the cores as on the GPUs: 130.5 ms on the cores (132.8 over the first
+  1000 steps, 129.4 to 132.9 over the tenths of the run), 7.40 ms on the
+  GPUs in SoA. The
+  plasticity and the 50,000 nodes in contact do not change the cost of a
+  step of this case (the roll is on the billet from the first step,
+  unlike the striker of the Charpy case).
+- **The AoS run on the GPUs is one of the slower runs** studied in
+  `results/explicit-statistics-2026-12-02`, from its first steps to the
+  last ones: 10.50 ms per step for a median of 9.57 in the statistics (+
+  10 %), with their signature (difference between the processes in the
+  residual 0.50 ms per step for 0.15 to 0.19 in the usual runs,
+  constraints 0.36 ms for 0.12 to 0.13). It is kept. It was
+  not run again: the allowance of node-hours of this part was exceeded
+  (0.17 node-hour for a second run). With it the ratio of the layouts is
+  1.42 on this allocation (1.29 in the statistics on two nodes, 1.26 for
+  the two whole tests at the usual speed on one node), and the GPUs in
+  AoS are 12.4 times faster than the cores. An AoS run at the usual speed
+  (9.57 ms per step) would take 196 s, that is 13.6 times less than the
+  cores: this last number is an estimate, not a measurement.
+- AoS and SoA on the GPUs give the same history bit for bit (40 lines, 14
+  quantities). **The histories depend on the number of processes**: 4
+  processes (one node), 8 (two nodes) and 192 (cores) give three
+  histories. The differences start at 1e-12 at step 500 (order of the sums
+  over the processes), reach 1e-4 to 1e-2 between steps 2000 and 3500,
+  then stay there: up to 1.8 % on the force of the roll at a given line,
+  0.3 % on the work of the inner forces, 0.05 % on the kinetic energy, 0.3
+  % on the number of nodes on the roll. At the end of the test: force of the roll
+  1.324 MN on 49,778 nodes (8 processes), 1.313 MN on 49,753 nodes (192
+  processes), 1.32 MN on 49,788 nodes (4 processes). On this grid the
+  test amplifies the round-off (nodes entering and leaving the contact,
+  upper layer of elements crushed, see "Finer grids"): the comparison of
+  the cores and of the GPUs is a comparison of times on the same steps,
+  not of identical histories. On the grid of Manta the results are the
+  same to 2e-15 in all the settings.
 
 ### Kernels of one MI300A
 
@@ -264,6 +347,12 @@ kernel, the same law).
   with the plasticity developed and up to 50,000 nodes in contact.
 - One run per layout on the cores at each grid (the GPU runs are repeated;
   spreads of 0.1 to 3 % here, 4 % with the ten runs of the statistics).
+- Whole test: one run on the cores (two nodes, AoS), one run per layout on
+  the GPUs of the same allocation, of which the AoS run is one of the
+  slower runs; the cores of one node were not run. On 512 x 128 x 128
+  hexahedra the histories of the whole test depend on the number of
+  processes at the level of 1e-3 to 1e-2 (round-off amplified by the
+  contact).
 - The cores integrate the behaviour point by point through the generic
   interface, the GPUs by batches through the generic-parallel interface
   (see the caveats of the Charpy example).
@@ -284,7 +373,13 @@ kernel, the same law).
   per run; `summary.txt`: table of `summary.py`; outputs of the first run
   of each configuration). `g512-whole-6138737/`,
   `g512-whole-b-6138968/`: whole simulations, with the histories of the
-  four runs.
+  four runs. `g512-whole-2nodes-6139955/`: whole test on two nodes (192
+  cores in AoS, 8 MI300A in AoS and in SoA: outputs with the sections of
+  the time step, histories, `energy.txt`; on Adastra in
+  `/lus/scratch/RES1/genden15/tchenaille/stats-2026-12-02/runs`).
+  `whole-simulations.md`: table of `cases/charpy/adastra/whole.py` on the
+  three directories of whole simulations (times, balance, time per step
+  along the run, comparison of the histories).
 - `mutations-6138808.txt`: mutations of the case (lines of the journal of
   the job).
 - `jobs.log`: journal of the measurement jobs.
@@ -303,7 +398,8 @@ kernel, the same law).
 | 6138736 | 512 x 128 x 128 on 2 nodes | 2 | 0.36 |
 | 6138737, 6138968 | whole simulations on 512 x 128 x 128, 4 MI300A | 1 | 0.42 |
 | 6138808 | mutations of the case, tests of the original sources | 1 | 0.24 |
+| 6139955 (02/12 afternoon) | whole test on two nodes: 8 MI300A in AoS and in SoA, 192 cores in AoS | 2 | 1.77 |
 
-1.7 node-hours (allowance of this part: about 5), jobs of one or two
+1.7 node-hours without the last job (allowance of this part: about 5), jobs of one or two
 nodes of 7 to 18 minutes in the debug queue; the development job waited 32
 minutes in the queue, the case being compiled meanwhile on the login node.

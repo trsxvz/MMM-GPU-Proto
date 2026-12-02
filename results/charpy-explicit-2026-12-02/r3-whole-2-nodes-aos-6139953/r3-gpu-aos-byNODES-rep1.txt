@@ -1,0 +1,3 @@
+srun: Job step's --cpus-per-task value exceeds that of job (24 > 1). Job step may never run.
+[2026-12-02T11:35:14.267] error: *** STEP 6139953.4 ON a1043 CANCELLED AT 2026-12-02T11:35:14 DUE to SIGNAL Terminated ***
+srun: Job step aborted: Waiting up to 32 seconds for job step to finish.
