@@ -88,7 +88,15 @@ which the time step does not resolve then hold most of the kinetic energy.
   `build-tests.slurm` and `tfel-tests.sh` (build of a campaign directory
   from its sources, TFEL included, then tests of the generic-parallel
   interfaces of this TFEL on a MI300A and on the host, of the test of
-  mfem-mgis and of the case; used to compare two versions of TFEL).
+  mfem-mgis and of the case; used to compare two versions of TFEL),
+  `tfel-suite.slurm` (test-suite of the TFEL of a campaign directory on
+  the host: `make check` of a build with its tests, checksums of the
+  result files of the tests of the behaviours). `build.sh` also builds
+  other cases with the TFEL of the campaign (`FM_CASES`): the beam, for
+  the jobs of `cases/beam/adastra` (`FM_ENVIRONMENT` of
+  `fp-accelerations.slurm`), and the polycrystal of mm-opera-hpc with the
+  library of its behaviours, for the jobs of
+  `cases/polycrystal/adastra-fm` submitted by `polycrystal.sh`.
 
 ## Tests
 

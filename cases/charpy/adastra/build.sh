@@ -110,3 +110,54 @@ cp "$c"/generic-parallel-*/src/libGenericParallelBehaviour-*.so \
   "$F/behaviours/"
 ls -la "$F/bin/charpy" "$F/behaviours"
 echo "charpy built $(date +%T)"
+# Other cases built with the same libraries, to measure them with the TFEL
+# of the campaign (FM_CASES, separated by spaces):
+# - beam: cases/beam, kept in F/beam/ with the layout of the builds of
+#   cases/beam/adastra (bin/beam, behaviours/, beam-tet.mesh), which the
+#   jobs of that directory use as FM_BEAM;
+# - polycrystal: the polycrystal of mm-opera-hpc
+#   (F/polycrystal/bin/uniaxial-polycrystal) and the library of its
+#   behaviours for the MI300A (cases/polycrystal: crystal plasticity law and
+#   its elastic part, F/polycrystal/behaviours/), for the jobs of
+#   cases/polycrystal/adastra-fm (FM_EXECUTABLES, FM_LIBRARY_GPU; the
+#   computations must find the libraries of F/lib first, see
+#   polycrystal.sh).
+for c in ${FM_CASES:-}; do
+  case $c in
+    beam)
+      make -C "$B/build/cases/beam" -j "$J" > "$F/logs/build-beam.log" 2>&1
+      mkdir -p "$F/beam/bin" "$F/beam/behaviours"
+      cp "$B/build/cases/beam/beam" "$F/beam/bin/"
+      cp "$B/build/cases/beam/generic-parallel-hip/src/libGenericParallelBehaviour-hip.so" \
+        "$F/beam/behaviours/"
+      cp "$B/build/cases/beam/beam-tet.mesh" "$F/beam/"
+      echo "beam built $(date +%T)"
+      ;;
+    polycrystal)
+      make -C "$B/build/cases/polycrystal" polycrystal-behaviours-hip-hipcc \
+        > "$F/logs/build-polycrystal.log" 2>&1
+      cmake -S "$B/src/mm-opera-hpc" -B "$B/build/mm-opera-hpc" \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER="$PROTO_CC" \
+        -DCMAKE_CXX_COMPILER="$PROTO_CXX" -DMPI_C_COMPILER="$MPI_CC" \
+        -DMPI_CXX_COMPILER="$MPI_CXX" "${PROTO_CMAKE_OPTIONS[@]}" \
+        -DMFEM_DIR="$MFEM" -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
+        -DCMAKE_INSTALL_RPATH="$F/lib;$PROTO_TFEL_INSTALL/lib;$MFEM/lib" \
+        -DMFEMMGIS_DIR="$B/install/mfem-mgis/share/mfem-mgis/cmake" \
+        > "$F/logs/cmake-opera.log" 2>&1
+      cmake --build "$B/build/mm-opera-hpc" --target uniaxial-polycrystal \
+        -j 8 >> "$F/logs/build-polycrystal.log" 2>&1
+      mkdir -p "$F/polycrystal/bin" "$F/polycrystal/behaviours"
+      cp "$B/build/mm-opera-hpc/polycrystal/uniaxial-polycrystal" \
+        "$F/polycrystal/bin/"
+      cp "$B/build/cases/polycrystal/generic-parallel-hip-hipcc/src/libGenericParallelBehaviour-hip.so" \
+        "$F/polycrystal/behaviours/"
+      # library path of the computations (see polycrystal.sh)
+      echo "$LD_LIBRARY_PATH" > "$F/polycrystal/library-path.txt"
+      echo "polycrystal built $(date +%T)"
+      ;;
+    *)
+      echo "unknown case $c" >&2
+      exit 1
+      ;;
+  esac
+done
