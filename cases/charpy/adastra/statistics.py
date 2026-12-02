@@ -11,8 +11,8 @@ directories must be the same case on the same number of nodes. Prints
 (Markdown):
 
 - per allocation and per group (GPUs or cores, layout): number of runs,
-  mean, smallest, largest value and standard deviation (n - 1) of the time
-  per step (ms), in the order of the runs;
+  mean, median, smallest, largest value and standard deviation (n - 1) of
+  the time per step (ms), and the values in the order of the runs;
 - the same for all the allocations together (GPUs);
 - the ratios: AoS over SoA on the GPUs (ratio of the means, per allocation
   and for all the runs), with the interval given by the extreme runs
@@ -55,9 +55,10 @@ def read(directory):
 
 def describe(values):
     if len(values) == 1:
-        return f"1 | {values[0]:.3f} | - | - | - | -"
+        return f"1 | {values[0]:.3f} | - | - | - | - | -"
     sd = statistics.stdev(values)
     return (f"{len(values)} | {statistics.mean(values):.3f} | "
+            f"{statistics.median(values):.3f} | "
             f"{min(values):.3f} | {max(values):.3f} | {sd:.3f} | "
             f"{100 * sd / statistics.mean(values):.2f}")
 
@@ -79,10 +80,10 @@ def bootstrap(groups, draws=20000):
 
 def report(jobs, title):
     print(f"### {title}\n")
-    print("| allocation | group | runs | mean (ms) | smallest | largest | "
-          "standard deviation | % of the mean | values in the order of the "
-          "runs |")
-    print("|---|---|---|---|---|---|---|---|---|")
+    print("| allocation | group | runs | mean (ms) | median | smallest | "
+          "largest | standard deviation | % of the mean | values in the "
+          "order of the runs |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
     pooled = {}
     for job, runs in jobs:
         for mode in "gpu", "cpu":
@@ -97,8 +98,9 @@ def report(jobs, title):
     for layout in "aos", "soa":
         if layout in pooled:
             print(f"| all | gpu {layout} | {describe(pooled[layout])} | |")
-    print("\n| ratio | allocation | value | extreme runs | bootstrap 95 % |")
-    print("|---|---|---|---|---|")
+    print("\n| ratio | allocation | ratio of the means | ratio of the "
+          "medians | extreme runs | bootstrap 95 % |")
+    print("|---|---|---|---|---|---|")
     groups = []
     for job, runs in jobs:
         aos = [r[3] for r in runs if r[1] == "gpu" and r[2] == "aos"]
@@ -109,6 +111,7 @@ def report(jobs, title):
         lo, hi = bootstrap([(aos, soa)])
         print(f"| GPUs: AoS / SoA | {job} | "
               f"{statistics.mean(aos) / statistics.mean(soa):.3f} | "
+              f"{statistics.median(aos) / statistics.median(soa):.3f} | "
               f"{min(aos) / max(soa):.3f} to {max(aos) / min(soa):.3f} | "
               f"{lo:.3f} to {hi:.3f} |")
     if groups:
@@ -117,6 +120,7 @@ def report(jobs, title):
         lo, hi = bootstrap(groups)
         print(f"| GPUs: AoS / SoA | all | "
               f"{statistics.mean(aos) / statistics.mean(soa):.3f} | "
+              f"{statistics.median(aos) / statistics.median(soa):.3f} | "
               f"{min(aos) / max(soa):.3f} to {max(aos) / min(soa):.3f} | "
               f"{lo:.3f} to {hi:.3f} |")
     for label, num, den in (("cores AoS / GPUs AoS", ("cpu", "aos"),
@@ -133,9 +137,10 @@ def report(jobs, title):
                 value = statistics.mean(n) / statistics.mean(d)
                 values.append(value)
                 print(f"| {label} | {job} | {value:.2f} | "
+                      f"{statistics.median(n) / statistics.median(d):.2f} | "
                       f"{min(n) / max(d):.2f} to {max(n) / min(d):.2f} | |")
         if len(values) > 1:
-            print(f"| {label} | all | {statistics.mean(values):.2f} | "
+            print(f"| {label} | all | {statistics.mean(values):.2f} | | "
                   f"{min(values):.2f} to {max(values):.2f} (allocations) | |")
     print()
 

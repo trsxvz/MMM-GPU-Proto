@@ -33,6 +33,44 @@ between them, mean, extremes, standard deviation, ratios with intervals,
 cores once per allocation; 2. the slow AoS runs (2 of 12); 3. headline
 tables in the results READMEs, journal. About 3 node-hours.
 
+State at 10:38 (measurements nearly done; README and journal next):
+
+- 1. statistics, 10 GPU runs per layout per configuration in two
+  allocations on different nodes (A: AoS first, B: SoA first; jobs 6139075
+  to 6139078 and 6139194 to 6139197), 1000 steps, ms per step, mean,
+  extremes and standard deviation; ratio AoS / SoA with its bootstrap
+  interval at 95 %:
+  - Charpy r3, one node: AoS 17.22 (17.13 to 17.38; 0.09), SoA 13.56
+    (13.37 to 13.96; 0.21); 1.270 (1.262 to 1.278);
+  - Charpy r3, two nodes: 9.06 (9.00 to 9.13; 0.05) and 7.18 (6.97 to
+    7.72; 0.24); 1.262 (1.237 to 1.283);
+  - rolling 512 x 128 x 128, one node: 18.09 (17.73 to 20.00; 0.71) and
+    13.94 (13.80 to 14.44; 0.19); 1.297 (1.274 to 1.328);
+  - rolling, two nodes: 9.64 (9.49 to 10.19; 0.21) and 7.48 (7.43 to
+    7.56; 0.03); 1.288 (1.275 to 1.306);
+  - cores (once per allocation, 300 steps): Charpy 262.3 and 262.7 ms in
+    AoS, 407 and 412 in SoA; rolling 252.7 and 249.5, 395.9 and 398.1; two
+    nodes: Charpy 134.2 and 134.7, 188.8 and 188.0; rolling 133.5 and
+    134.2, 186.8 and 182.8. For the Charpy case the first 300 steps are
+    cheaper than the 1000 on the cores (no contact yet: 260 ms per step up
+    to step 650, 305 after): the ratio GPUs / cores must use the same
+    steps; a third allocation with the cores on the 1000 steps is running
+    (6139297), and three earlier ones exist (276.9 to 283.2 ms).
+- 2. slow runs: they exist in both layouts. 8 of the 80 GPU runs of the
+  statistics are more than 2 % above the median of their group (5 SoA, 3
+  AoS; +2 to +12 %), in 6 of the 8 allocations. In such a run all the
+  sections of the step are slower and the difference between the
+  processes doubles: one GPU is slower than the others over the whole run
+  (same signature as the slow AoS whole simulation of job 6138737).
+  Clocks, temperatures and power of the GPUs sampled every 2 s, free
+  memory of the NUMA nodes: the same in slow and normal runs. None of the
+  16 first runs of a layout in a job is slow, none of 21 traced launches
+  without run on the cores (job 6139074) either: all the slow runs come
+  after the runs on the 96 or 192 cores of the job. Being tested: traced
+  launches before and after runs on the cores in one allocation, with the
+  state of the memory (job 6139314), and launches on node a1016 (6139299).
+- No run is left out of the statistics.
+
 State at 10:16:
 
 - 2., first finding (from the outputs already kept): the slow AoS run on
