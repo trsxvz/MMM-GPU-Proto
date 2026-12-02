@@ -10710,3 +10710,60 @@ impact test of the gallery of Manta).
   group and a late process), on every pair of nodes; 6 in AoS, 2 in SoA.
 - Node-hours: 17.9 for the two phases (12 allowed), 4.6 of them lost in
   the four whole Charpy runs which stopped progressing.
+
+### 2026-12-02 (night), explicit dynamics on the MI300A: exchange of the states against the copies on the same nodes
+
+- Request: explain why, on the whole simulations, the section of the
+  integration costs more in SoA with the exchange of the states than with
+  the copies (3.77 ms per step for 3.64, 3.80 for 3.55) and a little less
+  in AoS, the two being measured on different nodes. The executables of
+  the current code run with `--exchange-states` and `--no-exchange-states`
+  in turn on the same two nodes (`variants.slurm`, jobs 6145511, 6145512,
+  6145806, 6145961): 1000 steps, 3 rounds, both cases and layouts;
+  5000 steps of the rolling case; one traced run per policy and layout
+  (kernels, memory copies, allocations: `FM_TRACE_KEEP`, `FM_TRACE_MORE`
+  of `measure.slurm`; `kernel-launches.py`). Results in
+  [results/explicit-exchange-2026-12-02](results/explicit-exchange-2026-12-02/README.md)
+  ("Exchange against the copies on the same nodes").
+- Per step, on the same nodes, the exchange gives what was expected: each
+  layout gets back what its copies cost (SoA 1.17 to 1.21 ms for 1.14 to
+  1.24; AoS 1.32 to 1.38 for 1.20 to 1.35), and **AoS / SoA rises from
+  1.29 to 1.32 in both cases**, over 1000 and over 5000 steps. The ratios
+  of the whole simulations, which do not rise, compare runs of different
+  nodes: within what the pairs of nodes give (3 %).
+- A part is real: for the rolling case in SoA the integration costs 3.3 %
+  more with the exchange over 1000 steps and 4.2 % over 5000 (+ 0.13 and
+  + 0.15 ms; + 0.25 ms on the whole tests across allocations), the rest of
+  the step giving 0.13 ms back (residual, setup). None for the Charpy case
+  in SoA over its first 1000 steps; 2 % less in AoS for the Charpy case.
+  Kernels (rolling, SoA, 5000 steps): behaviour 1.44 ms for 1.32 (+ 9 %),
+  gradients 0.73 for 0.68 (+ 7 %), from the first steps on; the other
+  kernels and the same kernels in AoS do not move.
+- Checked and excluded: transfers (same memory copies in both policies),
+  allocations (the same, each array on a 2 MiB boundary), a difference
+  between the two sets of arrays (launches of odd and of even rank equal
+  within 0.5 %), noise between allocations (same nodes), the clocks of
+  the GPUs (sampled every 2 s: sclk 1.61 to 1.68 GHz with the exchange
+  against 1.53 to 1.59 with the copies). What remains,
+  not established: a state of the memory system of the device (address
+  translation, caches) kept warm for the arrays of the states by the
+  three copy kernels, which matters where each component is a stream of
+  its own.
+- Headline numbers: the README, `docs/overview.md` and the overview of the
+  site did not quote the explicit dynamics cases; they now give the
+  numbers with the exchange (the default of the cases), and the results
+  of the morning and of the afternoon, measured with the copies, point to
+  `results/explicit-exchange-2026-12-02`.
+- Traps: (1) a ratio of two whole simulations run on different pairs of
+  nodes is known within 3 to 4 % only: a change of 0.03 on AoS / SoA
+  between two campaigns is not a result; the same executables in turn on
+  the same nodes tell; (2) in the kernel traces of rocprofv3, the
+  durations of consecutive kernels launched without waiting (MFEM) can
+  move in opposite directions from one trace to the other (derivatives
+  of the unknowns against gradients and behaviour for the Charpy case):
+  their sum is the safer number; (3) a run with a late process can be
+  the median of a group of three: with three runs the criterion of the
+  slower runs (2 % above the median) needs the sections to be read; (4)
+  a job can start with two slower runs (late process, integration
+  section 7 % higher too): one round is not a measurement.
+- Node-hours: 0.9 (four jobs of 4 to 8 minutes on two nodes).

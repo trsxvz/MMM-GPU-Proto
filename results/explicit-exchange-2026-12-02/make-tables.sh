@@ -11,7 +11,9 @@
 #   jacobians-B-2026-12-02 on Adastra), one directory per job as here; for
 #   the jobs of variants.slurm (xb-*), which run the two builds in turn in
 #   rounds, one directory per build, the run of the round k being named
-#   rep<k>.
+#   rep<k> (merge-rounds.sh); the directories of the jobs comparing the two
+#   update policies (xc-*) hold the tables of their kernel traces
+#   (trace-<layout>/, kept by measure.slurm with FM_TRACE_KEEP=1).
 # Runs left out of the statistics and of the CSV files (slower runs: more
 # than 2 % above the median of their group, with one process late in the
 # residual and in the constraints; see the README): listed below.
@@ -103,6 +105,55 @@ python3 -I "$A/windows.py" 1000-49000,1000-123000,1000-198000,1000-327000 \
   "$D/xb-charpy-whole-soa-6144122" "$D/xb-charpy-whole-soa-6144229" \
   "$c/r3-whole-2-nodes-aos-b-6140042" "$c/r3-whole-2-nodes-soa-6139954" \
   > "$D/windows-whole-charpy.md"
+# update of the states by exchange against the copies with the same
+# executables (build B), in turn on the same nodes: time per step and
+# integration section, sections of all the runs, time per step over
+# windows of steps, durations of the kernels launch by launch (traces)
+slow_c_charpy="xc-charpy-n2-exchange-6145511:r3-gpu-soa-byNODES-rep2"
+slow_c_rolling=""
+c_charpy=6145511
+c_rolling=6145512
+# shellcheck disable=SC2046,SC2086
+for c in charpy rolling; do
+  eval "j=\$c_$c sc=\$slow_c_$c"
+  copies=xc-$c-n2-copies-$j
+  exchange=xc-$c-n2-exchange-$j
+  python3 -I "$A/variants.py" $(without byNODES $sc) "$runs/$copies" \
+    "$runs/$exchange" > "$D/policies-$c.md"
+  python3 -I "$A/windows.py" 50-250,250-500,500-750,750-1000 \
+    "$runs/$copies" "$runs/$exchange" > "$D/windows-policies-$c.md"
+  python3 -I "$A/kernel-launches.py" \
+    "copies, SoA=$runs/$copies/trace-soa/trace_kernel_trace.csv" \
+    "exchange, SoA=$runs/$exchange/trace-soa/trace_kernel_trace.csv" \
+    "copies, AoS=$runs/$copies/trace-aos/trace_kernel_trace.csv" \
+    "exchange, AoS=$runs/$exchange/trace-aos/trace_kernel_trace.csv" \
+    > "$D/kernel-launches-policies-$c.md"
+done
+# the same over 5000 steps of the rolling case (one run and one traced
+# run per policy and per layout): time per step and kernels along the run
+copies=xd-rolling-n2-copies-6145806
+exchange=xd-rolling-n2-exchange-6145806
+python3 -I "$A/windows.py" 250-1000,1000-2000,2000-3000,3000-4000,4000-5000 \
+  "$runs/$copies" "$runs/$exchange" > "$D/windows-policies-rolling-5000.md"
+python3 -I "$A/kernel-launches.py" --windows 10 \
+  "copies, SoA=$runs/$copies/trace-soa/trace_kernel_trace.csv" \
+  "exchange, SoA=$runs/$exchange/trace-soa/trace_kernel_trace.csv" \
+  "copies, AoS=$runs/$copies/trace-aos/trace_kernel_trace.csv" \
+  "exchange, AoS=$runs/$exchange/trace-aos/trace_kernel_trace.csv" \
+  > "$D/kernel-launches-policies-rolling-5000.md"
+# clocks, temperatures and power of the GPUs of the first node sampled
+# during runs of 5000 steps of the rolling case (job 6145961; its two runs
+# with the exchange are slower runs)
+for v in copies exchange; do
+  echo "### $v"
+  echo
+  python3 -I "$A/gpu-state.py" "$runs/xe-rolling-n2-$v-6145961"
+  echo
+done > "$D/gpu-state-policies-rolling-5000.md"
+python3 -I "$A/sections.py" "$runs"/xc-charpy-n2-*/r3-gpu-???-*.txt \
+  "$runs"/xc-rolling-n2-*/r3-gpu-???-*.txt \
+  "$runs"/xd-rolling-n2-*/r3-gpu-???-*.txt \
+  "$runs"/xe-rolling-n2-*/r3-gpu-???-*.txt > "$D/sections-policies.md"
 # CSV files: phases of a time step and kernels of one MI300A
 csv="python3 -I $A/step-csv.py"
 whole() {
@@ -147,6 +198,22 @@ gpu() {
         "$runs/$b/r3-cpu-$l-byNODES-rep1.txt"
     done
   done
+  # the two policies with the build B on the same nodes
+  for cs in charpy rolling; do
+    eval "j=\$c_$cs sc=\$slow_c_$cs"
+    for l in aos soa; do
+      $csv phases jacobians-copies $cs 2 gpus $l byNODES first-1000-steps \
+        $j $(gpu xc-$cs-n2-copies-$j $l byNODES "")
+      $csv phases jacobians $cs 2 gpus $l byNODES first-1000-steps $j \
+        $(gpu xc-$cs-n2-exchange-$j $l byNODES "$sc")
+    done
+  done
+  for l in aos soa; do
+    $csv phases jacobians-copies rolling 2 gpus $l byNODES first-5000-steps \
+      6145806 "$runs/$copies/r3-gpu-$l-byNODES-rep1.txt"
+    $csv phases jacobians rolling 2 gpus $l byNODES first-5000-steps \
+      6145806 "$runs/$exchange/r3-gpu-$l-byNODES-rep1.txt"
+  done
   whole exchange charpy 2 gpus aos byNODES whole ${a_aos##*-} \
     "$D/$a_aos/r3-gpu-aos-byNODES-rep1.txt"
   whole exchange charpy 2 gpus soa byNODES whole ${a_soa##*-} \
@@ -178,6 +245,11 @@ gpu() {
         "$D/$a/kernels-$l-byVDIM.txt"
       $csv kernels jacobians $cs 2 $l byNODES first-1000-steps ${b##*-} \
         "$D/$b/kernels-$l.txt"
+      eval "j=\$c_$cs"
+      $csv kernels jacobians-copies $cs 2 $l byNODES first-1000-steps $j \
+        "$D/xc-$cs-n2-copies-$j/kernels-$l.txt"
+      $csv kernels jacobians $cs 2 $l byNODES first-1000-steps $j \
+        "$D/xc-$cs-n2-exchange-$j/kernels-$l.txt"
     done
   done
 } > "$D/gpu-kernels.csv"

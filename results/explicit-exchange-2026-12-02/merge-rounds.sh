@@ -22,7 +22,7 @@ for d in "$runs"/*-round[0-9]*-*/; do
       series.txt | energy.txt | summary.txt)
         sed "s/-rep1\([ :|]\)/-rep$k\1/g" "$f" >> "$m/$b" ;;
       *-rep1.*) cp "$f" "$m/${b/-rep1./-rep$k.}" ;;
-      *) cp "$f" "$m/$b" ;;
+      *) cp -r "$f" "$m/$b" ;;
     esac
   done
 done
