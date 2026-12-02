@@ -24,6 +24,34 @@ Times are the ones of Adastra (CET).
   sensitivity study; non-law point kernels reported separately; TFEL of the
   repository (20-24/11) as a lever (done, see below).
 
+## Phase 3 (coordinator, 06:50; main is `0c93e013`, same as this branch)
+
+Requested, in this order: 1. MFront generator: no reference member in the
+behaviour classes (tangent operator blocks given by member functions),
+validated by the tests of TFEL before and after; 2. end-of-step update of
+mfem-mgis by exchange instead of copies, if clean and safe, otherwise why
+not; 3. measurements again (Charpy, beam, polycrystal) with everything;
+4. documents and commits ready to merge at each solid step.
+
+State at 06:55:
+
+- 1. being built and tested (development job 6138016, campaign directory
+  `charpy-2026-12-02-blocks`). Design: the blocks of the tangent operator
+  between variables which are not arrays are member functions of the
+  behaviour class (`TangentOperator& dsig_ddeto()` returning `Dt` for one
+  block; references to a value or views built at each call for several
+  blocks, as MFront already does for the arrays of blocks); the code block
+  parser adds `()` after their names (`CodeBlockParserOptions::member_functions_names`,
+  filled from `BehaviourDescription::getTangentOperatorBlocksAccessorsNames`),
+  so that the code of the code blocks does not change. Known
+  incompatibilities: code of the user outside the code blocks (`@Members`,
+  `@Includes`) can no longer use a block as a variable; `auto& x =
+  <block>;` no longer compiles when the block is a view (several blocks).
+- A built-in safety check of the session refused one command (`rm -f` of
+  the files of the development directory on the scratch, written with a
+  shell variable): not needed, the directory was empty; nothing was
+  removed.
+
 ## State (06:45): lighter frame of the law kernel ready to merge
 
 **Ready to merge** (three commits on top of main `72c01a0d`, which already
