@@ -162,6 +162,7 @@ int main(int argc, char** argv) {
   auto output_period = 0;
   auto contact = true;
   auto update = true;
+  auto exchange_states = true;
   auto energies = true;
   auto profiling = false;
   auto check_reference = false;
@@ -225,6 +226,11 @@ int main(int argc, char** argv) {
                  "Contact with the roll.");
   args.AddOption(&update, "-u", "--update", "-no-u", "--no-update",
                  "State of the behaviour updated at the end of each step.");
+  args.AddOption(&exchange_states, "-xs", "--exchange-states", "-no-xs",
+                 "--no-exchange-states",
+                 "State of the behaviour updated by exchanging the arrays of "
+                 "the two states, without copy (same results); copied "
+                 "otherwise.");
   args.AddOption(&energies, "-eb", "--energies", "-no-eb", "--no-energies",
                  "Energies computed at each step (one more reduction over "
                  "the degrees of freedom per step) and their balance checked "
@@ -312,6 +318,12 @@ int main(int argc, char** argv) {
                                    "IsotropicLinearHardeningPlasticity") |
         or_die;
     auto& material = problem.getMaterial(ctx, rolling::billet, 0) | or_die;
+    // update of the states by exchange of their arrays: the case keeps no
+    // view of them, and reads the state at the end of the time step only
+    // after its integration
+    material.setStatesUpdatePolicy(exchange_states
+                                       ? Material::StatesUpdatePolicy::EXCHANGE
+                                       : Material::StatesUpdatePolicy::COPY);
     for (auto* s : {&material.s0, &material.s1}) {
       using namespace mgis::behaviour;
       setMaterialProperty(ctx, *s, "YoungModulus", young_modulus) | or_die;

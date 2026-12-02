@@ -227,15 +227,22 @@ done
 if [ "${FM_TRACE:-0}" = 1 ]; then
   export FM_TRACE_RANKS=0
   export FM_TRACE_OPTIONS="--kernel-trace --output-format csv"
-  for layout in $layouts; do
-    name=r$r-gpu-$(short "$layout")-trace
-    export FM_TRACE_DIR=$FM_LOCAL/charpy-trace-$SLURM_JOB_ID-$(short "$layout")
-    # shellcheck disable=SC2086
-    RUN_LAUNCHER=$SLURM_SUBMIT_DIR/scripts/trace-ranks.sh \
-      run "$name" gpu "$layout" "${orderings%% *}" $options
-    python3 -I "$SLURM_SUBMIT_DIR/scripts/kernels.py" "$FM_TRACE_DIR" \
-      "${FM_STEPS:-200}" 40 150 > "$out/kernels-$(short "$layout").txt" 2>&1
-    rm -rf "$FM_TRACE_DIR"
+  # one traced computation per layout and per ordering (the names of the
+  # first ordering do not hold it)
+  for ordering in $orderings; do
+    suffix=
+    [ "$ordering" = "${orderings%% *}" ] || suffix=-$ordering
+    for layout in $layouts; do
+      name=r$r-gpu-$(short "$layout")$suffix-trace
+      export FM_TRACE_DIR=$FM_LOCAL/charpy-trace-$SLURM_JOB_ID-$(short "$layout")
+      # shellcheck disable=SC2086
+      RUN_LAUNCHER=$SLURM_SUBMIT_DIR/scripts/trace-ranks.sh \
+        run "$name" gpu "$layout" "$ordering" $options
+      python3 -I "$SLURM_SUBMIT_DIR/scripts/kernels.py" "$FM_TRACE_DIR" \
+        "${FM_STEPS:-200}" 40 150 \
+        > "$out/kernels-$(short "$layout")$suffix.txt" 2>&1
+      rm -rf "$FM_TRACE_DIR"
+    done
   done
 fi
 sacct -j "$SLURM_JOB_ID" -P \

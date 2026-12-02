@@ -86,7 +86,9 @@ crushing of an element. The refined grids are a load for the measurements
   other cases), `--ordering` (`byNODES` or `byVDIM`: ordering of the nodal
   vectors), `--steps` or `--end-time`, `--cfl`, `--velocity`,
   `--reduction`, `--roll-radius`, `--no-contact` (the billet moves freely),
-  `--no-update`, `--no-energies`, `--manta-reference` and
+  `--no-update`, `--no-exchange-states` (update of the states by copy
+  instead of the exchange of their arrays, which is the default and gives
+  the same results bit for bit), `--no-energies`, `--manta-reference` and
   `--manta-reference-tolerance`, `--output-period` and `--output` (history:
   forces of the roll, reactions of the imposed accelerations, largest
   displacements, energies, momentum), `--profiling`. The layout of the data
@@ -123,7 +125,10 @@ crushing of an element. The refined grids are a load for the measurements
   `rolling-kernels-soa`, `rolling-kernels-byvdim`, `rolling-batch-<backend>`,
   `rolling-gpu-<layout>-<ordering>`: the test of Manta in each setting, its
   six values compared to the reference of Manta within 1e-12
-  (`ROLLING_REFERENCE_TOLERANCE`);
+  (`ROLLING_REFERENCE_TOLERANCE`); `rolling-sequential-copies`,
+  `rolling-kernels-copies`, `rolling-gpu-<layout>-<ordering>-copies`: the
+  same with the update of the states by copy instead of the exchange of
+  their arrays;
 - `rolling-refined`: a grid refined after its partition (balances);
 - `rolling-numpy-manta`, `rolling-numpy-comparison` (if NumPy is found):
   `reference.py` against the reference of Manta within 1e-12, and the case
