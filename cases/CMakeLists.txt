@@ -331,6 +331,7 @@ set(MM_OPERA_HPC_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../mm-opera-hpc"
 set(MM_OPERA_HPC_BINARY_DIR "${CMAKE_BINARY_DIR}/../mm-opera-hpc"
   CACHE PATH "build directory of mm-opera-hpc")
 add_subdirectory(beam)
+add_subdirectory(charpy)
 add_subdirectory(polycrystal)
 add_subdirectory(bubble)
 add_subdirectory(cermet)
