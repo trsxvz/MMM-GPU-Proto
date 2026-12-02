@@ -11,9 +11,9 @@ One line per GPU computation, in the order of the job (Markdown):
 - time per step (ms) and time after the loop (s);
 - from <name>.gpu-samples.txt (FM_GPU_STATE=2, GPUs of the first node
   sampled every 2 s by rocm-smi during the computation), per GPU: the
-  smallest and the largest speeds of the clocks fclk and mclk seen while
-  the GPU is used (use above 50 %), the largest junction temperature and
-  the mean power;
+  smallest and the largest speeds of the clocks sclk, fclk and mclk seen
+  while the GPU computes (sclk above 500 MHz: it is about 95 MHz when the
+  GPU is idle), the largest junction temperature and the mean power;
 - from <name>.gpus.txt (state before and after the computation, all the
   nodes): the smallest free memory of a NUMA node before the computation;
 - from kernels-<name>.txt (FM_TRACE_ALL=1): the time spent in kernels by
@@ -39,18 +39,14 @@ def samples(path):
         if not line.startswith("card") or header is None:
             continue
         row = dict(zip(header, next(csv.reader([line]))))
-        use = [v for k, v in row.items() if "use" in k.lower()]
-        try:
-            busy = float(use[0]) > 50
-        except (IndexError, ValueError):
-            busy = True
-        if not busy:
+        m = re.search(r"(\d+)", row.get("sclk clock speed:", ""))
+        if not m or int(m[1]) < 500:
             continue
-        c = cards.setdefault(row["device"], {"fclk": [], "mclk": [],
-                                             "temperature": [], "power": []})
-        for key, name in (("fclk", "fclk clock speed:"),
-                          ("mclk", "mclk clock speed:")):
-            m = re.search(r"(\d+)", row.get(name, ""))
+        c = cards.setdefault(row["device"], {"sclk": [], "fclk": [],
+                                             "mclk": [], "temperature": [],
+                                             "power": []})
+        for key in "sclk", "fclk", "mclk":
+            m = re.search(r"(\d+)", row.get(key + " clock speed:", ""))
             if m:
                 c[key].append(int(m[1]))
         for k, v in row.items():
@@ -76,11 +72,11 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     d = sys.argv[1]
-    print("| computation | ms per step | after the loop (s) | fclk of the "
-          "GPUs in use (MHz) | mclk (MHz) | largest temperature (C) | mean "
-          "power (W) | smallest free memory of a NUMA node before (GB) | "
-          "time in kernels per GPU (s) |")
-    print("|---|---|---|---|---|---|---|---|---|")
+    print("| computation | ms per step | after the loop (s) | sclk of the "
+          "GPUs while computing (MHz) | fclk (MHz) | mclk (MHz) | largest "
+          "temperature (C) | mean power (W) | smallest free memory of a "
+          "NUMA node before (GB) | time in kernels per GPU (s) |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
     for line in open(os.path.join(d, "series.txt")):
         fields = line.split()
         if len(fields) < 8 or fields[1] != "gpu":
@@ -103,6 +99,7 @@ def main():
                                         open(kernels).read()))
         print(f"| {name} ({fields[2]}) | {values.get('per_step', '-')} | "
               f"{values.get('after', '-')} | "
+              + "; ".join(span(cards[c]["sclk"]) for c in order) + " | "
               + "; ".join(span(cards[c]["fclk"]) for c in order) + " | "
               + "; ".join(span(cards[c]["mclk"]) for c in order) + " | "
               + "; ".join(f"{max(cards[c]['temperature']):.0f}"

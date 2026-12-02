@@ -30,7 +30,9 @@
 # - FM_ORDERINGS: orderings of the nodal vectors (default "byNODES");
 # - FM_GPU_REPS, FM_CPU_REPS: repetitions on all the GPUs (default 3) and on
 #   all the cores (default 1) of the nodes; a CPU computation of each
-#   layout follows the GPU computations of a repetition;
+#   layout follows the GPU computations of a repetition, from the
+#   repetition FM_CPU_FIRST on (default 1: after the first GPU
+#   computations);
 # - FM_OPTIONS: options added to the ones of the program, for all the
 #   computations (for instance "-no-eb", or "-op 100" for the history);
 #   FM_GPU_OPTIONS, FM_CPU_OPTIONS: for the GPU or the CPU computations only
@@ -45,8 +47,9 @@
 #   process 0 runs under rocprofv3 (kernel trace), summed by kernels.py in
 #   <results>/kernels-<layout>.txt; the traces are removed;
 # - FM_GPU_STATE=1: state of the GPUs of the nodes (rocm-smi: clocks,
-#   temperatures, power, use) and free memory of their NUMA nodes written
-#   before and after each GPU computation in <results>/<name>.gpus.txt;
+#   temperatures, power, use), free memory of their NUMA nodes, free blocks
+#   of memory by size (/proc/buddyinfo) and huge pages written before and
+#   after each GPU computation in <results>/<name>.gpus.txt;
 #   FM_GPU_STATE=2: the GPUs of the first node are also sampled every 2 s
 #   during the computation (<results>/<name>.gpu-samples.txt);
 # - FM_TRACE_ALL=1: all the GPU computations run under rocprofv3 with all
@@ -116,7 +119,11 @@ gpu_state() {
       --cpus-per-task=1 bash -c 'echo "-- $(hostname -s)"
         rocm-smi --showclocks --showtemp --showpower --showuse --csv 2>&1 |
           grep -v "^$\|WARNING"
-        numactl -H 2> /dev/null | grep free | tr "\n" ";"; echo'
+        numactl -H 2> /dev/null | grep free | tr "\n" ";"; echo
+        grep Normal /proc/buddyinfo 2> /dev/null
+        grep -E "AnonHugePages|HugePages_Total|HugePages_Free|Cached:" \
+          /proc/meminfo 2> /dev/null | tr -s " " | tr "\n" ";"; echo
+        cat /sys/kernel/mm/transparent_hugepage/enabled 2> /dev/null'
   } >> "$1" 2>&1
 }
 # usage: run name mode layout ordering [options]
@@ -194,7 +201,8 @@ for i in $(seq "${FM_GPU_REPS:-3}"); do
       run "r$r-gpu-$(short "$layout")-$ordering-rep$i" gpu "$layout" \
         "$ordering" $options
     done
-    if [ "$i" -le "${FM_CPU_REPS:-1}" ]; then
+    if [ "$i" -ge "${FM_CPU_FIRST:-1}" ] &&
+      [ "$i" -lt $((${FM_CPU_FIRST:-1} + ${FM_CPU_REPS:-1})) ]; then
       for layout in $layouts; do
         # shellcheck disable=SC2086
         run "r$r-cpu-$(short "$layout")-$ordering-rep$i" cpu "$layout" \
