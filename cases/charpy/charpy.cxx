@@ -455,18 +455,26 @@ int main(int argc, char** argv) {
                            .count();
       }
     }
-    // norm of the final displacements: the kernels of the last step are
-    // finished when it is known
+    // the kernels of the last step are finished when a sum over all the
+    // nodes is known: the time of the loop ends after the reduction of the
+    // momentum, already used before the loop. The norm of the final
+    // displacements is computed afterwards (first use of its kernel), and
+    // timed apart.
+    static_cast<void>(getMomentum());
+    const auto loop_time =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - start)
+            .count();
     const auto& u = problem.getUnknowns(ets);
     double norms[1] = {static_cast<double>(mfem::InnerProduct(u, u))};
     sum(norms, 1);
-    double times[3] = {
+    double times[4] = {
+        loop_time, output_time, first_step_time,
         std::chrono::duration<double>(std::chrono::steady_clock::now() - start)
-            .count(),
-        output_time, first_step_time};
+                .count() -
+            loop_time};
 #ifdef MFEM_USE_MPI
     if (parallel) {
-      MPI_Allreduce(MPI_IN_PLACE, times, 3, MPI_DOUBLE, MPI_MAX,
+      MPI_Allreduce(MPI_IN_PLACE, times, 4, MPI_DOUBLE, MPI_MAX,
                     MPI_COMM_WORLD);
     }
 #endif /* MFEM_USE_MPI */
@@ -525,7 +533,8 @@ int main(int argc, char** argv) {
                 << times[1] << " s | per step " << std::setprecision(4)
                 << 1e3 * (times[0] - times[1] - times[2]) /
                        std::max(step - 1, 1)
-                << " ms\n";
+                << " ms | after the loop " << std::setprecision(3) << times[3]
+                << " s\n";
     }
     if ((energies) && (!(std::abs(balance) <= energy_tolerance * scale))) {
       if (main_process) {

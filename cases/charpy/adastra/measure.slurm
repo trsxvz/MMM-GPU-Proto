@@ -20,7 +20,9 @@
 #   F/runs/<tag>-<job>;
 # - FM_REFINEMENT: uniform refinements of the mesh (default 0);
 # - FM_STEPS: number of time steps (default 200); FM_END_TIME: end of the
-#   computation in s, instead of a number of steps;
+#   computation in s, instead of a number of steps; FM_CPU_STEPS: number of
+#   steps of the computations on the cores, if it differs (their time per
+#   step does not need as many steps);
 # - FM_CFL: time step divided by its critical estimate (default: the one
 #   of the program, 0.9);
 # - FM_LAYOUTS: values of MFEM_MGIS_QUADRATURE_DATA_LAYOUT (default
@@ -42,6 +44,14 @@
 # - FM_TRACE=1: after the repetitions, one GPU computation per layout whose
 #   process 0 runs under rocprofv3 (kernel trace), summed by kernels.py in
 #   <results>/kernels-<layout>.txt; the traces are removed;
+# - FM_GPU_STATE=1: state of the GPUs of the nodes (rocm-smi: clocks,
+#   temperatures, power, use) and free memory of their NUMA nodes written
+#   before and after each GPU computation in <results>/<name>.gpus.txt;
+#   FM_GPU_STATE=2: the GPUs of the first node are also sampled every 2 s
+#   during the computation (<results>/<name>.gpu-samples.txt);
+# - FM_TRACE_ALL=1: all the GPU computations run under rocprofv3 with all
+#   their processes traced (kernel trace), summed per GPU by kernels.py in
+#   <results>/kernels-<name>.txt; the traces are removed;
 # - FM_MESH: mesh (default F/meshes/charpy-specimen.msh); FM_MESH_OPTIONS:
 #   options giving the mesh to the program, for all the computations, the
 #   first short one included (default "-m <mesh>"; for instance "-nx 64 -ny
@@ -74,6 +84,9 @@ mesh_options=${FM_MESH_OPTIONS:--m $mesh}
 duration="-n ${FM_STEPS:-200}"
 [ -z "${FM_END_TIME:-}" ] || duration="-te $FM_END_TIME"
 options="$duration ${FM_CFL:+-cfl $FM_CFL} ${FM_OPTIONS:-}"
+cpu_options=$options
+[ -z "${FM_CPU_STEPS:-}" ] ||
+  cpu_options="-n $FM_CPU_STEPS ${FM_CFL:+-cfl $FM_CFL} ${FM_OPTIONS:-}"
 executable=${FM_EXECUTABLE:-$F/bin/charpy}
 behaviours=${FM_BEHAVIOURS:-$F/behaviours}
 cpu_library=${FM_CPU_LIBRARY:-$behaviours/libBehaviour.so}
@@ -93,11 +106,25 @@ short() {
     *) echo "$1" ;;
   esac
 }
+# usage: gpu_state file label
+# state of the GPUs and free memory of the NUMA nodes of each node
+gpu_state() {
+  [ "${FM_GPU_STATE:-0}" != 0 ] || return 0
+  {
+    echo "== $2 $(date +%T)"
+    srun --nodes="$nodes" --ntasks="$nodes" --ntasks-per-node=1 \
+      --cpus-per-task=1 bash -c 'echo "-- $(hostname -s)"
+        rocm-smi --showclocks --showtemp --showpower --showuse --csv 2>&1 |
+          grep -v "^$\|WARNING"
+        numactl -H 2> /dev/null | grep free | tr "\n" ";"; echo'
+  } >> "$1" 2>&1
+}
 # usage: run name mode layout ordering [options]
 # one computation on all the GPUs (mode gpu) or on all the cores (mode cpu)
 # of the nodes; RUN_LAUNCHER is placed before the executable
 run() {
   local name=$1 mode=$2 layout=$3 ordering=$4 np threads library extra
+  local launcher=${RUN_LAUNCHER:-} traced=0 sampler=
   shift 4
   if [ "$mode" = gpu ]; then
     np=$((nodes * 4)) threads=24 library=$gpu_library
@@ -108,16 +135,47 @@ run() {
     extra="--execution cpu ${FM_CPU_OPTIONS:-}"
     placement=()
   fi
+  if [ "$mode" = gpu ]; then
+    if [ "${FM_TRACE_ALL:-0}" = 1 ] && [ -z "$launcher" ]; then
+      # all the processes traced, in a directory seen by all the nodes
+      export FM_TRACE_RANKS=all
+      export FM_TRACE_OPTIONS="--kernel-trace --output-format csv"
+      export FM_TRACE_DIR=$out/trace-$name
+      launcher=$SLURM_SUBMIT_DIR/scripts/trace-ranks.sh
+      traced=1
+    fi
+    gpu_state "$out/$name.gpus.txt" before
+    if [ "${FM_GPU_STATE:-0}" = 2 ]; then
+      (while :; do
+        echo "-- $(date +%T)"
+        rocm-smi --showclocks --showtemp --showpower --showuse --csv 2>&1 |
+          grep -v "^$\|WARNING"
+        sleep 2
+      done > "$out/$name.gpu-samples.txt") &
+      sampler=$!
+    fi
+  fi
   local t0 t1 status
   t0=$(date +%s.%N)
   # shellcheck disable=SC2086
   env MFEM_MGIS_QUADRATURE_DATA_LAYOUT="$layout" OMP_NUM_THREADS=$threads \
     timeout "${FM_TIMEOUT:-900}" mpirun -n "$np" "${placement[@]}" \
-    ${RUN_LAUNCHER:-} "$executable" $mesh_options -r "$r" -l "$library" \
+    $launcher "$executable" $mesh_options -r "$r" -l "$library" \
     -ord "$ordering" -o "$out/$name.hist" --profiling $extra "$@" \
     < /dev/null > "$out/$name.txt" 2>&1
   status=$?
   t1=$(date +%s.%N)
+  if [ -n "$sampler" ]; then
+    kill "$sampler" 2> /dev/null
+    wait "$sampler" 2> /dev/null
+  fi
+  [ "$mode" != gpu ] || gpu_state "$out/$name.gpus.txt" after
+  if [ $traced = 1 ]; then
+    python3 -I "$SLURM_SUBMIT_DIR/scripts/kernels.py" "$FM_TRACE_DIR" \
+      "${FM_STEPS:-200}" 12 110 > "$out/kernels-$name.txt" 2>&1
+    rm -rf "$FM_TRACE_DIR"
+    unset FM_TRACE_RANKS FM_TRACE_OPTIONS FM_TRACE_DIR
+  fi
   [ $status = 0 ] || failed=1
   # name mode layout ordering processes status wall, then the values
   # written by the program
@@ -140,7 +198,7 @@ for i in $(seq "${FM_GPU_REPS:-3}"); do
       for layout in $layouts; do
         # shellcheck disable=SC2086
         run "r$r-cpu-$(short "$layout")-$ordering-rep$i" cpu "$layout" \
-          "$ordering" $options
+          "$ordering" $cpu_options
       done
     fi
   done

@@ -501,17 +501,25 @@ int main(int argc, char** argv) {
                            .count();
       }
     }
-    // norms of the final displacements: the kernels of the last step are
-    // finished when they are known
+    // the kernels of the last step are finished when a sum over all the
+    // nodes is known: the time of the loop ends after the reduction of the
+    // momentum, already used at the first step. The norms of the final
+    // displacements are computed afterwards (first use of their kernels),
+    // and timed apart.
+    static_cast<void>(getMomentum());
+    const auto loop_time =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - start)
+            .count();
     const auto norms = getNorms();
     const auto& u = problem.getUnknowns(ets);
     double unorm[1] = {static_cast<double>(mfem::InnerProduct(u, u))};
     reduce(unorm, 1, true);
-    double times[3] = {
+    double times[4] = {
+        loop_time, output_time, first_step_time,
         std::chrono::duration<double>(std::chrono::steady_clock::now() - start)
-            .count(),
-        output_time, first_step_time};
-    reduce(times, 3, false);
+                .count() -
+            loop_time};
+    reduce(times, 4, false);
     const auto e = integrator.getEnergies();
     double f[7];
     for (int c = 0; c != 7; ++c) {
@@ -571,7 +579,8 @@ int main(int argc, char** argv) {
                 << times[1] << " s | per step " << std::setprecision(4)
                 << 1e3 * (times[0] - times[1] - times[2]) /
                        std::max(step - 1, 1)
-                << " ms\n";
+                << " ms | after the loop " << std::setprecision(3) << times[3]
+                << " s\n";
     }
     if (check_reference) {
       // relative differences with the values of the test of Manta

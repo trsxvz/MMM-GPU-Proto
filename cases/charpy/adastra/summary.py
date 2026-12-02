@@ -12,7 +12,8 @@ outputs), deflection, unorm, striker_force (Charpy impact test),
 roll_force, push_force (rolling), kinetic, internal, constraints, balance,
 and the mean time over the processes of the sections of the profiling table
 (s): predict, setup, integrate, residual, accelerations, constraints_time,
-correct, update.
+correct, update; after: time between the end of the loop and the end of
+the final reductions (s).
 
 With a directory: tables (Markdown) of series.txt, one line per group of
 computations (mode, layout, ordering): number of computations, time per
@@ -52,6 +53,7 @@ PATTERNS = {
     "time": r"^time (\S+) s",
     "first": r"first step (\S+) s",
     "per_step": r"per step (\S+) ms",
+    "after": r"after the loop (\S+) s",
 }
 
 
