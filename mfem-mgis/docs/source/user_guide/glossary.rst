@@ -923,8 +923,9 @@ at the end of each resolution (the predictions keep it).
 Line search (LineSearch)
 ------------------------
 
-The corrections of the Newton solver, and of the ``NewtonK0`` method of the
-``FixedPoint`` solver, may be reduced by a line search by backtracking on
+The corrections of the Newton solver, and of the ``NewtonK0`` and ``LBFGS``
+methods of the ``FixedPoint`` solver, may be reduced by a line search by
+backtracking on
 the norm of the residual (Eisenstat and Walker, 1994 and 1996): the step is
 halved until the norm of the residual decreases sufficiently, an estimate at
 which the integration of the behaviours fails being refused. The resolution
@@ -1083,6 +1084,28 @@ values), see :doc:`nonlinear_algorithms`:
 +--------------------------------------+-----------------------------------+
 | ``CorrectionAbsoluteTolerance``      | Tolerance on the norm of the      |
 |                                      | correction.                       |
++--------------------------------------+-----------------------------------+
+
+Options of the ``LBFGS`` method of the ``FixedPoint`` solver (limited-memory
+BFGS method, see :doc:`nonlinear_algorithms`), which also has the option
+``LineSearch``:
+
++--------------------------------------+-----------------------------------+
+| Key                                  | Description                       |
++======================================+===================================+
+| ``LBFGSHistorySize``                 | Maximum number of stored pairs of |
+|                                      | differences of estimates and of   |
+|                                      | residuals, at least 1, 10 by      |
+|                                      | default.                          |
++--------------------------------------+-----------------------------------+
+| ``LBFGSCurvatureThreshold``          | A pair is stored if the cosine of |
+|                                      | the angle between its two vectors |
+|                                      | is greater than this value, in    |
+|                                      | [0, 1[, 1e-8 by default.          |
++--------------------------------------+-----------------------------------+
+| ``LBFGSRestartPeriod``               | Number of iterations after which  |
+|                                      | the stored pairs are discarded, 0 |
+|                                      | by default (never).               |
 +--------------------------------------+-----------------------------------+
 
 **Example:**

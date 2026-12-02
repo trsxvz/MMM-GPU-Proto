@@ -82,6 +82,7 @@ list(APPEND MFEMMGIS_SOURCES
   Cast3MAccelerationAlgorithm.cxx
   RelaxationAccelerationAlgorithm.cxx
   SecantAccelerationAlgorithms.cxx
+  LimitedMemoryBFGS.cxx
   FixedPointSolver.cxx
   KINSOLSolver.cxx
   PETScSNESSolver.cxx

@@ -91,6 +91,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `CorrectionAbsoluteTolerance` (convergence criterion on the correction);
   entries `Acceleration` and `CorrectionNorm` of the information on the
   iterations
+- `LBFGS` method of the `FixedPoint` solver: limited-memory BFGS method,
+  whose initial approximation of the inverse of the tangent operator is the
+  linear solver of the elastic operator (class `LimitedMemoryBFGS`; options
+  `LBFGSHistorySize`, `LBFGSCurvatureThreshold`, `LBFGSRestartPeriod` and
+  `LineSearch`)
 - `AdaptiveLinearSolverTolerance` option (Eisenstat-Walker) of the Newton
   solver and of the `NewtonK0` method
 - `LineSearch` option of the Newton solver and of the `NewtonK0` method:

@@ -141,6 +141,9 @@ namespace mfem_mgis {
                                  "MaximumNumberOfResidualIncreases",
                                  "CorrectionRelativeTolerance",
                                  "CorrectionAbsoluteTolerance",
+                                 "LBFGSHistorySize",
+                                 "LBFGSCurvatureThreshold",
+                                 "LBFGSRestartPeriod",
                                  "PredictionLinearSolver",
                                  "TangentLinearSolver",
                                  "AdaptiveLinearSolverTolerance",
@@ -179,14 +182,15 @@ namespace mfem_mgis {
     auto new_linear_solver = std::optional<LinearSolverHandler>{};
     auto new_acceleration = std::unique_ptr<AccelerationAlgorithm>{};
     if (contains(params, "Method")) {
-      const auto om =
-          read("Method", {"ElasticOperator", "ModifiedNewton", "NewtonK0"});
+      const auto om = read(
+          "Method", {"ElasticOperator", "ModifiedNewton", "NewtonK0", "LBFGS"});
       if (isInvalid(om)) {
         return false;
       }
       new_method = (*om == "ElasticOperator")  ? Method::ELASTIC_OPERATOR
                    : (*om == "ModifiedNewton") ? Method::MODIFIED_NEWTON
-                                               : Method::NEWTON_K0;
+                   : (*om == "NewtonK0")       ? Method::NEWTON_K0
+                                               : Method::LBFGS;
     }
     if (contains(params, "ElasticOperatorComputation")) {
       const auto oc =
@@ -296,6 +300,29 @@ namespace mfem_mgis {
         isInvalid(new_correction_absolute_tolerance)) {
       return false;
     }
+    // settings of the `LBFGS` method
+    const auto new_lbfgs_history_size = read_non_negative(
+        "LBFGSHistorySize", static_cast<int>(this->lbfgs_history_size));
+    const auto new_lbfgs_curvature_threshold =
+        read_non_negative("LBFGSCurvatureThreshold",
+                          static_cast<double>(this->lbfgs_curvature_threshold));
+    const auto new_lbfgs_restart_period = read_non_negative(
+        "LBFGSRestartPeriod", static_cast<int>(this->lbfgs_restart_period));
+    if (isInvalid(new_lbfgs_history_size) ||
+        isInvalid(new_lbfgs_curvature_threshold) ||
+        isInvalid(new_lbfgs_restart_period)) {
+      return false;
+    }
+    if (*new_lbfgs_history_size == 0) {
+      return ctx.registerErrorMessage(
+          "FixedPointSolver: the option 'LBFGSHistorySize' must be strictly "
+          "positive");
+    }
+    if (!(*new_lbfgs_curvature_threshold < 1)) {
+      return ctx.registerErrorMessage(
+          "FixedPointSolver: the option 'LBFGSCurvatureThreshold' must be "
+          "lower than one");
+    }
     // the iterative solvers of the predictions and of the tangent operator
     // are given by the factory of the linear solvers
     auto new_prediction = std::optional<LinearSolverHandler>{};
@@ -366,11 +393,12 @@ namespace mfem_mgis {
       }
       new_line_search = *ol;
     }
-    if ((new_method != Method::NEWTON_K0) && (new_line_search.isEnabled())) {
+    if ((new_method != Method::NEWTON_K0) && (new_method != Method::LBFGS) &&
+        (new_line_search.isEnabled())) {
       return ctx.registerErrorMessage(
           "FixedPointSolver: the line search (option 'LineSearch') is only "
-          "used by the 'NewtonK0' method (set it to 'None' to change the "
-          "method)");
+          "used by the 'NewtonK0' and 'LBFGS' methods (set it to 'None' to "
+          "change the method)");
     }
     const auto has_linear_solver =
         (!remove_linear_solver) &&
@@ -387,6 +415,10 @@ namespace mfem_mgis {
     if ((new_method == Method::NEWTON_K0) && has_acceleration) {
       return ctx.registerErrorMessage(
           "FixedPointSolver: the 'NewtonK0' method can't be accelerated");
+    }
+    if ((new_method == Method::LBFGS) && has_acceleration) {
+      return ctx.registerErrorMessage(
+          "FixedPointSolver: the 'LBFGS' method can't be accelerated");
     }
     if ((new_method == Method::MODIFIED_NEWTON) && has_linear_solver) {
       return ctx.registerErrorMessage(
@@ -442,6 +474,18 @@ namespace mfem_mgis {
         static_cast<real>(*new_correction_relative_tolerance);
     this->correction_absolute_tolerance =
         static_cast<real>(*new_correction_absolute_tolerance);
+    this->lbfgs_history_size = static_cast<size_type>(*new_lbfgs_history_size);
+    this->lbfgs_curvature_threshold =
+        static_cast<real>(*new_lbfgs_curvature_threshold);
+    this->lbfgs_restart_period =
+        static_cast<size_type>(*new_lbfgs_restart_period);
+    // approximation of the inverse of the `LBFGS` method, with the current
+    // settings
+    this->lbfgs.reset();
+    if (this->method == Method::LBFGS) {
+      this->lbfgs = std::make_unique<LimitedMemoryBFGS>(
+          this->lbfgs_history_size, this->lbfgs_curvature_threshold);
+    }
     if (new_prediction.has_value()) {
       this->prediction_linear_solver = std::move(*new_prediction);
     }
@@ -588,7 +632,8 @@ namespace mfem_mgis {
       return this->getPreconditionedSolver(this->tangent_linear_solver,
                                            this->tangent_preconditioner);
     }
-    if ((this->method == Method::ELASTIC_OPERATOR) &&
+    if (((this->method == Method::ELASTIC_OPERATOR) ||
+         (this->method == Method::LBFGS)) &&
         (this->elastic_operator_linear_solver.linear_solver != nullptr)) {
       return *(this->elastic_operator_linear_solver.linear_solver);
     }
@@ -743,12 +788,31 @@ namespace mfem_mgis {
       }
       this->iterations_information.push_back(iteration);
     };
+    // approximation of the inverse of the `LBFGS` method: the initial one is
+    // the linear solver of the corrections, the history starts at the first
+    // estimate and is discarded periodically, if required
+    const auto lbfgs_initial_inverse = [&solver](const mfem::Vector& q,
+                                                 mfem::Vector& z) {
+      z = real{0};
+      solver.Mult(q, z);
+    };
+    auto lbfgs_start = size_type{};
+    if (this->method == Method::LBFGS) {
+      this->lbfgs->initialize(
+          static_cast<size_type>(n),
+          [this](const mfem::Vector& a, const mfem::Vector& b) {
+            return this->Dot(a, b);
+          });
+      this->lbfgs->setEstimate(x, r);
+    }
     // the information on the last iteration is completed by the norm of the
-    // correction, if computed, and by the given information on the
-    // acceleration, if any
+    // correction, if computed, by the given information on the acceleration,
+    // if any, and by the one on the `LBFGS` method, whose pair of the
+    // iteration is stored, if its curvature allows it
     auto complete_iteration_information =
-        [this, &correction_norm](
-            const Parameters* const acceleration_information) {
+        [this, &x, &r, &correction_norm](
+            const Parameters* const acceleration_information,
+            const bool lbfgs_restarted) {
           auto information = Parameters{};
           if (correction_norm.has_value()) {
             information.replaceOrInsert("CorrectionNorm", *correction_norm);
@@ -756,6 +820,15 @@ namespace mfem_mgis {
           if (acceleration_information != nullptr) {
             information.replaceOrInsert("Acceleration",
                                         *acceleration_information);
+          }
+          if (this->method == Method::LBFGS) {
+            const auto stored = this->lbfgs->update(x, r);
+            auto lbfgs_information = Parameters{};
+            lbfgs_information.replaceOrInsert("PairStored", stored);
+            lbfgs_information.replaceOrInsert("NumberOfPairs",
+                                              this->lbfgs->getNumberOfPairs());
+            lbfgs_information.replaceOrInsert("Restarted", lbfgs_restarted);
+            information.replaceOrInsert("LBFGS", lbfgs_information);
           }
           if (information.empty()) {
             return;
@@ -822,8 +895,17 @@ namespace mfem_mgis {
               << *linear_solver_tolerance << '\n';
         }
       }
+      auto lbfgs_restarted = false;
+      if ((this->method == Method::LBFGS) &&
+          (this->lbfgs_restart_period != 0) &&
+          (it - lbfgs_start == this->lbfgs_restart_period)) {
+        this->lbfgs->reset();
+        lbfgs_start = it;
+        lbfgs_restarted = true;
+      }
       const auto solved = this->callAndHandleFailures(
-          [this, &solver, &r, &c, &x, &adaptive_tolerance] {
+          [this, &solver, &r, &c, &x, &adaptive_tolerance,
+           &lbfgs_initial_inverse] {
             auto* J = static_cast<mfem::Operator*>(nullptr);
             if (this->method == Method::NEWTON_K0) {
               // the tangent operator is given to the iterative solver, whose
@@ -842,8 +924,12 @@ namespace mfem_mgis {
                                             "MFEM::Mult(r,c)",
                                             this->ctx_ptr->isProfilingEnabled())
                                       : mgis::ProfilingSection{};
-            c = real{0};
-            solver.Mult(r, c);
+            if (this->method == Method::LBFGS) {
+              this->lbfgs->apply(c, r, lbfgs_initial_inverse);
+            } else {
+              c = real{0};
+              solver.Mult(r, c);
+            }
             clearHypreErrors();
             if ((J != nullptr) && (adaptive_tolerance.has_value()) &&
                 (adaptive_tolerance->requiresLinearResidualNorm())) {
@@ -907,18 +993,47 @@ namespace mfem_mgis {
         }
       }
       if (this->line_search.isEnabled()) {
-        // `NewtonK0` method with a line search by backtracking on the norm
-        // of the residual: an estimate at which the integration of the
-        // behaviours fails is a refused trial
-        const auto ls = this->line_search.search(
-            xn, x, c, norm, linear_solver_tolerance.value_or(real{0}),
+        // `NewtonK0` and `LBFGS` methods with a line search by backtracking
+        // on the norm of the residual: an estimate at which the integration
+        // of the behaviours fails is a refused trial
+        const auto evaluate =
             [this, it_type,
              &update_residual](const mfem::Vector& u) -> std::optional<real> {
-              if (!this->integrate(u, it_type)) {
-                return {};
-              }
-              return update_residual(u);
-            });
+          if (!this->integrate(u, it_type)) {
+            return {};
+          }
+          return update_residual(u);
+        };
+        auto ls = this->line_search.search(
+            xn, x, c, norm, linear_solver_tolerance.value_or(real{0}),
+            evaluate);
+        if ((!ls.success) && (this->method == Method::LBFGS) &&
+            (this->lbfgs->getNumberOfPairs() != 0)) {
+          // no step along the direction of the `LBFGS` method decreases the
+          // norm of the residual: its history is discarded, and the search
+          // is made again along the direction given by the linear solver of
+          // the corrections, from the residual at the current estimate,
+          // kept by the method
+          if (shall_print) {
+            log << "Fixed point iteration " << std::setw(2) << it
+                << " : line search failed, history of the LBFGS method "
+                   "discarded\n";
+          }
+          this->lbfgs->reset();
+          lbfgs_start = it;
+          lbfgs_restarted = true;
+          const auto solved_again =
+              this->callAndHandleFailures([this, &c, &lbfgs_initial_inverse] {
+                this->lbfgs->apply(c, this->lbfgs->getResidual(),
+                                   lbfgs_initial_inverse);
+                clearHypreErrors();
+                return true;
+              });
+          if (!solved_again) {
+            break;
+          }
+          ls = this->line_search.search(xn, x, c, norm, real{0}, evaluate);
+        }
         auto ls_information = Parameters{};
         ls_information.replaceOrInsert("StepLength", ls.step_length);
         ls_information.replaceOrInsert("NumberOfStepReductions",
@@ -955,7 +1070,7 @@ namespace mfem_mgis {
         x = xn;
         norm = ls.norm;
         add_iteration_information(norm, true, &ls_information);
-        complete_iteration_information(nullptr);
+        complete_iteration_information(nullptr, lbfgs_restarted);
         ++it;
         continue;
       }
@@ -1050,9 +1165,9 @@ namespace mfem_mgis {
         acceleration_information.replaceOrInsert("Applied", accelerated);
         acceleration_information.replaceOrInsert("Rejected", rejected);
         acceleration_information.replaceOrInsert("Restarted", restarted);
-        complete_iteration_information(&acceleration_information);
+        complete_iteration_information(&acceleration_information, false);
       } else {
-        complete_iteration_information(nullptr);
+        complete_iteration_information(nullptr, lbfgs_restarted);
       }
       ++it;
     }

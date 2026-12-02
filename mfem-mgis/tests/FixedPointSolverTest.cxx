@@ -19,7 +19,16 @@
  * increased during the given number of consecutive iterations. With a
  * criterion on the correction, the iterations go on until the correction
  * is small enough. With their default values given explicitly, these
- * options give the same iterations to the last bit. Newton's method with the
+ * options give the same iterations to the last bit. The limited-memory BFGS
+ * method (`LBFGS`) gives the solution of the Newton solver in fewer
+ * iterations than the fixed point on the elastic operator, stores the
+ * pairs its options allow (size of the history, threshold of the
+ * curvature, periodic restart), and gives the iterations of the fixed point
+ * to the last bit when no pair is stored; with the line search, it
+ * converges on the cube whose stress saturates, and its pairs are discarded
+ * when no step is accepted along its direction, the search being made
+ * again along the one of the linear solver of the elastic operator. Newton's
+ * method with the
  * tangent operator inverted by an iterative solver preconditioned by the linear
  * solver of the elastic operator (`NewtonK0`) makes the iterations of the
  * Newton solver, with each iterative solver of MFEM, with an assembled tangent
@@ -129,6 +138,12 @@ struct Results {
     bool rejected = false;
     //! \brief if true, the history of the acceleration was discarded
     bool restarted = false;
+    //! \brief number of pairs stored by the `LBFGS` method, if given
+    std::optional<mfem_mgis::size_type> lbfgs_pairs;
+    //! \brief if true, the pair of the iteration was stored
+    bool lbfgs_pair_stored = false;
+    //! \brief if true, the pairs of the `LBFGS` method were discarded
+    bool lbfgs_restarted = false;
     //! \brief relative tolerance of the linear solver, if adapted
     std::optional<mfem_mgis::real> tolerance;
     //! \brief norm of the residual of the linear solve, if computed
@@ -157,6 +172,14 @@ struct Results {
 struct CountingLinearSolver final : mfem::Solver {
   //! \brief number of resolutions
   static inline int count = 0;
+  /*!
+   * \brief number of the resolution, starting at one, whose result is
+   * multiplied by -1000, if positive: the correction it gives increases the
+   * residual, whatever the step
+   */
+  static inline int faulty_resolution = 0;
+  //! \brief norms of the right-hand sides of the resolutions
+  static inline std::vector<mfem_mgis::real> right_hand_side_norms;
   //! \param[in] s: linear solver
   explicit CountingLinearSolver(std::unique_ptr<mfem::Solver> s)
       : solver(std::move(s)) {}
@@ -167,7 +190,16 @@ struct CountingLinearSolver final : mfem::Solver {
   }
   void Mult(const mfem::Vector& x, mfem::Vector& y) const override {
     ++count;
+#ifdef MFEM_USE_MPI
+    right_hand_side_norms.push_back(std::sqrt(
+        parallel ? mfem::InnerProduct(MPI_COMM_WORLD, x, x) : (x * x)));
+#else  /* MFEM_USE_MPI */
+    right_hand_side_norms.push_back(std::sqrt(x * x));
+#endif /* MFEM_USE_MPI */
     this->solver->Mult(x, y);
+    if (count == faulty_resolution) {
+      y *= mfem_mgis::real{-1000};
+    }
   }
 
  private:
@@ -508,6 +540,12 @@ static Results compute(mfem_mgis::Context& ctx,
         iteration.accelerated = get<bool>(throwing, a, "Applied");
         iteration.rejected = get<bool>(throwing, a, "Rejected");
         iteration.restarted = get<bool>(throwing, a, "Restarted");
+      }
+      if (contains(p, "LBFGS")) {
+        const auto& l = get<Parameters>(throwing, p, "LBFGS");
+        iteration.lbfgs_pairs = get<int>(throwing, l, "NumberOfPairs");
+        iteration.lbfgs_pair_stored = get<bool>(throwing, l, "PairStored");
+        iteration.lbfgs_restarted = get<bool>(throwing, l, "Restarted");
       }
       if (contains(p, "LinearSolver")) {
         const auto& ls_information =
@@ -1282,6 +1320,44 @@ int main(int argc, char** argv) {
                 std::to_string(newton_steps.size()) +
                 " with the Newton solver)");
     }
+    // limited-memory BFGS method: same solution with unit steps and with
+    // the line search, which reduces a step
+    {
+      const auto lbfgs_options =
+          Parameters{{"Method", "LBFGS"},
+                     {"ElasticOperatorUpdate", "Once"},
+                     {"ElasticOperatorLinearSolver", direct_solver}};
+      auto computation = saturation;
+      computation.solver_parameters = {{"MaximumNumberOfIterations", 200}};
+      const auto unit_steps = compute(
+          ctx, mesh, library, makeFixedPointSolver(lbfgs_options), computation);
+      auto options = lbfgs_options;
+      options.insert(throwing, {{"LineSearch", "Backtracking"}});
+      const auto r = compute(ctx, mesh, library, makeFixedPointSolver(options),
+                             computation);
+      const auto du = getRelativeDifference(newton.u, r.u);
+      auto restarts = 0;
+      for (const auto& step : r.iterations_information) {
+        for (const auto& it : step) {
+          restarts += it.lbfgs_restarted ? 1 : 0;
+        }
+      }
+      std::cout << "LBFGS, saturation, line search: " << r.iterations
+                << " iterations, " << getReducedSteps(r).size()
+                << " reduced steps, pairs discarded " << restarts
+                << " times, relative difference to Newton " << du
+                << "; without line search: status " << unit_steps.status << ", "
+                << unit_steps.iterations << " iterations\n";
+      check(r.status, "LBFGS, saturation, line search: resolution failed");
+      check(du < solution_tolerance,
+            "LBFGS, saturation, line search: solution");
+      check(!getReducedSteps(r).empty(),
+            "LBFGS, saturation, line search: no step reduced");
+      check(
+          unit_steps.status && (getRelativeDifference(newton.u, unit_steps.u) <
+                                solution_tolerance),
+          "LBFGS, saturation: solution");
+    }
     // line search enabled before the second time step
     {
       const auto name =
@@ -1800,6 +1876,160 @@ int main(int argc, char** argv) {
     check(limited(n).status && (!limited(n - 1).status),
           "criterion on the correction: maximum number of iterations");
   }
+  // limited-memory BFGS method, the initial approximation of the inverse
+  // being the linear solver of the elastic operator
+  {
+    auto lbfgs = [&](const Parameters& options) {
+      auto o = Parameters{{"Method", "LBFGS"}};
+      for (const auto& [k, v] : options) {
+        o.insert(throwing, {{k, v}});
+      }
+      return compute(ctx, mesh, library, makeFixedPointSolver(o));
+    };
+    // numbers of pairs stored after each iteration: all the pairs are
+    // stored, up to the size of the history, from the last restart (every
+    // `period` iterations)
+    auto checkPairs = [](const Results& r, const size_type history,
+                         const size_type period, const std::string& name) {
+      auto pairs = true;
+      for (const auto& step : r.iterations_information) {
+        for (std::size_t k = 0; k != step.size(); ++k) {
+          const auto restarted = (period != 0) && (k != 0) &&
+                                 (k % static_cast<std::size_t>(period) == 0);
+          const auto since_restart =
+              (period != 0) ? k % static_cast<std::size_t>(period) : k;
+          pairs =
+              pairs && step[k].lbfgs_pair_stored &&
+              (step[k].lbfgs_restarted == restarted) &&
+              (step[k].lbfgs_pairs ==
+               std::min(static_cast<size_type>(since_restart) + 1, history));
+        }
+      }
+      check(pairs, name + ": pairs stored at each iteration");
+    };
+    auto checkSolution = [&](const Results& r, const std::string& name) {
+      const auto du = getRelativeDifference(reference.u, r.u);
+      std::cout << name << ": " << r.iterations
+                << " iterations, relative difference to Newton " << du << '\n';
+      check(r.status, name + ": resolution failed");
+      check(du < solution_tolerance, name + ": solution");
+    };
+    const auto r = lbfgs({});
+    checkSolution(r, "LBFGS");
+    checkPairs(r, 10, 0, "LBFGS");
+    // 42 iterations, 103 for the fixed point on the elastic operator
+    check(r.iterations <= 48, "LBFGS: number of iterations");
+    const auto h3 = lbfgs({{"LBFGSHistorySize", 3}});
+    checkSolution(h3, "LBFGS, history of 3 pairs");
+    checkPairs(h3, 3, 0, "LBFGS, history of 3 pairs");
+    const auto h1 = lbfgs({{"LBFGSHistorySize", 1}});
+    checkSolution(h1, "LBFGS, history of 1 pair");
+    checkPairs(h1, 1, 0, "LBFGS, history of 1 pair");
+    check((r.iterations <= h3.iterations) && (h3.iterations < h1.iterations) &&
+              (h1.iterations < none.iterations),
+          "LBFGS: numbers of iterations for the sizes of the history");
+    const auto periodic = lbfgs({{"LBFGSRestartPeriod", 4}});
+    checkSolution(periodic, "LBFGS, pairs discarded every 4 iterations");
+    checkPairs(periodic, 10, 4, "LBFGS, pairs discarded every 4 iterations");
+    // threshold of the curvature close to one: no pair is stored, the
+    // iterations are the ones of the fixed point on the elastic operator
+    const auto skipped = lbfgs({{"LBFGSCurvatureThreshold", 0.999999}});
+    auto no_pair = true;
+    for (const auto& step : skipped.iterations_information) {
+      for (const auto& it : step) {
+        no_pair = no_pair && (!it.lbfgs_pair_stored) && (it.lbfgs_pairs == 0);
+      }
+    }
+    check(skipped.status && no_pair && (skipped.norms == none.norms) &&
+              (skipped.u == none.u),
+          "LBFGS, no pair stored: iterations of the fixed point");
+    // line search: the unit steps are accepted, same iterations
+    const auto ls = lbfgs({{"LineSearch", "Backtracking"}});
+    checkSolution(ls, "LBFGS, line search");
+    check(ls.norms == r.norms, "LBFGS, line search: iterations");
+    // elastic operator assembled once, solved by its own linear solver,
+    // then acceleration of the fixed point on the elastic operator
+    const auto changed = compute(
+        ctx, mesh, library,
+        makeFixedPointSolver({{"Method", "LBFGS"},
+                              {"ElasticOperatorUpdate", "Once"},
+                              {"ElasticOperatorLinearSolver", direct_solver}}),
+        {.changes = {{"Method", "ElasticOperator"},
+                     {"Acceleration", "Anderson"}}});
+    checkSolution(changed, "LBFGS, then fixed point, Anderson");
+    check(changed.iterations_per_step.at(0) == r.iterations_per_step.at(0),
+          "LBFGS, own linear solver: number of iterations");
+    // line search refusing the direction of the method: the fourth
+    // resolution of the linear solver of the elastic operator, the one of
+    // the fourth iteration, gives a correction which increases the
+    // residual. The pairs are discarded, the search is made again along the
+    // direction given by the next resolution of this linear solver, and the
+    // iterations go on with the pair of this iteration. This resolution is
+    // given the residual at the estimate of the iteration, not the one at
+    // the last trial of the search which failed.
+    {
+      CountingLinearSolver::count = 0;
+      CountingLinearSolver::right_hand_side_norms.clear();
+      CountingLinearSolver::faulty_resolution = 4;
+      const auto faulty =
+          compute(ctx, mesh, library,
+                  makeFixedPointSolver(
+                      {{"Method", "LBFGS"},
+                       {"ElasticOperatorUpdate", "Once"},
+                       {"ElasticOperatorLinearSolver", "CountingLinearSolver"},
+                       {"LineSearch", "Backtracking"}}));
+      CountingLinearSolver::faulty_resolution = 0;
+      checkSolution(faulty, "LBFGS, direction refused by the line search");
+      auto flags = !faulty.iterations_information.empty();
+      for (std::size_t i = 0; i != faulty.iterations_information.size(); ++i) {
+        const auto& step = faulty.iterations_information[i];
+        for (std::size_t k = 0; k != step.size(); ++k) {
+          const auto restarted = (i == 0) && (k == 3);
+          flags = flags && (step[k].lbfgs_restarted == restarted) &&
+                  ((!restarted) || (step[k].lbfgs_pairs == 1));
+        }
+      }
+      check(flags,
+            "LBFGS, direction refused by the line search: pairs "
+            "discarded at the fourth iteration");
+      // one more resolution of the linear solver than iterations
+      check(CountingLinearSolver::count ==
+                static_cast<int>(faulty.iterations) + 1,
+            "LBFGS, direction refused by the line search: " +
+                std::to_string(CountingLinearSolver::count) +
+                " resolutions of the linear solver for " +
+                std::to_string(faulty.iterations) + " iterations");
+      const auto& norms = CountingLinearSolver::right_hand_side_norms;
+      const auto& first_step = faulty.iterations_information.at(0);
+      // norm of the residual at the end of the third iteration
+      const auto nr =
+          (first_step.size() > 2) ? first_step[2].norm : mfem_mgis::real{};
+      check((norms.size() > 4) && (nr > 0) &&
+                (std::abs(norms[4] - nr) <= 1e-12 * nr),
+            "LBFGS, direction refused by the line search: resolution made "
+            "again from the residual at the estimate of the iteration");
+    }
+    checkRefusal(mesh, {{"Method", "LBFGS"}, {"Acceleration", "Anderson"}},
+                 "an accelerated LBFGS method", "can't be accelerated");
+    checkRefusal(mesh, {{"Method", "LBFGS"}, {"LBFGSHistorySize", 0}},
+                 "a null size of the history of the LBFGS method",
+                 "must be strictly positive");
+    checkRefusal(mesh, {{"Method", "LBFGS"}, {"LBFGSHistorySize", -1}},
+                 "a negative size of the history of the LBFGS method",
+                 "must not be negative");
+    checkRefusal(mesh, {{"Method", "LBFGS"}, {"LBFGSCurvatureThreshold", 1.}},
+                 "a threshold of the curvature of the LBFGS method of one",
+                 "must be lower than one");
+    checkRefusal(mesh, {{"Method", "LBFGS"}, {"LBFGSRestartPeriod", -2}},
+                 "a negative restart period of the LBFGS method",
+                 "must not be negative");
+    checkRefusal(mesh,
+                 {{"Method", "LBFGS"},
+                  {"AdaptiveLinearSolverTolerance", "EisenstatWalker2"}},
+                 "an adaptive tolerance of the linear solver with the LBFGS "
+                 "method",
+                 "only used by the 'NewtonK0' method");
+  }
   // invalid options
   for (const auto* const o :
        {"AccelerationRestartFactor", "AccelerationSafeguardFactor",
@@ -1916,11 +2146,11 @@ int main(int argc, char** argv) {
                "only used by the 'NewtonK0' method");
   checkRefusal(mesh, {{"LineSearch", "Backtracking"}},
                "a line search with the fixed point on the elastic operator",
-               "only used by the 'NewtonK0' method");
+               "only used by the 'NewtonK0' and 'LBFGS' methods");
   checkRefusal(mesh,
                {{"Method", "ModifiedNewton"}, {"LineSearch", "Backtracking"}},
                "a line search with the modified Newton method",
-               "only used by the 'NewtonK0' method");
+               "only used by the 'NewtonK0' and 'LBFGS' methods");
   {
     auto options = newton_k0("CGSolver");
     options.insert(throwing, {{"LineSearch", "Bisection"}});
