@@ -9,11 +9,11 @@ partition of Adastra (4 MI300A and their 96 cores per node), jobs
 `fm-charpy-st-*` of 02/12/2026, scripts of `cases/charpy/adastra/`
 (`measure.slurm`, `statistics.py`, `gpu-state.py`, `sections.py`).
 
-Measured again on two nodes in the evening, after the update of the states
-of the materials by exchange of their arrays instead of copies and with
-the inverses of the jacobians in the layout of the points:
-`results/explicit-exchange-2026-12-02` (same tables; the numbers below
-are the ones with the copies).
+**Current numbers: `results/explicit-exchange-2026-12-02`** (same tables,
+two nodes): the states of the materials are now updated by an exchange of
+their arrays instead of copies, which is the default of the two cases.
+The numbers below are the ones with the copies, kept as the reference of
+this history (1.2 to 1.4 ms per step more on the GPUs).
 
 ## Headline numbers
 

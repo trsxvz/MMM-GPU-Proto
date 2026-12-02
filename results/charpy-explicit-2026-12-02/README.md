@@ -11,6 +11,11 @@ cores per node), jobs `fm-charpy-*` of 02/12/2026, scripts in `cases/charpy/adas
 The definition of the problem and its differences with Manta are in
 `cases/charpy/README.md`.
 
+**Current numbers on two nodes: `results/explicit-exchange-2026-12-02`.**
+The numbers below were measured with the states of the materials updated
+by copies; the two cases now update them by an exchange of their arrays
+(their default), which removes 1.2 to 1.4 ms per step on the GPUs.
+
 ## Headline numbers
 
 Statistics of 02/12 (`results/explicit-statistics-2026-12-02`: 10 to 12

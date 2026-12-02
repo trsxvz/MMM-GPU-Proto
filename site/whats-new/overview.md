@@ -142,7 +142,8 @@ mfem-mgis, in detail:
   (`MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered`); the execution settings
   (`--execution cpu|gpu|mixed`, placement of each phase, placement of the
   law of each material by `BehaviourExecutionLocation`); kernels compiled
-  for HIP (AMD GPU: compilation checked, not run).
+  for HIP, run on AMD GPUs (MI300A of Adastra); explicit dynamics (central
+  difference scheme with a lumped mass matrix).
 - All examples of mfem-mgis-examples and all cases of mm-opera-hpc run
   by batches and on the GPU.
 
@@ -172,6 +173,27 @@ In single precision, at the same Newton criterion (1e-4), the beam r4 is
 (`results/precision-beam-2026-10-14-0514`), and 1.37 times faster on the
 GPU, with the same iterations, 3.4e-5 away from the solution in double
 (`results/precision-beam-gpu-2026-10-14-0843`).
+
+Explicit dynamics (central difference scheme, lumped mass matrix) is
+measured on AMD GPUs: two nodes of the MI300A partition of Adastra (8
+MI300A against their 192 cores), on the Charpy impact test of the gallery
+of Manta and on its rolling test (`cases/charpy`, `cases/rolling`). The
+data at integration points are stored point by point (AoS, the layout of
+Manta) or component by component (SoA); the states of the materials are
+updated by an exchange of their arrays.
+
+| Case | 8 MI300A, AoS | 8 MI300A, SoA | 192 cores, AoS |
+|---|---|---|---|
+| Charpy, 8.8 M hexahedra, per time step | 7.72 ms | 5.87 ms (1.32 times faster) | 131.1 ms (22 times slower than the GPUs in SoA) |
+| Charpy, whole simulation (327,865 steps) | 2794 s | 2193 s | not run (about 15 hours, estimate) |
+| Rolling, 8.4 M hexahedra, per time step | 8.25 ms | 6.25 ms (1.32 times faster) | 115.3 ms (19 times slower) |
+| Rolling, whole test (20,497 steps) | 184 s | 146 s | 2460 s (17 times slower) |
+
+On the cores, SoA is 1.4 times slower than AoS. These are the times of the
+prototype in each layout: Manta itself was not run. The first
+measurements, with the states updated by copies, are 1.2 to 1.4 ms per
+step slower on the GPUs (`results/explicit-statistics-2026-12-02`); the
+figures above are those of `results/explicit-exchange-2026-12-02`.
 
 ## Where to read more
 

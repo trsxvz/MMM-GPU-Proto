@@ -31,6 +31,21 @@ GPU.
   with the same method (13.6 s with Newton), and ex8 2.6 s against 19.2 s
   on 2 cores
   ([docs/overview.md](docs/overview.md#progress)).
+- **Explicit dynamics** (central differences, lumped mass matrix): the
+  Charpy impact test of the gallery of Manta and its rolling test are
+  reproduced (`cases/charpy`, `cases/rolling`) and measured on two nodes of
+  the MI300A partition of Adastra (8 MI300A against their 192 cores, 8.8
+  and 8.4 M hexahedra), the states of the materials being updated by an
+  exchange of their arrays. Per time step, the data of the points stored
+  component by component (SoA) are 1.32 times faster on the GPUs than
+  point by point (AoS, the layout of Manta), and 1.4 times slower on the
+  cores; the GPUs in SoA are 22 (Charpy) and 19 (rolling) times faster
+  than the cores in AoS.
+  The whole rolling test takes 146 s on the GPUs in SoA, 184 s in AoS and
+  2460 s on the cores; the whole Charpy simulation, 2193 s and 2794 s.
+  These are the times of the prototype in each layout: Manta itself was
+  not run
+  ([results/explicit-exchange-2026-12-02](results/explicit-exchange-2026-12-02/README.md)).
 - The whole chain also works in single precision (float), the real type
   being the one of the installed MFEM: on the beam, float is 1.11 times
   faster than double on CPU and 1.37 times on GPU
