@@ -31,6 +31,19 @@ ms on the GPUs in AoS and in SoA (2 nodes, one job per layout); 2. rolling
 512 x 128 x 128, the whole test on the cores in AoS; 3. tables in the
 results READMEs, journal. About 4.5 node-hours.
 
+State at 12:05: **the cluster cannot be reached from the laptop since
+about 11:48** (`ssh adastra` hangs although the master connection is still
+listed as running; the laptop reaches the internet but has no route of a
+VPN). No authentication attempted; retried regularly. The three jobs run
+by themselves (SoA Charpy until about 12:09, cores of the rolling case
+until 12:27 to 12:32, AoS Charpy 6140042 from about 11:53 on): their wall
+times cannot be followed meanwhile, so no early decision is possible on a
+run drifting towards its limit (coordinator's remark of 11:35). Last
+values seen at 11:45: SoA Charpy 7.58 ms per step, flat, over 123,000
+steps. If a run is cut by its limit, its partial history will be kept and
+reported as such. Host work meanwhile (tables of the whole simulations
+already done).
+
 State at 11:43 (three jobs running or queued; nothing to merge yet):
 
 - Charpy r3, SoA, 8 MI300A (6139954, a[1003,1034]): running, 7.58 ms per
