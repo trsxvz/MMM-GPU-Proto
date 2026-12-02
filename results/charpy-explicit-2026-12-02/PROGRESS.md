@@ -33,6 +33,44 @@ between them, mean, extremes, standard deviation, ratios with intervals,
 cores once per allocation; 2. the slow AoS runs (2 of 12); 3. headline
 tables in the results READMEs, journal. About 3 node-hours.
 
+State at 11:10: end of phase 5, everything committed and **ready to
+merge** (branch on top of main `d783512e`; last commit: journal,
+validation and results `a1fae534`). No job left; temporary directories
+removed on Adastra; kept: `stats-2026-12-02` on the scratch (698 files).
+
+- Headline numbers (`results/explicit-statistics-2026-12-02/README.md`,
+  and at the top of the two results READMEs), ms per step, mean ± standard
+  deviation (smallest to largest), no run left out:
+  - Charpy r3, one node: cores 278.9 in AoS and 435.5 in SoA (same 1000
+    steps, 4 allocations); GPUs 17.26 ± 0.11 (17.13 to 17.44) in AoS and
+    13.57 ± 0.19 (13.37 to 13.96) in SoA (12 runs, 3 allocations); AoS /
+    SoA 1.27 (bootstrap 95 %: 1.265 to 1.278); GPUs in SoA 20.6 times
+    faster than the cores in AoS (20.2 and 20.4 in the allocations where
+    both ran the same steps), 16.2 in AoS;
+  - Charpy, two nodes: 148.1 and 202.8; 9.06 ± 0.05 and 7.18 ± 0.24; 1.26
+    (1.24 to 1.28); 20.6 and 16.4;
+  - rolling 512 x 128 x 128, one node: 251.1 and 397.0; 18.09 ± 0.71
+    (17.73 to 20.00) and 13.94 ± 0.19 (13.80 to 14.44); 1.30 (1.27 to
+    1.33; 1.24 to 1.33 over six nodes); 18.0 and 13.9;
+  - rolling, two nodes: 133.9 and 184.8; 9.64 ± 0.21 and 7.48 ± 0.03; 1.29
+    (1.275 to 1.306); 17.9 and 13.9.
+- Slow runs: (a) the AoS run "43 % slower" of phase 4 was an error of the
+  timer of the rolling program (fixed, number corrected in its README);
+  (b) real slower runs exist: 12 of the 144 GPU runs of this campaign are
+  2 to 12 % above the median of their group, 6 in AoS and 6 in SoA; three
+  were traced with all their processes: the kernels of each GPU take the
+  same time, the GPUs wait longer for the host side of one process; not
+  tied to the layout, the node, the position in the job, runs on the
+  cores, a build, the clocks, temperatures and power of the GPUs or the
+  memory; cause not identified; (c) they are not excluded (stated why in
+  the README).
+- Two things to know: the cores of the allocations A and B ran 300 steps,
+  which for the Charpy case are cheaper than the 1000 (no contact yet):
+  its ratios with the cores use the allocations where the cores ran the
+  1000 steps; and I cancelled by mistake a job which had just started
+  (6139198, 24 s; run again as 6139299).
+- Node-hours of phase 5: 3.0 (allowance: about 3).
+
 State at 10:38 (measurements nearly done; README and journal next):
 
 - 1. statistics, 10 GPU runs per layout per configuration in two
