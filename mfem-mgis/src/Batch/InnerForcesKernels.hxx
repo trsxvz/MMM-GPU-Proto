@@ -32,10 +32,17 @@ namespace mfem_mgis::batch::internals {
      */
     const real* shape_functions = nullptr;
     /*!
-     * \brief inverses of the jacobians of the element transformations (`nq x
-     * dim x dim x ne`, see `ElementsJacobians::invJ`)
+     * \brief inverses of the jacobians of the element transformations (see
+     * `ElementsJacobians::invJ`)
      */
     const real* inverse_jacobians = nullptr;
+    //! \brief stride between two points of the inverses of the jacobians
+    long long inverse_jacobians_point_stride = 0;
+    /*!
+     * \brief stride between two components of the inverses of the
+     * jacobians
+     */
+    long long inverse_jacobians_component_stride = 0;
     //! \brief determinants of the jacobians (`nq x ne`)
     const real* determinants = nullptr;
     //! \brief weights of the integration points on the reference element

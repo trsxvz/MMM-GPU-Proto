@@ -188,7 +188,8 @@ global frame of an orthotropic material, copies on the GPU of its
 external state variables) are stored in the layout of the array they
 relate to, the rotation matrices of an orthotropic material whose axes are
 given point by point in the layout of its gradients, with the padding of
-its arrays, and the derivatives of the unknowns at the points of all the
+its arrays, and the derivatives of the unknowns and the inverses of the
+jacobians of the element transformations at the points of all the
 elements in the layout of the gradients given to the problem
 (:code:`Automatic`: :code:`ComponentByComponent` when the kernels compute
 on a GPU). The kernels of the finite elements (gradients, inner forces,
@@ -344,7 +345,12 @@ The computations by kernels require:
 The inverses and the determinants of the jacobians of the element
 transformations are computed once for each integration rule: they are not
 updated if the mesh is modified (refinement, displacement of the nodes or
-of the vertices).
+of the vertices). The inverses (:code:`dim x dim` components per point)
+are stored over the points of all the elements in the layout of the data
+of the points, point by point or component by component (see
+:code:`batch::ElementsJacobians`), and read by the kernels with the
+strides of this layout: both layouts hold the same values and give the
+same results, to the last bit.
 
 .. _mfem_mgis_batch_computations_other_integrators:
 

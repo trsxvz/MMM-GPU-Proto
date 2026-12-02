@@ -111,9 +111,11 @@ namespace mfem_mgis::batch::internals {
             MFEM_FOREACH_THREAD(iq, x, static_cast<int>(nc)) {
               const auto q = q0 + static_cast<std::size_t>(iq);
               const auto sq = b + static_cast<std::size_t>(iq);
-              loadInverseJacobian<N>(inverse_jacobians + N * N * sq,
-                                     a.inverse_jacobians + q + nq * N * N * e,
-                                     nq);
+              loadInverseJacobian<N>(
+                  inverse_jacobians + N * N * sq,
+                  a.inverse_jacobians + static_cast<long long>(q + nq * e) *
+                                            a.inverse_jacobians_point_stride,
+                  a.inverse_jacobians_component_stride);
               weights[sq] = a.weights[q] * a.determinants[q + nq * e];
               const auto o = static_cast<long long>(a.offsets[k]) +
                              static_cast<long long>(q);

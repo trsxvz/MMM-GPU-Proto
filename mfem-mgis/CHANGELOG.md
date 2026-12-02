@@ -41,7 +41,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   (`ComponentByComponent`), with the same results. The component by
   component layout requires the integration by batches and the computations
   of the finite elements by kernels: the paths reading a point as contiguous
-  values refuse it.
+  values refuse it. The inverses of the jacobians of the element
+  transformations used by the kernels (`batch::ElementsJacobians`) follow
+  this layout over the points of all the elements, as the derivatives of
+  the unknowns (`batch::computeElementsGeometry` takes the layout,
+  `batch::getInverseJacobiansStrides` gives the strides).
 - CMake function `mfem_mgis_add_behaviours_library` (module
   `MFEMMGISBehaviours.cmake`): behaviour libraries for the CPU (generic
   interface) and for the GPU of MFEM (generic-parallel interface), chosen at

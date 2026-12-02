@@ -36,6 +36,13 @@ namespace mfem_mgis::batch::internals {
      * the mesh (see `ElementsJacobians::invJ`)
      */
     const real* inverse_jacobians = nullptr;
+    //! \brief stride between two points of the inverses of the jacobians
+    long long inverse_jacobians_point_stride = 0;
+    /*!
+     * \brief stride between two components of the inverses of the
+     * jacobians
+     */
+    long long inverse_jacobians_component_stride = 0;
     /*!
      * \brief gradients of the shape functions at the center of the
      * reference element (`dim x nd`)

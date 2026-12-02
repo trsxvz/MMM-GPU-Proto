@@ -106,9 +106,8 @@ namespace mfem_mgis::batch::internals {
       // physical derivatives: du_i/dx_j = sum_r du_i/dxi_r (J^-1)_{rj}
       real iJ[N * N];
       loadInverseJacobian<N>(
-          iJ,
-          a.inverse_jacobians + sq + nq * static_cast<std::size_t>(N * N) * e,
-          nq);
+          iJ, a.inverse_jacobians + p * a.inverse_jacobians_point_stride,
+          a.inverse_jacobians_component_stride);
       real du[V * N];
       for (int i2 = 0; i2 != V; ++i2) {
         for (int j = 0; j != N; ++j) {

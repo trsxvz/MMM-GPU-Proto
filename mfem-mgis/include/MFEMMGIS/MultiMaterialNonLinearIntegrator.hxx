@@ -700,9 +700,19 @@ namespace mfem_mgis {
     [[nodiscard]] bool computeElementsDegreesOfFreedom(
         Context& ctx, const mfem::FiniteElementSpace& fes) noexcept;
     /*!
+     * \return the layout of the data computed for each integration rule
+     * over the points of all the elements of the mesh (derivatives of the
+     * unknowns, inverses of the jacobians): the layout of the gradients
+     * given to the problem (see `quadrature_data_layout_parameter`), the
+     * automatic layout being the component by component one if the kernels
+     * compute on a GPU
+     */
+    [[nodiscard]] mgis::FieldLayout getMeshPointsDataLayout() const noexcept;
+    /*!
      * \brief computes the geometric data of the integration rules of the
      * behaviour integrators which are not computed yet (see
-     * `elements_geometry`)
+     * `elements_geometry`), the inverses of the jacobians being stored in
+     * the layout of the data of the points (see `getMeshPointsDataLayout`)
      * \return true on success
      * \param[in, out] ctx: execution context
      * \param[in] fes: finite element space

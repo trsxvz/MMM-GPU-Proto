@@ -1,0 +1,1008 @@
+From e064d4123af0825e0b919a57068bebec998d5656 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Wed, 2 Dec 2026 20:29:51 +0100
+Subject: [PATCH] Inverses of the jacobians stored in the layout of the data of
+ the points
+
+The kernels of the finite elements read, at each integration point, the
+data of the material in the layout given to the problem (point by point or
+component by component, parameter `QuadratureDataLayout`), the derivatives
+of the unknowns in the same layout, and the inverse of the jacobian of the
+element transformation. The inverses were stored by blocks of one element,
+component by component inside a block (`nq x dim x dim x ne`, the layout
+of `mfem::GeometricFactors::J`), whatever the layout of the other data.
+
+They now follow the layout of the data of the points: `dim x dim`
+components at the `nq x ne` points of all the elements, stored point by
+point or component by component over these points
+(`ElementsJacobians::layout`, given to `computeElementsGeometry`). A non
+linear evolution problem gives the layout of the gradients of its
+materials, as for the derivatives of the unknowns
+(`MultiMaterialNonLinearIntegrator::getMeshPointsDataLayout`: the automatic
+layout is component by component when the kernels compute on a GPU). The
+determinants, one value per point, and the weights of the rule are not
+concerned.
+
+The kernels read the inverses with the strides of the layout
+(`getInverseJacobiansStrides`, built on `getDenseStrides`, as
+`getDerivativesStrides`), given with their pointer in the arguments of the
+kernels: gradients, inner forces, stiffness matrices (host path, copy to
+the shared memory of the threads of an element, diagonals and nodal
+blocks, tangent operator applied without assembly), F-bar and Faltus
+(points and centers of the elements). `loadInverseJacobian` takes the
+stride between two components. No reader of the former layout is left.
+
+The values are the same in both layouts: the kernel of the jacobians
+writes each inverse where its layout puts it. ElementsGeometryTest compares
+the inverses to the transformations of MFEM in the two layouts, through
+the strides, and checks that both layouts hold the same values.
+---
+ CHANGELOG.md                                  |  6 +-
+ docs/source/user_guide/batch_computations.rst | 10 ++-
+ include/MFEMMGIS/Batch/ElementsGeometry.hxx   | 67 +++++++++++++++++--
+ include/MFEMMGIS/Batch/Gradients.hxx          | 18 -----
+ .../MultiMaterialNonLinearIntegrator.hxx      | 12 +++-
+ src/Batch/ElementsGeometry.cxx                | 27 ++++++--
+ src/Batch/ElementsGeometryKernels.cxx         |  7 +-
+ src/Batch/ElementsGeometryKernels.hxx         | 11 ++-
+ src/Batch/FBar.cxx                            |  3 +
+ src/Batch/FBarKernels.cxx                     |  5 +-
+ src/Batch/FBarKernels.hxx                     |  7 ++
+ src/Batch/Faltus.cxx                          |  9 +++
+ src/Batch/FaltusKernels.cxx                   | 17 +++--
+ src/Batch/FaltusKernels.hxx                   | 24 +++++++
+ src/Batch/Gradients.cxx                       |  3 +
+ src/Batch/GradientsKernels.cxx                |  5 +-
+ src/Batch/GradientsKernels.hxx                | 11 ++-
+ src/Batch/InnerForces.cxx                     |  4 ++
+ src/Batch/InnerForcesKernels.cxx              |  8 ++-
+ src/Batch/InnerForcesKernels.hxx              | 11 ++-
+ src/Batch/KernelsUtilities.hxx                | 13 ++--
+ src/Batch/StiffnessMatrices.cxx               |  3 +
+ src/Batch/StiffnessMatricesKernels.cxx        | 30 ++++++---
+ src/Batch/StiffnessMatricesKernels.hxx        | 11 ++-
+ src/MultiMaterialNonLinearIntegrator.cxx      | 23 ++++---
+ tests/ElementsGeometryTest.cxx                | 58 +++++++++++++---
+ 26 files changed, 314 insertions(+), 89 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index ce0405e..54a94a7 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -41,7 +41,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+   (`ComponentByComponent`), with the same results. The component by
+   component layout requires the integration by batches and the computations
+   of the finite elements by kernels: the paths reading a point as contiguous
+-  values refuse it.
++  values refuse it. The inverses of the jacobians of the element
++  transformations used by the kernels (`batch::ElementsJacobians`) follow
++  this layout over the points of all the elements, as the derivatives of
++  the unknowns (`batch::computeElementsGeometry` takes the layout,
++  `batch::getInverseJacobiansStrides` gives the strides).
+ - CMake function `mfem_mgis_add_behaviours_library` (module
+   `MFEMMGISBehaviours.cmake`): behaviour libraries for the CPU (generic
+   interface) and for the GPU of MFEM (generic-parallel interface), chosen at
+diff --git a/docs/source/user_guide/batch_computations.rst b/docs/source/user_guide/batch_computations.rst
+index ecc0d7f..a9e7080 100644
+--- a/docs/source/user_guide/batch_computations.rst
++++ b/docs/source/user_guide/batch_computations.rst
+@@ -188,7 +188,8 @@ global frame of an orthotropic material, copies on the GPU of its
+ external state variables) are stored in the layout of the array they
+ relate to, the rotation matrices of an orthotropic material whose axes are
+ given point by point in the layout of its gradients, with the padding of
+-its arrays, and the derivatives of the unknowns at the points of all the
++its arrays, and the derivatives of the unknowns and the inverses of the
++jacobians of the element transformations at the points of all the
+ elements in the layout of the gradients given to the problem
+ (:code:`Automatic`: :code:`ComponentByComponent` when the kernels compute
+ on a GPU). The kernels of the finite elements (gradients, inner forces,
+@@ -344,7 +345,12 @@ The computations by kernels require:
+ The inverses and the determinants of the jacobians of the element
+ transformations are computed once for each integration rule: they are not
+ updated if the mesh is modified (refinement, displacement of the nodes or
+-of the vertices).
++of the vertices). The inverses (:code:`dim x dim` components per point)
++are stored over the points of all the elements in the layout of the data
++of the points, point by point or component by component (see
++:code:`batch::ElementsJacobians`), and read by the kernels with the
++strides of this layout: both layouts hold the same values and give the
++same results, to the last bit.
+ 
+ .. _mfem_mgis_batch_computations_other_integrators:
+ 
+diff --git a/include/MFEMMGIS/Batch/ElementsGeometry.hxx b/include/MFEMMGIS/Batch/ElementsGeometry.hxx
+index fd65d33..f630fdb 100644
+--- a/include/MFEMMGIS/Batch/ElementsGeometry.hxx
++++ b/include/MFEMMGIS/Batch/ElementsGeometry.hxx
+@@ -10,7 +10,9 @@
+ 
+ #include <map>
+ #include <memory>
++#include <utility>
+ #include "mfem/linalg/vector.hpp"
++#include "MGIS/FieldView.hxx"
+ #include "MFEMMGIS/Config.hxx"
+ 
+ namespace mfem {
+@@ -30,14 +32,24 @@ namespace mfem_mgis::batch {
+    */
+   struct MFEM_MGIS_EXPORT ElementsJacobians {
+     /*!
+-     * \brief inverses of the jacobians at the points (`nq x dim x dim x
+-     * ne`, layout of `mfem::GeometricFactors::J`: the component `(i, j)` of
+-     * the inverse at the point `q` of the element `e` is `invJ[q + nq * (i +
+-     * dim * (j + dim * e))]`)
++     * \brief inverses of the jacobians at the points: `dim x dim`
++     * components at each of the `nq x ne` points, the point `q` of the
++     * element `e` being the point `q + nq * e`, stored in the layout
++     * `layout`. Point by point, the component `(i, j)` of the inverse at
++     * the point `p` is `invJ[i + dim * j + dim * dim * p]`; component by
++     * component, it is `invJ[p + nq * ne * (i + dim * j)]`. The kernels read
++     * them with the strides given by `getInverseJacobiansStrides`.
+      */
+     mfem::Vector invJ;
+     //! \brief determinants of the jacobians (`nq x ne`)
+     mfem::Vector detJ;
++    /*!
++     * \brief layout of `invJ` over the points of all the elements, as the
++     * one of the arrays of the data of the materials at their integration
++     * points (see `computeElementsGeometry`). Both layouts hold the same
++     * values.
++     */
++    mgis::FieldLayout layout = mgis::FieldLayout::POINT_BY_POINT;
+   };
+ 
+   /*!
+@@ -83,6 +95,40 @@ namespace mfem_mgis::batch {
+   using ElementsGeometrySet =
+       std::map<const mfem::IntegrationRule*, ElementsGeometry>;
+ 
++  /*!
++   * \return the strides, between two points and between two components, of
++   * an array of `nc` components at `n` points stored densely in the given
++   * layout
++   * \param[in] l: layout
++   * \param[in] n: number of points
++   * \param[in] nc: number of components
++   */
++  inline std::pair<long long, long long> getDenseStrides(
++      const mgis::FieldLayout l,
++      const long long n,
++      const long long nc) noexcept {
++    if (l == mgis::FieldLayout::POINT_BY_POINT) {
++      return {nc, 1};
++    }
++    return {1, n};
++  }  // end of getDenseStrides
++
++  /*!
++   * \return the strides, between two points and between two components, of
++   * the inverses of the jacobians of geometric data (see
++   * `ElementsJacobians::layout`): the component `k` (`i + dim * j`) of the
++   * inverse at the point `p` (`q + nq * e`) is at `p` times the first one
++   * plus `k` times the second one
++   * \param[in] g: geometric data
++   */
++  inline std::pair<long long, long long> getInverseJacobiansStrides(
++      const ElementsGeometry& g) noexcept {
++    const auto l = g.jacobians != nullptr ? g.jacobians->layout
++                                          : mgis::FieldLayout::POINT_BY_POINT;
++    return getDenseStrides(l, static_cast<long long>(g.nq) * g.ne,
++                           static_cast<long long>(g.dim) * g.dim);
++  }  // end of getInverseJacobiansStrides
++
+   /*!
+    * \brief computes the geometric data of all the elements of the mesh for
+    * an integration rule
+@@ -110,6 +156,11 @@ namespace mfem_mgis::batch {
+    *
+    * The same kernel computes the determinants and the inverses of the
+    * jacobians, which are the only ones stored (see `ElementsJacobians`).
++   * The inverses are stored in the given layout over the points of all the
++   * elements, point by point or component by component, as the data of
++   * the materials at their integration points: a non linear evolution
++   * problem gives the layout of the gradients of its materials (see
++   * `MultiMaterialNonLinearIntegrator::computeElementsGeometry`).
+    *
+    * The values and gradients of the shape functions of the unknowns
+    * (`maps`) are the ones cached by the finite element of the unknowns: the
+@@ -128,12 +179,14 @@ namespace mfem_mgis::batch {
+    * must have `dim` components, without dof transformations nor changes of
+    * orientation.
+    * \param[in] ir: integration rule
++   * \param[in] l: layout of the inverses of the jacobians
+    */
+   MFEM_MGIS_EXPORT [[nodiscard]] bool computeElementsGeometry(
+       Context& ctx,
+       ElementsGeometry& g,
+       const mfem::FiniteElementSpace& fes,
+-      const mfem::IntegrationRule& ir) noexcept;
++      const mfem::IntegrationRule& ir,
++      const mgis::FieldLayout l = mgis::FieldLayout::POINT_BY_POINT) noexcept;
+   /*!
+    * \brief computes the geometric data of a list of elements of the mesh
+    * for an integration rule, as `computeElementsGeometry`, the data of the
+@@ -146,13 +199,15 @@ namespace mfem_mgis::batch {
+    * \param[in] ir: integration rule
+    * \param[in] elements: elements (local numbering of the finite element
+    * space)
++   * \param[in] l: layout of the inverses of the jacobians
+    */
+   MFEM_MGIS_EXPORT [[nodiscard]] bool computeElementsGeometry(
+       Context& ctx,
+       ElementsGeometry& g,
+       const mfem::FiniteElementSpace& fes,
+       const mfem::IntegrationRule& ir,
+-      const mfem::Array<int>& elements) noexcept;
++      const mfem::Array<int>& elements,
++      const mgis::FieldLayout l = mgis::FieldLayout::POINT_BY_POINT) noexcept;
+ 
+ }  // end of namespace mfem_mgis::batch
+ 
+diff --git a/include/MFEMMGIS/Batch/Gradients.hxx b/include/MFEMMGIS/Batch/Gradients.hxx
+index 4d56233..8a23886 100644
+--- a/include/MFEMMGIS/Batch/Gradients.hxx
++++ b/include/MFEMMGIS/Batch/Gradients.hxx
+@@ -83,24 +83,6 @@ namespace mfem_mgis::batch {
+     int ne = 0;
+   };
+ 
+-  /*!
+-   * \return the strides, between two points and between two components, of
+-   * an array of `nc` components at `n` points stored densely in the given
+-   * layout
+-   * \param[in] l: layout
+-   * \param[in] n: number of points
+-   * \param[in] nc: number of components
+-   */
+-  inline std::pair<long long, long long> getDenseStrides(
+-      const mgis::FieldLayout l,
+-      const long long n,
+-      const long long nc) noexcept {
+-    if (l == mgis::FieldLayout::POINT_BY_POINT) {
+-      return {nc, 1};
+-    }
+-    return {1, n};
+-  }  // end of getDenseStrides
+-
+   /*!
+    * \return the strides, between two points and between two components, of
+    * the derivatives of the unknowns (see `UnknownsDerivatives::layout`)
+diff --git a/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx b/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
+index 13e21db..edb6ccd 100644
+--- a/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
++++ b/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
+@@ -699,10 +699,20 @@ namespace mfem_mgis {
+      */
+     [[nodiscard]] bool computeElementsDegreesOfFreedom(
+         Context& ctx, const mfem::FiniteElementSpace& fes) noexcept;
++    /*!
++     * \return the layout of the data computed for each integration rule
++     * over the points of all the elements of the mesh (derivatives of the
++     * unknowns, inverses of the jacobians): the layout of the gradients
++     * given to the problem (see `quadrature_data_layout_parameter`), the
++     * automatic layout being the component by component one if the kernels
++     * compute on a GPU
++     */
++    [[nodiscard]] mgis::FieldLayout getMeshPointsDataLayout() const noexcept;
+     /*!
+      * \brief computes the geometric data of the integration rules of the
+      * behaviour integrators which are not computed yet (see
+-     * `elements_geometry`)
++     * `elements_geometry`), the inverses of the jacobians being stored in
++     * the layout of the data of the points (see `getMeshPointsDataLayout`)
+      * \return true on success
+      * \param[in, out] ctx: execution context
+      * \param[in] fes: finite element space
+diff --git a/src/Batch/ElementsGeometry.cxx b/src/Batch/ElementsGeometry.cxx
+index f9e4c1a..24a06ea 100644
+--- a/src/Batch/ElementsGeometry.cxx
++++ b/src/Batch/ElementsGeometry.cxx
+@@ -5,6 +5,7 @@
+  * \date   09/10/2026
+  */
+ 
++#include <tuple>
+ #include <limits>
+ #include <memory>
+ #include <string>
+@@ -137,12 +138,14 @@ namespace mfem_mgis::batch {
+    * \param[in] mesh: mesh
+    * \param[in] ir: integration rule
+    * \param[in] elements: elements, all the elements of the mesh if null
++   * \param[in] l: layout of the inverses of the jacobians
+    */
+   static bool computeJacobians(Context& ctx,
+                                ElementsGeometry& g,
+                                const mfem::Mesh& mesh,
+                                const mfem::IntegrationRule& ir,
+-                               const mfem::Array<int>* const elements) {
++                               const mfem::Array<int>* const elements,
++                               const mgis::FieldLayout l) {
+     if (std::int64_t{g.ne} * g.nq * g.dim * g.dim >
+         std::numeric_limits<int>::max()) {
+       return ctx.registerErrorMessage(
+@@ -173,6 +176,7 @@ namespace mfem_mgis::batch {
+       }
+     }
+     auto jacobians = std::make_shared<ElementsJacobians>();
++    jacobians->layout = l;
+     jacobians->invJ.UseDevice(true);
+     jacobians->invJ.SetSize(g.nq * g.dim * g.dim * g.ne);
+     jacobians->detJ.UseDevice(true);
+@@ -185,6 +189,10 @@ namespace mfem_mgis::batch {
+     a.component_stride = n.component_stride;
+     a.shape_functions_gradients = gradients.Read(use_device);
+     a.inverse_jacobians = jacobians->invJ.Write(use_device);
++    std::tie(a.inverse_jacobians_point_stride,
++             a.inverse_jacobians_component_stride) =
++        getDenseStrides(l, static_cast<long long>(g.nq) * g.ne,
++                        static_cast<long long>(g.dim) * g.dim);
+     a.determinants = jacobians->detJ.Write(use_device);
+     a.number_of_elements = g.ne;
+     a.nodes_per_element = nd;
+@@ -206,13 +214,15 @@ namespace mfem_mgis::batch {
+    * \param[in] fes: finite element space
+    * \param[in] ir: integration rule
+    * \param[in] elements: elements, all the elements of the mesh if null
++   * \param[in] l: layout of the inverses of the jacobians
+    */
+   static bool computeElementsGeometryImplementation(
+       Context& ctx,
+       ElementsGeometry& g,
+       const mfem::FiniteElementSpace& fes,
+       const mfem::IntegrationRule& ir,
+-      const mfem::Array<int>* const elements) noexcept {
++      const mfem::Array<int>* const elements,
++      const mgis::FieldLayout l) noexcept {
+     try {
+       auto& mesh = *(fes.GetMesh());
+       if (mesh.GetNumGeometries(mesh.Dimension()) > 1) {
+@@ -253,7 +263,7 @@ namespace mfem_mgis::batch {
+             "cached by the finite element do not match the integration rule");
+       }
+       // the mesh is not modified (see `mfem::Mesh::EnsureNodes`)
+-      if (!computeJacobians(ctx, g, mesh, ir, elements)) {
++      if (!computeJacobians(ctx, g, mesh, ir, elements, l)) {
+         return false;
+       }
+       g.weights.UseDevice(true);
+@@ -275,16 +285,19 @@ namespace mfem_mgis::batch {
+   bool computeElementsGeometry(Context& ctx,
+                                ElementsGeometry& g,
+                                const mfem::FiniteElementSpace& fes,
+-                               const mfem::IntegrationRule& ir) noexcept {
+-    return computeElementsGeometryImplementation(ctx, g, fes, ir, nullptr);
++                               const mfem::IntegrationRule& ir,
++                               const mgis::FieldLayout l) noexcept {
++    return computeElementsGeometryImplementation(ctx, g, fes, ir, nullptr, l);
+   }  // end of computeElementsGeometry
+ 
+   bool computeElementsGeometry(Context& ctx,
+                                ElementsGeometry& g,
+                                const mfem::FiniteElementSpace& fes,
+                                const mfem::IntegrationRule& ir,
+-                               const mfem::Array<int>& elements) noexcept {
+-    return computeElementsGeometryImplementation(ctx, g, fes, ir, &elements);
++                               const mfem::Array<int>& elements,
++                               const mgis::FieldLayout l) noexcept {
++    return computeElementsGeometryImplementation(ctx, g, fes, ir, &elements,
++                                                 l);
+   }  // end of computeElementsGeometry
+ 
+ }  // end of namespace mfem_mgis::batch
+diff --git a/src/Batch/ElementsGeometryKernels.cxx b/src/Batch/ElementsGeometryKernels.cxx
+index 1bcf922..28b4021 100644
+--- a/src/Batch/ElementsGeometryKernels.cxx
++++ b/src/Batch/ElementsGeometryKernels.cxx
+@@ -64,9 +64,12 @@ namespace mfem_mgis::batch::internals {
+       } else {
+         iJ[0] = 1 / det;
+       }
+-      auto* const iJe = a.inverse_jacobians + q + nq * dim * dim * e;
++      auto* const iJp =
++          a.inverse_jacobians +
++          static_cast<long long>(i) * a.inverse_jacobians_point_stride;
+       for (std::size_t k = 0; k != dim * dim; ++k) {
+-        iJe[nq * k] = iJ[k];
++        iJp[static_cast<long long>(k) *
++            a.inverse_jacobians_component_stride] = iJ[k];
+       }
+     });
+   }  // end of launchJacobiansKernel
+diff --git a/src/Batch/ElementsGeometryKernels.hxx b/src/Batch/ElementsGeometryKernels.hxx
+index 9bbf7b1..9a97391 100644
+--- a/src/Batch/ElementsGeometryKernels.hxx
++++ b/src/Batch/ElementsGeometryKernels.hxx
+@@ -42,10 +42,17 @@ namespace mfem_mgis::batch::internals {
+      */
+     const real* shape_functions_gradients = nullptr;
+     /*!
+-     * \brief inverses of the jacobians (`nq x dim x dim x ne`, layout of
+-     * `mfem::GeometricFactors::J`)
++     * \brief inverses of the jacobians (`dim x dim` components at the `nq
++     * x ne` points, see `ElementsJacobians::invJ`)
+      */
+     real* inverse_jacobians = nullptr;
++    //! \brief stride between two points of the inverses of the jacobians
++    long long inverse_jacobians_point_stride = 0;
++    /*!
++     * \brief stride between two components of the inverses of the
++     * jacobians
++     */
++    long long inverse_jacobians_component_stride = 0;
+     //! \brief determinants of the jacobians (`nq x ne`)
+     real* determinants = nullptr;
+     //! \brief number of elements
+diff --git a/src/Batch/FBar.cxx b/src/Batch/FBar.cxx
+index e136c64..d5649e7 100644
+--- a/src/Batch/FBar.cxx
++++ b/src/Batch/FBar.cxx
+@@ -190,6 +190,9 @@ namespace mfem_mgis::batch {
+           getDerivativesStrides(*d0);
+     }
+     ca.inverse_jacobians = g0.jacobians->invJ.Read(use_device);
++    std::tie(ca.inverse_jacobians_point_stride,
++             ca.inverse_jacobians_component_stride) =
++        getInverseJacobiansStrides(g0);
+     ca.shape_functions_gradients = g0.maps->G.Read(use_device);
+     ca.centers = data.centers.Write(use_device);
+     ca.b = data.b.Write(use_device);
+diff --git a/src/Batch/FBarKernels.cxx b/src/Batch/FBarKernels.cxx
+index a9b2916..17631df 100644
+--- a/src/Batch/FBarKernels.cxx
++++ b/src/Batch/FBarKernels.cxx
+@@ -103,7 +103,10 @@ namespace mfem_mgis::batch::internals {
+           // inverse of the jacobian at the center (one point per element)
+           real iJ[N * N];
+           loadInverseJacobian<N>(
+-              iJ, a.inverse_jacobians + static_cast<std::size_t>(N * N) * e, 1);
++              iJ,
++              a.inverse_jacobians +
++                  static_cast<long long>(e) * a.inverse_jacobians_point_stride,
++              a.inverse_jacobians_component_stride);
+           // derivatives at the center (one point per element)
+           real d0[V * N];
+           if (a.derivatives != nullptr) {
+diff --git a/src/Batch/FBarKernels.hxx b/src/Batch/FBarKernels.hxx
+index f905647..e579692 100644
+--- a/src/Batch/FBarKernels.hxx
++++ b/src/Batch/FBarKernels.hxx
+@@ -36,6 +36,13 @@ namespace mfem_mgis::batch::internals {
+      * the mesh (see `ElementsJacobians::invJ`)
+      */
+     const real* inverse_jacobians = nullptr;
++    //! \brief stride between two points of the inverses of the jacobians
++    long long inverse_jacobians_point_stride = 0;
++    /*!
++     * \brief stride between two components of the inverses of the
++     * jacobians
++     */
++    long long inverse_jacobians_component_stride = 0;
+     /*!
+      * \brief gradients of the shape functions at the center of the
+      * reference element (`dim x nd`)
+diff --git a/src/Batch/Faltus.cxx b/src/Batch/Faltus.cxx
+index b45ca8b..18e149c 100644
+--- a/src/Batch/Faltus.cxx
++++ b/src/Batch/Faltus.cxx
+@@ -120,10 +120,16 @@ namespace mfem_mgis::batch {
+     a.elements = elements.Read(use_device);
+     a.shape_functions_gradients = g.maps->G.Read(use_device);
+     a.inverse_jacobians = g.jacobians->invJ.Read(use_device);
++    std::tie(a.inverse_jacobians_point_stride,
++             a.inverse_jacobians_component_stride) =
++        getInverseJacobiansStrides(g);
+     a.determinants = g.jacobians->detJ.Read(use_device);
+     a.weights = g.weights.Read(use_device);
+     a.center_shape_functions_gradients = g0.maps->G.Read(use_device);
+     a.center_inverse_jacobians = g0.jacobians->invJ.Read(use_device);
++    std::tie(a.center_inverse_jacobians_point_stride,
++             a.center_inverse_jacobians_component_stride) =
++        getInverseJacobiansStrides(g0);
+     a.alpha = alpha;
+     a.number_of_elements = elements.Size();
+     a.nd = g.nd;
+@@ -194,6 +200,9 @@ namespace mfem_mgis::batch {
+             getDerivativesStrides(*d0);
+       }
+       a.inverse_jacobians = g0.jacobians->invJ.Read(use_device);
++      std::tie(a.inverse_jacobians_point_stride,
++               a.inverse_jacobians_component_stride) =
++          getInverseJacobiansStrides(g0);
+       a.centers = data.centers.Write(use_device);
+       a.number_of_elements = elements.Size();
+       for (std::int64_t c = 0; c != gsize; ++c) {
+diff --git a/src/Batch/FaltusKernels.cxx b/src/Batch/FaltusKernels.cxx
+index 7ca8afc..b286618 100644
+--- a/src/Batch/FaltusKernels.cxx
++++ b/src/Batch/FaltusKernels.cxx
+@@ -28,8 +28,10 @@ namespace mfem_mgis::batch::internals {
+       const FaltusGeometryKernelArguments& a,
+       const std::size_t e) {
+     loadInverseJacobian<N>(
+-        iJ0, a.center_inverse_jacobians + static_cast<std::size_t>(N * N) * e,
+-        1);
++        iJ0,
++        a.center_inverse_jacobians +
++            static_cast<long long>(e) * a.center_inverse_jacobians_point_stride,
++        a.center_inverse_jacobians_component_stride);
+   }  // end of loadCenterInverseJacobian
+ 
+   /*!
+@@ -50,7 +52,11 @@ namespace mfem_mgis::batch::internals {
+       const std::size_t q) {
+     const auto nq = static_cast<std::size_t>(a.nq);
+     const auto detJ = a.determinants[q + nq * e];
+-    loadInverseJacobian<N>(iJ, a.inverse_jacobians + q + nq * N * N * e, nq);
++    loadInverseJacobian<N>(
++        iJ,
++        a.inverse_jacobians +
++            static_cast<long long>(q + nq * e) * a.inverse_jacobians_point_stride,
++        a.inverse_jacobians_component_stride);
+     return a.weights[q] * detJ;
+   }  // end of loadPointInverseJacobian
+ 
+@@ -174,7 +180,10 @@ namespace mfem_mgis::batch::internals {
+           const auto e = static_cast<std::size_t>(a.elements[k]);
+           real iJ[N * N];
+           loadInverseJacobian<N>(
+-              iJ, a.inverse_jacobians + static_cast<std::size_t>(N * N) * e, 1);
++              iJ,
++              a.inverse_jacobians +
++                  static_cast<long long>(e) * a.inverse_jacobians_point_stride,
++              a.inverse_jacobians_component_stride);
+           // derivatives at the center (one point per element)
+           real d0[V * N];
+           if (a.derivatives != nullptr) {
+diff --git a/src/Batch/FaltusKernels.hxx b/src/Batch/FaltusKernels.hxx
+index b43d3c0..5f1349b 100644
+--- a/src/Batch/FaltusKernels.hxx
++++ b/src/Batch/FaltusKernels.hxx
+@@ -36,6 +36,13 @@ namespace mfem_mgis::batch::internals {
+      * the mesh (see `ElementsJacobians::invJ`)
+      */
+     const real* inverse_jacobians = nullptr;
++    //! \brief stride between two points of the inverses of the jacobians
++    long long inverse_jacobians_point_stride = 0;
++    /*!
++     * \brief stride between two components of the inverses of the
++     * jacobians
++     */
++    long long inverse_jacobians_component_stride = 0;
+     /*!
+      * \brief deformation gradients `F0` at the center of the elements of
+      * the material (`c + gs * k` for the component `c` of the `k`-th
+@@ -67,6 +74,13 @@ namespace mfem_mgis::batch::internals {
+      * elements (see `ElementsJacobians::invJ`)
+      */
+     const real* inverse_jacobians = nullptr;
++    //! \brief stride between two points of the inverses of the jacobians
++    long long inverse_jacobians_point_stride = 0;
++    /*!
++     * \brief stride between two components of the inverses of the
++     * jacobians
++     */
++    long long inverse_jacobians_component_stride = 0;
+     //! \brief determinants of the jacobians at the integration points
+     const real* determinants = nullptr;
+     //! \brief weights of the integration points
+@@ -81,6 +95,16 @@ namespace mfem_mgis::batch::internals {
+      * (see `ElementsJacobians::invJ`)
+      */
+     const real* center_inverse_jacobians = nullptr;
++    /*!
++     * \brief stride between two points of the inverses of the jacobians at
++     * the centers
++     */
++    long long center_inverse_jacobians_point_stride = 0;
++    /*!
++     * \brief stride between two components of the inverses of the
++     * jacobians at the centers
++     */
++    long long center_inverse_jacobians_component_stride = 0;
+     //! \brief penalization coefficient `α`
+     real alpha = 0;
+     //! \brief number of elements of the material
+diff --git a/src/Batch/Gradients.cxx b/src/Batch/Gradients.cxx
+index 780f8a0..c6827ef 100644
+--- a/src/Batch/Gradients.cxx
++++ b/src/Batch/Gradients.cxx
+@@ -414,6 +414,9 @@ namespace mfem_mgis::batch {
+           getDenseStrides(d.layout, dnp, d.vdim);
+     }
+     a.inverse_jacobians = g.jacobians->invJ.Read(use_device);
++    std::tie(a.inverse_jacobians_point_stride,
++             a.inverse_jacobians_component_stride) =
++        getInverseJacobiansStrides(g);
+     error = false;
+     return true;
+   }  // end of getGradientsKernelArguments
+diff --git a/src/Batch/GradientsKernels.cxx b/src/Batch/GradientsKernels.cxx
+index 34ee2b4..cf5f720 100644
+--- a/src/Batch/GradientsKernels.cxx
++++ b/src/Batch/GradientsKernels.cxx
+@@ -106,9 +106,8 @@ namespace mfem_mgis::batch::internals {
+       // physical derivatives: du_i/dx_j = sum_r du_i/dxi_r (J^-1)_{rj}
+       real iJ[N * N];
+       loadInverseJacobian<N>(
+-          iJ,
+-          a.inverse_jacobians + sq + nq * static_cast<std::size_t>(N * N) * e,
+-          nq);
++          iJ, a.inverse_jacobians + p * a.inverse_jacobians_point_stride,
++          a.inverse_jacobians_component_stride);
+       real du[V * N];
+       for (int i2 = 0; i2 != V; ++i2) {
+         for (int j = 0; j != N; ++j) {
+diff --git a/src/Batch/GradientsKernels.hxx b/src/Batch/GradientsKernels.hxx
+index b6f0e75..38c36fc 100644
+--- a/src/Batch/GradientsKernels.hxx
++++ b/src/Batch/GradientsKernels.hxx
+@@ -40,10 +40,17 @@ namespace mfem_mgis::batch::internals {
+     //! \brief stride between two components of the values of the unknowns
+     long long unknowns_values_component_stride = 0;
+     /*!
+-     * \brief inverses of the jacobians of the element transformations (`nq x
+-     * dim x dim x ne`, see `ElementsJacobians::invJ`)
++     * \brief inverses of the jacobians of the element transformations (see
++     * `ElementsJacobians::invJ`)
+      */
+     const real* inverse_jacobians = nullptr;
++    //! \brief stride between two points of the inverses of the jacobians
++    long long inverse_jacobians_point_stride = 0;
++    /*!
++     * \brief stride between two components of the inverses of the
++     * jacobians
++     */
++    long long inverse_jacobians_component_stride = 0;
+     //! \brief gradients of the material
+     real* gradients = nullptr;
+     //! \brief number of elements of the material
+diff --git a/src/Batch/InnerForces.cxx b/src/Batch/InnerForces.cxx
+index a3a5a8e..cf6b49a 100644
+--- a/src/Batch/InnerForces.cxx
++++ b/src/Batch/InnerForces.cxx
+@@ -6,6 +6,7 @@
+  * \date   09/10/2026
+  */
+ 
++#include <tuple>
+ #include <limits>
+ #include <string>
+ #include <cstdint>
+@@ -92,6 +93,9 @@ namespace mfem_mgis::batch {
+       a.shape_functions_gradients = g.maps->G.Read(use_device);
+       a.shape_functions = g.maps->B.Read(use_device);
+       a.inverse_jacobians = g.jacobians->invJ.Read(use_device);
++      std::tie(a.inverse_jacobians_point_stride,
++               a.inverse_jacobians_component_stride) =
++          getInverseJacobiansStrides(g);
+       a.determinants = g.jacobians->detJ.Read(use_device);
+       a.weights = g.weights.Read(use_device);
+       a.values = f.ReadWrite(use_device);
+diff --git a/src/Batch/InnerForcesKernels.cxx b/src/Batch/InnerForcesKernels.cxx
+index 65823d5..d24e8ca 100644
+--- a/src/Batch/InnerForcesKernels.cxx
++++ b/src/Batch/InnerForcesKernels.cxx
+@@ -111,9 +111,11 @@ namespace mfem_mgis::batch::internals {
+             MFEM_FOREACH_THREAD(iq, x, static_cast<int>(nc)) {
+               const auto q = q0 + static_cast<std::size_t>(iq);
+               const auto sq = b + static_cast<std::size_t>(iq);
+-              loadInverseJacobian<N>(inverse_jacobians + N * N * sq,
+-                                     a.inverse_jacobians + q + nq * N * N * e,
+-                                     nq);
++              loadInverseJacobian<N>(
++                  inverse_jacobians + N * N * sq,
++                  a.inverse_jacobians + static_cast<long long>(q + nq * e) *
++                                            a.inverse_jacobians_point_stride,
++                  a.inverse_jacobians_component_stride);
+               weights[sq] = a.weights[q] * a.determinants[q + nq * e];
+               const auto o = static_cast<long long>(a.offsets[k]) +
+                              static_cast<long long>(q);
+diff --git a/src/Batch/InnerForcesKernels.hxx b/src/Batch/InnerForcesKernels.hxx
+index abfa2c5..0e779fb 100644
+--- a/src/Batch/InnerForcesKernels.hxx
++++ b/src/Batch/InnerForcesKernels.hxx
+@@ -32,10 +32,17 @@ namespace mfem_mgis::batch::internals {
+      */
+     const real* shape_functions = nullptr;
+     /*!
+-     * \brief inverses of the jacobians of the element transformations (`nq x
+-     * dim x dim x ne`, see `ElementsJacobians::invJ`)
++     * \brief inverses of the jacobians of the element transformations (see
++     * `ElementsJacobians::invJ`)
+      */
+     const real* inverse_jacobians = nullptr;
++    //! \brief stride between two points of the inverses of the jacobians
++    long long inverse_jacobians_point_stride = 0;
++    /*!
++     * \brief stride between two components of the inverses of the
++     * jacobians
++     */
++    long long inverse_jacobians_component_stride = 0;
+     //! \brief determinants of the jacobians (`nq x ne`)
+     const real* determinants = nullptr;
+     //! \brief weights of the integration points on the reference element
+diff --git a/src/Batch/KernelsUtilities.hxx b/src/Batch/KernelsUtilities.hxx
+index 705b5ae..099f8cf 100644
+--- a/src/Batch/KernelsUtilities.hxx
++++ b/src/Batch/KernelsUtilities.hxx
+@@ -373,16 +373,17 @@ namespace mfem_mgis::batch::internals {
+    * \tparam N: dimension
+    * \param[out] iJ: inverse, `iJ[i + N * j]` being the component `(i, j)`
+    * (as computed by `invertJacobian`)
+-   * \param[in] invJ: inverse at the point of the element (`nq` points per
+-   * element): `invJ[nq * (i + N * j)]` is the component `(i, j)`
+-   * \param[in] nq: number of points per element
++   * \param[in] invJ: inverse at the point (first component):
++   * `invJ[cs * (i + N * j)]` is the component `(i, j)`
++   * \param[in] cs: stride between two components (see
++   * `getInverseJacobiansStrides`)
+    */
+   template <int N>
+   MFEM_HOST_DEVICE inline void loadInverseJacobian(real* const iJ,
+                                                    const real* const invJ,
+-                                                   const std::size_t nq) {
+-    for (std::size_t k = 0; k != N * N; ++k) {
+-      iJ[k] = invJ[nq * k];
++                                                   const long long cs) {
++    for (long long k = 0; k != N * N; ++k) {
++      iJ[k] = invJ[cs * k];
+     }
+   }  // end of loadInverseJacobian
+ 
+diff --git a/src/Batch/StiffnessMatrices.cxx b/src/Batch/StiffnessMatrices.cxx
+index 5eaa9d7..e7324ef 100644
+--- a/src/Batch/StiffnessMatrices.cxx
++++ b/src/Batch/StiffnessMatrices.cxx
+@@ -128,6 +128,9 @@ namespace mfem_mgis::batch {
+     a.shape_functions_gradients = g.maps->G.Read(use_device);
+     a.shape_functions = g.maps->B.Read(use_device);
+     a.inverse_jacobians = g.jacobians->invJ.Read(use_device);
++    std::tie(a.inverse_jacobians_point_stride,
++             a.inverse_jacobians_component_stride) =
++        getInverseJacobiansStrides(g);
+     a.determinants = g.jacobians->detJ.Read(use_device);
+     a.weights = g.weights.Read(use_device);
+     error = false;
+diff --git a/src/Batch/StiffnessMatricesKernels.cxx b/src/Batch/StiffnessMatricesKernels.cxx
+index 1741e74..5f9ebc5 100644
+--- a/src/Batch/StiffnessMatricesKernels.cxx
++++ b/src/Batch/StiffnessMatricesKernels.cxx
+@@ -365,8 +365,11 @@ namespace mfem_mgis::batch::internals {
+       for (std::size_t q = 0; q != nq; ++q) {
+         const auto detJ = a.determinants[q + nq * e];
+         real iJ[N * N];
+-        loadInverseJacobian<N>(iJ, a.inverse_jacobians + q + nq * N * N * e,
+-                               nq);
++        loadInverseJacobian<N>(
++            iJ,
++            a.inverse_jacobians + static_cast<long long>(q + nq * e) *
++                                      a.inverse_jacobians_point_stride,
++            a.inverse_jacobians_component_stride);
+         const auto o2 =
+             static_cast<long long>(a.offsets[k]) + static_cast<long long>(q);
+         const auto* const t = a.tangent_operator + o2 * a.point_stride;
+@@ -612,13 +615,14 @@ namespace mfem_mgis::batch::internals {
+                      a.tangent_operator + o * a.point_stride, a.point_stride,
+                      a.component_stride, n,
+                      static_cast<int>(Data::tangent_operator_size));
+-    // the inverses of the jacobians of an element are stored component by
+-    // component (see `loadInverseJacobian`)
++    // inverses of the jacobians of the points, in their layout (see
++    // `ElementsJacobians::invJ`)
+     loadPointsValues(
+         points + Data::inverse_jacobian, Data::size,
+-        a.inverse_jacobians + q0 + nq * Data::inverse_jacobian_size * e, 1,
+-        static_cast<long long>(nq), n,
+-        static_cast<int>(Data::inverse_jacobian_size));
++        a.inverse_jacobians + static_cast<long long>(q0 + nq * e) *
++                                  a.inverse_jacobians_point_stride,
++        a.inverse_jacobians_point_stride, a.inverse_jacobians_component_stride,
++        n, static_cast<int>(Data::inverse_jacobian_size));
+     MFEM_FOREACH_THREAD(iq, x, n) {
+       const auto q = q0 + static_cast<std::size_t>(iq);
+       points[Data::size * static_cast<std::size_t>(iq) + Data::weight] =
+@@ -752,8 +756,11 @@ namespace mfem_mgis::batch::internals {
+         for (std::size_t q = 0; q != nq; ++q) {
+           const auto detJ = a.determinants[q + nq * e];
+           real iJ[N * N];
+-          loadInverseJacobian<N>(iJ, a.inverse_jacobians + q + nq * N * N * e,
+-                                 nq);
++          loadInverseJacobian<N>(
++              iJ,
++              a.inverse_jacobians + static_cast<long long>(q + nq * e) *
++                                        a.inverse_jacobians_point_stride,
++              a.inverse_jacobians_component_stride);
+           const auto o2 =
+               static_cast<long long>(a.offsets[k]) + static_cast<long long>(q);
+           addStiffnessBlocksAtPoint<K, blocks>(
+@@ -1056,7 +1063,10 @@ namespace mfem_mgis::batch::internals {
+               const auto sq = b + static_cast<std::size_t>(iq);
+               auto* const iJ = inverse_jacobians + N * N * sq;
+               loadInverseJacobian<N>(
+-                  iJ, a.inverse_jacobians + q + nq * N * N * e, nq);
++                  iJ,
++                  a.inverse_jacobians + static_cast<long long>(q + nq * e) *
++                                            a.inverse_jacobians_point_stride,
++                  a.inverse_jacobians_component_stride);
+               // increment of the gradients, B x, without forming B (see
+               // `getBOperatorEntries`)
+               constexpr auto entries = getBOperatorEntries<K>();
+diff --git a/src/Batch/StiffnessMatricesKernels.hxx b/src/Batch/StiffnessMatricesKernels.hxx
+index a25619e..b3b2e7c 100644
+--- a/src/Batch/StiffnessMatricesKernels.hxx
++++ b/src/Batch/StiffnessMatricesKernels.hxx
+@@ -54,10 +54,17 @@ namespace mfem_mgis::batch::internals {
+      */
+     const real* shape_functions = nullptr;
+     /*!
+-     * \brief inverses of the jacobians of the element transformations (`nq x
+-     * dim x dim x ne`, see `ElementsJacobians::invJ`)
++     * \brief inverses of the jacobians of the element transformations (see
++     * `ElementsJacobians::invJ`)
+      */
+     const real* inverse_jacobians = nullptr;
++    //! \brief stride between two points of the inverses of the jacobians
++    long long inverse_jacobians_point_stride = 0;
++    /*!
++     * \brief stride between two components of the inverses of the
++     * jacobians
++     */
++    long long inverse_jacobians_component_stride = 0;
+     //! \brief determinants of the jacobians (`nq x ne`)
+     const real* determinants = nullptr;
+     //! \brief weights of the integration points on the reference element
+diff --git a/src/MultiMaterialNonLinearIntegrator.cxx b/src/MultiMaterialNonLinearIntegrator.cxx
+index 2dec83c..3718a09 100644
+--- a/src/MultiMaterialNonLinearIntegrator.cxx
++++ b/src/MultiMaterialNonLinearIntegrator.cxx
+@@ -556,14 +556,9 @@ namespace mfem_mgis {
+       const mfem::FiniteElementSpace& fes,
+       const mfem::Vector& u) noexcept {
+     // derivatives of the unknowns, computed once for each integration rule,
+-    // over all the elements of the mesh: their layout is the layout of the
+-    // gradients given to the problem, the automatic layout being the
+-    // component by component one if the kernels compute on a GPU
+-    const auto on_gpu = mfem::Device::Allows(mfem::Backend::CUDA_MASK |
+-                                             mfem::Backend::HIP_MASK);
+-    const auto layout = this->quadrature_data_layout.gradients.value_or(
+-        on_gpu ? mgis::FieldLayout::COMPONENT_BY_COMPONENT
+-               : mgis::FieldLayout::POINT_BY_POINT);
++    // over all the elements of the mesh, in the layout of the data of the
++    // points
++    const auto layout = this->getMeshPointsDataLayout();
+     const auto rules = this->getIntegrationRules();
+     // the derivatives of the rules which are no longer used are released
+     std::erase_if(this->unknowns_derivatives, [&rules](const auto& d) {
+@@ -666,14 +661,24 @@ namespace mfem_mgis {
+     return true;
+   }  // end of computeIntegrationPointsWeightsByKernels
+ 
++  mgis::FieldLayout MultiMaterialNonLinearIntegrator::getMeshPointsDataLayout()
++      const noexcept {
++    const auto on_gpu = mfem::Device::Allows(mfem::Backend::CUDA_MASK |
++                                             mfem::Backend::HIP_MASK);
++    return this->quadrature_data_layout.gradients.value_or(
++        on_gpu ? mgis::FieldLayout::COMPONENT_BY_COMPONENT
++               : mgis::FieldLayout::POINT_BY_POINT);
++  }  // end of getMeshPointsDataLayout
++
+   bool MultiMaterialNonLinearIntegrator::computeElementsGeometry(
+       Context& ctx, const mfem::FiniteElementSpace& fes) noexcept {
+     // computed once for each integration rule (the mesh does not change)
+     try {
++      const auto layout = this->getMeshPointsDataLayout();
+       for (const auto* const r : this->getIntegrationRules()) {
+         if (!this->elements_geometry.contains(r)) {
+           if (!batch::computeElementsGeometry(ctx, this->elements_geometry[r],
+-                                              fes, *r)) {
++                                              fes, *r, layout)) {
+             // no partial entry is kept
+             this->elements_geometry.erase(r);
+             return false;
+diff --git a/tests/ElementsGeometryTest.cxx b/tests/ElementsGeometryTest.cxx
+index 267dddb..24780cb 100644
+--- a/tests/ElementsGeometryTest.cxx
++++ b/tests/ElementsGeometryTest.cxx
+@@ -142,25 +142,31 @@ static mfem::IntegrationRule reverse(const mfem::IntegrationRule& ir) {
+ 
+ /*!
+  * \brief compares the geometric data of the elements for one integration
+- * rule to the element transformations of MFEM
++ * rule, the inverses of the jacobians being stored in a given layout, to
++ * the element transformations of MFEM
+  * \param[in] mesh: mesh
+  * \param[in] fes: finite element space of the unknowns
+  * \param[in] ir: integration rule
+  * \param[in] name: name of the comparison
+  * \param[in] sign: expected sign of the determinants of the jacobians (no
+  * check if null)
++ * \param[in] layout: layout of the inverses of the jacobians
++ * \param[out] inverses: components of the inverses of the jacobians, in the
++ * order of the elements, of their points and of their components
+  */
+-static void compare(mfem::Mesh& mesh,
+-                    const mfem::FiniteElementSpace& fes,
+-                    const mfem::IntegrationRule& ir,
+-                    const std::string& name,
+-                    const int sign) {
++static void compareLayout(mfem::Mesh& mesh,
++                          const mfem::FiniteElementSpace& fes,
++                          const mfem::IntegrationRule& ir,
++                          const std::string& name,
++                          const int sign,
++                          const mgis::FieldLayout layout,
++                          std::vector<mfem_mgis::real>& inverses) {
+   using namespace mfem_mgis;
+   const auto has_nodes = mesh.GetNodes() != nullptr;
+   const auto dim = mesh.Dimension();
+   auto ctx = Context{};
+   auto g = batch::ElementsGeometry{};
+-  if (!batch::computeElementsGeometry(ctx, g, fes, ir)) {
++  if (!batch::computeElementsGeometry(ctx, g, fes, ir, layout)) {
+     check(false, name + ": " + ctx.getErrorMessage());
+     return;
+   }
+@@ -178,6 +184,14 @@ static void compare(mfem::Mesh& mesh,
+   check((g.jacobians->invJ.Size() == g.nq * dim * dim * g.ne) &&
+             (g.jacobians->detJ.Size() == g.nq * g.ne),
+         name + ": sizes of the jacobians");
++  check(g.jacobians->layout == layout, name + ": layout of the jacobians");
++  // strides of the inverses of the jacobians: the ones of an array of `dim
++  // x dim` components at `nq x ne` points stored densely in the layout
++  const auto [ps, cs] = batch::getInverseJacobiansStrides(g);
++  check(layout == mgis::FieldLayout::POINT_BY_POINT
++            ? ((ps == dim * dim) && (cs == 1))
++            : ((ps == 1) && (cs == static_cast<long long>(g.nq) * g.ne)),
++        name + ": strides of the inverses of the jacobians");
+   const auto* const iJ = g.jacobians->invJ.HostRead();
+   const auto* const detJ = g.jacobians->detJ.HostRead();
+   const auto* const w = g.weights.HostRead();
+@@ -205,7 +219,9 @@ static void compare(mfem::Mesh& mesh,
+       }
+       for (int c = 0; c != dim; ++c) {
+         for (int r = 0; r != dim; ++r) {
+-          const auto v = iJ[q + g.nq * (r + dim * (c + dim * e))];
++          const auto v =
++              iJ[(q + static_cast<long long>(g.nq) * e) * ps + (r + dim * c) * cs];
++          inverses.push_back(v);
+           finite = finite && std::isfinite(v);
+           diJ = std::max(diJ, std::abs(v - iJr(r, c)) / im);
+         }
+@@ -234,6 +250,32 @@ static void compare(mfem::Mesh& mesh,
+   check(ddet < geometry_tolerance, name + ": determinants");
+   check(dw < mfem_mgis::unit_tests::tolerance(1e-15, 1e-6), name + ": weights");
+   check(signs, name + ": signs of the determinants");
++}  // end of compareLayout
++
++/*!
++ * \brief compares the geometric data of the elements for one integration
++ * rule to the element transformations of MFEM, the inverses of the
++ * jacobians being stored point by point, then component by component: both
++ * layouts hold the same values
++ * \param[in] mesh: mesh
++ * \param[in] fes: finite element space of the unknowns
++ * \param[in] ir: integration rule
++ * \param[in] name: name of the comparison
++ * \param[in] sign: expected sign of the determinants of the jacobians (no
++ * check if null)
++ */
++static void compare(mfem::Mesh& mesh,
++                    const mfem::FiniteElementSpace& fes,
++                    const mfem::IntegrationRule& ir,
++                    const std::string& name,
++                    const int sign) {
++  auto inverses = std::array<std::vector<mfem_mgis::real>, 2>{};
++  compareLayout(mesh, fes, ir, name + " (point by point)", sign,
++                mgis::FieldLayout::POINT_BY_POINT, inverses[0]);
++  compareLayout(mesh, fes, ir, name + " (component by component)", sign,
++                mgis::FieldLayout::COMPONENT_BY_COMPONENT, inverses[1]);
++  check(!inverses[0].empty() && (inverses[0] == inverses[1]),
++        name + ": the inverses of the jacobians depend on their layout");
+ }  // end of compare
+ 
+ /*!
+-- 
+2.34.1
+

@@ -40,10 +40,17 @@ namespace mfem_mgis::batch::internals {
     //! \brief stride between two components of the values of the unknowns
     long long unknowns_values_component_stride = 0;
     /*!
-     * \brief inverses of the jacobians of the element transformations (`nq x
-     * dim x dim x ne`, see `ElementsJacobians::invJ`)
+     * \brief inverses of the jacobians of the element transformations (see
+     * `ElementsJacobians::invJ`)
      */
     const real* inverse_jacobians = nullptr;
+    //! \brief stride between two points of the inverses of the jacobians
+    long long inverse_jacobians_point_stride = 0;
+    /*!
+     * \brief stride between two components of the inverses of the
+     * jacobians
+     */
+    long long inverse_jacobians_component_stride = 0;
     //! \brief gradients of the material
     real* gradients = nullptr;
     //! \brief number of elements of the material

@@ -103,7 +103,10 @@ namespace mfem_mgis::batch::internals {
           // inverse of the jacobian at the center (one point per element)
           real iJ[N * N];
           loadInverseJacobian<N>(
-              iJ, a.inverse_jacobians + static_cast<std::size_t>(N * N) * e, 1);
+              iJ,
+              a.inverse_jacobians +
+                  static_cast<long long>(e) * a.inverse_jacobians_point_stride,
+              a.inverse_jacobians_component_stride);
           // derivatives at the center (one point per element)
           real d0[V * N];
           if (a.derivatives != nullptr) {

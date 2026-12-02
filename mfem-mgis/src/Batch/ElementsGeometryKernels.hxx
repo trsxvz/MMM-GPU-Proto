@@ -42,10 +42,17 @@ namespace mfem_mgis::batch::internals {
      */
     const real* shape_functions_gradients = nullptr;
     /*!
-     * \brief inverses of the jacobians (`nq x dim x dim x ne`, layout of
-     * `mfem::GeometricFactors::J`)
+     * \brief inverses of the jacobians (`dim x dim` components at the `nq
+     * x ne` points, see `ElementsJacobians::invJ`)
      */
     real* inverse_jacobians = nullptr;
+    //! \brief stride between two points of the inverses of the jacobians
+    long long inverse_jacobians_point_stride = 0;
+    /*!
+     * \brief stride between two components of the inverses of the
+     * jacobians
+     */
+    long long inverse_jacobians_component_stride = 0;
     //! \brief determinants of the jacobians (`nq x ne`)
     real* determinants = nullptr;
     //! \brief number of elements

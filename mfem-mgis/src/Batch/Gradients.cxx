@@ -414,6 +414,9 @@ namespace mfem_mgis::batch {
           getDenseStrides(d.layout, dnp, d.vdim);
     }
     a.inverse_jacobians = g.jacobians->invJ.Read(use_device);
+    std::tie(a.inverse_jacobians_point_stride,
+             a.inverse_jacobians_component_stride) =
+        getInverseJacobiansStrides(g);
     error = false;
     return true;
   }  // end of getGradientsKernelArguments

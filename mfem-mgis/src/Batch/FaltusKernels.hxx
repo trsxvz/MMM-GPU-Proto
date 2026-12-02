@@ -36,6 +36,13 @@ namespace mfem_mgis::batch::internals {
      * the mesh (see `ElementsJacobians::invJ`)
      */
     const real* inverse_jacobians = nullptr;
+    //! \brief stride between two points of the inverses of the jacobians
+    long long inverse_jacobians_point_stride = 0;
+    /*!
+     * \brief stride between two components of the inverses of the
+     * jacobians
+     */
+    long long inverse_jacobians_component_stride = 0;
     /*!
      * \brief deformation gradients `F0` at the center of the elements of
      * the material (`c + gs * k` for the component `c` of the `k`-th
@@ -67,6 +74,13 @@ namespace mfem_mgis::batch::internals {
      * elements (see `ElementsJacobians::invJ`)
      */
     const real* inverse_jacobians = nullptr;
+    //! \brief stride between two points of the inverses of the jacobians
+    long long inverse_jacobians_point_stride = 0;
+    /*!
+     * \brief stride between two components of the inverses of the
+     * jacobians
+     */
+    long long inverse_jacobians_component_stride = 0;
     //! \brief determinants of the jacobians at the integration points
     const real* determinants = nullptr;
     //! \brief weights of the integration points
@@ -81,6 +95,16 @@ namespace mfem_mgis::batch::internals {
      * (see `ElementsJacobians::invJ`)
      */
     const real* center_inverse_jacobians = nullptr;
+    /*!
+     * \brief stride between two points of the inverses of the jacobians at
+     * the centers
+     */
+    long long center_inverse_jacobians_point_stride = 0;
+    /*!
+     * \brief stride between two components of the inverses of the
+     * jacobians at the centers
+     */
+    long long center_inverse_jacobians_component_stride = 0;
     //! \brief penalization coefficient `α`
     real alpha = 0;
     //! \brief number of elements of the material

@@ -64,9 +64,12 @@ namespace mfem_mgis::batch::internals {
       } else {
         iJ[0] = 1 / det;
       }
-      auto* const iJe = a.inverse_jacobians + q + nq * dim * dim * e;
+      auto* const iJp =
+          a.inverse_jacobians +
+          static_cast<long long>(i) * a.inverse_jacobians_point_stride;
       for (std::size_t k = 0; k != dim * dim; ++k) {
-        iJe[nq * k] = iJ[k];
+        iJp[static_cast<long long>(k) *
+            a.inverse_jacobians_component_stride] = iJ[k];
       }
     });
   }  // end of launchJacobiansKernel

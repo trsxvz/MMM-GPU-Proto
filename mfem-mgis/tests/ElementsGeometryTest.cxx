@@ -142,25 +142,31 @@ static mfem::IntegrationRule reverse(const mfem::IntegrationRule& ir) {
 
 /*!
  * \brief compares the geometric data of the elements for one integration
- * rule to the element transformations of MFEM
+ * rule, the inverses of the jacobians being stored in a given layout, to
+ * the element transformations of MFEM
  * \param[in] mesh: mesh
  * \param[in] fes: finite element space of the unknowns
  * \param[in] ir: integration rule
  * \param[in] name: name of the comparison
  * \param[in] sign: expected sign of the determinants of the jacobians (no
  * check if null)
+ * \param[in] layout: layout of the inverses of the jacobians
+ * \param[out] inverses: components of the inverses of the jacobians, in the
+ * order of the elements, of their points and of their components
  */
-static void compare(mfem::Mesh& mesh,
-                    const mfem::FiniteElementSpace& fes,
-                    const mfem::IntegrationRule& ir,
-                    const std::string& name,
-                    const int sign) {
+static void compareLayout(mfem::Mesh& mesh,
+                          const mfem::FiniteElementSpace& fes,
+                          const mfem::IntegrationRule& ir,
+                          const std::string& name,
+                          const int sign,
+                          const mgis::FieldLayout layout,
+                          std::vector<mfem_mgis::real>& inverses) {
   using namespace mfem_mgis;
   const auto has_nodes = mesh.GetNodes() != nullptr;
   const auto dim = mesh.Dimension();
   auto ctx = Context{};
   auto g = batch::ElementsGeometry{};
-  if (!batch::computeElementsGeometry(ctx, g, fes, ir)) {
+  if (!batch::computeElementsGeometry(ctx, g, fes, ir, layout)) {
     check(false, name + ": " + ctx.getErrorMessage());
     return;
   }
@@ -178,6 +184,14 @@ static void compare(mfem::Mesh& mesh,
   check((g.jacobians->invJ.Size() == g.nq * dim * dim * g.ne) &&
             (g.jacobians->detJ.Size() == g.nq * g.ne),
         name + ": sizes of the jacobians");
+  check(g.jacobians->layout == layout, name + ": layout of the jacobians");
+  // strides of the inverses of the jacobians: the ones of an array of `dim
+  // x dim` components at `nq x ne` points stored densely in the layout
+  const auto [ps, cs] = batch::getInverseJacobiansStrides(g);
+  check(layout == mgis::FieldLayout::POINT_BY_POINT
+            ? ((ps == dim * dim) && (cs == 1))
+            : ((ps == 1) && (cs == static_cast<long long>(g.nq) * g.ne)),
+        name + ": strides of the inverses of the jacobians");
   const auto* const iJ = g.jacobians->invJ.HostRead();
   const auto* const detJ = g.jacobians->detJ.HostRead();
   const auto* const w = g.weights.HostRead();
@@ -205,7 +219,9 @@ static void compare(mfem::Mesh& mesh,
       }
       for (int c = 0; c != dim; ++c) {
         for (int r = 0; r != dim; ++r) {
-          const auto v = iJ[q + g.nq * (r + dim * (c + dim * e))];
+          const auto v =
+              iJ[(q + static_cast<long long>(g.nq) * e) * ps + (r + dim * c) * cs];
+          inverses.push_back(v);
           finite = finite && std::isfinite(v);
           diJ = std::max(diJ, std::abs(v - iJr(r, c)) / im);
         }
@@ -234,6 +250,32 @@ static void compare(mfem::Mesh& mesh,
   check(ddet < geometry_tolerance, name + ": determinants");
   check(dw < mfem_mgis::unit_tests::tolerance(1e-15, 1e-6), name + ": weights");
   check(signs, name + ": signs of the determinants");
+}  // end of compareLayout
+
+/*!
+ * \brief compares the geometric data of the elements for one integration
+ * rule to the element transformations of MFEM, the inverses of the
+ * jacobians being stored point by point, then component by component: both
+ * layouts hold the same values
+ * \param[in] mesh: mesh
+ * \param[in] fes: finite element space of the unknowns
+ * \param[in] ir: integration rule
+ * \param[in] name: name of the comparison
+ * \param[in] sign: expected sign of the determinants of the jacobians (no
+ * check if null)
+ */
+static void compare(mfem::Mesh& mesh,
+                    const mfem::FiniteElementSpace& fes,
+                    const mfem::IntegrationRule& ir,
+                    const std::string& name,
+                    const int sign) {
+  auto inverses = std::array<std::vector<mfem_mgis::real>, 2>{};
+  compareLayout(mesh, fes, ir, name + " (point by point)", sign,
+                mgis::FieldLayout::POINT_BY_POINT, inverses[0]);
+  compareLayout(mesh, fes, ir, name + " (component by component)", sign,
+                mgis::FieldLayout::COMPONENT_BY_COMPONENT, inverses[1]);
+  check(!inverses[0].empty() && (inverses[0] == inverses[1]),
+        name + ": the inverses of the jacobians depend on their layout");
 }  // end of compare
 
 /*!
