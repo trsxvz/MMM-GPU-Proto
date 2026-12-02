@@ -33,6 +33,33 @@ of the displacements); 2. refined grids on the MI300A, AoS against SoA and
 GPUs against cores, as for the Charpy case. New case `cases/rolling`,
 about 5 more node-hours, jobs of 1 or 2 nodes.
 
+State at 09:48: measurements done (one more whole simulation running),
+mutations committed (`eb1f1981`, **ready to merge** with the case); the
+results README (`results/rolling-explicit-2026-12-02/`), the journal and
+the validation are being written.
+
+- 2. rolling case on the MI300A, grid of the test refined to 512 x 128 x
+  128 hexahedra (8.4 M hexahedra, 25.6 M unknowns), time step of Manta,
+  ms per step (cores AoS and SoA; GPUs AoS and SoA): one node, 1000 steps
+  (job 6138630): 252.2 and 402.0; 17.85 (17.83 to 17.89, 3 runs) and
+  14.03 (14.02 to 14.04): SoA 1.27 times faster than AoS on the GPUs, 18.0
+  times faster than the 96 cores in AoS (AoS: 14.1). Two nodes (6138736):
+  135.2 and 183.8; 9.49, 9.54 and 13.58 (one slow run, not explained), and
+  7.45: 1.28 without the slow run. 256 x 64 x 64, one node (6138631):
+  32.71 and 45.49; 3.154 and 2.579 (1.22; 12.7 times). Whole simulation of
+  20,497 steps on 512 x 128 x 128 on 4 MI300A (6138737): 422 s in AoS,
+  293 s in SoA, same histories, balance of the energies 5e-15; the AoS run
+  was 15 % slower per step than in job 6138630 from its first steps on,
+  SoA 2 %: run again with the layouts in the other order (6138968). The
+  Charpy example gave the same picture (17.42 and 13.58 ms for 8.8 M
+  hexahedra, 1.28).
+- Kernels of one MI300A (ms per step, AoS and SoA): behaviour 3.25 and
+  2.38, derivatives of the unknowns 3.66 and 2.21, gradients 3.03 and
+  1.16, update of the states 2.49 and 2.39, constraints of the case 0.01.
+- Mutations (job 6138808): 13 mutations of the rolling case and the one of
+  the sums shared with the Charpy case, 14 detected out of 14.
+- Node-hours of this part so far: 1.7 (allowance: about 5).
+
 State at 09:17: the case `cases/rolling` is committed (`f2d9a482`) and
 **ready to merge** (branch on top of main `728d16d5`); the measurements
 are running, the results README and the journal will follow.
