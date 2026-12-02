@@ -33,7 +33,7 @@ between them, mean, extremes, standard deviation, ratios with intervals,
 cores once per allocation; 2. the slow AoS runs (2 of 12); 3. headline
 tables in the results READMEs, journal. About 3 node-hours.
 
-State at 11:10: end of phase 5, everything committed and **ready to
+State at 11:03: end of phase 5, everything committed and **ready to
 merge** (branch on top of main `d783512e`; last commit: journal,
 validation and results `a1fae534`). No job left; temporary directories
 removed on Adastra; kept: `stats-2026-12-02` on the scratch (698 files).
