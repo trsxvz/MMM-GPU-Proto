@@ -243,7 +243,14 @@ The overall plan is in [plan-mfem-mgis.md](plan-mfem-mgis.md).
    variable `MFEM_MGIS_BEHAVIOUR_INTEGRATION`) selects the batches.
 7. **Mechanics by kernels**:
    - geometry of the elements (jacobians and their inverses computed
-     once), gradients, internal forces, stiffness matrices;
+     once), gradients, internal forces, stiffness matrices. The inverses
+     of the jacobians are stored over the points of all the elements in
+     the layout of the data of the materials at the points, point by point
+     or component by component (patch 0320: `ElementsJacobians::layout`,
+     `getInverseJacobiansStrides`), instead of the layout of
+     `mfem::GeometricFactors` (component by component inside each
+     element): same values, read by the kernels with two strides. The
+     determinants and the weights, one value per point, are unchanged;
    - direct assembly in the sparse matrix (pattern built from the
      elements, positions of the entries computed once, exchanges kept), by
      atomic additions or in a fixed order, which makes the results
