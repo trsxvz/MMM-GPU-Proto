@@ -1,0 +1,22 @@
+cast3m-main: 220 lines of residuals, md5 of the output before the times 5faf0af4b9e0bb00f60b548c948fce87
+cast3m-accelerations: 220 lines of residuals, md5 of the output before the times 5faf0af4b9e0bb00f60b548c948fce87
+cast3m-final: 220 lines of residuals, md5 of the output before the times 5faf0af4b9e0bb00f60b548c948fce87
+cast3m-final-2: 220 lines of residuals, md5 of the output before the times 5faf0af4b9e0bb00f60b548c948fce87
+anderson4-main: 273 lines of residuals, md5 of the output before the times 5ca6be0270391a5acda8a4aa3beea17c
+anderson4-final: 273 lines of residuals, md5 of the output before the times 5ca6be0270391a5acda8a4aa3beea17c
+alternatesecant-main: 283 lines of residuals, md5 of the output before the times 419f2ae743bb09a33c381dc83ec3d713
+alternatesecant-final: 283 lines of residuals, md5 of the output before the times 419f2ae743bb09a33c381dc83ec3d713
+lbfgs-final: 222 lines of residuals, md5 of the output before the times 58bc00bc7de25db11c52d07f88cce5a7
+lbfgs-final-2: 222 lines of residuals, md5 of the output before the times 58bc00bc7de25db11c52d07f88cce5a7
+Fixed point iteration  0 : ||r|| = 0.256515, ||r||/||r_0|| = 7.85925e-11
+Fixed point iteration  0 : ||r|| = 2.02929e+06, ||r||/||r_0|| = 0.000621745
+Fixed point iteration  1 : ||r|| = 449974, ||r||/||r_0|| = 0.000137865
+Fixed point iteration  2 : ||r|| = 225489, ||r||/||r_0|| = 6.90865e-05
+Fixed point iteration  3 : ||r|| = 148539, ||r||/||r_0|| = 4.55103e-05
+Fixed point iteration  4 : ||r|| = 47583.1, ||r||/||r_0|| = 1.45788e-05
+Fixed point iteration  5 : ||r|| = 40768.5, ||r||/||r_0|| = 1.24909e-05
+Fixed point iteration  6 : ||r|| = 29302.8, ||r||/||r_0|| = 8.97795e-06
+Fixed point iteration  7 : ||r|| = 26664.8, ||r||/||r_0|| = 8.1697e-06
+Fixed point iteration  8 : ||r|| = 20228, ||r||/||r_0|| = 6.19755e-06
+Fixed point iteration  9 : ||r|| = 16997.8, ||r||/||r_0|| = 5.20788e-06
+Fixed point iteration 10 : ||r|| = 13279.5, ||r||/||r_0|| = 4.06864e-06

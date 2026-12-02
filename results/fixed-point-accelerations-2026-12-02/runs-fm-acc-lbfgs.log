@@ -1,0 +1,17 @@
+2026-12-02 02:36:59 job 6136710: start on a1051: common options -r 5 -n 10 -mi 3000 -nls fixed-point -fpm elastic -k0 -ls pcg-amg
+2026-12-02 02:36:59 job 6136710: common options -r 5 -n 10 -mi 3000 -nls fixed-point -k0 -ls pcg-amg
+2026-12-02 02:38:03 job 6136710: r5-amg1-lbfgs: status 0, 64.1 s, solve 16.046577 s, 133.6958497 | 0 0 35 101 173 227 235 239 249 252 | total 1511
+2026-12-02 02:39:15 job 6136710: r5-amg1-lbfgs-line-search: status 0, 71.6 s, solve 59.712435 s, 133.6958222 | 0 0 37 72 226 330 389 307 376 510 | total 2247
+2026-12-02 02:39:42 job 6136710: r5-amg1-lbfgs-history5: status 0, 26.6 s, solve 16.259920 s, 133.6958521 | 0 0 35 104 181 248 256 272 274 281 | total 1651
+2026-12-02 02:40:05 job 6136710: r5-amg1-lbfgs-history20: status 0, 23.3 s, solve 14.071798 s, 133.6958446 | 0 0 34 106 151 164 162 172 183 224 | total 1196
+2026-12-02 02:40:32 job 6136710: r5-amg2-lbfgs: status 0, 27.2 s, solve 17.972059 s, 133.6958444 | 0 0 24 98 178 187 194 198 200 202 | total 1281
+2026-12-02 02:40:55 job 6136710: r5-amg1-lbfgs-chebyshev: status 0, 22.9 s, solve 13.550565 s, 133.6958442 | 0 0 19 63 109 122 127 123 128 133 | total 824
+2026-12-02 02:41:17 job 6136710: r5-pcg2-lbfgs: status 0, 21.5 s, solve 12.330810 s, 133.695849 | 4 5 6 11 16 17 17 18 19 18 | total 131
+2026-12-02 02:42:00 job 6136710: r5-exact-lbfgs: status 0, 43.2 s, solve 33.925302 s, 133.6958474 | 1 1 4 9 15 16 17 18 19 20 | total 120
+2026-12-02 02:42:23 job 6136710: r5-pcg2-cast3m: status 0, 23.4 s, solve 14.106383 s, 133.6958463 | 5 6 6 13 18 17 18 18 22 20 | total 143
+2026-12-02 02:42:41 job 6136710: r5-newtonk0: status 0, 17.8 s, solve 8.569217 s, 133.695848 | 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 02:42:41 job 6136710: common options -r 4 -n 4 -ls pcg-amg
+2026-12-02 02:42:49 job 6136710: abort-old-cast3m: status 134, 7.6 s, solve - s, no summary (6 iterations), HIP error
+2026-12-02 02:42:57 job 6136710: abort-old-newton: status 134, 7.7 s, solve - s, no summary (0 iterations), HIP error
+2026-12-02 02:43:05 job 6136710: abort-new-newton: status 1, 8.1 s, solve - s, no summary (0 iterations)
+2026-12-02 02:43:05 job 6136710: end

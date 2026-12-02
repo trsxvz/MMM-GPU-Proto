@@ -44,7 +44,7 @@ rows.
 |---|---|---|---|
 | Reuse the preconditioner (AMG built once, on the elastic operator, or kept for several iterations or time steps) | both | 9 | done: method `NewtonK0` of the `FixedPoint` solver of mfem-mgis (AMG built once per solve on the elastic operator, or once for the whole computation with `ElasticOperatorUpdate` set to `Once`) |
 | Addition: partial reuse of the AMG hierarchy (prolongators kept, coarse operators recomputed) | both | 7 | GAMG of PETSc; AmgX (`AMGX_solver_resetup`, not exposed by MFEM) |
-| Fixed point accelerated by Anderson | both | 9 | done: `FixedPoint` solver of mfem-mgis, accelerations of MTest (parameter `Acceleration`: `Anderson`, `UAnderson`, `FAnderson`, `Secant`, `IronsTuck`, etc.); KINSOL not tried |
+| Fixed point accelerated by Anderson | both | 9 | done: `FixedPoint` solver of mfem-mgis, accelerations of MTest (parameter `Acceleration`: `Anderson`, `UAnderson`, `FAnderson`, `Secant`, `IronsTuck`, etc.), relaxation, filtering and damping of Anderson's method, restart and safeguard of the accelerations, detection of the divergence, limited-memory BFGS method on the elastic operator (method `LBFGS`); KINSOL not tried |
 | Addition: assembly of the global tangent matrix on GPU (option c on GPU), sparsity pattern and hypre matrix reused from one iteration to the next | both | 9 | done in mfem-mgis: tangent assembled by kernels (see [below](#assembly-and-tangent-operator)) |
 | Addition: choice of the integration rule (8 points instead of 27 on the first order hexahedron) | both | 8 | done: parameter `IntegrationRuleOrder` of the discretization of mfem-mgis |
 | Inexact Newton (Eisenstat-Walker, `NewtonSolver::SetAdaptiveLinRtol` of MFEM) | both | 8 | done in the Newton of mfem-mgis and the method `NewtonK0` (option `AdaptiveLinearSolverTolerance`) |
@@ -151,7 +151,12 @@ the operators are there.
 
 - **Fixed point accelerated by Anderson** (interest 9). Done in mfem-mgis:
   `FixedPoint` solver (option b of the plan), accelerations of MTest
-  (parameter `Acceleration`). Another way, not tried: KINSOL
+  (parameter `Acceleration`), audited and completed on 02/12/2026
+  (relaxation, options of Anderson's method, restart and safeguard of the
+  accelerations, detection of the divergence, criterion on the correction,
+  limited-memory BFGS method `LBFGS`: see the user guide of mfem-mgis and
+  `results/fixed-point-accelerations-2026-12-02/README.md`). Another way,
+  not tried: KINSOL
   (`KINSolver::EnableAndersonAcc`, for `KIN_FP` and `KIN_PICARD`, checked
   in `linalg/sundials.hpp` of MFEM 4.9). With `KIN_FP`, KINSOL expects the
   fixed point function `G(u) = u - K0⁻¹ F(u)`, not the residual: this needs
