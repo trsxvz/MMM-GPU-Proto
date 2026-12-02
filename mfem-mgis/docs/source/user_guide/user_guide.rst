@@ -17,6 +17,7 @@ User guide
    nonlinear_algorithms.rst
    linear_solvers.rst
    batch_computations.rst
+   explicit_dynamics.rst
    partial_quadrature_functions/partial_quadrature_spaces_and_functions.rst
    glossary.rst
    help.rst

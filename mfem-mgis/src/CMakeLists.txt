@@ -154,6 +154,9 @@ list(APPEND MFEMMGIS_SOURCES
   PointsSetCurves.cxx
   PointsSetCurvesWriter.cxx
   PointsSetCurvesPostProcessing.cxx
+  LumpedMassMatrix.cxx
+  CriticalTimeStep.cxx
+  CentralDifferenceTimeIntegrator.cxx
 )
 
 if(MGIS_HAVE_TFEL)
@@ -190,7 +193,8 @@ set(MFEMMGIS_DEVICE_SOURCES
   Batch/FaltusKernels.cxx
   Batch/ElementsGeometryKernels.cxx
   Batch/GlobalStiffnessMatrixKernels.cxx
-  NodalBlockJacobiKernels.cxx)
+  NodalBlockJacobiKernels.cxx
+  ExplicitDynamicsKernels.cxx)
 # scaling and conversions of the vectors exchanged with AmgX (single
 # precision)
 if(MFEM_MGIS_HAVE_AMGX)
