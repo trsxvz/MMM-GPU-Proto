@@ -298,6 +298,18 @@ GPU runs of this campaign say:
   difference between them).
 - `make-tables.sh`: commands which wrote these tables; `jobs.log`: journal
   of the jobs.
+- `step-phases-2-nodes.csv`, `gpu-kernels.csv` (written by `make-csv.sh`
+  with `cases/charpy/adastra/step-csv.py`, which documents the columns):
+  one line per configuration, in ms per step, to draw charts from files.
+  The first one gives the phases of a time step of the two cases on two
+  nodes (prediction, setup, integration of the behaviour, residual,
+  accelerations, constraints, correction, update of the states) for the
+  cores and the GPUs in AoS and in SoA, over the first steps (means of
+  the runs of the statistics, slower runs left out; the cores of the
+  Charpy case on its 1000 steps are the ones of job 6138099, the cores of
+  the rolling case ran 300 steps) and over the whole simulations; the
+  second one the kernels of one MI300A gathered in groups (kernel traces
+  of one node over 1000 steps, jobs 6138098 and 6138630).
 - On Adastra: `/lus/scratch/RES1/genden15/tchenaille/stats-2026-12-02`
   (`runs/`: all the outputs, samples of the GPUs included).
 
