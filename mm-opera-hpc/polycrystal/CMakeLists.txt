@@ -172,7 +172,16 @@ set_tests_properties(UniaxialPolycrystalTest-MaximumIterations PROPERTIES
 # stress, with the crystal plasticity law and with its elastic part, the
 # iterations being the ones of the fixed point solver (expected in the
 # output, which reveals an ignored option; a mismatch of the axial stress
-# or a failure of the command is reported by cmake/run-and-check.py).
+# or a failure of the command is reported by cmake/run-and-check.py). In
+# float, the absolute tolerance of the microscopic equilibrium (6e4, ten
+# times the floor of the residual, see
+# UniaxialMacroscopicStressPeriodicSimulation.hxx) is reached at the third
+# iteration of the first resolution, the iteration 2.
+if("${MFEMMGIS_REAL_TYPE}" STREQUAL "float")
+  set(_polycrystal_fixed_point_iteration "Fixed point iteration  2 : ")
+else()
+  set(_polycrystal_fixed_point_iteration "Fixed point iteration  3 : ")
+endif()
 set(_polycrystal_fixed_point
   --non-linear-solver FixedPoint --non-linear-solver-maximum-iterations 200
   --acceleration Anderson --acceleration-parameters Depth=3
@@ -192,7 +201,7 @@ mm_opera_hpc_add_checked_test(
           ${_polycrystal_fixed_point})
 set_tests_properties(UniaxialPolycrystalTest-FixedPoint
   UniaxialPolycrystalTest-FixedPoint-SaintVenantKirchhoff PROPERTIES
-  PASS_REGULAR_EXPRESSION "Fixed point iteration  3 : "
+  PASS_REGULAR_EXPRESSION "${_polycrystal_fixed_point_iteration}"
   FAIL_REGULAR_EXPRESSION "MISMATCH;run-and-check.py: ;no row ;Traceback")
 # limited-memory BFGS method on the elastic operator (non linear solver
 # LBFGS), with a history of five pairs: same axial stress
@@ -203,7 +212,7 @@ mm_opera_hpc_add_checked_test(NAME UniaxialPolycrystalTest-LBFGS
           --non-linear-solver LBFGS --non-linear-solver-maximum-iterations 200
           --fixed-point-parameters LBFGSHistorySize=5)
 set_tests_properties(UniaxialPolycrystalTest-LBFGS PROPERTIES
-  PASS_REGULAR_EXPRESSION "Fixed point iteration  3 : "
+  PASS_REGULAR_EXPRESSION "${_polycrystal_fixed_point_iteration}"
   FAIL_REGULAR_EXPRESSION "MISMATCH;run-and-check.py: ;no row ;Traceback")
 # the acceleration requires the FixedPoint non linear solver (the unknown
 # accelerations and options are refused by mfem-mgis, whose tests check it)

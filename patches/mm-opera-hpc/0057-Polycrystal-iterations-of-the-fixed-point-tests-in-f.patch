@@ -1,0 +1,61 @@
+From 8c6815c0057a228f08e99f430e91ab1f064c2bac Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Wed, 2 Dec 2026 18:23:22 +0100
+Subject: [PATCH] Polycrystal: iterations of the fixed point tests in float
+
+The tests `UniaxialPolycrystalTest-FixedPoint`,
+`UniaxialPolycrystalTest-FixedPoint-SaintVenantKirchhoff` and
+`UniaxialPolycrystalTest-LBFGS` expect the line of the iteration 3 of the
+fixed point solver. In float, the absolute tolerance of the microscopic
+equilibrium (6e4, ten times the floor of the residual) is reached at the
+iteration 2 of the first resolution (residuals of 2.3e5, 7.9e4 and 1.7e4
+to 2.2e4), and the later resolutions take fewer iterations: the three
+tests failed. The line of the iteration 2 is expected in float, the one
+of the iteration 3 in double as before.
+---
+ polycrystal/CMakeLists.txt | 15 ++++++++++++---
+ 1 file changed, 12 insertions(+), 3 deletions(-)
+
+diff --git a/polycrystal/CMakeLists.txt b/polycrystal/CMakeLists.txt
+index b398c376..20edb507 100755
+--- a/polycrystal/CMakeLists.txt
++++ b/polycrystal/CMakeLists.txt
+@@ -172,7 +172,16 @@ set_tests_properties(UniaxialPolycrystalTest-MaximumIterations PROPERTIES
+ # stress, with the crystal plasticity law and with its elastic part, the
+ # iterations being the ones of the fixed point solver (expected in the
+ # output, which reveals an ignored option; a mismatch of the axial stress
+-# or a failure of the command is reported by cmake/run-and-check.py).
++# or a failure of the command is reported by cmake/run-and-check.py). In
++# float, the absolute tolerance of the microscopic equilibrium (6e4, ten
++# times the floor of the residual, see
++# UniaxialMacroscopicStressPeriodicSimulation.hxx) is reached at the third
++# iteration of the first resolution, the iteration 2.
++if("${MFEMMGIS_REAL_TYPE}" STREQUAL "float")
++  set(_polycrystal_fixed_point_iteration "Fixed point iteration  2 : ")
++else()
++  set(_polycrystal_fixed_point_iteration "Fixed point iteration  3 : ")
++endif()
+ set(_polycrystal_fixed_point
+   --non-linear-solver FixedPoint --non-linear-solver-maximum-iterations 200
+   --acceleration Anderson --acceleration-parameters Depth=3
+@@ -192,7 +201,7 @@ mm_opera_hpc_add_checked_test(
+           ${_polycrystal_fixed_point})
+ set_tests_properties(UniaxialPolycrystalTest-FixedPoint
+   UniaxialPolycrystalTest-FixedPoint-SaintVenantKirchhoff PROPERTIES
+-  PASS_REGULAR_EXPRESSION "Fixed point iteration  3 : "
++  PASS_REGULAR_EXPRESSION "${_polycrystal_fixed_point_iteration}"
+   FAIL_REGULAR_EXPRESSION "MISMATCH;run-and-check.py: ;no row ;Traceback")
+ # limited-memory BFGS method on the elastic operator (non linear solver
+ # LBFGS), with a history of five pairs: same axial stress
+@@ -203,7 +212,7 @@ mm_opera_hpc_add_checked_test(NAME UniaxialPolycrystalTest-LBFGS
+           --non-linear-solver LBFGS --non-linear-solver-maximum-iterations 200
+           --fixed-point-parameters LBFGSHistorySize=5)
+ set_tests_properties(UniaxialPolycrystalTest-LBFGS PROPERTIES
+-  PASS_REGULAR_EXPRESSION "Fixed point iteration  3 : "
++  PASS_REGULAR_EXPRESSION "${_polycrystal_fixed_point_iteration}"
+   FAIL_REGULAR_EXPRESSION "MISMATCH;run-and-check.py: ;no row ;Traceback")
+ # the acceleration requires the FixedPoint non linear solver (the unknown
+ # accelerations and options are refused by mfem-mgis, whose tests check it)
+-- 
+2.34.1
+
