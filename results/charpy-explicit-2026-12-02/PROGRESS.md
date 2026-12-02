@@ -24,6 +24,43 @@ Times are the ones of Adastra (CET).
   sensitivity study; non-law point kernels reported separately; TFEL of the
   repository (20-24/11) as a lever (done, see below).
 
+## Phase 5 (coordinator, 10:00; main is `d783512e`, same as this branch)
+
+Requested: 1. statistics of the two cases of Manta (Charpy r3, rolling
+512 x 128 x 128; one and two nodes): at least 5 GPU runs per layout in at
+least two allocations on different nodes, order of the layouts reversed
+between them, mean, extremes, standard deviation, ratios with intervals,
+cores once per allocation; 2. the slow AoS runs (2 of 12); 3. headline
+tables in the results READMEs, journal. About 3 node-hours.
+
+State at 10:16:
+
+- 2., first finding (from the outputs already kept): the slow AoS run on
+  two nodes (job 6138736, 13.58 ms per step instead of 9.5) is **an error
+  of my timing, not a slow run**. Its time steps took the same time as the
+  ones of the other runs (sections of the profile: 9.94 s for 1000 steps,
+  against 9.82 and 9.88 s); the 3.98 s left are after the loop, in the
+  first use of the kernels of the norms of Manta, which the timer of the
+  rolling program included (0.002 to 0.07 s in the other runs, 1.2 s in
+  one SoA run). Fixed (`de790c27`): the time of the loop of the two cases
+  ends at a reduction already used, and the time after the loop is printed
+  apart. The Charpy program did not have this defect (0.003 s at most).
+- 2., what remains: the AoS run of the first whole simulation (job
+  6138737, node a1016: all the sections of its time steps 11 to 19 %
+  slower, from the first steps on). Being reproduced: repeated launches
+  with the clocks, the temperatures and the power of the GPUs sampled
+  during the runs and the kernels of all the GPUs traced (development job
+  6139074, node a1021, running). First look at `rocm-smi`: the clocks of
+  the four GPUs of a node are not at the same level when idle (fclk 2000
+  and 1600 MHz, mclk 1300 and 1100 MHz).
+- 1.: `measure.slurm` extended (`FM_CPU_STEPS`, `FM_GPU_STATE`,
+  `FM_TRACE_ALL`), `statistics.py` written; campaign directory
+  `stats-2026-12-02` built with the fixed timing (17 tests of the Charpy
+  case and 15 of the rolling case pass); first allocations queued (jobs
+  6139075 to 6139078: both cases on one and two nodes, 5 GPU runs per
+  layout, AoS first, cores with 300 steps); the second allocations will
+  exclude their nodes and start with SoA.
+
 ## Phase 4 (coordinator, 08:30; main is `728d16d5`, same as this branch)
 
 Requested: the non regression test of the explicit rolling of a billet of
