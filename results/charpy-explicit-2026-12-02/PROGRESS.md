@@ -31,6 +31,30 @@ ms on the GPUs in AoS and in SoA (2 nodes, one job per layout); 2. rolling
 512 x 128 x 128, the whole test on the cores in AoS; 3. tables in the
 results READMEs, journal. About 4.5 node-hours.
 
+State at 11:43 (three jobs running or queued; nothing to merge yet):
+
+- Charpy r3, SoA, 8 MI300A (6139954, a[1003,1034]): running, 7.58 ms per
+  step over its first 98,000 steps (flat), loop projected at 2485 s (41
+  minutes), within its limit of 3000 s.
+- Charpy r3, AoS (6139953, a[1043,1052]): **stopped by me after 8 minutes
+  50 s**: its history was still empty 8 minutes after the start of its
+  loop, when the SoA job, started at the same time, had written 50 lines
+  (one per 1000 steps). Its processes used one core each (1.5 for the SoA
+  job). Second GPU run of the Charpy case which stops progressing (the
+  first one: job 6138101, after 139,600 steps). Submitted again at once on
+  other nodes (6140042, start announced at 11:53, same limits). 0.3
+  node-hour lost.
+- Rolling, two nodes (6139955, a[1010,1067]): whole simulations on the 8
+  MI300A done, 215.6 s in AoS (10.50 ms per step, 9 % above the mean of
+  the statistics: to be looked at as a possible slower run) and 152.0 s in
+  SoA (7.40 ms per step); the 192 cores in AoS started at 11:41, limit of
+  the run 3060 s (2745 s expected from the first steps). Their wall time
+  along the run is only visible when the history is flushed (once, after
+  about 12,000 steps); the projection will be made then.
+- Budget: with the lost job and the rolling case on two nodes, this part
+  will cost about 5.4 node-hours for 4.5 allowed. No other rerun will be
+  made without your approval.
+
 State at 11:27:
 
 - Checked before submitting: 327,865 steps for the Charpy case (time step
