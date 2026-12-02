@@ -33,6 +33,24 @@ of the displacements); 2. refined grids on the MI300A, AoS against SoA and
 GPUs against cores, as for the Charpy case. New case `cases/rolling`,
 about 5 more node-hours, jobs of 1 or 2 nodes.
 
+State at 10:00: end of phase 4, everything committed and **ready to
+merge** (branch on top of main `bc5f47aa`: mutations `eb1f1981`, results
+README `results/rolling-explicit-2026-12-02/README.md`, journal and
+validation `91cf7ad7`). No job left; temporary directories removed on
+Adastra (uploads, development directory, mutation campaign, builds on the
+login node); kept: `rolling-2026-12-02` on the scratch (171 files).
+
+- Whole test on 512 x 128 x 128 hexahedra, second job with the layouts in
+  the other order (6138968): 288.4 s in SoA, 363.6 s in AoS (1.26); the
+  four histories of the two jobs are the same bit for bit. The AoS run of
+  the first job (422 s) was a slow run: two of the twelve AoS runs on the
+  GPUs of this campaign were slower than the others over their whole
+  duration (16 and 43 %), none of the twelve SoA runs; not explained.
+- Node-hours of phase 4: 1.7 (allowance: about 5).
+- What remains (not done): the cause of the slow AoS runs; a grid for
+  which the test converges (its solution changes with the grid); float;
+  the cores on the whole simulation (86 minutes expected).
+
 State at 09:48: measurements done (one more whole simulation running),
 mutations committed (`eb1f1981`, **ready to merge** with the case); the
 results README (`results/rolling-explicit-2026-12-02/`), the journal and
