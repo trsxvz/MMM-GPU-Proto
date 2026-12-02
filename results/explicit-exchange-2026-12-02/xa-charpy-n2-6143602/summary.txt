@@ -1,0 +1,39 @@
+8798208 elements, 27000675 unknowns, time step 3.050043665e-09 s
+
+| mode | layout | ordering | processes | runs | steps | ms per step: mean (min to max) | first step (s) | integrate (ms) | residual (ms) | update (ms) | predict (ms) | accelerations (ms) | constraints (ms) | correct (ms) | setup (ms) | deflection (m) or norm of the displacements |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| cpu | aos | byNODES | 192 | 1 | 1000 | 131.101 (131.101 to 131.101) | 0.21 | 100.950 | 28.475 | 0.332 | 0.250 | 0.259 | 0.326 | 0.332 | 0.246 | -5.226803908e-06 |
+| cpu | aos | byVDIM | 192 | 1 | 1000 | 130.884 (130.884 to 130.884) | 0.23 | 100.755 | 28.405 | 0.330 | 0.249 | 0.260 | 0.362 | 0.334 | 0.278 | -5.226803908e-06 |
+| cpu | soa | byNODES | 192 | 1 | 1000 | 179.481 (179.481 to 179.481) | 0.78 | 149.724 | 28.625 | 0.339 | 0.247 | 0.251 | 0.306 | 0.332 | 0.245 | -5.226803908e-06 |
+| cpu | soa | byVDIM | 192 | 1 | 1000 | 183.102 (183.102 to 183.102) | 0.28 | 152.319 | 29.089 | 0.336 | 0.250 | 0.260 | 0.324 | 0.332 | 0.271 | -5.226803908e-06 |
+| gpu | aos | byNODES | 8 | 5 | 1000 | 8.078 (7.735 to 8.948) | 0.37 | 5.830 | 2.194 | 0.029 | 0.059 | 0.037 | 0.195 | 0.059 | 0.029 | -5.226803908e-06 |
+| gpu | aos | byVDIM | 8 | 5 | 1000 | 7.793 (7.740 to 7.838) | 0.37 | 5.668 | 2.162 | 0.029 | 0.059 | 0.037 | 0.109 | 0.057 | 0.026 | -5.226803908e-06 |
+| gpu | soa | byNODES | 8 | 5 | 1000 | 5.893 (5.825 to 5.922) | 0.39 | 3.859 | 2.100 | 0.029 | 0.058 | 0.037 | 0.105 | 0.056 | 0.026 | -5.226803908e-06 |
+| gpu | soa | byVDIM | 8 | 5 | 1000 | 5.970 (5.872 to 6.231) | 0.39 | 3.909 | 2.119 | 0.029 | 0.058 | 0.037 | 0.108 | 0.057 | 0.027 | -5.226803908e-06 |
+| gpu-traced | aos | byNODES | 8 | 1 | 1000 | 8.197 (8.197 to 8.197) | 0.36 | 5.982 | 2.192 | 0.030 | 0.060 | 0.038 | 0.157 | 0.060 | 0.030 | -5.226803908e-06 |
+| gpu-traced | aos | byVDIM | 8 | 1 | 1000 | 7.709 (7.709 to 7.709) | 0.36 | 5.622 | 2.143 | 0.030 | 0.060 | 0.037 | 0.089 | 0.056 | 0.024 | -5.226803908e-06 |
+| gpu-traced | soa | byNODES | 8 | 1 | 1000 | 6.201 (6.201 to 6.201) | 0.39 | 4.179 | 2.092 | 0.029 | 0.058 | 0.037 | 0.099 | 0.056 | 0.024 | -5.226803908e-06 |
+| gpu-traced | soa | byVDIM | 8 | 1 | 1000 | 5.958 (5.958 to 5.958) | 0.39 | 3.860 | 2.135 | 0.030 | 0.060 | 0.038 | 0.125 | 0.059 | 0.027 | -5.226803908e-06 |
+
+The sections are the times seen by the host (mean over the processes, per step, first step included): on a GPU, a section ends when its kernels are launched, and the next one waits for them.
+
+| ratio | value |
+|---|---|
+| cpu byNODES: AoS / SoA | 0.730 |
+| cpu byVDIM: AoS / SoA | 0.715 |
+| gpu byNODES: AoS / SoA | 1.371 |
+| gpu byVDIM: AoS / SoA | 1.305 |
+| gpu-traced byNODES: AoS / SoA | 1.322 |
+| gpu-traced byVDIM: AoS / SoA | 1.294 |
+| byNODES: CPU AoS / GPU aos | 16.23 |
+| byNODES: CPU AoS / GPU soa | 22.25 |
+| byNODES: CPU SoA / CPU AoS | 1.369 |
+| byVDIM: CPU AoS / GPU aos | 16.80 |
+| byVDIM: CPU AoS / GPU soa | 21.92 |
+| byVDIM: CPU SoA / CPU AoS | 1.399 |
+| cpu aos: byNODES / byVDIM | 1.002 |
+| cpu soa: byNODES / byVDIM | 0.980 |
+| gpu aos: byNODES / byVDIM | 1.037 |
+| gpu soa: byNODES / byVDIM | 0.987 |
+| gpu-traced aos: byNODES / byVDIM | 1.063 |
+| gpu-traced soa: byNODES / byVDIM | 1.041 |

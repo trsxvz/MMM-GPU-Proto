@@ -1,0 +1,102 @@
+Inverses of the jacobians in the layout of the data of the points (patch
+0320): tests of mfem-mgis reading them (geometry, kernels of the gradients,
+of the inner forces and of the stiffness matrices, FBar, Faltus, their
+users) and tests of the arrays of the materials, jobs 6143575 (node a1092),
+6144247 (node a1034) and 6144345 (node a1026), 02/12/2026. Modes: host-kernels (kernels on the
+host, data of the points point by point), host-kernels+soa (component by
+component), gpu-kernels and gpu-kernels+soa (the same on a MI300A).
+
+## host-kernels, job 6143575, 69 tests, 6 at a time: 68 passed
+ 7/69 Test  #58: TwoLayerCube-1-MatrixFreeExecution  ***Failed  Error regular expression found in output. Regex=[is ignored]  6.77 sec
+
+## host-kernels+soa, job 6143575, 69 tests, 6 at a time: 68 passed
+ 1/69 Test  #58: TwoLayerCube-1-MatrixFreeExecution  ***Failed  Error regular expression found in output. Regex=[is ignored]  6.90 sec
+
+TwoLayerCube-1-MatrixFreeExecution fails in the same way in this mode
+before this patch, with both policies of update of the states (see
+suite-exchange-forced-6143514.txt).
+
+## gpu-kernels+soa, job 6143575, one test at a time, run stopped at its limit (420 s): 43 passed, 1 not passed
+TwoLayerCube-1-MatrixFreeExecution TwoLayerCube-1-MatrixFreeExecution-UMFPack IntegrationPointsWeightsTest IntegrationPointsWeightsTestP IntegrationPointsWeightsTest-debug IntegrationPointsWeightsTest-debugP IntegrationPointsWeightsTest-orthotropic IntegrationPointsWeightsTest-orthotropicP IntegrationPointsWeightsTest-orthotropic-debug IntegrationPointsWeightsTest-orthotropic-debugP CentralDifferenceTimeIntegratorTest CentralDifferenceTimeIntegratorTestP CentralDifferenceTimeIntegratorTest-debug CentralDifferenceTimeIntegratorTest-debugP StationaryNonLinearHeatTransferTest-1 StationaryNonLinearHeatTransferTest-1P StationaryNonLinearHeatTransferTest-2 StationaryNonLinearHeatTransferTest-2P L2ProjectionTest-0 L2ProjectionTest-0-kernels ParallelL2ProjectionTest-0 ParallelL2ProjectionTest-0-kernels PostProcessingsKernelsTest-hexahedra PostProcessingsKernelsTest-hexahedra-debug PostProcessingsKernelsTest-hexahedraP PostProcessingsKernelsTest-tetrahedra PostProcessingsKernelsTest-tetrahedra-debug PostProcessingsKernelsTest-tetrahedraP PostProcessingsKernelsTest-quadrangles PostProcessingsKernelsTest-quadrangles-debug PostProcessingsKernelsTest-quadranglesP PostProcessingsKernelsTest-hexahedra-byVDIM PostProcessingsKernelsTest-hexahedra-byVDIM-debug PostProcessingsKernelsTest-hexahedra-byVDIMP PostProcessingsKernelsTest-hexahedra-order3 PostProcessingsKernelsTest-hexahedra-order3-debug PostProcessingsKernelsTest-hexahedra-order3P MicromorphicDamage2DTest2-0 MicromorphicDamage2DTest2-0P MicromorphicDamage2DTest-0 MicromorphicDamage2DTest-0P MicromorphicDamage3DTest-0 MicromorphicDamage3DTest-0P BatchIntegrationTest 
+
+## gpu-kernels, job 6143575, one test at a time, run stopped at its limit (420 s): 37 passed, 6 not passed
+TwoLayerCube-1-MatrixFreeExecution TwoLayerCube-1-MatrixFreeExecution-UMFPack IntegrationPointsWeightsTest IntegrationPointsWeightsTestP IntegrationPointsWeightsTest-debug IntegrationPointsWeightsTest-debugP IntegrationPointsWeightsTest-orthotropic IntegrationPointsWeightsTest-orthotropicP IntegrationPointsWeightsTest-orthotropic-debug IntegrationPointsWeightsTest-orthotropic-debugP CentralDifferenceTimeIntegratorTest CentralDifferenceTimeIntegratorTestP CentralDifferenceTimeIntegratorTest-debug CentralDifferenceTimeIntegratorTest-debugP StationaryNonLinearHeatTransferTest-1 StationaryNonLinearHeatTransferTest-1P StationaryNonLinearHeatTransferTest-2 StationaryNonLinearHeatTransferTest-2P L2ProjectionTest-0 L2ProjectionTest-0-kernels ParallelL2ProjectionTest-0 ParallelL2ProjectionTest-0-kernels PostProcessingsKernelsTest-hexahedra PostProcessingsKernelsTest-hexahedra-debug PostProcessingsKernelsTest-hexahedraP PostProcessingsKernelsTest-tetrahedra PostProcessingsKernelsTest-tetrahedra-debug PostProcessingsKernelsTest-tetrahedraP PostProcessingsKernelsTest-quadrangles PostProcessingsKernelsTest-quadrangles-debug PostProcessingsKernelsTest-quadranglesP PostProcessingsKernelsTest-hexahedra-byVDIM PostProcessingsKernelsTest-hexahedra-byVDIM-debug PostProcessingsKernelsTest-hexahedra-byVDIMP PostProcessingsKernelsTest-hexahedra-order3 PostProcessingsKernelsTest-hexahedra-order3-debug PostProcessingsKernelsTest-hexahedra-order3P MicromorphicDamage2DTest2-0 MicromorphicDamage2DTest2-0P MicromorphicDamage2DTest-0 MicromorphicDamage2DTest-0P MicromorphicDamage3DTest-0 MicromorphicDamage3DTest-0P 
+
+## gpu-kernels+soa, job 6144247, tests of the geometry, of the gradients, of the stiffness matrices and of the arrays of the materials, one at a time
+ 1/20 Test #202: MaterialArraysTest     Passed    7.35 sec
+ 2/20 Test #203: MaterialArraysTest-debug     Passed   15.57 sec
+ 3/20 Test #209: GradientsKernelsTest     Passed    8.15 sec
+ 4/20 Test #210: GradientsKernelsTest-debug     Passed   20.72 sec
+ 5/20 Test #211: GradientsKernelsTest-threads     Passed    8.05 sec
+ 6/20 Test #212: GlobalStiffnessMatrixTest-np1     Passed   12.32 sec
+ 7/20 Test #213: GlobalStiffnessMatrixTest-np1-threads     Passed   13.79 sec
+ 8/20 Test #214: GlobalStiffnessMatrixTest-np1-hip-host     Passed   28.75 sec
+ 9/20 Test #215: GlobalStiffnessMatrixTest-np1-hip-gpu-aware-mpi     Passed   28.68 sec
+10/20 Test #216: GlobalStiffnessMatrixTest-np2     Passed    7.83 sec
+11/20 Test #217: GlobalStiffnessMatrixTest-np2-threads     Passed   14.13 sec
+12/20 Test #218: GlobalStiffnessMatrixTest-np2-hip-host     Passed   30.34 sec
+13/20 Test #219: GlobalStiffnessMatrixTest-np2-hip-gpu-aware-mpi     Passed   30.50 sec
+14/20 Test #220: GlobalStiffnessMatrixTest-np4     Passed    9.17 sec
+15/20 Test #221: GlobalStiffnessMatrixTest-np4-threads     Passed   15.91 sec
+16/20 Test #222: GlobalStiffnessMatrixTest-np4-hip-host     Passed   37.37 sec
+17/20 Test #223: GlobalStiffnessMatrixTest-np4-hip-gpu-aware-mpi     Passed   34.57 sec
+18/20 Test #314: ElementsGeometryTest     Passed    7.10 sec
+19/20 Test #315: ElementsGeometryTest-debug     Passed    7.40 sec
+20/20 Test #316: ElementsGeometryTestP     Passed    7.69 sec
+100% tests passed, 0 tests failed out of 20
+
+## gpu-kernels, job 6144247, tests of the geometry, of the gradients, of the stiffness matrices and of the arrays of the materials, one at a time
+ 1/20 Test #202: MaterialArraysTest     Passed    7.54 sec
+ 2/20 Test #203: MaterialArraysTest-debug     Passed   15.85 sec
+ 3/20 Test #209: GradientsKernelsTest     Passed   11.31 sec
+ 4/20 Test #210: GradientsKernelsTest-debug     Passed   24.51 sec
+ 5/20 Test #211: GradientsKernelsTest-threads     Passed    9.11 sec
+ 6/20 Test #212: GlobalStiffnessMatrixTest-np1     Passed    8.00 sec
+ 7/20 Test #213: GlobalStiffnessMatrixTest-np1-threads     Passed   13.64 sec
+ 8/20 Test #214: GlobalStiffnessMatrixTest-np1-hip-host     Passed   28.69 sec
+ 9/20 Test #215: GlobalStiffnessMatrixTest-np1-hip-gpu-aware-mpi     Passed   28.83 sec
+10/20 Test #216: GlobalStiffnessMatrixTest-np2     Passed    8.07 sec
+11/20 Test #217: GlobalStiffnessMatrixTest-np2-threads     Passed   14.18 sec
+12/20 Test #218: GlobalStiffnessMatrixTest-np2-hip-host     Passed   31.52 sec
+13/20 Test #219: GlobalStiffnessMatrixTest-np2-hip-gpu-aware-mpi     Passed   31.42 sec
+14/20 Test #220: GlobalStiffnessMatrixTest-np4     Passed    8.86 sec
+15/20 Test #221: GlobalStiffnessMatrixTest-np4-threads     Passed   15.49 sec
+16/20 Test #222: GlobalStiffnessMatrixTest-np4-hip-host     Passed   32.59 sec
+17/20 Test #223: GlobalStiffnessMatrixTest-np4-hip-gpu-aware-mpi     Passed   39.83 sec
+18/20 Test #314: ElementsGeometryTest     Passed    7.09 sec
+19/20 Test #315: ElementsGeometryTest-debug     Passed    7.25 sec
+20/20 Test #316: ElementsGeometryTestP     Passed    7.38 sec
+100% tests passed, 0 tests failed out of 20
+
+## gpu-kernels+soa, job 6144247, other tests not reached by the job 6143575 (run next to the previous ones on the same MI300A; stopped at the limit of the run, 540 s)
+ 1/26 Test #184: BatchIntegrationTest     Passed   42.23 sec
+ 2/26 Test #185: BatchIntegrationTest-debug     Passed   58.53 sec
+ 3/26 Test #186: HeatTransferKernelsTest     Passed  233.12 sec
+ 4/26 Test #187: HeatTransferKernelsTest-debug     Passed   41.58 sec
+ 5/26 Test #188: MicromorphicKernelsTest     Passed   86.69 sec
+ 6/26 Test #189: MicromorphicKernelsTest-debug     Passed   17.98 sec
+ 7/26 Test #202: MaterialArraysTest     Passed    6.60 sec
+ 8/26 Test #203: MaterialArraysTest-debug     Passed   13.99 sec
+ 9/26 Test #209: GradientsKernelsTest     Passed   11.43 sec
+10/26 Test #210: GradientsKernelsTest-debug     Passed   23.71 sec
+
+## gpu-kernels, job 6144247, other tests not reached by the job 6143575 (run next to the previous ones on the same MI300A; stopped at the limit of the run, 540 s)
+ 1/26 Test #184: BatchIntegrationTest     Passed   70.49 sec
+ 2/26 Test #185: BatchIntegrationTest-debug     Passed   98.22 sec
+ 3/26 Test #186: HeatTransferKernelsTest  ***Timeout 240.19 sec
+ 4/26 Test #187: HeatTransferKernelsTest-debug     Passed   39.74 sec
+ 5/26 Test #188: MicromorphicKernelsTest     Passed   82.58 sec
+
+## gpu-kernels, job 6144345 (node a1026), the 7 tests which had not passed point by point on the MI300A, one at a time: HeatTransferKernelsTest (stopped at its limit of 240 s while two runs shared the MI300A), MicromorphicKernelsTest-debug (not reached), and the five parallel tests which failed in 0.1 s when the job 6143575 reached its time limit
+1/7 Test #165: PostProcessingsKernelsTest-hexahedra-byVDIMP     Passed   13.95 sec
+2/7 Test #168: PostProcessingsKernelsTest-hexahedra-order3P     Passed    8.08 sec
+3/7 Test #172: MicromorphicDamage2DTest2-0P     Passed   13.91 sec
+4/7 Test #174: MicromorphicDamage2DTest-0P     Passed    8.05 sec
+5/7 Test #176: MicromorphicDamage3DTest-0P     Passed    9.17 sec
+6/7 Test #186: HeatTransferKernelsTest     Passed  205.17 sec
+7/7 Test #189: MicromorphicKernelsTest-debug     Passed   16.71 sec
+100% tests passed, 0 tests failed out of 7
+
+## tests passed on the MI300A, all the runs above together
+gpu-kernels+soa: 68 of 69; not passed: TwoLayerCube-1-MatrixFreeExecution 
+gpu-kernels: 68 of 69; not passed: TwoLayerCube-1-MatrixFreeExecution 

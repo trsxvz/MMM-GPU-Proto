@@ -1,0 +1,52 @@
+Test-suite of mfem-mgis (339 tests) with the update of the states by exchange
+forced for all the materials (MFEM_MGIS_STATES_UPDATE_POLICY=Exchange), final
+sources of the patch 0318, job 6143514 (node a1016, 6 tests at a time,
+PROTO_SRUN_OPTIONS=--cpu-bind=none), 02/12/2026. Lines of ctest of the tests
+which did not pass, then what was run again.
+
+## mode host: 325 passed, 5 not passed, 1 not finished at the limit of the run (960 s), 8 not started
+186/339 Test #190: FixedPointSolverTest  ***Failed    7.68 sec
+187/339 Test #191: FixedPointSolverTest-kernels-cpu  ***Failed    6.53 sec
+188/339 Test #192: FixedPointSolverTest-kernels-debug  ***Failed    7.79 sec
+190/339 Test #193: FixedPointSolverTest-kernels-ordered-cpu  ***Failed    6.44 sec
+327/339 Test #290: MFEMSolversTest-gpu  ***Exception: SegFault  5.93 sec
+not finished: HypreMGRTestP-gpu 
+
+## mode host-kernels: 324 passed, 6 not passed, 1 not finished at the limit of the run (960 s), 8 not started
+ 54/339 Test  #53: TwoLayerCube-1-PreconditionerOverrideP  ***Failed  Error regular expression found in output. Regex=[terminate called] 23.51 sec
+ 55/339 Test  #58: TwoLayerCube-1-MatrixFreeExecution  ***Failed  Error regular expression found in output. Regex=[is ignored]  6.15 sec
+186/339 Test #190: FixedPointSolverTest  ***Failed    6.41 sec
+187/339 Test #191: FixedPointSolverTest-kernels-cpu  ***Failed    6.52 sec
+188/339 Test #192: FixedPointSolverTest-kernels-debug  ***Failed    7.87 sec
+189/339 Test #193: FixedPointSolverTest-kernels-ordered-cpu  ***Failed    6.29 sec
+not finished: HypreMGRTestP-gpu 
+
+## run again, one test at a time (srun --overlap in the jobs)
+- FixedPointSolverTest, -kernels-cpu, -kernels-debug, -kernels-ordered-cpu:
+  fail in the same way with MFEM_MGIS_STATES_UPDATE_POLICY=Copy (job 6143514).
+- TwoLayerCube-1-PreconditionerOverrideP, TwoLayerCube-1-MatrixFreeExecution
+  (mode host-kernels): fail in the same way with Copy and with Exchange
+  (job 6143514):
+    Copy: 1/2 Test #53: TwoLayerCube-1-PreconditionerOverrideP ***Failed  Error regular expression found in output.
+    Copy: 2/2 Test #58: TwoLayerCube-1-MatrixFreeExecution ***Failed  Error regular expression found in output.
+    Exchange: the same two lines.
+- MFEMSolversTest-gpu (segmentation fault with 6 tests at a time in the mode
+  host; passed in the mode host-kernels): passes alone with both policies
+  (job 6143514).
+- HypreMGRTestP-gpu (not finished at the limit of the run in both modes):
+  passes alone, job 6144247 (sources of the patch 0320, node a1034):
+    host, Copy: Passed 24.01 sec
+    host, Exchange: Passed 23.18 sec
+    host-kernels, Exchange: Passed 20.81 sec
+- the 8 tests not started: with the exchange forced, mode host, job 6144247:
+    not started: GPUAwareMPIOptionTest-environment-gpu GPUAwareMPIOptionTest-environment-overridden-gpu GPUAwareMPIOptionTest-environment-zero-gpu GPUAwareMPIOptionTest-execution-gpu GPUAwareMPIOptionTest-gpu GPUAwareMPIOptionTestP-gpu ProfilingMarkersTest-hip ProfilingMarkersTest-rocprofv3-hip 
+    1/8 Test #312: ProfilingMarkersTest-hip     Passed    6.77 sec
+    2/8 Test #313: ProfilingMarkersTest-rocprofv3-hip     Passed   10.91 sec
+    3/8 Test #334: GPUAwareMPIOptionTest-gpu     Passed    6.56 sec
+    4/8 Test #335: GPUAwareMPIOptionTest-execution-gpu     Passed    6.89 sec
+    5/8 Test #336: GPUAwareMPIOptionTest-environment-gpu     Passed    6.89 sec
+    6/8 Test #337: GPUAwareMPIOptionTest-environment-overridden-gpu     Passed    7.18 sec
+    7/8 Test #338: GPUAwareMPIOptionTest-environment-zero-gpu     Passed    7.32 sec
+    8/8 Test #339: GPUAwareMPIOptionTestP-gpu     Passed    7.71 sec
+    100% tests passed, 0 tests failed out of 8
+    20:11:24

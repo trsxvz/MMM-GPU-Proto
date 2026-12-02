@@ -1,0 +1,9 @@
+srun: Job step's --cpus-per-task value exceeds that of job (24 > 1). Job step may never run.
+srun: got SIGCONT
+srun: forcing job termination
+srun: Job step aborted: Waiting up to 32 seconds for job step to finish.
+[2026-12-02T20:16:55.644] error: *** STEP 6144226.4 ON a1016 CANCELLED AT 2026-12-02T20:16:55 DUE to SIGNAL Killed ***
+srun: error: a1016: tasks 0-3: Killed
+srun: Terminating StepId=6144226.4
+[2026-12-02T20:16:56.026] error: --task-epilog failed status=15
+srun: error: a1021: tasks 4-7: Killed

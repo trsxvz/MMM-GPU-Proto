@@ -1652,6 +1652,50 @@ afternoon, `results/charpy-explicit-2026-12-02`,
 - not done: the cores on the whole Charpy simulation; the cause of the
   cheaper steps of the Charpy case before the impact.
 
+Update of the states of the materials by exchange of their arrays and
+inverses of the jacobians in the layout of the data of the points
+(02/12/2026 evening, patches 0318 and 0320 of mfem-mgis,
+`results/explicit-exchange-2026-12-02/validation`):
+
+- exchange: `MaterialArraysTest` (views of MGIS exchanged with the arrays,
+  state at the end of the time step restored for its readers and discarded
+  by the next integration, second exchange without effect, revert, two
+  policies) on the host, on the debug device of MFEM and on a MI300A; 9
+  mutations out of 9 detected by it;
+- exchange: the whole suite of mfem-mgis (339 tests) with the exchange
+  forced for all the materials, on the host and on the host with the
+  kernels: no test fails because of the exchange (the 4 variants of
+  `FixedPointSolverTest` and, with the kernels, two tests of
+  `TwoLayerCube` fail in the same way with the copies on this build; one
+  test which did not finish under the load of 6 tests at a time and the 8
+  after it pass when run again on the host); found by it and fixed: the
+  residual computed element by element read the state at the end of the
+  time step directly after an update;
+- jacobians: `ElementsGeometryTest` in the two layouts; the 69 tests
+  reading the inverses or using their readers on the host with the
+  kernels and on a MI300A, point by point and component by component: 68
+  pass in each of the four modes, the other one
+  (`TwoLayerCube-1-MatrixFreeExecution`) failing in the same way before;
+  4 mutations out of 4 detected (two by `ElementsGeometryTest`, two by
+  the tests of the Charpy case);
+- both: tests of the two cases (23 and 21, 12 of them new: update by
+  copy); histories of 300 steps of the Charpy case and of 400 steps of
+  the rolling case the same bit for bit before the exchange, with the
+  copies, with the exchange and with the new layout of the inverses, in
+  16 configurations (2 cases, cores and 4 MI300A, AoS and SoA, byNODES and
+  byVDIM); histories of the whole simulations on 8 MI300A the ones of the
+  runs with the copies bit for bit, as the one of the whole rolling test
+  on 192 cores;
+- byVDIM and byNODES do not give the same bits (order of the sums over
+  the nodes): 8.5e-15 of the largest value of a column at most over these
+  steps;
+- not done: the whole suite with the exchange forced on a MI300A (time
+  limit of the job; the tests of the arrays of the materials and of the
+  central differences pass there with both policies); the cause of the
+  whole Charpy runs which stop progressing on the GPUs (one process
+  waiting in `hipStreamSynchronize` after the kernel of the behaviour,
+  the GPUs idle: 4 runs this evening, 2 before the exchange).
+
 ## Single precision
 
 Each library is also built and tested in `float`, with the
