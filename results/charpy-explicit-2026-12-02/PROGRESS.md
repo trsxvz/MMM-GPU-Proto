@@ -34,6 +34,36 @@ of phase 5 for two nodes and the layout: 9.565 ms in AoS, 7.477 in SoA,
 with the signature on the host side) excluded from the headline and
 listed with their numbers. About 0.5 node-hour.
 
+State at 17:00: **end of phase 7, ready to merge** (results,
+documentation and two scripts; no source of the cases or of the libraries
+changed). Job 6142321 (a[1024,1031], 13 min 19 s on two nodes: 0.44
+node-hour), the four whole tests on the 8 MI300A:
+
+| run | whole wall time | initialisation and end | loop | per step | energy of the two nodes |
+|---|---|---|---|---|---|
+| 1, AoS | 215.6 s | 13.4 s | 202.2 s | 9.848 ms | 1.16 MJ |
+| 2, SoA | 164.6 s | 13.8 s | 150.7 s | 7.336 ms | 0.88 MJ |
+| 3, SoA | 164.7 s | 13.2 s | 151.5 s | 7.371 ms | 0.88 MJ |
+| 4, AoS | 212.3 s | 13.9 s | 198.3 s | 9.660 ms | 1.15 MJ |
+
+- Headline: 200.3 s in AoS, 151.1 s in SoA, AoS / SoA 1.33 (1.34 and 1.31
+  for the two pairs). Histories of the four runs the same bit for bit as
+  the two GPU runs of job 6139955.
+- Slower runs: none with the signature on the host side. The first AoS
+  run is 3.0 % above the median of phase 5 (threshold 2 %) but no process
+  is late in it (0.14 ms between the processes in the residual, 0.13 ms
+  in the constraints; 0.50 and 0.36 in the slower run of job 6139955),
+  and the second AoS run on the same nodes is 1.0 % above that median: I
+  kept it in the mean and wrote the numbers without it next to it (198.3
+  s, ratio 1.31). **To be decided by you** if the threshold alone must
+  exclude it.
+- The two slower AoS runs of the earlier whole tests (422.3 s on one
+  node, 215.6 s on two nodes) are out of the headline tables and listed
+  with their numbers and the reason (rolling README, statistics README).
+- Phase 8 (exchange of the states instead of their copies) started: audit
+  of the readers and holders of the two states in progress, nothing
+  written yet.
+
 State at 16:30: job 6142321 submitted at 16:29 (2 nodes, limit 25 minutes;
 executables and options of the GPU runs of job 6139955; `measure.slurm`
 with `FM_ALTERNATE=1`, which reverses the order of the layouts on the even

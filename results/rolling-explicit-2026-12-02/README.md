@@ -40,20 +40,46 @@ nodes at 13.58 ms per step: an error of the timing).
 
 Whole test on this grid (0.02 s, 20,497 steps), time of the loop over the
 steps, measured (02/12 afternoon for the two nodes, see "Whole simulation
-(0.02 s)"):
+(0.02 s)"). The slower runs are left out of this table and listed under
+it:
 
 | | steps | initialisation and end | cores, AoS | GPUs, AoS | GPUs, SoA | GPUs: AoS / SoA | GPUs in SoA against cores in AoS |
 |---|---|---|---|---|---|---|---|
-| one node (4 MI300A; jobs 6138737 and 6138968) | 20,497 | 16 to 18 s | not run (86 minutes at the 251 ms per step of the first 1000 steps: estimate) | 363.6 s; 422.3 s (slower run) | 288.4 and 293.3 s | 1.26; 1.44 with the slower run | |
-| two nodes (8 MI300A or 192 cores, same allocation; job 6139955) | 20,497 | 14 s on the GPUs, 72 s on the cores | **2675.6 s** (44.6 minutes; 130.5 ms per step) | 215.6 s (10.50 ms per step; slower run) | **152.0 s** (7.40 ms per step) | 1.42 with this slower AoS run (1.29 in the statistics) | **17.6** (12.4 for the GPUs in AoS) |
+| one node (4 MI300A; jobs 6138737 and 6138968) | 20,497 | 16 to 18 s | not run (86 minutes at the 251 ms per step of the first 1000 steps: estimate) | 363.6 s (one run) | 290.9 s (288.4 and 293.3) | 1.25 (1.26 in the job where both ran at the usual speed) | |
+| two nodes, 8 MI300A (job 6142321: AoS, SoA, SoA, AoS) | 20,497 | 13 to 14 s | | **200.3 s** (202.2 and 198.3; 9.75 ms per step) | **151.1 s** (150.7 and 151.5; 7.35 ms per step) | **1.33** (1.34 and 1.31 for the two pairs) | |
+| two nodes, 8 MI300A then 192 cores of the same allocation (job 6139955) | 20,497 | 72 s on the cores, 14 s on the GPUs | **2675.6 s** (44.6 minutes; 130.5 ms per step) | (slower run, below) | 152.0 s (7.40 ms per step) | | **17.6** |
 
-With the initialisation, the whole wall time on two nodes is 2747.6 s on
-the cores, 165.7 s on the GPUs in SoA (16.6 times less) and 229.4 s in AoS
-(12.0). Energy of the two nodes during the runs (counters of Slurm): 8.36
-MJ on the cores, 0.89 MJ on the GPUs in SoA (9.3 times less), 1.25 MJ in
-AoS. The AoS run on the GPUs of this allocation is one of the slower runs
-(one in twelve); it is kept, and was not run again (allowance of
-node-hours).
+- Left out, slower runs (more than 2 % above the median of the statistics
+  for the layout and the number of nodes, with the signature on the host
+  side: one process late in the residual and in the constraints at every
+  step):
+  - job 6139955, two nodes, AoS: 215.6 s, 10.50 ms per step, 9.8 % above
+    the median (9.565 ms); difference between the processes in the
+    residual 0.50 ms per step (0.11 to 0.21 in the other runs on two
+    nodes), constraints 0.36 ms (0.11 to 0.14);
+  - job 6138737, one node, AoS: 422.3 s, 20.57 ms per step, 15 % above the
+    median (17.82 ms); difference between the processes in the residual
+    0.78 ms per step (0.22 to 0.37 in the three other runs on one node).
+- Above the threshold without the signature, kept in the table:
+  - job 6142321, first AoS run: 202.2 s, 9.85 ms per step, 3.0 % above the
+    median of the statistics, 2 % above the second AoS run on the same
+    nodes (9.66 ms, 1.0 % above the median); difference between the
+    processes 0.14 ms, constraints 0.13 ms, as in the usual runs. Without
+    it: 198.3 s in AoS, ratio 1.31;
+  - job 6138737, one node, SoA: 293.3 s, 14.28 ms per step, 2.7 % above
+    the median (13.91 ms); difference between the processes 0.22 ms, the
+    smallest of the four runs on one node. Without it: 288.4 s in SoA,
+    ratio 1.26.
+- The histories of the four runs of job 6142321 and of the two GPU runs
+  of job 6139955 (8 processes) are the same bit for bit.
+- With the cores of job 6139955 (other nodes), the GPUs of job 6142321 are
+  13.4 times faster in AoS and 17.7 times in SoA.
+- With the initialisation, the whole wall time on two nodes is 2747.6 s
+  on the cores, 164.6 and 164.7 s on the GPUs in SoA (165.7 s in the
+  allocation of the cores: 16.6 times less), 215.6 and 212.3 s in AoS.
+  Energy of the two nodes during the runs (counters of Slurm): 8.36 MJ on
+  the cores, 0.88 MJ on the GPUs in SoA (0.89 in the allocation of the
+  cores: 9.3 times less), 1.15 and 1.16 MJ in AoS.
 
 ## Summary
 
@@ -87,8 +113,9 @@ node-hours).
   (20,497 steps: 288 and 293 s in SoA, 364 and 422 s in AoS, two jobs),
   with the same histories in the two layouts bit for bit. **On two nodes
   it takes 152 s on the 8 MI300A in SoA and 2676 s (45 minutes) on the 192
-  cores in AoS, measured in the same allocation: 17.6 times less** (216 s
-  on the GPUs in AoS, a slower run). The 96 cores of one node were not
+  cores in AoS, measured in the same allocation: 17.6 times less** (198
+  and 202 s on the GPUs in AoS in a second job, 1.33 times the 151 s of
+  its two SoA runs). The 96 cores of one node were not
   run (about 86 minutes in AoS at 251 ms per step: the queue started no
   job of more than one hour that day).
 - **The test is not a rolling simulation on fine grids.** Its solution
@@ -286,16 +313,13 @@ in AoS (the layout of Manta), history every 500 steps
   last ones: 10.50 ms per step for a median of 9.57 in the statistics (+
   10 %), with their signature (difference between the processes in the
   residual 0.50 ms per step for 0.15 to 0.19 in the usual runs,
-  constraints 0.36 ms for 0.12 to 0.13). It is kept. It was
-  not run again: the allowance of node-hours of this part was exceeded
-  (0.17 node-hour for a second run). With it the ratio of the layouts is
-  1.42 on this allocation (1.29 in the statistics on two nodes, 1.26 for
-  the two whole tests at the usual speed on one node), and the GPUs in
-  AoS are 12.4 times faster than the cores. An AoS run at the usual speed
-  (9.57 ms per step) would take 196 s, that is 13.6 times less than the
-  cores: this last number is an estimate, not a measurement.
+  constraints 0.36 ms for 0.12 to 0.13). With it the ratio of the layouts
+  is 1.42 on this allocation, and the GPUs in AoS are 12.4 times faster
+  than the cores. It is left out of the headline table, and the whole
+  test was run again on the GPUs of two nodes (next table).
 - AoS and SoA on the GPUs give the same history bit for bit (40 lines, 14
-  quantities). **The histories depend on the number of processes**: 4
+  quantities), as the four runs of the second job on other nodes (below).
+  **The histories depend on the number of processes**: 4
   processes (one node), 8 (two nodes) and 192 (cores) give three
   histories. The differences start at 1e-12 at step 500 (order of the sums
   over the processes), reach 1e-4 to 1e-2 between steps 2000 and 3500,
@@ -309,6 +333,43 @@ in AoS (the layout of Manta), history every 500 steps
   the cores and of the GPUs is a comparison of times on the same steps,
   not of identical histories. On the grid of Manta the results are the
   same to 2e-15 in all the settings.
+
+Two nodes, GPUs only (02/12 afternoon, job 6142321, a[1024,1031]): the
+whole test four times on the 8 MI300A, in the order AoS, SoA, SoA, AoS,
+same executable and options as the GPU runs of job 6139955, for a
+measured time in AoS at the usual speed and a ratio of the layouts in one
+allocation:
+
+| run, in the order of the job | whole wall time | initialisation and end | loop over the 20,497 steps | per step | against the median of the statistics (9.565 ms in AoS, 7.477 in SoA) | per step over each tenth of the run | residual: difference between the processes | energy of the two nodes |
+|---|---|---|---|---|---|---|---|---|
+| 1, AoS | 215.6 s | 13.4 s | 202.2 s | 9.848 ms | + 3.0 % | 9.72 to 10.11 ms | 0.14 ms | 1.16 MJ |
+| 2, SoA | 164.6 s | 13.8 s | 150.7 s | 7.336 ms | - 1.9 % | 7.33 to 7.36 ms | 0.15 ms | 0.88 MJ |
+| 3, SoA | 164.7 s | 13.2 s | 151.5 s | 7.371 ms | - 1.4 % | 7.35 to 7.42 ms | 0.16 ms | 0.88 MJ |
+| 4, AoS | 212.3 s | 13.9 s | 198.3 s | 9.660 ms | + 1.0 % | 9.62 to 9.76 ms | 0.11 ms | 1.15 MJ |
+| means | 213.9 s in AoS, 164.7 s in SoA | | 200.3 s in AoS, 151.1 s in SoA | 9.754 and 7.353 ms | | | | 1.15 and 0.88 MJ |
+| AoS / SoA | 1.30 | | **1.33** (1.34 for the runs 1 and 2, 1.31 for the runs 4 and 3) | 1.33 | | | | 1.31 |
+
+- Histories: the four runs give the history of the two GPU runs of job
+  6139955 bit for bit (40 lines, 14 quantities; 8 processes in the six
+  runs, two pairs of nodes); balance of the energies 8.0e-11 J in the
+  six.
+- Slower runs: none by the signature of the statistics. The first AoS run
+  is 3.0 % above the median of the statistics (threshold: 2 %), and 2 %
+  above the second AoS run of the same nodes, but no process is late in
+  it (difference between the processes in the residual 0.14 ms, time in
+  the constraints 0.13 ms, for 0.50 and 0.36 in the slower run of job
+  6139955): its integration, its residual and its update are 1.4 to 3.2 %
+  above the ones of the fourth run, with a time per step which moves
+  along the run (9.72 to 10.11 ms over its tenths). It is kept in the mean. Without it the AoS time is
+  198.3 s and the ratio 1.31; with it, 200.3 s and 1.33.
+- The ratio of the layouts on the whole test on two nodes, 1.31 to 1.34,
+  is the one of the statistics on 1000 steps (1.29; 1.275 to 1.306) within
+  what the pair of nodes changes (the SoA runs of these nodes are 1.4 to
+  1.9 % under the median, the AoS runs 1.0 to 3.0 % above).
+- Against the cores of job 6139955 (other nodes): 13.4 times faster in
+  AoS (200.3 s), 17.7 in SoA (151.1 s); in the allocation of the cores,
+  17.6 in SoA. The 196 s estimated before this job for an AoS run at the
+  usual speed are replaced by these measurements (198.3 and 202.2 s).
 
 ### Kernels of one MI300A
 
@@ -347,12 +408,13 @@ kernel, the same law).
   with the plasticity developed and up to 50,000 nodes in contact.
 - One run per layout on the cores at each grid (the GPU runs are repeated;
   spreads of 0.1 to 3 % here, 4 % with the ten runs of the statistics).
-- Whole test: one run on the cores (two nodes, AoS), one run per layout on
-  the GPUs of the same allocation, of which the AoS run is one of the
-  slower runs; the cores of one node were not run. On 512 x 128 x 128
-  hexahedra the histories of the whole test depend on the number of
-  processes at the level of 1e-3 to 1e-2 (round-off amplified by the
-  contact).
+- Whole test: one run on the cores (two nodes, AoS); on the GPUs of two
+  nodes, three runs per layout in two allocations, of which one AoS run is
+  one of the slower runs (left out of the headline, listed); the GPUs of
+  the second allocation are not on the nodes of the cores; the cores of
+  one node were not run. On 512 x 128 x 128 hexahedra the histories of
+  the whole test depend on the number of processes at the level of 1e-3
+  to 1e-2 (round-off amplified by the contact).
 - The cores integrate the behaviour point by point through the generic
   interface, the GPUs by batches through the generic-parallel interface
   (see the caveats of the Charpy example).
@@ -377,8 +439,10 @@ kernel, the same law).
   cores in AoS, 8 MI300A in AoS and in SoA: outputs with the sections of
   the time step, histories, `energy.txt`; on Adastra in
   `/lus/scratch/RES1/genden15/tchenaille/stats-2026-12-02/runs`).
+  `g512-whole-2nodes-gpus-6142321/`: the four runs on the 8 MI300A of two
+  nodes (same files).
   `whole-simulations.md`: table of `cases/charpy/adastra/whole.py` on the
-  three directories of whole simulations (times, balance, time per step
+  four directories of whole simulations (times, balance, time per step
   along the run, comparison of the histories).
 - `mutations-6138808.txt`: mutations of the case (lines of the journal of
   the job).
@@ -399,7 +463,8 @@ kernel, the same law).
 | 6138737, 6138968 | whole simulations on 512 x 128 x 128, 4 MI300A | 1 | 0.42 |
 | 6138808 | mutations of the case, tests of the original sources | 1 | 0.24 |
 | 6139955 (02/12 afternoon) | whole test on two nodes: 8 MI300A in AoS and in SoA, 192 cores in AoS | 2 | 1.77 |
+| 6142321 (02/12 afternoon) | whole test on the 8 MI300A of two nodes: AoS, SoA, SoA, AoS | 2 | 0.44 |
 
-1.7 node-hours without the last job (allowance of this part: about 5), jobs of one or two
+1.7 node-hours without the last two jobs (allowance of this part: about 5), jobs of one or two
 nodes of 7 to 18 minutes in the debug queue; the development job waited 32
 minutes in the queue, the case being compiled meanwhile on the login node.

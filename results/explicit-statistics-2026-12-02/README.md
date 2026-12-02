@@ -55,22 +55,28 @@ often in SoA as in AoS (see "Slower runs"): these runs are kept in the
 means, the standard deviations and the intervals above.
 
 Whole simulations (02/12 afternoon; time of the loop over all the steps,
-measured; details in the results README of each case):
+measured; details in the results README of each case). The slower runs
+are left out of this table and listed in the README of the rolling case:
 
 | | steps | initialisation and end | cores, AoS | GPUs, AoS | GPUs, SoA | GPUs: AoS / SoA | GPUs in SoA against cores in AoS |
 |---|---|---|---|---|---|---|---|
 | Charpy, 8.8 M hexahedra, 1 ms, two nodes (one job per layout, other nodes) | 327,865 | 14 s | not run (14 to 16 hours, estimate) | 3301.0 s (10.07 ms per step) | 2493.9 s (7.61 ms per step) | **1.32** | not measured |
-| rolling, 8.4 M hexahedra, 0.02 s, two nodes (one allocation) | 20,497 | 14 s on the GPUs, 72 s on the cores | **2675.6 s** (130.5 ms per step) | 215.6 s (10.50 ms per step; slower run) | **152.0 s** (7.40 ms per step) | 1.42 with this slower AoS run | **17.6** (12.4 for the GPUs in AoS) |
-| rolling, one node (two jobs) | 20,497 | 16 to 18 s | not run (86 minutes, estimate) | 363.6 s; 422.3 s (slower run) | 288.4 and 293.3 s | 1.26; 1.44 with the slower run | |
+| rolling, 8.4 M hexahedra, 0.02 s, two nodes, GPUs (one allocation: AoS, SoA, SoA, AoS) | 20,497 | 13 to 14 s | | **200.3 s** (202.2 and 198.3; 9.75 ms per step) | **151.1 s** (150.7 and 151.5; 7.35 ms per step) | **1.33** (1.34 and 1.31 for the two pairs) | |
+| rolling, two nodes, GPUs then cores of one allocation | 20,497 | 72 s on the cores, 14 s on the GPUs | **2675.6 s** (130.5 ms per step) | (slower run: 215.6 s) | 152.0 s (7.40 ms per step) | | **17.6** |
+| rolling, one node (two jobs) | 20,497 | 16 to 18 s | not run (86 minutes, estimate) | 363.6 s (the other run is a slower run: 422.3 s) | 290.9 s (288.4 and 293.3) | 1.25 | |
 
 - Same histories in AoS and in SoA bit for bit on the same number of
   processes, for both cases (327 lines over 327,865 steps for the Charpy
-  case); balances of the energies 2e-14 and 3e-15 of the largest energy.
+  case; six runs of the rolling test on 8 processes, on two pairs of
+  nodes); balances of the energies 2e-14 and 3e-15 of the largest energy.
 - Rolling case: the whole test costs per step what its first 1000 steps
-  cost (130.5 ms for 133.9 on the cores, 7.40 for 7.48 on the GPUs in
-  SoA), and the ratio of the whole test, 17.6, is the one of the table
-  above (17.9). Its AoS run on the GPUs is one of the slower runs (+ 10
-  %); it is kept and was not run again.
+  cost (130.5 ms for 133.9 on the cores, 7.34 to 7.40 for 7.48 on the GPUs
+  in SoA, 9.66 and 9.85 for 9.64 in AoS), and the ratios of the whole
+  test, 17.6 and 1.33, are the ones of the table above (17.9 and 1.29).
+  Two AoS runs of whole tests are slower runs (one on one node, one on
+  two nodes: + 15 and + 10 %, one process late): they are left out and
+  listed with their numbers. With the cores of the other allocation, the
+  GPUs of the four runs are 13.4 times faster in AoS and 17.7 in SoA.
 - Charpy case: the steps of the whole simulation cost 12 % (AoS) and 9 %
   (SoA) more than the first 1000 (10.07 and 7.61 ms for 9.02 and 6.97 over
   the first 1000 steps of the same runs). The striker reaches the specimen

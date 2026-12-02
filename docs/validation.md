@@ -1646,10 +1646,11 @@ afternoon, `results/charpy-explicit-2026-12-02`,
   1e-2 after step 3000; force of the roll at the end 1.313 to 1.324 MN):
   the cores and the GPUs are compared on times, not on identical
   histories;
-- not done: the cores on the whole Charpy simulation; a second AoS run of
-  the whole rolling test on the GPUs of two nodes (the one made is one of
-  the slower runs); the cause of the cheaper steps of the Charpy case
-  before the impact.
+- whole rolling test again on the 8 MI300A of two other nodes, four runs
+  AoS, SoA, SoA, AoS (job 6142321): the history of the six GPU runs on 8
+  processes is the same bit for bit;
+- not done: the cores on the whole Charpy simulation; the cause of the
+  cheaper steps of the Charpy case before the impact.
 
 ## Single precision
 
