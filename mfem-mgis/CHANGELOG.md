@@ -71,6 +71,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `ModifiedNewton` and `NewtonK0`) and its acceleration algorithms
   (`Anderson`, `UAnderson`, `FAnderson`, secant methods, `IronsTuck`,
   `Steffensen`, `Cast3M`...)
+- acceleration algorithms of the `FixedPoint` solver: `Relaxation`
+  (relaxation with a fixed factor); options `Trigger`, `Damping`,
+  `MinimumAngleSine` and `MaximumConditionNumber` (filtering of the least
+  squares problem) of `Anderson`, `UAnderson` and `FAnderson`;
+  `AccelerationAlgorithm::execute` returns whether the estimate was
+  modified, and its iteration number is counted from the last
+  initialization; `Steffensen` applies Aitken's formula to an estimate, its
+  image and the image of its image, and the threshold of `Secant` on the
+  difference of the residuals does not depend on the units (both differ
+  from MTest)
+- robustness options of the `FixedPoint` solver, disabled by default:
+  `AccelerationRestartPeriod` and `AccelerationRestartFactor` (history of
+  the acceleration discarded periodically or when the residual
+  increases), `AccelerationSafeguardFactor` (accelerated estimates
+  rejected when their residual is too large or when the behaviours can't
+  be integrated), `MaximumNumberOfResidualIncreases` (detection of the
+  divergence), `CorrectionRelativeTolerance` and
+  `CorrectionAbsoluteTolerance` (convergence criterion on the correction);
+  entries `Acceleration` and `CorrectionNorm` of the information on the
+  iterations
 - `AdaptiveLinearSolverTolerance` option (Eisenstat-Walker) of the Newton
   solver and of the `NewtonK0` method
 - `LineSearch` option of the Newton solver and of the `NewtonK0` method:
@@ -193,8 +213,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - the message of a failed time step described its first sub-step instead
   of the failed time step
-- with Umpire, the processes of a node allocated the device memory of MFEM
-  on the GPU 0, whatever their GPU (MFEM 4.10, mfem/mfem#5696)
 - `abort` stops the program without destroying its static objects: on a
   GPU, MFEM released at the exit of the program the memory of the objects
   of the computation which still existed, among which the one owned by

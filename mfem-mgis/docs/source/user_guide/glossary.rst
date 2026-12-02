@@ -982,6 +982,119 @@ errors, is accepted as converged (see :doc:`nonlinear_algorithms`).
             {"StagnationRelativeTolerance", 1e-4}}) |
       or_die;
 
+Acceleration of the fixed point iterations (Acceleration)
+---------------------------------------------------------
+
+Option of the ``ElasticOperator`` and ``ModifiedNewton`` methods of the
+``FixedPoint`` solver: the estimates of the fixed point iterations are
+replaced by accelerated ones (see :doc:`nonlinear_algorithms`, which gives
+the formulas of the algorithms).
+
+- Option name: ``Acceleration``, with the value ``None`` (default) or the
+  name of an algorithm, possibly with options.
+- Algorithms and options:
+
++----------------------+---------------------------------------------------+
+| Algorithm            | Options                                           |
++======================+===================================================+
+| ``Relaxation``       | ``Factor``: relaxation factor in ]0, 2[, 1 by     |
+|                      | default (plain iterations).                       |
++----------------------+---------------------------------------------------+
+| ``Anderson``         | ``Depth``: number of differences, 4 by default.   |
+|                      | ``Trigger``: first accelerated iteration, at      |
+|                      | least 2, 2 by default. ``Period``: number of      |
+|                      | iterations between two accelerations, 1 by        |
+|                      | default. ``Residuals``: ``Unknowns`` (default,    |
+|                      | fixed point residuals) or ``Forces`` (residuals   |
+|                      | of the problem). ``Regularization``: relative     |
+|                      | regularization of the least squares problem, at   |
+|                      | least 1e-14, 1e-12 by default. ``Damping``: in    |
+|                      | ]0, 1], 1 by default (``Unknowns`` only).         |
+|                      | ``MinimumAngleSine``: in ]0, 1[, filtering of the |
+|                      | differences by their angles, 0 by default (none). |
+|                      | ``MaximumConditionNumber``: in ]1, 1e6], removal  |
+|                      | of the oldest differences, 0 by default (none).   |
++----------------------+---------------------------------------------------+
+| ``UAnderson``,       | Options of ``Anderson`` except ``Residuals``; the |
+| ``FAnderson``        | default ``Period`` is 2.                          |
++----------------------+---------------------------------------------------+
+| ``Cast3M``           | ``Trigger``: at least 3, 4 by default.            |
+|                      | ``Period``: 2 by default.                         |
++----------------------+---------------------------------------------------+
+| ``Secant``,          | ``Trigger``: first accelerated iteration, at      |
+| ``Steffensen``       | least 3, 3 by default.                            |
++----------------------+---------------------------------------------------+
+| ``CrossedSecant``,   | ``Trigger``: at least 2, 2 by default.            |
+| ``AlternateSecant``, |                                                   |
+| ``IronsTuck``,       |                                                   |
+| ``Crossed2Delta``,   |                                                   |
+| ``Crossed2Deltabis``,|                                                   |
+| ``Alternate2Delta``  |                                                   |
++----------------------+---------------------------------------------------+
+| ``CrossedDelta2``,   | ``Trigger``: at least 2, 3 by default.            |
+| ``AlternateDelta2``  |                                                   |
++----------------------+---------------------------------------------------+
+
+**Example:**
+
+.. code-block:: cpp
+
+  problem.setSolverParameters(
+      ctx, {{"Acceleration",
+             mfem_mgis::Parameters{
+                 {"Anderson", mfem_mgis::Parameters{{"Depth", 3},
+                                                    {"Damping", 0.8}}}}}}) |
+      or_die;
+
+Robustness of the fixed point solver
+------------------------------------
+
+Options of the ``FixedPoint`` solver, all disabled by default (null
+values), see :doc:`nonlinear_algorithms`:
+
++--------------------------------------+-----------------------------------+
+| Key                                  | Description                       |
++======================================+===================================+
+| ``AccelerationRestartPeriod``        | Number of iterations after which  |
+|                                      | the history of the acceleration   |
+|                                      | is discarded.                     |
++--------------------------------------+-----------------------------------+
+| ``AccelerationRestartFactor``        | The history of the acceleration   |
+|                                      | is discarded when the residual at |
+|                                      | an accelerated estimate is        |
+|                                      | greater than this factor times    |
+|                                      | the previous one.                 |
++--------------------------------------+-----------------------------------+
+| ``AccelerationSafeguardFactor``      | An accelerated estimate whose     |
+|                                      | residual is not lower than this   |
+|                                      | factor times the previous one, or |
+|                                      | at which the behaviours can't be  |
+|                                      | integrated, is replaced by the    |
+|                                      | plain one, and the history of the |
+|                                      | acceleration is discarded.        |
++--------------------------------------+-----------------------------------+
+| ``MaximumNumberOfResidualIncreases`` | Number of consecutive iterations  |
+|                                      | increasing the residual after     |
+|                                      | which the resolution fails.       |
++--------------------------------------+-----------------------------------+
+| ``CorrectionRelativeTolerance``      | Tolerance on the norm of the      |
+|                                      | correction, relative to the first |
+|                                      | correction of the resolution.     |
++--------------------------------------+-----------------------------------+
+| ``CorrectionAbsoluteTolerance``      | Tolerance on the norm of the      |
+|                                      | correction.                       |
++--------------------------------------+-----------------------------------+
+
+**Example:**
+
+.. code-block:: cpp
+
+  problem.setSolverParameters(
+      ctx, {{"AccelerationSafeguardFactor", 1.},
+            {"MaximumNumberOfResidualIncreases", 5},
+            {"CorrectionRelativeTolerance", 1e-6}}) |
+      or_die;
+
 Setup Your NonLinearProblem
 ===========================
 

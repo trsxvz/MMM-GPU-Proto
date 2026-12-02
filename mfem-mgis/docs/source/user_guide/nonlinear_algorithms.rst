@@ -416,7 +416,8 @@ The :cxx:`FixedPoint` solver performs the following iterations:
 
 where :math:`\mathbb{r}` denotes the residual. The iterations may be
 accelerated (option :cxx:`Acceleration`, for instance :cxx:`Anderson` or
-:cxx:`Cast3M`, none by default).
+:cxx:`Cast3M`, none by default, see
+:ref:`mfem_mgis_fixed_point_accelerations`).
 
 Methods
 -------
@@ -492,8 +493,9 @@ residual (option :cxx:`AdaptiveLinearSolverTolerance`, see
 
 When the integration of the behaviours fails at a new estimate, this
 estimate is replaced by the middle of this estimate and of the previous
-one, ten times at most. The iterations stop if the norm of the residual is
-not finite.
+one, ten times at most (an accelerated estimate is first replaced by the
+plain one if the option :cxx:`AccelerationSafeguardFactor` is given). The
+iterations stop if the norm of the residual is not finite.
 
 The :cxx:`NewtonK0` method has the line search of the Newton solver (option
 :cxx:`LineSearch`, see :ref:`mfem_mgis_line_search`): the step is halved
@@ -521,6 +523,289 @@ computation:
                                    {"MaximumNumberOfIterations", 1000}}}}}};
    // given to the problem as
    // {"NonLinearSolver", mfem_mgis::Parameters{{"FixedPoint", newton_k0}}}
+
+.. _mfem_mgis_fixed_point_accelerations:
+
+Acceleration algorithms
+-----------------------
+
+The iterations of the :cxx:`ElasticOperator` and :cxx:`ModifiedNewton`
+methods are the ones of the fixed point map
+:math:`\mathbb{G}\left(\mathbb{u}\right)=\mathbb{u}-\mathbb{S}\,\cdot\,\mathbb{r}\left(\mathbb{u}\right)`.
+The option :cxx:`Acceleration` replaces the new estimate
+:math:`\mathbb{G}\left(\mathbb{u}^{(n)}\right)` by a combination of the last
+iterates. The algorithms are the ones of :code:`MTest` (:code:`TFEL`), and
+are described here with the notations and the classification of Ramière and
+Helfer :cite:`ramiere_iterative_2015`:
+
+- :math:`X_{n}` is the estimate at the beginning of the iteration
+  :math:`n`, accelerated or not, and :math:`\mathbb{G}\left(X_{n}\right)`
+  its image by the fixed point map;
+- :math:`\Delta X_{n}=\mathbb{G}\left(X_{n}\right)-X_{n}` is its fixed
+  point residual, the correction
+  :math:`-\mathbb{S}\,\cdot\,\mathbb{r}\left(X_{n}\right)`;
+- :math:`\delta` denotes the difference between two successive iterations:
+  :math:`\delta \mathbb{G}_{n}=\mathbb{G}\left(X_{n}\right)-\mathbb{G}\left(X_{n-1}\right)`,
+  :math:`\delta\Delta_{n}=\Delta X_{n}-\Delta X_{n-1}`, and
+  :math:`\delta^{2}` the difference of two successive differences.
+
+The *crossed* methods combine the fixed point residuals with coefficients
+computed from the differences of the images, the *alternate* methods
+combine the differences of the images with coefficients which minimize a
+combination of the fixed point residuals. The alternate method with
+:math:`M` differences is Anderson's method :cite:`anderson_iterative_1965`.
+
+.. list-table:: Acceleration algorithms of the fixed point solver
+   :header-rows: 1
+   :widths: 18 52 30
+
+   * - Name
+     - New estimate :math:`X_{n+1}`
+     - Accelerated iterations
+   * - :cxx:`Relaxation`
+     - Relaxation with a fixed factor (mixing):
+       :math:`\left(1-\omega\right)\,X_{n}+\omega\,\mathbb{G}\left(X_{n}\right)`
+     - All
+   * - :cxx:`Steffensen`
+     - Aitken's :math:`\Delta^{2}` formula applied to each component
+       :math:`x` of an estimate, of its image :math:`g` and of the image
+       :math:`h` of its image:
+       :math:`x-\left(g-x\right)^{2}/\left(h-2\,g+x\right)`
+     - Every two iterations from the third one
+   * - :cxx:`CrossedSecant`
+     - :math:`\mathbb{G}\left(X_{n}\right)-\dfrac{\delta \mathbb{G}_{n}\cdot\delta\Delta_{n}}{\left\|\delta\Delta_{n}\right\|^{2}}\,\Delta X_{n}`
+     - From the second one
+   * - :cxx:`AlternateSecant`
+     - :math:`\mathbb{G}\left(X_{n}\right)-\dfrac{\delta\Delta_{n}\cdot\Delta X_{n}}{\left\|\delta\Delta_{n}\right\|^{2}}\,\delta \mathbb{G}_{n}`
+     - From the second one
+   * - :cxx:`IronsTuck`
+     - Secant method alternating with a plain iteration, after which
+       :math:`\delta \mathbb{G}_{n}=\Delta X_{n}`: the two formulas above
+       give the same estimate :cite:`irons_version_1969`
+     - Every two iterations from the second one
+   * - :cxx:`Secant`
+     - Alternate secant method, the fixed point residuals being replaced
+       by the residuals of the problem:
+       :math:`\mathbb{G}\left(X_{n}\right)-\dfrac{\delta \mathbb{r}_{n}\cdot\mathbb{r}_{n}}{\left\|\delta \mathbb{r}_{n}\right\|^{2}}\,\delta \mathbb{G}_{n}`
+     - From the third one
+   * - :cxx:`CrossedDelta2`
+     - :math:`\delta^{2}` method:
+       :math:`\mathbb{G}\left(X_{n}\right)-\dfrac{\delta \mathbb{G}_{n}\cdot\delta^{2}\Delta_{n}}{\left\|\delta^{2}\Delta_{n}\right\|^{2}}\,\delta\Delta_{n}`
+     - From the third one
+   * - :cxx:`AlternateDelta2`
+     - :math:`\delta^{2}` method:
+       :math:`\mathbb{G}\left(X_{n}\right)-\dfrac{\delta^{2}\Delta_{n}\cdot\Delta X_{n}}{\left\|\delta^{2}\Delta_{n}\right\|^{2}}\,\delta^{2}\mathbb{G}_{n}`
+     - From the third one
+   * - :cxx:`Crossed2Delta`
+     - Crossed method with two differences:
+       :math:`\mathbb{G}\left(X_{n}\right)-\lambda_{1}\,\Delta X_{n}-\lambda_{2}\,\Delta X_{n-1}`,
+       :math:`\lambda` minimizing
+       :math:`\left\|\delta \mathbb{G}_{n}-\lambda_{1}\,\delta\Delta_{n}-\lambda_{2}\,\delta\Delta_{n-1}\right\|`
+     - From the second one (crossed secant method at the second one, and
+       when the two differences are almost colinear)
+   * - :cxx:`Crossed2Deltabis`
+     - Variant of :cxx:`Crossed2Delta` using the differences of the
+       accelerated estimates, as in :code:`MTest`
+     - From the second one
+   * - :cxx:`Alternate2Delta`
+     - Alternate method with two differences:
+       :math:`\mathbb{G}\left(X_{n}\right)-\lambda_{1}\,\delta \mathbb{G}_{n}-\lambda_{2}\,\delta \mathbb{G}_{n-1}`,
+       :math:`\lambda` minimizing
+       :math:`\left\|\Delta X_{n}-\lambda_{1}\,\delta\Delta_{n}-\lambda_{2}\,\delta\Delta_{n-1}\right\|`
+     - From the second one (alternate secant method at the second one,
+       and when the two differences are almost colinear)
+   * - :cxx:`Anderson`
+     - Alternate method with :math:`M` differences (option :cxx:`Depth`):
+       :math:`\mathbb{G}\left(X_{n}\right)-\sum_{k=1}^{M}\gamma_{k}\,\delta \mathbb{G}_{n-k+1}`,
+       :math:`\gamma` minimizing
+       :math:`\left\|\Delta X_{n}-\sum_{k=1}^{M}\gamma_{k}\,\delta\Delta_{n-k+1}\right\|`
+     - From the option :cxx:`Trigger` (2 by default), every
+       :cxx:`Period` iterations (1 by default)
+   * - :cxx:`UAnderson`
+     - :cxx:`Anderson`, as in :code:`MTest`
+     - Every two iterations from the second one
+   * - :cxx:`FAnderson`
+     - :cxx:`Anderson`, the fixed point residuals being replaced by the
+       residuals of the problem in the minimization, as in :code:`MTest`
+     - Every two iterations from the second one
+   * - :cxx:`Cast3M`
+     - Acceleration of :code:`Cast3M`: combination of the images of the
+       last three estimates, the same combination of their residuals of
+       the problem being the projection of the null vector on the plane of
+       these residuals
+     - From the option :cxx:`Trigger` (4 by default), every
+       :cxx:`Period` iterations (2 by default)
+
+The algorithms are related as follows (the test
+``AccelerationAlgorithmsTest`` checks these relations):
+
+- :cxx:`AlternateSecant` and :cxx:`Alternate2Delta` are :cxx:`Anderson`
+  with a :cxx:`Depth` of 1 and 2 (unless the two differences of
+  :cxx:`Alternate2Delta` are almost colinear);
+- :cxx:`Secant` is :cxx:`Anderson` with a :cxx:`Depth` of 1, the
+  :cxx:`Residuals` set to :cxx:`Forces` and a :cxx:`Trigger` of 3;
+- :cxx:`UAnderson` and :cxx:`FAnderson` are :cxx:`Anderson` with a
+  :cxx:`Period` of 2, with the :cxx:`Residuals` set to :cxx:`Unknowns` and
+  to :cxx:`Forces`. The :cxx:`MethodOrder` of :code:`MTest`, a number of
+  stored iterations, is the :cxx:`Depth` plus one: the default
+  :cxx:`Depth` (4) is the :cxx:`MethodOrder` 5 of :code:`MTest`, whose
+  default value is 4;
+- :cxx:`Cast3M` is :cxx:`Anderson` with a :cxx:`Depth` of 2, the
+  :cxx:`Residuals` set to :cxx:`Forces`, a :cxx:`Trigger` of 4 and a
+  :cxx:`Period` of 2, unless the last residuals are almost colinear: the
+  estimate is then the combination of the images of the two estimates
+  which precede the last one.
+
+The algorithms only use linear combinations and scalar products of
+vectors, computed on the device of :code:`MFEM` if any, except
+:cxx:`Steffensen`, which combines the components on the host. The
+:cxx:`NewtonK0` method can't be accelerated.
+
+Two algorithms differ from the ones of :code:`MTest`:
+
+- :cxx:`Steffensen` applies Aitken's formula to an estimate, its image and
+  the image of its image. :code:`MTest` applies it to the images of the
+  last three iterations, the second of which is the image of an accelerated
+  estimate from the second acceleration: the quadratic convergence of the
+  method on independent components is then lost. On the plastic cube of
+  ``FixedPointSolverTest``, a coupled problem, the iterations of the
+  sequence of :code:`MTest` do not converge in 400 iterations; the ones of
+  the formula above converge, more slowly than the plain iterations. As
+  the components are treated independently, the method may still diverge
+  on a coupled problem: the option :cxx:`AccelerationSafeguardFactor`
+  described below then rejects its estimates.
+- :cxx:`Secant` does not accelerate when the norm of the difference of the
+  residuals is below a threshold, :math:`100\,\epsilon` times the criterion
+  on the residual, :math:`\epsilon` being the machine epsilon, as the other
+  algorithms do for the differences of the unknowns. :code:`MTest`
+  compares the square of this norm to the threshold, which disables the
+  acceleration when the residuals are small in the system of units of the
+  problem.
+
+In the study of Ramière and Helfer on the integration of a material point
+:cite:`ramiere_iterative_2015`, the alternate method with two differences
+is the most efficient, two or three differences are advised for Anderson's
+method, the crossed methods converge irregularly, and the crossed secant
+method is the most robust when the plain iterations oscillate.
+
+Anderson's method has the following options (see also :doc:`glossary`):
+
+- :cxx:`Damping` (:math:`\beta` in :math:`\left]0,1\right]`, 1 by
+  default): the estimate is
+  :math:`\left(X_{n}-\sum_{k}\gamma_{k}\,\delta X_{n-k+1}\right)+\beta\,\left(\Delta X_{n}-\sum_{k}\gamma_{k}\,\delta\Delta_{n-k+1}\right)`,
+  the combination of the estimates being moved by a fraction of the
+  combination of their fixed point residuals (mixing). It is refused with
+  the residuals of the problem (:cxx:`Forces`).
+- :cxx:`Regularization` (:math:`10^{-12}` by default): the least squares
+  problem is solved by its normal equations, whose diagonal is increased by
+  its largest term times this value.
+- The differences of residuals may be filtered before the least squares
+  problem is solved, the removed differences being discarded for the
+  following iterations. With :cxx:`MinimumAngleSine` (in
+  :math:`\left]0,1\right[`), the differences whose angle with the space
+  spanned by the more recent ones has a sine below this value are removed,
+  the most recent one being kept (filtering of Pollock and Rebholz
+  :cite:`pollock_filtering_2023`). With :cxx:`MaximumConditionNumber` (in
+  :math:`\left]1,10^{6}\right]`), the oldest differences are removed until
+  the condition number of the remaining ones is below this value, as
+  Walker and Ni do :cite:`walker_anderson_2011`. Both are computed from the
+  scalar products of the differences, without operation on the vectors.
+  They are disabled by default (null values).
+
+.. code-block:: c++
+
+   const auto fixed_point = mfem_mgis::Parameters{
+       {"ElasticOperatorUpdate", "Once"},
+       {"ElasticOperatorLinearSolver", "HypreBoomerAMG"},
+       {"Acceleration",
+        mfem_mgis::Parameters{
+            {"Anderson", mfem_mgis::Parameters{{"Depth", 3},
+                                               {"MinimumAngleSine", 0.1}}}}}};
+
+An algorithm is declared by the :cxx:`add` method of the
+:cxx:`AccelerationAlgorithmFactory` class.
+
+Robustness of the accelerations
+-------------------------------
+
+An accelerated estimate may be worse than the plain one: the fixed point
+map is not smooth when the plastic zones change, and the linear solver of
+the elastic operator may be approximate (one cycle of a multigrid). The
+following options of the :cxx:`FixedPoint` solver, disabled by default
+(null values), apply to all the accelerations:
+
+- :cxx:`AccelerationRestartPeriod`: the history of the acceleration is
+  discarded every given number of iterations.
+- :cxx:`AccelerationRestartFactor`: the history of the acceleration is
+  discarded when the norm of the residual at an accelerated estimate is
+  greater than this factor times the one at the previous estimate. The
+  estimate is kept.
+- :cxx:`AccelerationSafeguardFactor`: an accelerated estimate is rejected
+  when the behaviours can't be integrated at this estimate, or when the
+  norm of its residual is not lower than this factor times the one at the
+  previous estimate. The iteration is then made by the plain fixed point
+  step :math:`\mathbb{G}\left(\mathbb{u}^{(n)}\right)`, and the history of
+  the acceleration is discarded. An accepted estimate costs nothing; a
+  rejected one costs one integration of the behaviours and one residual.
+  The residual of the plain step is not computed to accept an estimate (it
+  would double the cost of each iteration): the reference is the residual
+  of the previous estimate.
+
+After its history is discarded, an acceleration starts again as at the
+first iteration of a resolution: its first accelerated iteration (its
+:cxx:`Trigger`) is counted from the restart.
+
+.. code-block:: c++
+
+   {"NonLinearSolver",
+    mfem_mgis::Parameters{
+        {"FixedPoint",
+         mfem_mgis::Parameters{{"Acceleration", "Anderson"},
+                               {"AccelerationSafeguardFactor", 1.},
+                               {"AccelerationRestartPeriod", 20}}}}}
+
+With an acceleration, the information on each iteration returned by the
+resolution (:cxx:`NonLinearResolutionOutput::iterations_information`) has
+an entry :cxx:`Acceleration`, which tells if the estimate is an accelerated
+one (:cxx:`Applied`), if the accelerated estimate was rejected
+(:cxx:`Rejected`) and if the history was discarded (:cxx:`Restarted`).
+
+Detection of the divergence
+---------------------------
+
+By default, a resolution which diverges stops at the maximum number of
+iterations, or when the norm of the residual is not finite. With the
+option :cxx:`MaximumNumberOfResidualIncreases`, the resolution fails as
+soon as the norm of the residual has increased during this number of
+consecutive iterations, as :code:`Cast3M` does: the time step can then be
+reduced without waiting for the maximum number of iterations. The
+accelerated iterations are not monotone: values of a few iterations are
+advised.
+
+Criterion on the correction
+---------------------------
+
+The iterations stop when the norm of the residual satisfies the criterion
+of the options :cxx:`RelativeTolerance` and :cxx:`AbsoluteTolerance`. A
+second criterion may be added on the correction
+:math:`\mathbb{S}\,\cdot\,\mathbb{r}\left(\mathbb{u}^{(n)}\right)`, the
+fixed point residual, as advised for the accelerated iterations
+:cite:`ramiere_iterative_2015`: with the options
+:cxx:`CorrectionRelativeTolerance` and :cxx:`CorrectionAbsoluteTolerance`
+(both null by default: no criterion), the iterations stop when the
+criterion on the residual is satisfied and
+
+.. math::
+
+   \left\|\mathbb{S}\,\cdot\,\mathbb{r}\left(\mathbb{u}^{(n)}\right)\right\|
+   \leq \max\left(\epsilon_{r}\,\left\|\mathbb{S}\,\cdot\,\mathbb{r}\left(\mathbb{u}^{(0)}\right)\right\|,\epsilon_{a}\right)
+
+where :math:`\epsilon_{r}` and :math:`\epsilon_{a}` are the two tolerances
+and :math:`\mathbb{u}^{(0)}` the first estimate of the resolution. The
+correction is computed at the last estimate and is not applied: the
+criterion costs one more linear solve per resolution. The norm of the
+correction of each iteration is given by the entry :cxx:`CorrectionNorm`
+of the information on the iterations.
 
 Solver of KINSOL
 ================

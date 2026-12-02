@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <limits>
+#include <tuple>
 #include <string>
 #include <vector>
 #include <iomanip>
@@ -134,6 +135,12 @@ namespace mfem_mgis {
                                  "ElasticOperatorUpdate",
                                  "ElasticOperatorLinearSolver",
                                  "Acceleration",
+                                 "AccelerationRestartPeriod",
+                                 "AccelerationRestartFactor",
+                                 "AccelerationSafeguardFactor",
+                                 "MaximumNumberOfResidualIncreases",
+                                 "CorrectionRelativeTolerance",
+                                 "CorrectionAbsoluteTolerance",
                                  "PredictionLinearSolver",
                                  "TangentLinearSolver",
                                  "AdaptiveLinearSolverTolerance",
@@ -246,6 +253,48 @@ namespace mfem_mgis {
           return false;
         }
       }
+    }
+    // robustness of the acceleration, detection of the divergence and
+    // criterion on the correction: non negative values, a null value
+    // disabling them
+    auto read_non_negative =
+        [&ctx, &params]<typename ValueType>(
+            const char* const n,
+            const ValueType current) -> std::optional<ValueType> {
+      const auto ov = get_if<ValueType>(ctx, params, n, current);
+      if (isInvalid(ov)) {
+        return {};
+      }
+      if (!(*ov >= 0)) {
+        return ctx.registerErrorMessage("FixedPointSolver: the option '" +
+                                        std::string{n} +
+                                        "' must not be negative");
+      }
+      return ov;
+    };
+    const auto new_restart_period =
+        read_non_negative("AccelerationRestartPeriod",
+                          static_cast<int>(this->acceleration_restart_period));
+    const auto new_restart_factor = read_non_negative(
+        "AccelerationRestartFactor",
+        static_cast<double>(this->acceleration_restart_factor));
+    const auto new_safeguard_factor = read_non_negative(
+        "AccelerationSafeguardFactor",
+        static_cast<double>(this->acceleration_safeguard_factor));
+    const auto new_residual_increases = read_non_negative(
+        "MaximumNumberOfResidualIncreases",
+        static_cast<int>(this->maximum_number_of_residual_increases));
+    const auto new_correction_relative_tolerance = read_non_negative(
+        "CorrectionRelativeTolerance",
+        static_cast<double>(this->correction_relative_tolerance));
+    const auto new_correction_absolute_tolerance = read_non_negative(
+        "CorrectionAbsoluteTolerance",
+        static_cast<double>(this->correction_absolute_tolerance));
+    if (isInvalid(new_restart_period) || isInvalid(new_restart_factor) ||
+        isInvalid(new_safeguard_factor) || isInvalid(new_residual_increases) ||
+        isInvalid(new_correction_relative_tolerance) ||
+        isInvalid(new_correction_absolute_tolerance)) {
+      return false;
     }
     // the iterative solvers of the predictions and of the tangent operator
     // are given by the factory of the linear solvers
@@ -382,6 +431,17 @@ namespace mfem_mgis {
     if (remove_acceleration) {
       this->acceleration.reset();
     }
+    this->acceleration_restart_period =
+        static_cast<size_type>(*new_restart_period);
+    this->acceleration_restart_factor = static_cast<real>(*new_restart_factor);
+    this->acceleration_safeguard_factor =
+        static_cast<real>(*new_safeguard_factor);
+    this->maximum_number_of_residual_increases =
+        static_cast<size_type>(*new_residual_increases);
+    this->correction_relative_tolerance =
+        static_cast<real>(*new_correction_relative_tolerance);
+    this->correction_absolute_tolerance =
+        static_cast<real>(*new_correction_absolute_tolerance);
     if (new_prediction.has_value()) {
       this->prediction_linear_solver = std::move(*new_prediction);
     }
@@ -623,16 +683,36 @@ namespace mfem_mgis {
     this->initial_norm = *(this->reference_residual_norm);
     const auto goal = std::max(
         this->rel_tol * (*(this->reference_residual_norm)), this->abs_tol);
-    if (this->acceleration != nullptr) {
+    // iteration at which the history of the acceleration starts: the
+    // acceleration is initialized at the beginning of the resolution, and
+    // each time its history is discarded
+    auto acceleration_start = size_type{};
+    auto initialize_acceleration = [this, n, &acceleration_start](
+                                       const size_type first_iteration) {
       this->acceleration->initialize(
           static_cast<size_type>(n),
           [this](const mfem::Vector& a, const mfem::Vector& b) {
             return this->Dot(a, b);
           });
+      acceleration_start = first_iteration;
+    };
+    if (this->acceleration != nullptr) {
+      initialize_acceleration(0);
     }
     // scale of the variations of the unknowns at convergence, estimated
     // from the first correction (see `AccelerationAlgorithm::execute`)
     auto unknowns_scale = real{};
+    // criterion on the norm of the correction, relative to the norm of the
+    // first correction of the resolution
+    const auto correction_criterion =
+        (this->correction_relative_tolerance > 0) ||
+        (this->correction_absolute_tolerance > 0);
+    auto first_correction_norm = real{};
+    auto correction_norm = std::optional<real>{};
+    // detection of the divergence: norm of the residual at the previous
+    // iteration and number of consecutive iterations which increased it
+    auto previous_norm = norm;
+    auto residual_increases = size_type{};
     // relative tolerance of the last linear solve, if adapted, and norm of
     // its residual, if computed (see `AdaptiveLinearSolverTolerance`)
     auto linear_solver_tolerance = std::optional<real>{};
@@ -663,6 +743,30 @@ namespace mfem_mgis {
       }
       this->iterations_information.push_back(iteration);
     };
+    // the information on the last iteration is completed by the norm of the
+    // correction, if computed, and by the given information on the
+    // acceleration, if any
+    auto complete_iteration_information =
+        [this, &correction_norm](
+            const Parameters* const acceleration_information) {
+          auto information = Parameters{};
+          if (correction_norm.has_value()) {
+            information.replaceOrInsert("CorrectionNorm", *correction_norm);
+          }
+          if (acceleration_information != nullptr) {
+            information.replaceOrInsert("Acceleration",
+                                        *acceleration_information);
+          }
+          if (information.empty()) {
+            return;
+          }
+          auto iteration =
+              get<Parameters>(throwing, this->iterations_information.back());
+          for (const auto& [k, v] : information) {
+            iteration.replaceOrInsert(k, v);
+          }
+          this->iterations_information.back() = iteration;
+        };
     auto it = size_type{};
     while (true) {
       if (!std::isfinite(norm)) {
@@ -679,12 +783,35 @@ namespace mfem_mgis {
             << '\n';
       }
       this->Monitor(static_cast<int>(it), norm, r, x);
-      if (norm <= goal) {
+      // with a criterion on the correction, the correction is computed
+      // before the iterations stop
+      const auto residual_converged = norm <= goal;
+      if (residual_converged && (!correction_criterion)) {
         this->converged = true;
         break;
       }
-      if (it >= static_cast<size_type>(this->max_iter)) {
+      if ((!residual_converged) &&
+          (it >= static_cast<size_type>(this->max_iter))) {
         break;
+      }
+      if (this->maximum_number_of_residual_increases != 0) {
+        // detection of the divergence
+        residual_increases =
+            ((it != 0) && (norm > previous_norm)) ? residual_increases + 1 : 0;
+        previous_norm = norm;
+        if (residual_increases >= this->maximum_number_of_residual_increases) {
+          const auto msg =
+              "FixedPointSolver: the norm of the residual increased during " +
+              std::to_string(residual_increases) + " consecutive iterations";
+          if (shall_print) {
+            log << "Fixed point iteration " << std::setw(2) << it << " : "
+                << msg << '\n';
+          }
+          if (this->ctx_ptr != nullptr) {
+            std::ignore = this->ctx_ptr->registerErrorMessage(msg);
+          }
+          break;
+        }
       }
       // correction
       if (adaptive_tolerance.has_value()) {
@@ -755,7 +882,29 @@ namespace mfem_mgis {
         break;
       }
       if (it == 0) {
-        unknowns_scale = this->rel_tol * this->Norm(c);
+        first_correction_norm = this->Norm(c);
+        unknowns_scale = this->rel_tol * first_correction_norm;
+      }
+      if (correction_criterion) {
+        correction_norm = (it == 0) ? first_correction_norm : this->Norm(c);
+        const auto correction_goal = std::max(
+            this->correction_relative_tolerance * first_correction_norm,
+            this->correction_absolute_tolerance);
+        if (shall_print) {
+          log << "Fixed point iteration " << std::setw(2) << it
+              << " : ||c|| = " << *correction_norm << ", ||c||/||c_0|| = "
+              << ((first_correction_norm > 0)
+                      ? *correction_norm / first_correction_norm
+                      : real{0})
+              << '\n';
+        }
+        if (residual_converged && (*correction_norm <= correction_goal)) {
+          this->converged = true;
+          break;
+        }
+        if (it >= static_cast<size_type>(this->max_iter)) {
+          break;
+        }
       }
       if (this->line_search.isEnabled()) {
         // `NewtonK0` method with a line search by backtracking on the norm
@@ -806,22 +955,65 @@ namespace mfem_mgis {
         x = xn;
         norm = ls.norm;
         add_iteration_information(norm, true, &ls_information);
+        complete_iteration_information(nullptr);
         ++it;
         continue;
       }
       subtract(x, c, xn);
+      // acceleration: the estimate may be replaced by an accelerated one,
+      // and the history of the acceleration may be discarded
+      auto accelerated = false;
+      auto rejected = false;
+      auto restarted = false;
       if (this->acceleration != nullptr) {
         auto profiler_acceleration =
             this->ctx_ptr != nullptr
                 ? this->ctx_ptr->startNewProfiling(
                       "FPS::accelerate", this->ctx_ptr->isProfilingEnabled())
                 : mgis::ProfilingSection{};
+        if ((this->acceleration_restart_period != 0) &&
+            (it - acceleration_start == this->acceleration_restart_period)) {
+          initialize_acceleration(it);
+          restarted = true;
+        }
         subtract(xn, x, dx);
-        this->acceleration->execute(xn, dx, r, goal, unknowns_scale, it + 1);
+        accelerated = this->acceleration->execute(
+            xn, dx, r, goal, unknowns_scale, it - acceleration_start + 1);
+      }
+      auto integrated = this->integrate(xn, it_type);
+      // norm of the residual at the new estimate, if already computed
+      auto new_norm = std::optional<real>{};
+      if (accelerated && (this->acceleration_safeguard_factor > 0)) {
+        // safeguard: an accelerated estimate at which the behaviours can't
+        // be integrated, or whose residual is too large, is rejected. The
+        // iteration is made by the plain fixed point step, and the history
+        // of the acceleration is discarded
+        if (integrated) {
+          new_norm = update_residual(xn);
+        }
+        if ((!integrated) ||
+            (!(*new_norm <= this->acceleration_safeguard_factor * norm))) {
+          if (shall_print) {
+            log << "Fixed point iteration " << std::setw(2) << it
+                << " : accelerated estimate rejected (";
+            if (integrated) {
+              log << "||r|| = " << *new_norm;
+            } else {
+              log << "integration failure";
+            }
+            log << "), plain fixed point step\n";
+          }
+          subtract(x, c, xn);
+          initialize_acceleration(it + 1);
+          accelerated = false;
+          rejected = true;
+          restarted = true;
+          new_norm.reset();
+          integrated = this->integrate(xn, it_type);
+        }
       }
       // integration at the new estimate: on failure, the estimate is moved
       // towards the previous one
-      auto integrated = this->integrate(xn, it_type);
       for (int i = 0; (!integrated) && (i != 10); ++i) {
         if (shall_print) {
           log << "Fixed point iteration " << std::setw(2) << it
@@ -836,8 +1028,32 @@ namespace mfem_mgis {
         break;
       }
       x = xn;
-      norm = update_residual(x);
+      if (!new_norm.has_value()) {
+        new_norm = update_residual(x);
+      }
+      if (accelerated && (this->acceleration_restart_factor > 0) &&
+          (!(*new_norm <= this->acceleration_restart_factor * norm))) {
+        // the accelerated estimate is kept, the history of the
+        // acceleration is discarded
+        if (shall_print) {
+          log << "Fixed point iteration " << std::setw(2) << it
+              << " : history of the acceleration discarded (||r|| = "
+              << *new_norm << ")\n";
+        }
+        initialize_acceleration(it + 1);
+        restarted = true;
+      }
+      norm = *new_norm;
       add_iteration_information(norm, true);
+      if (this->acceleration != nullptr) {
+        auto acceleration_information = Parameters{};
+        acceleration_information.replaceOrInsert("Applied", accelerated);
+        acceleration_information.replaceOrInsert("Rejected", rejected);
+        acceleration_information.replaceOrInsert("Restarted", restarted);
+        complete_iteration_information(&acceleration_information);
+      } else {
+        complete_iteration_information(nullptr);
+      }
       ++it;
     }
     this->final_iter = static_cast<int>(it);

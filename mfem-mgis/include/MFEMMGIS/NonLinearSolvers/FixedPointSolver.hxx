@@ -77,6 +77,44 @@ namespace mfem_mgis {
    * operator is refused with the `ModifiedNewton` method, and the
    * acceleration with the `NewtonK0` method.
    *
+   * Robustness of the acceleration (all disabled by default, a null value
+   * disabling them; without effect without acceleration):
+   *
+   * - `AccelerationRestartPeriod`: the history of the acceleration is
+   *   discarded every given number of iterations;
+   * - `AccelerationRestartFactor`: the history of the acceleration is
+   *   discarded when the norm of the residual at an accelerated estimate is
+   *   greater than this factor times the one at the previous estimate;
+   * - `AccelerationSafeguardFactor`: an accelerated estimate is rejected
+   *   when the behaviours can't be integrated at this estimate, or when the
+   *   norm of its residual is not lower than this factor times the one at
+   *   the previous estimate. The iteration is then made by the plain fixed
+   *   point step `x_i - S r(x_i)`, and the history of the acceleration is
+   *   discarded. An accepted estimate costs nothing; a rejected one costs
+   *   one integration of the behaviours and one residual.
+   *
+   * After its history is discarded, an acceleration starts again as at the
+   * first iteration of a resolution: its first accelerated iteration is
+   * counted from the restart.
+   *
+   * Detection of the divergence (option `MaximumNumberOfResidualIncreases`,
+   * disabled if null, the default): the resolution fails when the norm of
+   * the residual has increased during this number of consecutive
+   * iterations, as the non convergence detected by Cast3M, so that the time
+   * step can be reduced without waiting for the maximum number of
+   * iterations.
+   *
+   * Convergence criterion on the correction (options
+   * `CorrectionRelativeTolerance` and `CorrectionAbsoluteTolerance`, both
+   * null by default: no criterion): if one of them is not null, the
+   * iterations stop when the criterion on the residual is satisfied and
+   * the norm of the correction `S r(x_i)` (the fixed point residual
+   * `G(x_i) - x_i` of the fixed point map, at an estimate which may be an
+   * accelerated one) is lower than the maximum of the absolute tolerance
+   * and of the relative tolerance times the norm of the first correction of
+   * the resolution. The correction is then computed at the last estimate,
+   * which costs one more linear solve per resolution.
+   *
    * Iterative solver of the tangent operator of the `NewtonK0` method
    * (option `TangentLinearSolver`, ignored by the other methods): an
    * iterative solver of MFEM declared in the factory of the linear solvers
@@ -232,6 +270,42 @@ namespace mfem_mgis {
     bool elastic_operator_by_integration = false;
     //! \brief acceleration algorithm, if any
     std::unique_ptr<AccelerationAlgorithm> acceleration;
+    /*!
+     * \brief number of iterations after which the history of the
+     * acceleration is discarded (option `AccelerationRestartPeriod`), never
+     * if null
+     */
+    size_type acceleration_restart_period = 0;
+    /*!
+     * \brief increase of the norm of the residual at an accelerated
+     * estimate above which the history of the acceleration is discarded
+     * (option `AccelerationRestartFactor`), never if null
+     */
+    real acceleration_restart_factor = 0;
+    /*!
+     * \brief increase of the norm of the residual at an accelerated
+     * estimate above which this estimate is rejected (option
+     * `AccelerationSafeguardFactor`), never if null
+     */
+    real acceleration_safeguard_factor = 0;
+    /*!
+     * \brief number of consecutive iterations increasing the norm of the
+     * residual after which the resolution fails (option
+     * `MaximumNumberOfResidualIncreases`), never if null
+     */
+    size_type maximum_number_of_residual_increases = 0;
+    /*!
+     * \brief tolerance on the norm of the correction, relative to the norm
+     * of the first correction of the resolution (option
+     * `CorrectionRelativeTolerance`)
+     */
+    real correction_relative_tolerance = 0;
+    /*!
+     * \brief tolerance on the norm of the correction (option
+     * `CorrectionAbsoluteTolerance`). The criterion on the correction is
+     * disabled if both tolerances are null.
+     */
+    real correction_absolute_tolerance = 0;
     //! \brief linear solver of the elastic operator, if any
     LinearSolverHandler elastic_operator_linear_solver;
     //! \brief elastic operator

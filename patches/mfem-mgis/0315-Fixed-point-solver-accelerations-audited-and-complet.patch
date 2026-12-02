@@ -1,0 +1,3820 @@
+From 500468e3c40645802d552dcc82d7c8d9451425f2 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Wed, 2 Dec 2026 03:10:05 +0100
+Subject: [PATCH] Fixed point solver: accelerations audited and completed,
+ robustness options
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Acceleration algorithms of the fixed point solver, compared with the ones
+of MTest and with the definitions of Ramière and Helfer (Iterative
+residual-based vector methods to accelerate fixed point iterations, 2015):
+the formulas, the sequences and the triggers of the fourteen algorithms are
+the ones of MTest. Two of them, written as in MTest, were wrong:
+
+- `Steffensen` applied Aitken's formula to the images of the last three
+  iterations, the second of which is the image of an accelerated estimate
+  from the second acceleration: the formula is then no longer the one of
+  Aitken. It is now applied to an estimate, its image and the image of its
+  image (the accelerated estimate starts the next triple). On independent
+  non linear components, the convergence is quadratic (fixed point residual
+  of 1e-16 after 11 iterations, 4e-3 before); on the plastic cube of
+  FixedPointSolverTest, which did not converge in 400 iterations, 46 and 88
+  iterations (45 and 58 without acceleration).
+- `Secant` compared the square of the norm of the difference of the
+  residuals to the threshold of this norm: the acceleration was disabled
+  for the problems whose residuals are small in their system of units. The
+  square of the threshold is used, as for the other algorithms.
+
+The other algorithms give the same estimates to the last bit.
+
+`AccelerationAlgorithm::execute` returns whether the estimate was
+modified, and its iteration number is counted from the last call of
+`initialize`, which the fixed point solver calls again to discard the
+history of an algorithm.
+
+New algorithm and options:
+
+- `Relaxation`: relaxation with a fixed factor (option `Factor`);
+- `Anderson`, `UAnderson`, `FAnderson`: options `Trigger` (first
+  accelerated iteration), `Damping` (mixing of the combination of the fixed
+  point residuals), `MinimumAngleSine` (differences of residuals removed
+  when their angle with the more recent ones is too small, filtering of
+  Pollock and Rebholz) and `MaximumConditionNumber` (oldest differences
+  removed until the condition number is low enough, as Walker and Ni),
+  both computed from the scalar products already stored.
+
+Options of the fixed point solver, all disabled by default:
+
+- `AccelerationRestartPeriod` and `AccelerationRestartFactor`: history of
+  the acceleration discarded every given number of iterations, or when the
+  residual of an accelerated estimate increases by more than a factor;
+- `AccelerationSafeguardFactor`: accelerated estimate rejected when its
+  residual is not lower than a factor times the previous one, or when the
+  behaviours can't be integrated; the plain fixed point step is then made
+  and the history discarded;
+- `MaximumNumberOfResidualIncreases`: the resolution fails when the
+  residual has increased during this number of consecutive iterations (as
+  Cast3M), so that the time step is reduced without waiting for the maximum
+  number of iterations;
+- `CorrectionRelativeTolerance` and `CorrectionAbsoluteTolerance`:
+  convergence criterion on the correction, the fixed point residual, in
+  addition to the one on the residual.
+
+The information on the iterations has the entries `Acceleration`
+(`Applied`, `Rejected`, `Restarted`) and `CorrectionNorm`.
+
+With the default options, the iterations are the ones of before: norms of
+the residuals of all the iterations and unknowns to the last bit, without
+acceleration and with thirteen accelerations (all but `Steffensen`), on the
+host and on the debug device of MFEM.
+
+Tests: AccelerationAlgorithmsTest (fixed point maps in closed form: fixed
+point of a scalar affine map at the first accelerated iteration of each
+algorithm; `AlternateSecant`, `Alternate2Delta`, `Secant` and `Cast3M` as
+particular cases of `Anderson`; formulas of the crossed secant,
+Irons-Tuck and delta squared methods; Steffensen; scaling of the residuals
+of `Secant`; options of `Anderson` against the least squares problem solved
+by the test; initialization; refusals), FixedPointSolverTest (relaxation;
+robustness options with an acceleration which moves the estimate too far
+and records its calls: with the safeguard, iterations of the plain fixed
+point to the last bit; periodic restart, restart on an increase of the
+residual, detection of the divergence, criterion on the correction;
+default values given explicitly).
+---
+ CHANGELOG.md                                  |  22 +-
+ docs/source/bibliography.bib                  |  53 +
+ docs/source/user_guide/glossary.rst           | 113 +++
+ .../user_guide/nonlinear_algorithms.rst       | 291 +++++-
+ .../AccelerationAlgorithm.hxx                 | 114 ++-
+ .../NonLinearSolvers/FixedPointSolver.hxx     |  74 ++
+ src/AccelerationAlgorithm.cxx                 |   2 +
+ src/AccelerationAlgorithms.hxx                |   9 +
+ src/AndersonAccelerationAlgorithm.cxx         | 357 +++++--
+ src/CMakeLists.txt                            |   1 +
+ src/Cast3MAccelerationAlgorithm.cxx           |  17 +-
+ src/FixedPointSolver.cxx                      | 230 ++++-
+ src/RelaxationAccelerationAlgorithm.cxx       |  64 ++
+ src/SecantAccelerationAlgorithms.cxx          | 205 ++--
+ tests/AccelerationAlgorithmsTest.cxx          | 929 ++++++++++++++++++
+ tests/CMakeLists.txt                          |  11 +
+ tests/FixedPointSolverTest.cxx                | 461 ++++++++-
+ 17 files changed, 2738 insertions(+), 215 deletions(-)
+ create mode 100644 src/RelaxationAccelerationAlgorithm.cxx
+ create mode 100644 tests/AccelerationAlgorithmsTest.cxx
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index a9f5e28..85af71f 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -71,6 +71,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+   `ModifiedNewton` and `NewtonK0`) and its acceleration algorithms
+   (`Anderson`, `UAnderson`, `FAnderson`, secant methods, `IronsTuck`,
+   `Steffensen`, `Cast3M`...)
++- acceleration algorithms of the `FixedPoint` solver: `Relaxation`
++  (relaxation with a fixed factor); options `Trigger`, `Damping`,
++  `MinimumAngleSine` and `MaximumConditionNumber` (filtering of the least
++  squares problem) of `Anderson`, `UAnderson` and `FAnderson`;
++  `AccelerationAlgorithm::execute` returns whether the estimate was
++  modified, and its iteration number is counted from the last
++  initialization; `Steffensen` applies Aitken's formula to an estimate, its
++  image and the image of its image, and the threshold of `Secant` on the
++  difference of the residuals does not depend on the units (both differ
++  from MTest)
++- robustness options of the `FixedPoint` solver, disabled by default:
++  `AccelerationRestartPeriod` and `AccelerationRestartFactor` (history of
++  the acceleration discarded periodically or when the residual
++  increases), `AccelerationSafeguardFactor` (accelerated estimates
++  rejected when their residual is too large or when the behaviours can't
++  be integrated), `MaximumNumberOfResidualIncreases` (detection of the
++  divergence), `CorrectionRelativeTolerance` and
++  `CorrectionAbsoluteTolerance` (convergence criterion on the correction);
++  entries `Acceleration` and `CorrectionNorm` of the information on the
++  iterations
+ - `AdaptiveLinearSolverTolerance` option (Eisenstat-Walker) of the Newton
+   solver and of the `NewtonK0` method
+ - `LineSearch` option of the Newton solver and of the `NewtonK0` method:
+@@ -193,8 +213,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+ 
+ - the message of a failed time step described its first sub-step instead
+   of the failed time step
+-- with Umpire, the processes of a node allocated the device memory of MFEM
+-  on the GPU 0, whatever their GPU (MFEM 4.10, mfem/mfem#5696)
+ - `abort` stops the program without destroying its static objects: on a
+   GPU, MFEM released at the exit of the program the memory of the objects
+   of the computation which still existed, among which the one owned by
+diff --git a/docs/source/bibliography.bib b/docs/source/bibliography.bib
+index a8c1c2f..7a2135e 100644
+--- a/docs/source/bibliography.bib
++++ b/docs/source/bibliography.bib
+@@ -161,3 +161,56 @@ The aim of this paper is to give some insights about some innovative features in
+ 	author = {Pernice, Michael and Walker, Homer F.},
+ 	year = {1998}
+ }
++
++@article{ramiere_iterative_2015,
++	title = {Iterative residual-based vector methods to accelerate fixed point iterations},
++	volume = {70},
++	doi = {10.1016/j.camwa.2015.08.025},
++	pages = {2210--2226},
++	number = {9},
++	journal = {Computers \& Mathematics with Applications},
++	author = {Rami{\`e}re, Isabelle and Helfer, Thomas},
++	year = {2015}
++}
++
++@article{anderson_iterative_1965,
++	title = {Iterative procedures for nonlinear integral equations},
++	volume = {12},
++	doi = {10.1145/321296.321305},
++	pages = {547--560},
++	number = {4},
++	journal = {Journal of the ACM},
++	author = {Anderson, Donald G.},
++	year = {1965}
++}
++
++@article{irons_version_1969,
++	title = {A version of the {Aitken} accelerator for computer iteration},
++	volume = {1},
++	doi = {10.1002/nme.1620010306},
++	pages = {275--277},
++	number = {3},
++	journal = {International Journal for Numerical Methods in Engineering},
++	author = {Irons, Bruce M. and Tuck, Robert C.},
++	year = {1969}
++}
++
++@article{walker_anderson_2011,
++	title = {Anderson acceleration for fixed-point iterations},
++	volume = {49},
++	doi = {10.1137/10078356X},
++	pages = {1715--1735},
++	number = {4},
++	journal = {SIAM Journal on Numerical Analysis},
++	author = {Walker, Homer F. and Ni, Peng},
++	year = {2011}
++}
++
++@article{pollock_filtering_2023,
++	title = {Filtering for {Anderson} acceleration},
++	volume = {45},
++	number = {4},
++	journal = {SIAM Journal on Scientific Computing},
++	author = {Pollock, Sara and Rebholz, Leo G.},
++	year = {2023}
++}
+diff --git a/docs/source/user_guide/glossary.rst b/docs/source/user_guide/glossary.rst
+index 886eb6c..8852ca4 100644
+--- a/docs/source/user_guide/glossary.rst
++++ b/docs/source/user_guide/glossary.rst
+@@ -982,6 +982,119 @@ errors, is accepted as converged (see :doc:`nonlinear_algorithms`).
+             {"StagnationRelativeTolerance", 1e-4}}) |
+       or_die;
+ 
++Acceleration of the fixed point iterations (Acceleration)
++---------------------------------------------------------
++
++Option of the ``ElasticOperator`` and ``ModifiedNewton`` methods of the
++``FixedPoint`` solver: the estimates of the fixed point iterations are
++replaced by accelerated ones (see :doc:`nonlinear_algorithms`, which gives
++the formulas of the algorithms).
++
++- Option name: ``Acceleration``, with the value ``None`` (default) or the
++  name of an algorithm, possibly with options.
++- Algorithms and options:
++
+++----------------------+---------------------------------------------------+
++| Algorithm            | Options                                           |
+++======================+===================================================+
++| ``Relaxation``       | ``Factor``: relaxation factor in ]0, 2[, 1 by     |
++|                      | default (plain iterations).                       |
+++----------------------+---------------------------------------------------+
++| ``Anderson``         | ``Depth``: number of differences, 4 by default.   |
++|                      | ``Trigger``: first accelerated iteration, at      |
++|                      | least 2, 2 by default. ``Period``: number of      |
++|                      | iterations between two accelerations, 1 by        |
++|                      | default. ``Residuals``: ``Unknowns`` (default,    |
++|                      | fixed point residuals) or ``Forces`` (residuals   |
++|                      | of the problem). ``Regularization``: relative     |
++|                      | regularization of the least squares problem, at   |
++|                      | least 1e-14, 1e-12 by default. ``Damping``: in    |
++|                      | ]0, 1], 1 by default (``Unknowns`` only).         |
++|                      | ``MinimumAngleSine``: in ]0, 1[, filtering of the |
++|                      | differences by their angles, 0 by default (none). |
++|                      | ``MaximumConditionNumber``: in ]1, 1e6], removal  |
++|                      | of the oldest differences, 0 by default (none).   |
+++----------------------+---------------------------------------------------+
++| ``UAnderson``,       | Options of ``Anderson`` except ``Residuals``; the |
++| ``FAnderson``        | default ``Period`` is 2.                          |
+++----------------------+---------------------------------------------------+
++| ``Cast3M``           | ``Trigger``: at least 3, 4 by default.            |
++|                      | ``Period``: 2 by default.                         |
+++----------------------+---------------------------------------------------+
++| ``Secant``,          | ``Trigger``: first accelerated iteration, at      |
++| ``Steffensen``       | least 3, 3 by default.                            |
+++----------------------+---------------------------------------------------+
++| ``CrossedSecant``,   | ``Trigger``: at least 2, 2 by default.            |
++| ``AlternateSecant``, |                                                   |
++| ``IronsTuck``,       |                                                   |
++| ``Crossed2Delta``,   |                                                   |
++| ``Crossed2Deltabis``,|                                                   |
++| ``Alternate2Delta``  |                                                   |
+++----------------------+---------------------------------------------------+
++| ``CrossedDelta2``,   | ``Trigger``: at least 2, 3 by default.            |
++| ``AlternateDelta2``  |                                                   |
+++----------------------+---------------------------------------------------+
++
++**Example:**
++
++.. code-block:: cpp
++
++  problem.setSolverParameters(
++      ctx, {{"Acceleration",
++             mfem_mgis::Parameters{
++                 {"Anderson", mfem_mgis::Parameters{{"Depth", 3},
++                                                    {"Damping", 0.8}}}}}}) |
++      or_die;
++
++Robustness of the fixed point solver
++------------------------------------
++
++Options of the ``FixedPoint`` solver, all disabled by default (null
++values), see :doc:`nonlinear_algorithms`:
++
+++--------------------------------------+-----------------------------------+
++| Key                                  | Description                       |
+++======================================+===================================+
++| ``AccelerationRestartPeriod``        | Number of iterations after which  |
++|                                      | the history of the acceleration   |
++|                                      | is discarded.                     |
+++--------------------------------------+-----------------------------------+
++| ``AccelerationRestartFactor``        | The history of the acceleration   |
++|                                      | is discarded when the residual at |
++|                                      | an accelerated estimate is        |
++|                                      | greater than this factor times    |
++|                                      | the previous one.                 |
+++--------------------------------------+-----------------------------------+
++| ``AccelerationSafeguardFactor``      | An accelerated estimate whose     |
++|                                      | residual is not lower than this   |
++|                                      | factor times the previous one, or |
++|                                      | at which the behaviours can't be  |
++|                                      | integrated, is replaced by the    |
++|                                      | plain one, and the history of the |
++|                                      | acceleration is discarded.        |
+++--------------------------------------+-----------------------------------+
++| ``MaximumNumberOfResidualIncreases`` | Number of consecutive iterations  |
++|                                      | increasing the residual after     |
++|                                      | which the resolution fails.       |
+++--------------------------------------+-----------------------------------+
++| ``CorrectionRelativeTolerance``      | Tolerance on the norm of the      |
++|                                      | correction, relative to the first |
++|                                      | correction of the resolution.     |
+++--------------------------------------+-----------------------------------+
++| ``CorrectionAbsoluteTolerance``      | Tolerance on the norm of the      |
++|                                      | correction.                       |
+++--------------------------------------+-----------------------------------+
++
++**Example:**
++
++.. code-block:: cpp
++
++  problem.setSolverParameters(
++      ctx, {{"AccelerationSafeguardFactor", 1.},
++            {"MaximumNumberOfResidualIncreases", 5},
++            {"CorrectionRelativeTolerance", 1e-6}}) |
++      or_die;
++
+ Setup Your NonLinearProblem
+ ===========================
+ 
+diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
+index e48fa43..c5b0f58 100644
+--- a/docs/source/user_guide/nonlinear_algorithms.rst
++++ b/docs/source/user_guide/nonlinear_algorithms.rst
+@@ -416,7 +416,8 @@ The :cxx:`FixedPoint` solver performs the following iterations:
+ 
+ where :math:`\mathbb{r}` denotes the residual. The iterations may be
+ accelerated (option :cxx:`Acceleration`, for instance :cxx:`Anderson` or
+-:cxx:`Cast3M`, none by default).
++:cxx:`Cast3M`, none by default, see
++:ref:`mfem_mgis_fixed_point_accelerations`).
+ 
+ Methods
+ -------
+@@ -492,8 +493,9 @@ residual (option :cxx:`AdaptiveLinearSolverTolerance`, see
+ 
+ When the integration of the behaviours fails at a new estimate, this
+ estimate is replaced by the middle of this estimate and of the previous
+-one, ten times at most. The iterations stop if the norm of the residual is
+-not finite.
++one, ten times at most (an accelerated estimate is first replaced by the
++plain one if the option :cxx:`AccelerationSafeguardFactor` is given). The
++iterations stop if the norm of the residual is not finite.
+ 
+ The :cxx:`NewtonK0` method has the line search of the Newton solver (option
+ :cxx:`LineSearch`, see :ref:`mfem_mgis_line_search`): the step is halved
+@@ -522,6 +524,289 @@ computation:
+    // given to the problem as
+    // {"NonLinearSolver", mfem_mgis::Parameters{{"FixedPoint", newton_k0}}}
+ 
++.. _mfem_mgis_fixed_point_accelerations:
++
++Acceleration algorithms
++-----------------------
++
++The iterations of the :cxx:`ElasticOperator` and :cxx:`ModifiedNewton`
++methods are the ones of the fixed point map
++:math:`\mathbb{G}\left(\mathbb{u}\right)=\mathbb{u}-\mathbb{S}\,\cdot\,\mathbb{r}\left(\mathbb{u}\right)`.
++The option :cxx:`Acceleration` replaces the new estimate
++:math:`\mathbb{G}\left(\mathbb{u}^{(n)}\right)` by a combination of the last
++iterates. The algorithms are the ones of :code:`MTest` (:code:`TFEL`), and
++are described here with the notations and the classification of Ramière and
++Helfer :cite:`ramiere_iterative_2015`:
++
++- :math:`X_{n}` is the estimate at the beginning of the iteration
++  :math:`n`, accelerated or not, and :math:`\mathbb{G}\left(X_{n}\right)`
++  its image by the fixed point map;
++- :math:`\Delta X_{n}=\mathbb{G}\left(X_{n}\right)-X_{n}` is its fixed
++  point residual, the correction
++  :math:`-\mathbb{S}\,\cdot\,\mathbb{r}\left(X_{n}\right)`;
++- :math:`\delta` denotes the difference between two successive iterations:
++  :math:`\delta \mathbb{G}_{n}=\mathbb{G}\left(X_{n}\right)-\mathbb{G}\left(X_{n-1}\right)`,
++  :math:`\delta\Delta_{n}=\Delta X_{n}-\Delta X_{n-1}`, and
++  :math:`\delta^{2}` the difference of two successive differences.
++
++The *crossed* methods combine the fixed point residuals with coefficients
++computed from the differences of the images, the *alternate* methods
++combine the differences of the images with coefficients which minimize a
++combination of the fixed point residuals. The alternate method with
++:math:`M` differences is Anderson's method :cite:`anderson_iterative_1965`.
++
++.. list-table:: Acceleration algorithms of the fixed point solver
++   :header-rows: 1
++   :widths: 18 52 30
++
++   * - Name
++     - New estimate :math:`X_{n+1}`
++     - Accelerated iterations
++   * - :cxx:`Relaxation`
++     - Relaxation with a fixed factor (mixing):
++       :math:`\left(1-\omega\right)\,X_{n}+\omega\,\mathbb{G}\left(X_{n}\right)`
++     - All
++   * - :cxx:`Steffensen`
++     - Aitken's :math:`\Delta^{2}` formula applied to each component
++       :math:`x` of an estimate, of its image :math:`g` and of the image
++       :math:`h` of its image:
++       :math:`x-\left(g-x\right)^{2}/\left(h-2\,g+x\right)`
++     - Every two iterations from the third one
++   * - :cxx:`CrossedSecant`
++     - :math:`\mathbb{G}\left(X_{n}\right)-\dfrac{\delta \mathbb{G}_{n}\cdot\delta\Delta_{n}}{\left\|\delta\Delta_{n}\right\|^{2}}\,\Delta X_{n}`
++     - From the second one
++   * - :cxx:`AlternateSecant`
++     - :math:`\mathbb{G}\left(X_{n}\right)-\dfrac{\delta\Delta_{n}\cdot\Delta X_{n}}{\left\|\delta\Delta_{n}\right\|^{2}}\,\delta \mathbb{G}_{n}`
++     - From the second one
++   * - :cxx:`IronsTuck`
++     - Secant method alternating with a plain iteration, after which
++       :math:`\delta \mathbb{G}_{n}=\Delta X_{n}`: the two formulas above
++       give the same estimate :cite:`irons_version_1969`
++     - Every two iterations from the second one
++   * - :cxx:`Secant`
++     - Alternate secant method, the fixed point residuals being replaced
++       by the residuals of the problem:
++       :math:`\mathbb{G}\left(X_{n}\right)-\dfrac{\delta \mathbb{r}_{n}\cdot\mathbb{r}_{n}}{\left\|\delta \mathbb{r}_{n}\right\|^{2}}\,\delta \mathbb{G}_{n}`
++     - From the third one
++   * - :cxx:`CrossedDelta2`
++     - :math:`\delta^{2}` method:
++       :math:`\mathbb{G}\left(X_{n}\right)-\dfrac{\delta \mathbb{G}_{n}\cdot\delta^{2}\Delta_{n}}{\left\|\delta^{2}\Delta_{n}\right\|^{2}}\,\delta\Delta_{n}`
++     - From the third one
++   * - :cxx:`AlternateDelta2`
++     - :math:`\delta^{2}` method:
++       :math:`\mathbb{G}\left(X_{n}\right)-\dfrac{\delta^{2}\Delta_{n}\cdot\Delta X_{n}}{\left\|\delta^{2}\Delta_{n}\right\|^{2}}\,\delta^{2}\mathbb{G}_{n}`
++     - From the third one
++   * - :cxx:`Crossed2Delta`
++     - Crossed method with two differences:
++       :math:`\mathbb{G}\left(X_{n}\right)-\lambda_{1}\,\Delta X_{n}-\lambda_{2}\,\Delta X_{n-1}`,
++       :math:`\lambda` minimizing
++       :math:`\left\|\delta \mathbb{G}_{n}-\lambda_{1}\,\delta\Delta_{n}-\lambda_{2}\,\delta\Delta_{n-1}\right\|`
++     - From the second one (crossed secant method at the second one, and
++       when the two differences are almost colinear)
++   * - :cxx:`Crossed2Deltabis`
++     - Variant of :cxx:`Crossed2Delta` using the differences of the
++       accelerated estimates, as in :code:`MTest`
++     - From the second one
++   * - :cxx:`Alternate2Delta`
++     - Alternate method with two differences:
++       :math:`\mathbb{G}\left(X_{n}\right)-\lambda_{1}\,\delta \mathbb{G}_{n}-\lambda_{2}\,\delta \mathbb{G}_{n-1}`,
++       :math:`\lambda` minimizing
++       :math:`\left\|\Delta X_{n}-\lambda_{1}\,\delta\Delta_{n}-\lambda_{2}\,\delta\Delta_{n-1}\right\|`
++     - From the second one (alternate secant method at the second one,
++       and when the two differences are almost colinear)
++   * - :cxx:`Anderson`
++     - Alternate method with :math:`M` differences (option :cxx:`Depth`):
++       :math:`\mathbb{G}\left(X_{n}\right)-\sum_{k=1}^{M}\gamma_{k}\,\delta \mathbb{G}_{n-k+1}`,
++       :math:`\gamma` minimizing
++       :math:`\left\|\Delta X_{n}-\sum_{k=1}^{M}\gamma_{k}\,\delta\Delta_{n-k+1}\right\|`
++     - From the option :cxx:`Trigger` (2 by default), every
++       :cxx:`Period` iterations (1 by default)
++   * - :cxx:`UAnderson`
++     - :cxx:`Anderson`, as in :code:`MTest`
++     - Every two iterations from the second one
++   * - :cxx:`FAnderson`
++     - :cxx:`Anderson`, the fixed point residuals being replaced by the
++       residuals of the problem in the minimization, as in :code:`MTest`
++     - Every two iterations from the second one
++   * - :cxx:`Cast3M`
++     - Acceleration of :code:`Cast3M`: combination of the images of the
++       last three estimates, the same combination of their residuals of
++       the problem being the projection of the null vector on the plane of
++       these residuals
++     - From the option :cxx:`Trigger` (4 by default), every
++       :cxx:`Period` iterations (2 by default)
++
++The algorithms are related as follows (the test
++``AccelerationAlgorithmsTest`` checks these relations):
++
++- :cxx:`AlternateSecant` and :cxx:`Alternate2Delta` are :cxx:`Anderson`
++  with a :cxx:`Depth` of 1 and 2 (unless the two differences of
++  :cxx:`Alternate2Delta` are almost colinear);
++- :cxx:`Secant` is :cxx:`Anderson` with a :cxx:`Depth` of 1, the
++  :cxx:`Residuals` set to :cxx:`Forces` and a :cxx:`Trigger` of 3;
++- :cxx:`UAnderson` and :cxx:`FAnderson` are :cxx:`Anderson` with a
++  :cxx:`Period` of 2, with the :cxx:`Residuals` set to :cxx:`Unknowns` and
++  to :cxx:`Forces`. The :cxx:`MethodOrder` of :code:`MTest`, a number of
++  stored iterations, is the :cxx:`Depth` plus one: the default
++  :cxx:`Depth` (4) is the :cxx:`MethodOrder` 5 of :code:`MTest`, whose
++  default value is 4;
++- :cxx:`Cast3M` is :cxx:`Anderson` with a :cxx:`Depth` of 2, the
++  :cxx:`Residuals` set to :cxx:`Forces`, a :cxx:`Trigger` of 4 and a
++  :cxx:`Period` of 2, unless the last residuals are almost colinear: the
++  estimate is then the combination of the images of the two estimates
++  which precede the last one.
++
++The algorithms only use linear combinations and scalar products of
++vectors, computed on the device of :code:`MFEM` if any, except
++:cxx:`Steffensen`, which combines the components on the host. The
++:cxx:`NewtonK0` method can't be accelerated.
++
++Two algorithms differ from the ones of :code:`MTest`:
++
++- :cxx:`Steffensen` applies Aitken's formula to an estimate, its image and
++  the image of its image. :code:`MTest` applies it to the images of the
++  last three iterations, the second of which is the image of an accelerated
++  estimate from the second acceleration: the quadratic convergence of the
++  method on independent components is then lost. On the plastic cube of
++  ``FixedPointSolverTest``, a coupled problem, the iterations of the
++  sequence of :code:`MTest` do not converge in 400 iterations; the ones of
++  the formula above converge, more slowly than the plain iterations. As
++  the components are treated independently, the method may still diverge
++  on a coupled problem: the option :cxx:`AccelerationSafeguardFactor`
++  described below then rejects its estimates.
++- :cxx:`Secant` does not accelerate when the norm of the difference of the
++  residuals is below a threshold, :math:`100\,\epsilon` times the criterion
++  on the residual, :math:`\epsilon` being the machine epsilon, as the other
++  algorithms do for the differences of the unknowns. :code:`MTest`
++  compares the square of this norm to the threshold, which disables the
++  acceleration when the residuals are small in the system of units of the
++  problem.
++
++In the study of Ramière and Helfer on the integration of a material point
++:cite:`ramiere_iterative_2015`, the alternate method with two differences
++is the most efficient, two or three differences are advised for Anderson's
++method, the crossed methods converge irregularly, and the crossed secant
++method is the most robust when the plain iterations oscillate.
++
++Anderson's method has the following options (see also :doc:`glossary`):
++
++- :cxx:`Damping` (:math:`\beta` in :math:`\left]0,1\right]`, 1 by
++  default): the estimate is
++  :math:`\left(X_{n}-\sum_{k}\gamma_{k}\,\delta X_{n-k+1}\right)+\beta\,\left(\Delta X_{n}-\sum_{k}\gamma_{k}\,\delta\Delta_{n-k+1}\right)`,
++  the combination of the estimates being moved by a fraction of the
++  combination of their fixed point residuals (mixing). It is refused with
++  the residuals of the problem (:cxx:`Forces`).
++- :cxx:`Regularization` (:math:`10^{-12}` by default): the least squares
++  problem is solved by its normal equations, whose diagonal is increased by
++  its largest term times this value.
++- The differences of residuals may be filtered before the least squares
++  problem is solved, the removed differences being discarded for the
++  following iterations. With :cxx:`MinimumAngleSine` (in
++  :math:`\left]0,1\right[`), the differences whose angle with the space
++  spanned by the more recent ones has a sine below this value are removed,
++  the most recent one being kept (filtering of Pollock and Rebholz
++  :cite:`pollock_filtering_2023`). With :cxx:`MaximumConditionNumber` (in
++  :math:`\left]1,10^{6}\right]`), the oldest differences are removed until
++  the condition number of the remaining ones is below this value, as
++  Walker and Ni do :cite:`walker_anderson_2011`. Both are computed from the
++  scalar products of the differences, without operation on the vectors.
++  They are disabled by default (null values).
++
++.. code-block:: c++
++
++   const auto fixed_point = mfem_mgis::Parameters{
++       {"ElasticOperatorUpdate", "Once"},
++       {"ElasticOperatorLinearSolver", "HypreBoomerAMG"},
++       {"Acceleration",
++        mfem_mgis::Parameters{
++            {"Anderson", mfem_mgis::Parameters{{"Depth", 3},
++                                               {"MinimumAngleSine", 0.1}}}}}};
++
++An algorithm is declared by the :cxx:`add` method of the
++:cxx:`AccelerationAlgorithmFactory` class.
++
++Robustness of the accelerations
++-------------------------------
++
++An accelerated estimate may be worse than the plain one: the fixed point
++map is not smooth when the plastic zones change, and the linear solver of
++the elastic operator may be approximate (one cycle of a multigrid). The
++following options of the :cxx:`FixedPoint` solver, disabled by default
++(null values), apply to all the accelerations:
++
++- :cxx:`AccelerationRestartPeriod`: the history of the acceleration is
++  discarded every given number of iterations.
++- :cxx:`AccelerationRestartFactor`: the history of the acceleration is
++  discarded when the norm of the residual at an accelerated estimate is
++  greater than this factor times the one at the previous estimate. The
++  estimate is kept.
++- :cxx:`AccelerationSafeguardFactor`: an accelerated estimate is rejected
++  when the behaviours can't be integrated at this estimate, or when the
++  norm of its residual is not lower than this factor times the one at the
++  previous estimate. The iteration is then made by the plain fixed point
++  step :math:`\mathbb{G}\left(\mathbb{u}^{(n)}\right)`, and the history of
++  the acceleration is discarded. An accepted estimate costs nothing; a
++  rejected one costs one integration of the behaviours and one residual.
++  The residual of the plain step is not computed to accept an estimate (it
++  would double the cost of each iteration): the reference is the residual
++  of the previous estimate.
++
++After its history is discarded, an acceleration starts again as at the
++first iteration of a resolution: its first accelerated iteration (its
++:cxx:`Trigger`) is counted from the restart.
++
++.. code-block:: c++
++
++   {"NonLinearSolver",
++    mfem_mgis::Parameters{
++        {"FixedPoint",
++         mfem_mgis::Parameters{{"Acceleration", "Anderson"},
++                               {"AccelerationSafeguardFactor", 1.},
++                               {"AccelerationRestartPeriod", 20}}}}}
++
++With an acceleration, the information on each iteration returned by the
++resolution (:cxx:`NonLinearResolutionOutput::iterations_information`) has
++an entry :cxx:`Acceleration`, which tells if the estimate is an accelerated
++one (:cxx:`Applied`), if the accelerated estimate was rejected
++(:cxx:`Rejected`) and if the history was discarded (:cxx:`Restarted`).
++
++Detection of the divergence
++---------------------------
++
++By default, a resolution which diverges stops at the maximum number of
++iterations, or when the norm of the residual is not finite. With the
++option :cxx:`MaximumNumberOfResidualIncreases`, the resolution fails as
++soon as the norm of the residual has increased during this number of
++consecutive iterations, as :code:`Cast3M` does: the time step can then be
++reduced without waiting for the maximum number of iterations. The
++accelerated iterations are not monotone: values of a few iterations are
++advised.
++
++Criterion on the correction
++---------------------------
++
++The iterations stop when the norm of the residual satisfies the criterion
++of the options :cxx:`RelativeTolerance` and :cxx:`AbsoluteTolerance`. A
++second criterion may be added on the correction
++:math:`\mathbb{S}\,\cdot\,\mathbb{r}\left(\mathbb{u}^{(n)}\right)`, the
++fixed point residual, as advised for the accelerated iterations
++:cite:`ramiere_iterative_2015`: with the options
++:cxx:`CorrectionRelativeTolerance` and :cxx:`CorrectionAbsoluteTolerance`
++(both null by default: no criterion), the iterations stop when the
++criterion on the residual is satisfied and
++
++.. math::
++
++   \left\|\mathbb{S}\,\cdot\,\mathbb{r}\left(\mathbb{u}^{(n)}\right)\right\|
++   \leq \max\left(\epsilon_{r}\,\left\|\mathbb{S}\,\cdot\,\mathbb{r}\left(\mathbb{u}^{(0)}\right)\right\|,\epsilon_{a}\right)
++
++where :math:`\epsilon_{r}` and :math:`\epsilon_{a}` are the two tolerances
++and :math:`\mathbb{u}^{(0)}` the first estimate of the resolution. The
++correction is computed at the last estimate and is not applied: the
++criterion costs one more linear solve per resolution. The norm of the
++correction of each iteration is given by the entry :cxx:`CorrectionNorm`
++of the information on the iterations.
++
+ Solver of KINSOL
+ ================
+ 
+diff --git a/include/MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx b/include/MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx
+index cf98822..1baa8dc 100644
+--- a/include/MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx
++++ b/include/MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx
+@@ -24,36 +24,41 @@ namespace mfem_mgis {
+ 
+   /*!
+    * \brief interface of the acceleration algorithms of the fixed point
+-   * iterations `x_{i+1} = x_i - S r(x_i)`, `r` being the residual and `S` an
+-   * approximation of the inverse of the tangent operator (for instance the
+-   * inverse of the elastic operator).
++   * iterations `x_{i+1} = G(x_i) = x_i - S r(x_i)`, `r` being the residual
++   * and `S` an approximation of the inverse of the tangent operator (for
++   * instance the inverse of the elastic operator).
+    *
+-   * The algorithms follow the ones of MTest (TFEL): they are given, at each
+-   * iteration, the new estimate `x_{i+1}`, the correction `x_{i+1} - x_i`
+-   * and the residual `r(x_i)`, and may replace the new estimate by an
+-   * accelerated one. Except `Steffensen`, which combines the components of
+-   * the vectors on the host, they only use linear combinations and scalar
+-   * products of vectors (`mfem::Vector`, on the device if the vectors are),
+-   * the scalar products being reduced over all the processes by the
+-   * function given to `initialize`.
++   * The algorithms follow the ones of MTest (TFEL) and the classification of
++   * Ramière and Helfer (Iterative residual-based vector methods to
++   * accelerate fixed point iterations, Computers and Mathematics with
++   * Applications, 2015): they are given, at each iteration, the image
++   * `G(x_i)` of the current estimate by the fixed point map, the fixed
++   * point residual `G(x_i) - x_i` and the residual `r(x_i)`, and may replace
++   * the new estimate by an accelerated one. Except `Steffensen`, which
++   * combines the components of the vectors on the host, they only use linear
++   * combinations and scalar products of vectors (`mfem::Vector`, on the
++   * device if the vectors are), the scalar products being reduced over all
++   * the processes by the function given to `initialize`.
+    */
+   struct MFEM_MGIS_EXPORT AccelerationAlgorithm {
+     //! \brief scalar product reduced over all the processes
+     using ScalarProduct =
+         std::function<real(const mfem::Vector&, const mfem::Vector&)>;
+     /*!
+-     * \brief initializes the algorithm at the beginning of a resolution:
+-     * the histories of the previous resolutions are discarded
++     * \brief initializes the algorithm at the beginning of a resolution, or
++     * restarts it during a resolution: the histories of the previous
++     * iterations are discarded
+      * \param[in] n: number of unknowns of the current process
+      * \param[in] dot: scalar product
+      */
+     virtual void initialize(const size_type n, ScalarProduct dot) = 0;
+     /*!
+      * \brief accelerates the fixed point iterations
+-     * \param[in, out] x: new estimate `x_{i+1}`, replaced by the accelerated
+-     * estimate if the algorithm applies at this iteration
+-     * \param[in] dx: correction `x_{i+1} - x_i` (the opposite of the
+-     * correction `du` given to the algorithms of MTest)
++     * \return true if the estimate has been modified
++     * \param[in, out] x: new estimate `x_{i+1} = G(x_i)`, replaced by the
++     * accelerated estimate if the algorithm applies at this iteration
++     * \param[in] dx: fixed point residual `G(x_i) - x_i`, the correction (the
++     * opposite of the correction `du` given to the algorithms of MTest)
+      * \param[in] r: residual at the previous estimate `x_i`
+      * \param[in] r_eps: scale of the residual (the convergence criterion on
+      * the residual), from which the algorithms deduce the threshold below
+@@ -64,42 +69,67 @@ namespace mfem_mgis {
+      * from which the algorithms deduce the threshold below which
+      * differences of unknowns are considered null (100 times this scale
+      * times the machine epsilon, as in MTest)
+-     * \param[in] i: iteration number, starting at 1
++     * \param[in] i: number of the iteration since the last call to
++     * `initialize`, starting at 1
+      */
+-    virtual void execute(mfem::Vector& x,
+-                         const mfem::Vector& dx,
+-                         const mfem::Vector& r,
+-                         const real r_eps,
+-                         const real u_eps,
+-                         const size_type i) = 0;
++    [[nodiscard]] virtual bool execute(mfem::Vector& x,
++                                       const mfem::Vector& dx,
++                                       const mfem::Vector& r,
++                                       const real r_eps,
++                                       const real u_eps,
++                                       const size_type i) = 0;
+     //! \brief destructor
+     virtual ~AccelerationAlgorithm();
+   };  // end of struct AccelerationAlgorithm
+ 
+   /*!
+    * \brief factory of the acceleration algorithms. The algorithms are
+-   * selected by their names and set by their options:
++   * selected by their names and set by their options. With the notations
++   * of Ramière and Helfer, `X_n` is the estimate at the beginning of the
++   * iteration `n`, `G(X_n)` its image by the fixed point map and
++   * `ΔX_n = G(X_n) - X_n` its fixed point residual:
+    *
+-   * - `Anderson`: Anderson's method on the images of the fixed point map,
+-   *   options `Depth` (number of previous iterations used, 4 by default),
+-   *   `Period` (number of iterations between two accelerations, 1 by
+-   *   default), `Residuals` (`Unknowns`, by default, the fixed point
+-   *   residuals, or `Forces`, the residuals of the problem) and
+-   *   `Regularization` (relative regularization of the least squares
+-   *   problem, at least 1e-14, 1e-12 by default, raised to ten times the
+-   *   machine epsilon with float);
++   * - `Relaxation`: relaxation with a fixed factor (mixing),
++   *   `X_{n+1} = (1 - ω) X_n + ω G(X_n)`, option `Factor` (`ω`, in `]0, 2[`,
++   *   1 by default: the plain fixed point iterations);
++   * - `Anderson`: Anderson's method (type II), the alternate method with
++   *   `M` differences of residuals (alternate `M-δ` method), options `Depth`
++   *   (`M`, number of differences used, 4 by default), `Trigger` (first
++   *   accelerated iteration, 2 by default), `Period` (number of iterations
++   *   between two accelerations, 1 by default), `Residuals` (`Unknowns`, by
++   *   default, the fixed point residuals, or `Forces`, the residuals of the
++   *   problem), `Regularization` (relative regularization of the least
++   *   squares problem, at least 1e-14, 1e-12 by default, raised to ten times
++   *   the machine epsilon with float), `Damping` (mixing factor `β` in
++   *   `]0, 1]`, 1 by default, with the fixed point residuals only),
++   *   `MaximumConditionNumber` (the oldest differences are removed until
++   *   the condition number of the least squares problem is lower, in
++   *   `]1, 1e6]`; 0 by default: no removal) and `MinimumAngleSine` (the
++   *   differences whose angle with the space spanned by the more recent
++   *   ones has a sine lower than this value, in `]0, 1[`, are removed; 0 by
++   *   default: no removal);
+    * - `UAnderson` and `FAnderson`: Anderson's method on the fixed point
+    *   residuals and on the residuals of the problem, accelerating every two
+    *   iterations by default, as MTest (same options as `Anderson`, except
+-   *   `Residuals`);
+-   * - `Cast3M`: port of the acceleration of Cast3M (as MTest), options
+-   *   `Trigger` (first accelerated iteration, 4 by default) and `Period`
+-   *   (number of iterations between two accelerations, 2 by default);
+-   * - `Secant`, `CrossedSecant`, `AlternateSecant`, `IronsTuck`,
+-   *   `Steffensen`, `CrossedDelta2`, `Crossed2Delta`, `Crossed2Deltabis`,
+-   *   `AlternateDelta2` and `Alternate2Delta`: ports of the algorithms of
+-   *   MTest of the same names, option `Trigger` (first accelerated
+-   *   iteration, with the default values of MTest).
++   *   `Residuals`). The `MethodOrder` `N` of MTest, a number of iterations,
++   *   is a `Depth` of `N - 1`;
++   * - `Cast3M`: port of the acceleration of Cast3M (as MTest): projection of
++   *   the null vector on the plane of the last three residuals of the
++   *   problem, options `Trigger` (first accelerated iteration, 4 by
++   *   default) and `Period` (number of iterations between two accelerations,
++   *   2 by default);
++   * - `Secant` (secant method on the residuals of the problem),
++   *   `CrossedSecant`, `AlternateSecant`, `IronsTuck` (secant method
++   *   alternating with a plain fixed point iteration), `Steffensen`
++   *   (Aitken's `Δ²` component by component, every two iterations),
++   *   `CrossedDelta2` and `AlternateDelta2` (`δ²` methods), `Crossed2Delta`,
++   *   `Crossed2Deltabis` and `Alternate2Delta` (`2-δ` methods): ports of the
++   *   algorithms of MTest of the same names, option `Trigger` (first
++   *   accelerated iteration, with the default values of MTest).
++   *
++   * The histories of the algorithms may be discarded during a resolution,
++   * and the accelerated estimates rejected, by the fixed point solver (see
++   * `FixedPointSolver`).
+    */
+   struct MFEM_MGIS_EXPORT AccelerationAlgorithmFactory {
+     //! \brief generator of an acceleration algorithm from its options
+diff --git a/include/MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx b/include/MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx
+index 00fc747..c149045 100644
+--- a/include/MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx
++++ b/include/MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx
+@@ -77,6 +77,44 @@ namespace mfem_mgis {
+    * operator is refused with the `ModifiedNewton` method, and the
+    * acceleration with the `NewtonK0` method.
+    *
++   * Robustness of the acceleration (all disabled by default, a null value
++   * disabling them; without effect without acceleration):
++   *
++   * - `AccelerationRestartPeriod`: the history of the acceleration is
++   *   discarded every given number of iterations;
++   * - `AccelerationRestartFactor`: the history of the acceleration is
++   *   discarded when the norm of the residual at an accelerated estimate is
++   *   greater than this factor times the one at the previous estimate;
++   * - `AccelerationSafeguardFactor`: an accelerated estimate is rejected
++   *   when the behaviours can't be integrated at this estimate, or when the
++   *   norm of its residual is not lower than this factor times the one at
++   *   the previous estimate. The iteration is then made by the plain fixed
++   *   point step `x_i - S r(x_i)`, and the history of the acceleration is
++   *   discarded. An accepted estimate costs nothing; a rejected one costs
++   *   one integration of the behaviours and one residual.
++   *
++   * After its history is discarded, an acceleration starts again as at the
++   * first iteration of a resolution: its first accelerated iteration is
++   * counted from the restart.
++   *
++   * Detection of the divergence (option `MaximumNumberOfResidualIncreases`,
++   * disabled if null, the default): the resolution fails when the norm of
++   * the residual has increased during this number of consecutive
++   * iterations, as the non convergence detected by Cast3M, so that the time
++   * step can be reduced without waiting for the maximum number of
++   * iterations.
++   *
++   * Convergence criterion on the correction (options
++   * `CorrectionRelativeTolerance` and `CorrectionAbsoluteTolerance`, both
++   * null by default: no criterion): if one of them is not null, the
++   * iterations stop when the criterion on the residual is satisfied and
++   * the norm of the correction `S r(x_i)` (the fixed point residual
++   * `G(x_i) - x_i` of the fixed point map, at an estimate which may be an
++   * accelerated one) is lower than the maximum of the absolute tolerance
++   * and of the relative tolerance times the norm of the first correction of
++   * the resolution. The correction is then computed at the last estimate,
++   * which costs one more linear solve per resolution.
++   *
+    * Iterative solver of the tangent operator of the `NewtonK0` method
+    * (option `TangentLinearSolver`, ignored by the other methods): an
+    * iterative solver of MFEM declared in the factory of the linear solvers
+@@ -232,6 +270,42 @@ namespace mfem_mgis {
+     bool elastic_operator_by_integration = false;
+     //! \brief acceleration algorithm, if any
+     std::unique_ptr<AccelerationAlgorithm> acceleration;
++    /*!
++     * \brief number of iterations after which the history of the
++     * acceleration is discarded (option `AccelerationRestartPeriod`), never
++     * if null
++     */
++    size_type acceleration_restart_period = 0;
++    /*!
++     * \brief increase of the norm of the residual at an accelerated
++     * estimate above which the history of the acceleration is discarded
++     * (option `AccelerationRestartFactor`), never if null
++     */
++    real acceleration_restart_factor = 0;
++    /*!
++     * \brief increase of the norm of the residual at an accelerated
++     * estimate above which this estimate is rejected (option
++     * `AccelerationSafeguardFactor`), never if null
++     */
++    real acceleration_safeguard_factor = 0;
++    /*!
++     * \brief number of consecutive iterations increasing the norm of the
++     * residual after which the resolution fails (option
++     * `MaximumNumberOfResidualIncreases`), never if null
++     */
++    size_type maximum_number_of_residual_increases = 0;
++    /*!
++     * \brief tolerance on the norm of the correction, relative to the norm
++     * of the first correction of the resolution (option
++     * `CorrectionRelativeTolerance`)
++     */
++    real correction_relative_tolerance = 0;
++    /*!
++     * \brief tolerance on the norm of the correction (option
++     * `CorrectionAbsoluteTolerance`). The criterion on the correction is
++     * disabled if both tolerances are null.
++     */
++    real correction_absolute_tolerance = 0;
+     //! \brief linear solver of the elastic operator, if any
+     LinearSolverHandler elastic_operator_linear_solver;
+     //! \brief elastic operator
+diff --git a/src/AccelerationAlgorithm.cxx b/src/AccelerationAlgorithm.cxx
+index d22a13d..5340ab5 100644
+--- a/src/AccelerationAlgorithm.cxx
++++ b/src/AccelerationAlgorithm.cxx
+@@ -32,6 +32,8 @@ namespace mfem_mgis {
+         eh.registerErrorMessage(ctx.getErrorMessage().c_str());
+       }
+     };
++    check(this->add(ctx, "Relaxation",
++                    internals::makeRelaxationAccelerationAlgorithm));
+     check(this->add(ctx, "Anderson",
+                     internals::makeAndersonAccelerationAlgorithm));
+     check(this->add(ctx, "UAnderson",
+diff --git a/src/AccelerationAlgorithms.hxx b/src/AccelerationAlgorithms.hxx
+index 00ea9b9..be299d3 100644
+--- a/src/AccelerationAlgorithms.hxx
++++ b/src/AccelerationAlgorithms.hxx
+@@ -15,6 +15,15 @@
+ 
+ namespace mfem_mgis::internals {
+ 
++  /*!
++   * \return the relaxation with a fixed factor (see
++   * `AccelerationAlgorithmFactory`)
++   * \param[in, out] ctx: execution context
++   * \param[in] opts: options
++   */
++  [[nodiscard]] std::unique_ptr<AccelerationAlgorithm>
++  makeRelaxationAccelerationAlgorithm(Context& ctx,
++                                      const Parameters& opts) noexcept;
+   /*!
+    * \return Anderson's method (see `AccelerationAlgorithmFactory`)
+    * \param[in, out] ctx: execution context
+diff --git a/src/AndersonAccelerationAlgorithm.cxx b/src/AndersonAccelerationAlgorithm.cxx
+index 2dfb323..23b70fd 100644
+--- a/src/AndersonAccelerationAlgorithm.cxx
++++ b/src/AndersonAccelerationAlgorithm.cxx
+@@ -19,9 +19,70 @@
+ namespace mfem_mgis::internals {
+ 
+   /*!
+-   * \brief Anderson's method (type II): the new estimate is the combination
+-   * of the images `g_k` of the last iterates by the fixed point map,
+-   * `g_i - Σ γ_k Δg_k`, whose coefficients minimize the norm of the
++   * \return the ratio of the largest eigenvalue of a symmetric positive
++   * matrix to its smallest one (the square of the condition number of the
++   * vectors whose scalar products it holds), computed by the cyclic Jacobi
++   * method, or infinity if its smallest eigenvalue is not positive
++   * \param[in] A: matrix, at most a few tens of rows
++   */
++  [[nodiscard]] static real getEigenvaluesRatio(mfem::DenseMatrix A) {
++    const auto n = A.Height();
++    for (int sweep = 0; sweep != 50; ++sweep) {
++      auto off = real{0};
++      auto diagonal = real{0};
++      for (int p = 0; p != n; ++p) {
++        diagonal += A(p, p) * A(p, p);
++        for (int q = p + 1; q != n; ++q) {
++          off += A(p, q) * A(p, q);
++        }
++      }
++      const auto eps = std::numeric_limits<real>::epsilon();
++      if (off <= eps * eps * diagonal) {
++        break;
++      }
++      for (int p = 0; p != n; ++p) {
++        for (int q = p + 1; q != n; ++q) {
++          if (!(std::abs(A(p, q)) > 0)) {
++            continue;
++          }
++          // rotation cancelling the term (p, q)
++          const auto theta = (A(q, q) - A(p, p)) / (2 * A(p, q));
++          const auto t = ((theta >= 0) ? 1 : -1) /
++                         (std::abs(theta) + std::sqrt(theta * theta + 1));
++          const auto c = 1 / std::sqrt(t * t + 1);
++          const auto s = t * c;
++          for (int k = 0; k != n; ++k) {
++            const auto akp = A(k, p);
++            const auto akq = A(k, q);
++            A(k, p) = c * akp - s * akq;
++            A(k, q) = s * akp + c * akq;
++          }
++          for (int k = 0; k != n; ++k) {
++            const auto apk = A(p, k);
++            const auto aqk = A(q, k);
++            A(p, k) = c * apk - s * aqk;
++            A(q, k) = s * apk + c * aqk;
++          }
++        }
++      }
++    }
++    auto lmin = A(0, 0);
++    auto lmax = A(0, 0);
++    for (int p = 1; p != n; ++p) {
++      lmin = std::min(lmin, A(p, p));
++      lmax = std::max(lmax, A(p, p));
++    }
++    if (!(lmin > 0)) {
++      return std::numeric_limits<real>::infinity();
++    }
++    return lmax / lmin;
++  }  // end of getEigenvaluesRatio
++
++  /*!
++   * \brief Anderson's method (type II), the alternate method with `M`
++   * differences of residuals of Ramière and Helfer: the new estimate is the
++   * combination of the images `g_k` of the last iterates by the fixed point
++   * map, `g_i - Σ γ_k Δg_k`, whose coefficients minimize the norm of the
+    * combination of the residuals `f_k`, `|| f_i - Σ γ_k Δf_k ||`, `Δ` being
+    * the differences between successive iterations. The residuals are the
+    * fixed point residuals `g_k - x_k` (as `UAnderson` in MTest) or the
+@@ -30,62 +91,102 @@ namespace mfem_mgis::internals {
+    * products of the `Δf_k`) is updated incrementally: two scalar products
+    * per stored iteration and per iteration. The histories are updated at
+    * each iteration, the estimate is accelerated every `period` iterations
+-   * from the second one.
++   * from the `trigger`-th one.
++   *
++   * With a damping `β` lower than one, the new estimate is
++   * `(x_i - Σ γ_k Δx_k) + β (f_i - Σ γ_k Δf_k)`, the combination of the
++   * iterates being moved by a fraction of the combination of their fixed
++   * point residuals.
++   *
++   * The differences of residuals may be filtered before the least squares
++   * problem is solved, the removed differences being discarded for the
++   * following iterations:
++   *
++   * - the differences whose angle with the space spanned by the more recent
++   *   ones has a sine lower than a given value are removed (filtering of
++   *   Pollock and Rebholz), the most recent difference being kept;
++   * - the oldest differences are removed until the condition number of the
++   *   remaining ones is lower than a given value (as Walker and Ni).
++   *
++   * Both are computed from the scalar products of the differences, without
++   * any operation on the vectors.
+    */
+   struct AndersonAccelerationAlgorithm final : AccelerationAlgorithm {
+-    /*!
+-     * \param[in] d: maximum number of differences used
+-     * \param[in] p: number of iterations between two accelerations
+-     * \param[in] f: if true, the residuals of the problem are used,
+-     * otherwise the fixed point residuals
+-     * \param[in] r: relative regularization of the normal equations
+-     */
+-    AndersonAccelerationAlgorithm(const size_type d,
+-                                  const size_type p,
+-                                  const bool f,
+-                                  const real r)
+-        : depth(d),
+-          period(p),
+-          forces(f),
+-          regularization(r),
+-          gram(static_cast<int>(d)) {
+-      this->df.resize(d);
+-      this->dg.resize(d);
++    //! \brief settings
++    struct Settings {
++      //! \brief maximum number of differences used
++      size_type depth = 4;
++      //! \brief first accelerated iteration
++      size_type trigger = 2;
++      //! \brief number of iterations between two accelerations
++      size_type period = 1;
++      /*!
++       * \brief if true, the residuals of the problem are used, otherwise
++       * the fixed point residuals
++       */
++      bool forces = false;
++      //! \brief relative regularization of the normal equations
++      real regularization = real(1e-12);
++      //! \brief damping (mixing) factor
++      real damping = 1;
++      /*!
++       * \brief condition number of the differences of residuals above
++       * which the oldest ones are removed, if not null
++       */
++      real maximum_condition_number = 0;
++      /*!
++       * \brief sine of the angle between a difference of residuals and the
++       * space spanned by the more recent ones below which this difference
++       * is removed, if not null
++       */
++      real minimum_angle_sine = 0;
++    };
++    //! \param[in] s: settings
++    explicit AndersonAccelerationAlgorithm(const Settings& s)
++        : settings(s), gram(static_cast<int>(s.depth)) {
++      this->df.resize(s.depth);
++      this->dg.resize(s.depth);
+     }
+     void initialize(const size_type n, ScalarProduct p) override {
+       this->dot = std::move(p);
+-      this->count = 0;
+-      this->next = 0;
+       this->has_previous_iterate = false;
++      // the slots are used in increasing order
++      this->stored.clear();
++      this->available.clear();
++      for (size_type k = this->settings.depth; k != 0; --k) {
++        this->available.push_back(k - 1);
++      }
+       for (auto* const v : {&(this->f_previous), &(this->g_previous)}) {
+         v->UseDevice(true);
+         v->SetSize(static_cast<int>(n));
+       }
+-      for (size_type k = 0; k != this->depth; ++k) {
++      for (size_type k = 0; k != this->settings.depth; ++k) {
+         for (auto* const v : {&(this->df[k]), &(this->dg[k])}) {
+           v->UseDevice(true);
+           v->SetSize(static_cast<int>(n));
+         }
+       }
+     }
+-    void execute(mfem::Vector& x,
++    bool execute(mfem::Vector& x,
+                  const mfem::Vector& dx,
+                  const mfem::Vector& r,
+                  const real,
+                  const real,
+                  const size_type i) override {
+       // `x` is the image of the previous iterate
+-      const auto& f = this->forces ? r : dx;
++      const auto& f = this->settings.forces ? r : dx;
+       if (this->has_previous_iterate) {
+         // the new differences overwrite the oldest ones when the history is
+         // full
+-        const auto k = this->next;
++        if (this->available.empty()) {
++          this->remove(0);
++        }
++        const auto k = this->available.back();
++        this->available.pop_back();
++        this->stored.push_back(k);
+         subtract(f, this->f_previous, this->df[k]);
+         subtract(x, this->g_previous, this->dg[k]);
+-        this->next = (this->next + 1) % this->depth;
+-        this->count = std::min(this->count + 1, this->depth);
+-        for (size_type l = 0; l != this->count; ++l) {
+-          const auto s = this->slot(l);
++        for (const auto s : this->stored) {
+           const auto v = this->dot(this->df[k], this->df[s]);
+           this->gram(static_cast<int>(k), static_cast<int>(s)) = v;
+           this->gram(static_cast<int>(s), static_cast<int>(k)) = v;
+@@ -94,26 +195,28 @@ namespace mfem_mgis::internals {
+       this->f_previous = f;
+       this->g_previous = x;
+       this->has_previous_iterate = true;
+-      if ((this->count == 0) || (i < 2) || ((i - 2) % this->period != 0)) {
+-        return;
++      if ((this->stored.empty()) || (i < this->settings.trigger) ||
++          ((i - this->settings.trigger) % this->settings.period != 0)) {
++        return false;
+       }
+-      const auto m = static_cast<int>(this->count);
++      this->filter();
++      const auto m = static_cast<int>(this->stored.size());
+       auto A = mfem::DenseMatrix(m, m);
+       auto b = mfem::Vector(m);
+       auto dmax = real{0};
+       for (int l = 0; l != m; ++l) {
+-        const auto si = static_cast<int>(this->slot(l));
++        const auto si = static_cast<int>(this->stored[l]);
+         for (int j = 0; j != m; ++j) {
+-          A(l, j) = this->gram(si, static_cast<int>(this->slot(j)));
++          A(l, j) = this->gram(si, static_cast<int>(this->stored[j]));
+         }
+         b(l) = this->dot(this->df[si], f);
+         dmax = std::max(dmax, A(l, l));
+       }
+       if (dmax <= 0) {
+-        return;
++        return false;
+       }
+       for (int l = 0; l != m; ++l) {
+-        A(l, l) += this->regularization * dmax;
++        A(l, l) += this->settings.regularization * dmax;
+       }
+       auto gamma = mfem::Vector(m);
+       auto inverse = mfem::DenseMatrixInverse(A);
+@@ -121,52 +224,128 @@ namespace mfem_mgis::internals {
+       for (int l = 0; l != m; ++l) {
+         if (!std::isfinite(gamma(l))) {
+           // singular least squares problem: no acceleration
+-          return;
++          return false;
+         }
+       }
+       for (int l = 0; l != m; ++l) {
+-        x.Add(-gamma(l), this->dg[this->slot(l)]);
++        x.Add(-gamma(l), this->dg[this->stored[l]]);
++      }
++      if (this->settings.damping < 1) {
++        // the combination of the images is the one of the iterates plus the
++        // one of their fixed point residuals, which is damped
++        const auto a = 1 - this->settings.damping;
++        x.Add(-a, f);
++        for (int l = 0; l != m; ++l) {
++          x.Add(a * gamma(l), this->df[this->stored[l]]);
++        }
+       }
++      return true;
+     }
+ 
+    private:
+-    //! \return the slot of the `l`-th stored difference, the oldest first
+-    [[nodiscard]] size_type slot(const size_type l) const noexcept {
+-      return (this->next + this->depth - this->count + l) % this->depth;
++    /*!
++     * \brief removes a stored difference
++     * \param[in] l: rank of the difference, the oldest first
++     */
++    void remove(const std::size_t l) {
++      this->available.push_back(this->stored[l]);
++      this->stored.erase(this->stored.begin() + static_cast<std::ptrdiff_t>(l));
++    }
++    //! \brief filters the stored differences of residuals
++    void filter() {
++      if (this->settings.minimum_angle_sine > 0) {
++        this->filterAngles();
++      }
++      if (this->settings.maximum_condition_number > 0) {
++        while (this->stored.size() > 1) {
++          const auto m = static_cast<int>(this->stored.size());
++          auto A = mfem::DenseMatrix(m, m);
++          for (int l = 0; l != m; ++l) {
++            for (int j = 0; j != m; ++j) {
++              A(l, j) = this->gram(static_cast<int>(this->stored[l]),
++                                   static_cast<int>(this->stored[j]));
++            }
++          }
++          const auto c = this->settings.maximum_condition_number;
++          if (getEigenvaluesRatio(A) <= c * c) {
++            break;
++          }
++          this->remove(0);
++        }
++      }
+     }
+-    //! \brief maximum number of differences used
+-    const size_type depth;
+-    //! \brief number of iterations between two accelerations
+-    const size_type period;
+-    //! \brief if true, the residuals of the problem are used
+-    const bool forces;
+-    //! \brief relative regularization of the normal equations
+-    const real regularization;
++    /*!
++     * \brief removes the differences of residuals whose angle with the space
++     * spanned by the more recent ones is too small. The sines of the angles
++     * are the diagonal terms of the factor `R` of the QR factorization of
++     * the differences, from the most recent one to the oldest one, divided
++     * by the norms of the differences: `R` is computed as the Cholesky
++     * factor of the matrix of the scalar products of the kept differences.
++     */
++    void filterAngles() {
++      const auto g = [this](const size_type a, const size_type b) {
++        return this->gram(static_cast<int>(a), static_cast<int>(b));
++      };
++      const auto newest = this->stored.back();
++      if (!(g(newest, newest) > 0)) {
++        return;
++      }
++      const auto s2 =
++          this->settings.minimum_angle_sine * this->settings.minimum_angle_sine;
++      // kept differences, the most recent first, and rows of the transpose
++      // of `R`
++      auto kept = std::vector<size_type>{newest};
++      auto L = std::vector<std::vector<real>>{{std::sqrt(g(newest, newest))}};
++      for (auto l = this->stored.size() - 1; l != 0; --l) {
++        const auto c = this->stored[l - 1];
++        // scalar products with the orthonormal basis of the kept differences
++        auto y = std::vector<real>(kept.size());
++        auto d = g(c, c);
++        for (std::size_t a = 0; a != kept.size(); ++a) {
++          auto v = g(kept[a], c);
++          for (std::size_t e = 0; e != a; ++e) {
++            v -= L[a][e] * y[e];
++          }
++          y[a] = v / L[a][a];
++          d -= y[a] * y[a];
++        }
++        if (!(d > s2 * g(c, c))) {
++          this->remove(l - 1);
++          continue;
++        }
++        y.push_back(std::sqrt(d));
++        L.push_back(std::move(y));
++        kept.push_back(c);
++      }
++    }
++    //! \brief settings
++    const Settings settings;
+     /*!
+      * \brief scalar products of the differences of the residuals (fixed
+-     * point residuals or residuals of the problem, see `forces`)
++     * point residuals or residuals of the problem, see `Settings::forces`),
++     * indexed by their slots
+      */
+     mfem::DenseMatrix gram;
+     /*!
+      * \brief differences of the residuals (fixed point residuals or
+-     * residuals of the problem, see `forces`)
++     * residuals of the problem, see `Settings::forces`)
+      */
+     std::vector<mfem::Vector> df;
+     //! \brief differences of the images of the iterates
+     std::vector<mfem::Vector> dg;
+     /*!
+      * \brief previous residual (fixed point residual or residual of the
+-     * problem, see `forces`)
++     * problem, see `Settings::forces`)
+      */
+     mfem::Vector f_previous;
+     //! \brief previous image
+     mfem::Vector g_previous;
+     //! \brief scalar product
+     ScalarProduct dot;
+-    //! \brief number of stored differences
+-    size_type count = 0;
+-    //! \brief slot of the next difference
+-    size_type next = 0;
++    //! \brief slots of the stored differences, the oldest first
++    std::vector<size_type> stored;
++    //! \brief unused slots, the next one last
++    std::vector<size_type> available;
+     //! \brief if true, `f_previous` and `g_previous` are set
+     bool has_previous_iterate = false;
+   };  // end of struct AndersonAccelerationAlgorithm
+@@ -187,8 +366,10 @@ namespace mfem_mgis::internals {
+       const std::string& name,
+       const int default_period,
+       const std::string& residuals) noexcept {
+-    auto options =
+-        std::vector<std::string>{"Depth", "Period", "Regularization"};
++    auto options = std::vector<std::string>{
++        "Depth",           "Trigger", "Period",
++        "Regularization",  "Damping", "MaximumConditionNumber",
++        "MinimumAngleSine"};
+     if (residuals.empty()) {
+       options.push_back("Residuals");
+     }
+@@ -196,21 +377,31 @@ namespace mfem_mgis::internals {
+       return {};
+     }
+     const auto odepth = get_if<int>(ctx, opts, "Depth", 4);
++    const auto otrigger = get_if<int>(ctx, opts, "Trigger", 2);
+     const auto operiod = get_if<int>(ctx, opts, "Period", default_period);
+     const auto oregularization =
+         get_if<double>(ctx, opts, "Regularization", 1e-12);
++    const auto odamping = get_if<double>(ctx, opts, "Damping", 1.);
++    const auto ocondition =
++        get_if<double>(ctx, opts, "MaximumConditionNumber", 0.);
++    const auto osine = get_if<double>(ctx, opts, "MinimumAngleSine", 0.);
+     const auto oresiduals = residuals.empty()
+                                 ? get_if<std::string>(ctx, opts, "Residuals",
+                                                       std::string{"Unknowns"})
+                                 : std::optional<std::string>{residuals};
+-    if (isInvalid(odepth) || isInvalid(operiod) || isInvalid(oregularization) ||
+-        isInvalid(oresiduals)) {
++    if (isInvalid(odepth) || isInvalid(otrigger) || isInvalid(operiod) ||
++        isInvalid(oregularization) || isInvalid(odamping) ||
++        isInvalid(ocondition) || isInvalid(osine) || isInvalid(oresiduals)) {
+       return {};
+     }
+     if (*odepth <= 0) {
+       return ctx.registerErrorMessage(name +
+                                       ": the depth must be strictly positive");
+     }
++    if (*otrigger < 2) {
++      return ctx.registerErrorMessage(
++          name + ": the trigger must be greater than or equal to 2");
++    }
+     if (*operiod <= 0) {
+       return ctx.registerErrorMessage(name +
+                                       ": the period must be strictly positive");
+@@ -226,6 +417,35 @@ namespace mfem_mgis::internals {
+                                       *oresiduals +
+                                       "' (expected 'Unknowns' or 'Forces')");
+     }
++    if (!((*odamping > 0) && (*odamping <= 1))) {
++      return ctx.registerErrorMessage(name + ": the damping must be in ]0, 1]");
++    }
++    if ((*odamping < 1) && (*oresiduals == "Forces")) {
++      return ctx.registerErrorMessage(
++          name +
++          ": the damping applies to the fixed point residuals, which are "
++          "not stored with the residuals of the problem ('Forces')");
++    }
++    // the condition number is computed from the scalar products of the
++    // differences, which do not resolve the high values
++    const auto maximum_condition_number =
++        std::min(1e6, 0.1 / std::sqrt(static_cast<double>(
++                                std::numeric_limits<real>::epsilon())));
++    if ((!(*ocondition >= 0)) ||
++        ((*ocondition > 0) &&
++         (!((*ocondition > 1) && (*ocondition <= maximum_condition_number))))) {
++      return ctx.registerErrorMessage(
++          name +
++          ": the maximum condition number must be null (no removal) or "
++          "in ]1, " +
++          std::to_string(static_cast<long>(maximum_condition_number)) + "]");
++    }
++    if (!((*osine >= 0) && (*osine < 1))) {
++      return ctx.registerErrorMessage(
++          name +
++          ": the minimum sine of the angles must be null (no "
++          "removal) or in ]0, 1[");
++    }
+     // with float, the rounding errors of the terms of the normal equations
+     // are about the machine epsilon times their largest diagonal term: the
+     // regularization is raised to ten times the machine epsilon (unchanged
+@@ -234,8 +454,15 @@ namespace mfem_mgis::internals {
+         *oregularization,
+         10 * static_cast<double>(std::numeric_limits<real>::epsilon()));
+     return std::make_unique<AndersonAccelerationAlgorithm>(
+-        static_cast<size_type>(*odepth), static_cast<size_type>(*operiod),
+-        *oresiduals == "Forces", static_cast<real>(regularization));
++        AndersonAccelerationAlgorithm::Settings{
++            .depth = static_cast<size_type>(*odepth),
++            .trigger = static_cast<size_type>(*otrigger),
++            .period = static_cast<size_type>(*operiod),
++            .forces = *oresiduals == "Forces",
++            .regularization = static_cast<real>(regularization),
++            .damping = static_cast<real>(*odamping),
++            .maximum_condition_number = static_cast<real>(*ocondition),
++            .minimum_angle_sine = static_cast<real>(*osine)});
+   }  // end of makeAnderson
+ 
+   std::unique_ptr<AccelerationAlgorithm> makeAndersonAccelerationAlgorithm(
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 656de93..f8d0eed 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -80,6 +80,7 @@ list(APPEND MFEMMGIS_SOURCES
+   AccelerationAlgorithm.cxx
+   AndersonAccelerationAlgorithm.cxx
+   Cast3MAccelerationAlgorithm.cxx
++  RelaxationAccelerationAlgorithm.cxx
+   SecantAccelerationAlgorithms.cxx
+   FixedPointSolver.cxx
+   KINSOLSolver.cxx
+diff --git a/src/Cast3MAccelerationAlgorithm.cxx b/src/Cast3MAccelerationAlgorithm.cxx
+index 2ba994f..ec57842 100644
+--- a/src/Cast3MAccelerationAlgorithm.cxx
++++ b/src/Cast3MAccelerationAlgorithm.cxx
+@@ -18,9 +18,13 @@ namespace mfem_mgis::internals {
+   /*!
+    * \brief acceleration of Cast3M, as `mtest::CastemAccelerationAlgorithm`:
+    * every `period` iterations from the `trigger`-th one, the new estimate is
+-   * the combination of the last three estimates whose combination of the
+-   * associated residuals has the smallest norm (or of the last two estimates
+-   * if the last residuals are almost colinear)
++   * the combination of the last three images of the estimates by the fixed
++   * point map whose combination of the associated residuals of the problem
++   * has the smallest norm (projection of the null vector on the plane of
++   * these residuals), or of the last two images if the last residuals are
++   * almost colinear. This is Anderson's method on the residuals of the
++   * problem with two differences, applied every `period` iterations, the
++   * history being the one of the last three iterations.
+    */
+   struct Cast3MAccelerationAlgorithm final : AccelerationAlgorithm {
+     /*!
+@@ -39,7 +43,7 @@ namespace mfem_mgis::internals {
+         *v = real{0};
+       }
+     }
+-    void execute(mfem::Vector& x,
++    bool execute(mfem::Vector& x,
+                  const mfem::Vector&,
+                  const mfem::Vector& r,
+                  const real r_eps,
+@@ -53,13 +57,13 @@ namespace mfem_mgis::internals {
+       this->u2 = x;
+       this->r2 = r;
+       if ((i < this->trigger) || ((i - this->trigger) % this->period != 0)) {
+-        return;
++        return false;
+       }
+       subtract(this->r1, this->r0, this->tmp0);
+       subtract(this->r2, this->r0, this->tmp1);
+       const auto nr0 = std::sqrt(this->dot(this->tmp0, this->tmp0));
+       if (nr0 <= eps) {
+-        return;
++        return false;
+       }
+       this->n0 = this->tmp0;
+       this->n0 /= nr0;
+@@ -83,6 +87,7 @@ namespace mfem_mgis::internals {
+         const auto c0 = -this->dot(this->r0, this->n0) / nr0;
+         add(1 - c0, this->u0, c0, this->u1, x);
+       }
++      return true;
+     }
+ 
+    private:
+diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
+index 954bcf8..1f319fe 100644
+--- a/src/FixedPointSolver.cxx
++++ b/src/FixedPointSolver.cxx
+@@ -6,6 +6,7 @@
+ 
+ #include <cmath>
+ #include <limits>
++#include <tuple>
+ #include <string>
+ #include <vector>
+ #include <iomanip>
+@@ -134,6 +135,12 @@ namespace mfem_mgis {
+                                  "ElasticOperatorUpdate",
+                                  "ElasticOperatorLinearSolver",
+                                  "Acceleration",
++                                 "AccelerationRestartPeriod",
++                                 "AccelerationRestartFactor",
++                                 "AccelerationSafeguardFactor",
++                                 "MaximumNumberOfResidualIncreases",
++                                 "CorrectionRelativeTolerance",
++                                 "CorrectionAbsoluteTolerance",
+                                  "PredictionLinearSolver",
+                                  "TangentLinearSolver",
+                                  "AdaptiveLinearSolverTolerance",
+@@ -247,6 +254,48 @@ namespace mfem_mgis {
+         }
+       }
+     }
++    // robustness of the acceleration, detection of the divergence and
++    // criterion on the correction: non negative values, a null value
++    // disabling them
++    auto read_non_negative =
++        [&ctx, &params]<typename ValueType>(
++            const char* const n,
++            const ValueType current) -> std::optional<ValueType> {
++      const auto ov = get_if<ValueType>(ctx, params, n, current);
++      if (isInvalid(ov)) {
++        return {};
++      }
++      if (!(*ov >= 0)) {
++        return ctx.registerErrorMessage("FixedPointSolver: the option '" +
++                                        std::string{n} +
++                                        "' must not be negative");
++      }
++      return ov;
++    };
++    const auto new_restart_period =
++        read_non_negative("AccelerationRestartPeriod",
++                          static_cast<int>(this->acceleration_restart_period));
++    const auto new_restart_factor = read_non_negative(
++        "AccelerationRestartFactor",
++        static_cast<double>(this->acceleration_restart_factor));
++    const auto new_safeguard_factor = read_non_negative(
++        "AccelerationSafeguardFactor",
++        static_cast<double>(this->acceleration_safeguard_factor));
++    const auto new_residual_increases = read_non_negative(
++        "MaximumNumberOfResidualIncreases",
++        static_cast<int>(this->maximum_number_of_residual_increases));
++    const auto new_correction_relative_tolerance = read_non_negative(
++        "CorrectionRelativeTolerance",
++        static_cast<double>(this->correction_relative_tolerance));
++    const auto new_correction_absolute_tolerance = read_non_negative(
++        "CorrectionAbsoluteTolerance",
++        static_cast<double>(this->correction_absolute_tolerance));
++    if (isInvalid(new_restart_period) || isInvalid(new_restart_factor) ||
++        isInvalid(new_safeguard_factor) || isInvalid(new_residual_increases) ||
++        isInvalid(new_correction_relative_tolerance) ||
++        isInvalid(new_correction_absolute_tolerance)) {
++      return false;
++    }
+     // the iterative solvers of the predictions and of the tangent operator
+     // are given by the factory of the linear solvers
+     auto new_prediction = std::optional<LinearSolverHandler>{};
+@@ -382,6 +431,17 @@ namespace mfem_mgis {
+     if (remove_acceleration) {
+       this->acceleration.reset();
+     }
++    this->acceleration_restart_period =
++        static_cast<size_type>(*new_restart_period);
++    this->acceleration_restart_factor = static_cast<real>(*new_restart_factor);
++    this->acceleration_safeguard_factor =
++        static_cast<real>(*new_safeguard_factor);
++    this->maximum_number_of_residual_increases =
++        static_cast<size_type>(*new_residual_increases);
++    this->correction_relative_tolerance =
++        static_cast<real>(*new_correction_relative_tolerance);
++    this->correction_absolute_tolerance =
++        static_cast<real>(*new_correction_absolute_tolerance);
+     if (new_prediction.has_value()) {
+       this->prediction_linear_solver = std::move(*new_prediction);
+     }
+@@ -623,16 +683,36 @@ namespace mfem_mgis {
+     this->initial_norm = *(this->reference_residual_norm);
+     const auto goal = std::max(
+         this->rel_tol * (*(this->reference_residual_norm)), this->abs_tol);
+-    if (this->acceleration != nullptr) {
++    // iteration at which the history of the acceleration starts: the
++    // acceleration is initialized at the beginning of the resolution, and
++    // each time its history is discarded
++    auto acceleration_start = size_type{};
++    auto initialize_acceleration = [this, n, &acceleration_start](
++                                       const size_type first_iteration) {
+       this->acceleration->initialize(
+           static_cast<size_type>(n),
+           [this](const mfem::Vector& a, const mfem::Vector& b) {
+             return this->Dot(a, b);
+           });
++      acceleration_start = first_iteration;
++    };
++    if (this->acceleration != nullptr) {
++      initialize_acceleration(0);
+     }
+     // scale of the variations of the unknowns at convergence, estimated
+     // from the first correction (see `AccelerationAlgorithm::execute`)
+     auto unknowns_scale = real{};
++    // criterion on the norm of the correction, relative to the norm of the
++    // first correction of the resolution
++    const auto correction_criterion =
++        (this->correction_relative_tolerance > 0) ||
++        (this->correction_absolute_tolerance > 0);
++    auto first_correction_norm = real{};
++    auto correction_norm = std::optional<real>{};
++    // detection of the divergence: norm of the residual at the previous
++    // iteration and number of consecutive iterations which increased it
++    auto previous_norm = norm;
++    auto residual_increases = size_type{};
+     // relative tolerance of the last linear solve, if adapted, and norm of
+     // its residual, if computed (see `AdaptiveLinearSolverTolerance`)
+     auto linear_solver_tolerance = std::optional<real>{};
+@@ -663,6 +743,30 @@ namespace mfem_mgis {
+       }
+       this->iterations_information.push_back(iteration);
+     };
++    // the information on the last iteration is completed by the norm of the
++    // correction, if computed, and by the given information on the
++    // acceleration, if any
++    auto complete_iteration_information =
++        [this, &correction_norm](
++            const Parameters* const acceleration_information) {
++          auto information = Parameters{};
++          if (correction_norm.has_value()) {
++            information.replaceOrInsert("CorrectionNorm", *correction_norm);
++          }
++          if (acceleration_information != nullptr) {
++            information.replaceOrInsert("Acceleration",
++                                        *acceleration_information);
++          }
++          if (information.empty()) {
++            return;
++          }
++          auto iteration =
++              get<Parameters>(throwing, this->iterations_information.back());
++          for (const auto& [k, v] : information) {
++            iteration.replaceOrInsert(k, v);
++          }
++          this->iterations_information.back() = iteration;
++        };
+     auto it = size_type{};
+     while (true) {
+       if (!std::isfinite(norm)) {
+@@ -679,13 +783,36 @@ namespace mfem_mgis {
+             << '\n';
+       }
+       this->Monitor(static_cast<int>(it), norm, r, x);
+-      if (norm <= goal) {
++      // with a criterion on the correction, the correction is computed
++      // before the iterations stop
++      const auto residual_converged = norm <= goal;
++      if (residual_converged && (!correction_criterion)) {
+         this->converged = true;
+         break;
+       }
+-      if (it >= static_cast<size_type>(this->max_iter)) {
++      if ((!residual_converged) &&
++          (it >= static_cast<size_type>(this->max_iter))) {
+         break;
+       }
++      if (this->maximum_number_of_residual_increases != 0) {
++        // detection of the divergence
++        residual_increases =
++            ((it != 0) && (norm > previous_norm)) ? residual_increases + 1 : 0;
++        previous_norm = norm;
++        if (residual_increases >= this->maximum_number_of_residual_increases) {
++          const auto msg =
++              "FixedPointSolver: the norm of the residual increased during " +
++              std::to_string(residual_increases) + " consecutive iterations";
++          if (shall_print) {
++            log << "Fixed point iteration " << std::setw(2) << it << " : "
++                << msg << '\n';
++          }
++          if (this->ctx_ptr != nullptr) {
++            std::ignore = this->ctx_ptr->registerErrorMessage(msg);
++          }
++          break;
++        }
++      }
+       // correction
+       if (adaptive_tolerance.has_value()) {
+         linear_solver_tolerance = adaptive_tolerance->update(it, norm, goal);
+@@ -755,7 +882,29 @@ namespace mfem_mgis {
+         break;
+       }
+       if (it == 0) {
+-        unknowns_scale = this->rel_tol * this->Norm(c);
++        first_correction_norm = this->Norm(c);
++        unknowns_scale = this->rel_tol * first_correction_norm;
++      }
++      if (correction_criterion) {
++        correction_norm = (it == 0) ? first_correction_norm : this->Norm(c);
++        const auto correction_goal = std::max(
++            this->correction_relative_tolerance * first_correction_norm,
++            this->correction_absolute_tolerance);
++        if (shall_print) {
++          log << "Fixed point iteration " << std::setw(2) << it
++              << " : ||c|| = " << *correction_norm << ", ||c||/||c_0|| = "
++              << ((first_correction_norm > 0)
++                      ? *correction_norm / first_correction_norm
++                      : real{0})
++              << '\n';
++        }
++        if (residual_converged && (*correction_norm <= correction_goal)) {
++          this->converged = true;
++          break;
++        }
++        if (it >= static_cast<size_type>(this->max_iter)) {
++          break;
++        }
+       }
+       if (this->line_search.isEnabled()) {
+         // `NewtonK0` method with a line search by backtracking on the norm
+@@ -806,22 +955,65 @@ namespace mfem_mgis {
+         x = xn;
+         norm = ls.norm;
+         add_iteration_information(norm, true, &ls_information);
++        complete_iteration_information(nullptr);
+         ++it;
+         continue;
+       }
+       subtract(x, c, xn);
++      // acceleration: the estimate may be replaced by an accelerated one,
++      // and the history of the acceleration may be discarded
++      auto accelerated = false;
++      auto rejected = false;
++      auto restarted = false;
+       if (this->acceleration != nullptr) {
+         auto profiler_acceleration =
+             this->ctx_ptr != nullptr
+                 ? this->ctx_ptr->startNewProfiling(
+                       "FPS::accelerate", this->ctx_ptr->isProfilingEnabled())
+                 : mgis::ProfilingSection{};
++        if ((this->acceleration_restart_period != 0) &&
++            (it - acceleration_start == this->acceleration_restart_period)) {
++          initialize_acceleration(it);
++          restarted = true;
++        }
+         subtract(xn, x, dx);
+-        this->acceleration->execute(xn, dx, r, goal, unknowns_scale, it + 1);
++        accelerated = this->acceleration->execute(
++            xn, dx, r, goal, unknowns_scale, it - acceleration_start + 1);
++      }
++      auto integrated = this->integrate(xn, it_type);
++      // norm of the residual at the new estimate, if already computed
++      auto new_norm = std::optional<real>{};
++      if (accelerated && (this->acceleration_safeguard_factor > 0)) {
++        // safeguard: an accelerated estimate at which the behaviours can't
++        // be integrated, or whose residual is too large, is rejected. The
++        // iteration is made by the plain fixed point step, and the history
++        // of the acceleration is discarded
++        if (integrated) {
++          new_norm = update_residual(xn);
++        }
++        if ((!integrated) ||
++            (!(*new_norm <= this->acceleration_safeguard_factor * norm))) {
++          if (shall_print) {
++            log << "Fixed point iteration " << std::setw(2) << it
++                << " : accelerated estimate rejected (";
++            if (integrated) {
++              log << "||r|| = " << *new_norm;
++            } else {
++              log << "integration failure";
++            }
++            log << "), plain fixed point step\n";
++          }
++          subtract(x, c, xn);
++          initialize_acceleration(it + 1);
++          accelerated = false;
++          rejected = true;
++          restarted = true;
++          new_norm.reset();
++          integrated = this->integrate(xn, it_type);
++        }
+       }
+       // integration at the new estimate: on failure, the estimate is moved
+       // towards the previous one
+-      auto integrated = this->integrate(xn, it_type);
+       for (int i = 0; (!integrated) && (i != 10); ++i) {
+         if (shall_print) {
+           log << "Fixed point iteration " << std::setw(2) << it
+@@ -836,8 +1028,32 @@ namespace mfem_mgis {
+         break;
+       }
+       x = xn;
+-      norm = update_residual(x);
++      if (!new_norm.has_value()) {
++        new_norm = update_residual(x);
++      }
++      if (accelerated && (this->acceleration_restart_factor > 0) &&
++          (!(*new_norm <= this->acceleration_restart_factor * norm))) {
++        // the accelerated estimate is kept, the history of the
++        // acceleration is discarded
++        if (shall_print) {
++          log << "Fixed point iteration " << std::setw(2) << it
++              << " : history of the acceleration discarded (||r|| = "
++              << *new_norm << ")\n";
++        }
++        initialize_acceleration(it + 1);
++        restarted = true;
++      }
++      norm = *new_norm;
+       add_iteration_information(norm, true);
++      if (this->acceleration != nullptr) {
++        auto acceleration_information = Parameters{};
++        acceleration_information.replaceOrInsert("Applied", accelerated);
++        acceleration_information.replaceOrInsert("Rejected", rejected);
++        acceleration_information.replaceOrInsert("Restarted", restarted);
++        complete_iteration_information(&acceleration_information);
++      } else {
++        complete_iteration_information(nullptr);
++      }
+       ++it;
+     }
+     this->final_iter = static_cast<int>(it);
+diff --git a/src/RelaxationAccelerationAlgorithm.cxx b/src/RelaxationAccelerationAlgorithm.cxx
+new file mode 100644
+index 0000000..594aba5
+--- /dev/null
++++ b/src/RelaxationAccelerationAlgorithm.cxx
+@@ -0,0 +1,64 @@
++/*!
++ * \file   src/RelaxationAccelerationAlgorithm.cxx
++ * \brief  This file implements the relaxation of the fixed point iterations
++ * with a fixed factor
++ * \date   02/12/2026
++ */
++
++#include <cmath>
++#include <string>
++#include <vector>
++#include "MFEMMGIS/Parameters.hxx"
++#include "AccelerationAlgorithms.hxx"
++
++namespace mfem_mgis::internals {
++
++  /*!
++   * \brief relaxation with a fixed factor `ω` (mixing): the new estimate is
++   * `(1 - ω) X_n + ω G(X_n)`, the image of the estimate by the fixed point
++   * map if `ω` is one. The iterations are under-relaxed below one and
++   * over-relaxed above.
++   */
++  struct RelaxationAccelerationAlgorithm final : AccelerationAlgorithm {
++    //! \param[in] w: relaxation factor
++    explicit RelaxationAccelerationAlgorithm(const real w)
++        : factor(w), plain(!(std::abs(w - 1) > 0)) {}
++    void initialize(const size_type, ScalarProduct) override {}
++    bool execute(mfem::Vector& x,
++                 const mfem::Vector& dx,
++                 const mfem::Vector&,
++                 const real,
++                 const real,
++                 const size_type) override {
++      if (this->plain) {
++        return false;
++      }
++      x.Add(this->factor - 1, dx);
++      return true;
++    }
++
++   private:
++    //! \brief relaxation factor
++    const real factor;
++    //! \brief if true, the factor is one: the estimates are not modified
++    const bool plain;
++  };  // end of struct RelaxationAccelerationAlgorithm
++
++  std::unique_ptr<AccelerationAlgorithm> makeRelaxationAccelerationAlgorithm(
++      Context& ctx, const Parameters& opts) noexcept {
++    if (!checkParameters(ctx, opts, std::vector<std::string>{"Factor"})) {
++      return {};
++    }
++    const auto ofactor = get_if<double>(ctx, opts, "Factor", 1.);
++    if (isInvalid(ofactor)) {
++      return {};
++    }
++    if (!((*ofactor > 0) && (*ofactor < 2))) {
++      return ctx.registerErrorMessage(
++          "Relaxation: the factor must be in ]0, 2[");
++    }
++    return std::make_unique<RelaxationAccelerationAlgorithm>(
++        static_cast<real>(*ofactor));
++  }  // end of makeRelaxationAccelerationAlgorithm
++
++}  // end of namespace mfem_mgis::internals
+diff --git a/src/SecantAccelerationAlgorithms.cxx b/src/SecantAccelerationAlgorithms.cxx
+index e281682..b3d4108 100644
+--- a/src/SecantAccelerationAlgorithms.cxx
++++ b/src/SecantAccelerationAlgorithms.cxx
+@@ -25,6 +25,13 @@ namespace mfem_mgis::internals {
+    * (`mtest::*AccelerationAlgorithm`). With the notations of MTest, at
+    * iteration `n`, `G(X_n)` is the new estimate given to `execute` and
+    * `Delta X_n = G(X_n) - X_n` the fixed point residual (the correction).
++   * `dG` and `dDelta` are the differences of the images and of the fixed
++   * point residuals of two successive iterations, `X_n` being the estimate
++   * retained at the previous iteration, accelerated or not. In the
++   * classification of Ramière and Helfer, the crossed methods combine the
++   * fixed point residuals with coefficients computed from the differences of
++   * the images, and the alternate methods combine the differences of the
++   * images with coefficients computed from the fixed point residuals.
+    * \tparam N: number of vectors kept by the algorithm
+    */
+   template <std::size_t N>
+@@ -58,14 +65,20 @@ namespace mfem_mgis::internals {
+   };
+ 
+   /*!
+-   * \brief secant method on the residuals (forces):
++   * \brief secant method on the residuals of the problem (forces):
+    * `G(X_n) - a (G(X_n) - G(X_{n-1}))`, `a` minimizing the norm of the
+-   * corresponding combination of the residuals
++   * corresponding combination of the residuals of the problem (the
++   * alternate secant method, the fixed point residuals being replaced by the
++   * residuals of the problem). The difference of the residuals is
++   * considered null below the square of the threshold of the residuals
++   * (MTest compares the square of its norm to the threshold itself, which
++   * disables the acceleration for the problems whose residuals are small in
++   * their system of units).
+    */
+   struct SecantAccelerationAlgorithm final
+       : HistoryAccelerationAlgorithmBase<5> {
+     using HistoryAccelerationAlgorithmBase<5>::HistoryAccelerationAlgorithmBase;
+-    void execute(mfem::Vector& x,
++    bool execute(mfem::Vector& x,
+                  const mfem::Vector&,
+                  const mfem::Vector& r,
+                  const real r_eps,
+@@ -77,14 +90,18 @@ namespace mfem_mgis::internals {
+       r1 = r;
+       u1 = x;
+       subtract(r1, r0, dr);
+-      if (i >= this->trigger) {
+-        const auto nr2_dr = this->dot(dr, dr);
+-        if (nr2_dr > getThreshold(r_eps)) {
+-          const auto a = this->dot(r1, dr) / nr2_dr;
+-          x.Add(-a, u1);
+-          x.Add(a, u0);
+-        }
++      if (i < this->trigger) {
++        return false;
+       }
++      const auto eps = getThreshold(r_eps);
++      const auto nr2_dr = this->dot(dr, dr);
++      if (!(nr2_dr > eps * eps)) {
++        return false;
++      }
++      const auto a = this->dot(r1, dr) / nr2_dr;
++      x.Add(-a, u1);
++      x.Add(a, u0);
++      return true;
+     }
+   };
+ 
+@@ -95,7 +112,7 @@ namespace mfem_mgis::internals {
+   struct CrossedSecantAccelerationAlgorithm final
+       : HistoryAccelerationAlgorithmBase<6> {
+     using HistoryAccelerationAlgorithmBase<6>::HistoryAccelerationAlgorithmBase;
+-    void execute(mfem::Vector& x,
++    bool execute(mfem::Vector& x,
+                  const mfem::Vector& dx,
+                  const mfem::Vector&,
+                  const real,
+@@ -109,12 +126,15 @@ namespace mfem_mgis::internals {
+       u1 = x;
+       subtract(u1, u0, du);
+       subtract(r1, r0, dr);
+-      if (i >= this->trigger) {
+-        const auto nr2_dr = this->dot(dr, dr);
+-        if (nr2_dr > eps * eps) {
+-          x.Add(-this->dot(du, dr) / nr2_dr, r1);
+-        }
++      if (i < this->trigger) {
++        return false;
++      }
++      const auto nr2_dr = this->dot(dr, dr);
++      if (!(nr2_dr > eps * eps)) {
++        return false;
+       }
++      x.Add(-this->dot(du, dr) / nr2_dr, r1);
++      return true;
+     }
+   };
+ 
+@@ -125,7 +145,7 @@ namespace mfem_mgis::internals {
+   struct AlternateSecantAccelerationAlgorithm final
+       : HistoryAccelerationAlgorithmBase<6> {
+     using HistoryAccelerationAlgorithmBase<6>::HistoryAccelerationAlgorithmBase;
+-    void execute(mfem::Vector& x,
++    bool execute(mfem::Vector& x,
+                  const mfem::Vector& dx,
+                  const mfem::Vector&,
+                  const real,
+@@ -139,23 +159,29 @@ namespace mfem_mgis::internals {
+       u1 = x;
+       subtract(u1, u0, du);
+       subtract(r1, r0, dr);
+-      if (i >= this->trigger) {
+-        const auto nr2_dr = this->dot(dr, dr);
+-        if (nr2_dr > eps * eps) {
+-          x.Add(-this->dot(dr, r1) / nr2_dr, du);
+-        }
++      if (i < this->trigger) {
++        return false;
+       }
++      const auto nr2_dr = this->dot(dr, dr);
++      if (!(nr2_dr > eps * eps)) {
++        return false;
++      }
++      x.Add(-this->dot(dr, r1) / nr2_dr, du);
++      return true;
+     }
+   };
+ 
+   /*!
+    * \brief method of Irons and Tuck, applied every two iterations:
+-   * `G(X_n) - a Delta X_n` with `a = (Delta X_n . dDelta) / |dDelta|²`
++   * `G(X_n) - a Delta X_n` with `a = (Delta X_n . dDelta) / |dDelta|²`.
++   * The accelerated iteration follows a plain fixed point iteration, for
++   * which `dG = Delta X_n`: the crossed and the alternate secant methods
++   * then give this same estimate.
+    */
+   struct IronsTuckAccelerationAlgorithm final
+       : HistoryAccelerationAlgorithmBase<3> {
+     using HistoryAccelerationAlgorithmBase<3>::HistoryAccelerationAlgorithmBase;
+-    void execute(mfem::Vector& x,
++    bool execute(mfem::Vector& x,
+                  const mfem::Vector& dx,
+                  const mfem::Vector&,
+                  const real,
+@@ -165,24 +191,32 @@ namespace mfem_mgis::internals {
+       const auto eps = getThreshold(u_eps);
+       std::swap(r0, r1);
+       r1 = dx;
+-      if ((i >= this->trigger) && ((i - this->trigger) % 2 == 0)) {
+-        subtract(r1, r0, dr);
+-        const auto nr2_dr = this->dot(dr, dr);
+-        if (nr2_dr > eps * eps) {
+-          x.Add(-this->dot(r1, dr) / nr2_dr, r1);
+-        }
++      if ((i < this->trigger) || ((i - this->trigger) % 2 != 0)) {
++        return false;
++      }
++      subtract(r1, r0, dr);
++      const auto nr2_dr = this->dot(dr, dr);
++      if (!(nr2_dr > eps * eps)) {
++        return false;
+       }
++      x.Add(-this->dot(r1, dr) / nr2_dr, r1);
++      return true;
+     }
+   };
+ 
+   /*!
+-   * \brief method of Steffensen, component by component, applied every two
+-   * iterations. The components are combined on the host.
++   * \brief method of Steffensen (Aitken's delta squared), component by
++   * component, applied every two iterations to an estimate, its image and
++   * the image of its image: after an acceleration, the accelerated estimate
++   * is the first vector of the next triple (MTest keeps the image which the
++   * acceleration replaced, which is not Aitken's formula from the second
++   * acceleration: the quadratic convergence of the method on independent
++   * components is lost). The components are combined on the host.
+    */
+   struct SteffensenAccelerationAlgorithm final
+       : HistoryAccelerationAlgorithmBase<3> {
+     using HistoryAccelerationAlgorithmBase<3>::HistoryAccelerationAlgorithmBase;
+-    void execute(mfem::Vector& x,
++    bool execute(mfem::Vector& x,
+                  const mfem::Vector&,
+                  const mfem::Vector&,
+                  const real,
+@@ -194,23 +228,30 @@ namespace mfem_mgis::internals {
+       std::swap(u1, u2);
+       u2 = x;
+       if ((i < this->trigger) || ((i - this->trigger) % 2 != 0)) {
+-        return;
++        return false;
+       }
+-      const auto* const pu0 = u0.HostRead();
+-      const auto* const pu1 = u1.HostRead();
+-      const auto* const pu2 = u2.HostRead();
+-      auto* const px = x.HostReadWrite();
+-      for (int id = 0; id != x.Size(); ++id) {
+-        const auto du2 = pu2[id] - pu1[id];
+-        const auto du1 = pu1[id] - pu0[id];
+-        if ((std::abs(du2) > eps) && (std::abs(du1) > eps)) {
+-          const auto i1 = 1 / du2;
+-          const auto i2 = 1 / du1;
+-          if (std::abs(i1 - i2) > eps) {
+-            px[id] = pu1[id] + 1 / (i1 - i2);
++      {
++        const auto* const pu0 = u0.HostRead();
++        const auto* const pu1 = u1.HostRead();
++        const auto* const pu2 = u2.HostRead();
++        auto* const px = x.HostReadWrite();
++        for (int id = 0; id != x.Size(); ++id) {
++          const auto du2 = pu2[id] - pu1[id];
++          const auto du1 = pu1[id] - pu0[id];
++          if ((std::abs(du2) > eps) && (std::abs(du1) > eps)) {
++            const auto i1 = 1 / du2;
++            const auto i2 = 1 / du1;
++            if (std::abs(i1 - i2) > eps) {
++              px[id] = pu1[id] + 1 / (i1 - i2);
++            }
+           }
+         }
+       }
++      // the accelerated estimate starts the next triple. The components are
++      // modified independently on each process: the acceleration is
++      // reported as applied on all of them
++      u2 = x;
++      return true;
+     }
+   };
+ 
+@@ -222,7 +263,7 @@ namespace mfem_mgis::internals {
+   struct CrossedDelta2AccelerationAlgorithm final
+       : HistoryAccelerationAlgorithmBase<8> {
+     using HistoryAccelerationAlgorithmBase<8>::HistoryAccelerationAlgorithmBase;
+-    void execute(mfem::Vector& x,
++    bool execute(mfem::Vector& x,
+                  const mfem::Vector& dx,
+                  const mfem::Vector&,
+                  const real,
+@@ -239,19 +280,22 @@ namespace mfem_mgis::internals {
+       subtract(r1, r0, dr1);
+       subtract(dr1, dr0, d2r);
+       if (i < this->trigger) {
+-        return;
++        return false;
+       }
+       if (i == 2) {
+         const auto nr2_dr = this->dot(dr1, dr1);
+-        if (nr2_dr > eps * eps) {
+-          x.Add(-this->dot(du, dr1) / nr2_dr, r1);
+-        }
+-      } else {
+-        const auto nr2_d2r = this->dot(d2r, d2r);
+-        if (nr2_d2r > eps * eps) {
+-          x.Add(-this->dot(du, d2r) / nr2_d2r, dr1);
++        if (!(nr2_dr > eps * eps)) {
++          return false;
+         }
++        x.Add(-this->dot(du, dr1) / nr2_dr, r1);
++        return true;
++      }
++      const auto nr2_d2r = this->dot(d2r, d2r);
++      if (!(nr2_d2r > eps * eps)) {
++        return false;
+       }
++      x.Add(-this->dot(du, d2r) / nr2_d2r, dr1);
++      return true;
+     }
+   };
+ 
+@@ -264,7 +308,7 @@ namespace mfem_mgis::internals {
+   struct Crossed2DeltaAccelerationAlgorithm final
+       : HistoryAccelerationAlgorithmBase<7> {
+     using HistoryAccelerationAlgorithmBase<7>::HistoryAccelerationAlgorithmBase;
+-    void execute(mfem::Vector& x,
++    bool execute(mfem::Vector& x,
+                  const mfem::Vector& dx,
+                  const mfem::Vector&,
+                  const real,
+@@ -280,7 +324,7 @@ namespace mfem_mgis::internals {
+       subtract(u1, u0, du);
+       subtract(r1, r0, dr1);
+       if (i < this->trigger) {
+-        return;
++        return false;
+       }
+       const auto nr2_dr1 = this->dot(dr1, dr1);
+       if (i != 2) {
+@@ -294,12 +338,14 @@ namespace mfem_mgis::internals {
+           const auto l2 = (nr2_dr1 * b2 - dr1_dr0 * b1) / det;
+           x.Add(-l1, r1);
+           x.Add(-l2, r0);
+-          return;
++          return true;
+         }
+       }
+-      if (nr2_dr1 > eps * eps) {
+-        x.Add(-this->dot(du, dr1) / nr2_dr1, r1);
++      if (!(nr2_dr1 > eps * eps)) {
++        return false;
+       }
++      x.Add(-this->dot(du, dr1) / nr2_dr1, r1);
++      return true;
+     }
+   };
+ 
+@@ -311,7 +357,7 @@ namespace mfem_mgis::internals {
+       : HistoryAccelerationAlgorithmBase<12> {
+     using HistoryAccelerationAlgorithmBase<
+         12>::HistoryAccelerationAlgorithmBase;
+-    void execute(mfem::Vector& x,
++    bool execute(mfem::Vector& x,
+                  const mfem::Vector& dx,
+                  const mfem::Vector&,
+                  const real,
+@@ -329,11 +375,13 @@ namespace mfem_mgis::internals {
+       u1 = x;
+       subtract(u1, u0, du);
+       subtract(r1, r0, dr);
++      auto accelerated = false;
+       if (i >= this->trigger) {
+         const auto ma = this->dot(dr, dr);
+         auto crossed_secant = [&] {
+           if (ma > eps * eps) {
+             x.Add(-this->dot(du, dr) / ma, r1);
++            accelerated = true;
+           }
+         };
+         if (i == 2) {
+@@ -354,6 +402,7 @@ namespace mfem_mgis::internals {
+             subtract(u1, x0, dudx);
+             x.Add(-l1, r1);
+             x.Add(-l2, dudx);
++            accelerated = true;
+           } else {
+             crossed_secant();
+           }
+@@ -361,6 +410,7 @@ namespace mfem_mgis::internals {
+       }
+       x2 = x;
+       subtract(x2, x1, dx2);
++      return accelerated;
+     }
+   };
+ 
+@@ -373,7 +423,7 @@ namespace mfem_mgis::internals {
+       : HistoryAccelerationAlgorithmBase<10> {
+     using HistoryAccelerationAlgorithmBase<
+         10>::HistoryAccelerationAlgorithmBase;
+-    void execute(mfem::Vector& x,
++    bool execute(mfem::Vector& x,
+                  const mfem::Vector& dx,
+                  const mfem::Vector&,
+                  const real,
+@@ -392,19 +442,22 @@ namespace mfem_mgis::internals {
+       subtract(r1, r0, dr1);
+       subtract(dr1, dr0, d2r);
+       if (i < this->trigger) {
+-        return;
++        return false;
+       }
+       if (i == 2) {
+         const auto nr2_dr = this->dot(dr1, dr1);
+-        if (nr2_dr > eps * eps) {
+-          x.Add(-this->dot(dr1, r1) / nr2_dr, du1);
+-        }
+-      } else {
+-        const auto nr2_d2r = this->dot(d2r, d2r);
+-        if (nr2_d2r > eps * eps) {
+-          x.Add(-this->dot(d2r, r1) / nr2_d2r, d2u);
++        if (!(nr2_dr > eps * eps)) {
++          return false;
+         }
++        x.Add(-this->dot(dr1, r1) / nr2_dr, du1);
++        return true;
++      }
++      const auto nr2_d2r = this->dot(d2r, d2r);
++      if (!(nr2_d2r > eps * eps)) {
++        return false;
+       }
++      x.Add(-this->dot(d2r, r1) / nr2_d2r, d2u);
++      return true;
+     }
+   };
+ 
+@@ -417,7 +470,7 @@ namespace mfem_mgis::internals {
+   struct Alternate2DeltaAccelerationAlgorithm final
+       : HistoryAccelerationAlgorithmBase<8> {
+     using HistoryAccelerationAlgorithmBase<8>::HistoryAccelerationAlgorithmBase;
+-    void execute(mfem::Vector& x,
++    bool execute(mfem::Vector& x,
+                  const mfem::Vector& dx,
+                  const mfem::Vector&,
+                  const real,
+@@ -434,7 +487,7 @@ namespace mfem_mgis::internals {
+       subtract(u1, u0, du1);
+       subtract(r1, r0, dr1);
+       if (i < this->trigger) {
+-        return;
++        return false;
+       }
+       const auto nr2_dr1 = this->dot(dr1, dr1);
+       if (i != 2) {
+@@ -448,12 +501,14 @@ namespace mfem_mgis::internals {
+           const auto l2 = (nr2_dr1 * b2 - dr1_dr0 * b1) / det;
+           x.Add(-l1, du1);
+           x.Add(-l2, du0);
+-          return;
++          return true;
+         }
+       }
+-      if (nr2_dr1 > eps * eps) {
+-        x.Add(-this->dot(dr1, r1) / nr2_dr1, du1);
++      if (!(nr2_dr1 > eps * eps)) {
++        return false;
+       }
++      x.Add(-this->dot(dr1, r1) / nr2_dr1, du1);
++      return true;
+     }
+   };
+ 
+diff --git a/tests/AccelerationAlgorithmsTest.cxx b/tests/AccelerationAlgorithmsTest.cxx
+new file mode 100644
+index 0000000..31c430c
+--- /dev/null
++++ b/tests/AccelerationAlgorithmsTest.cxx
+@@ -0,0 +1,929 @@
++/*!
++ * \file   AccelerationAlgorithmsTest.cxx
++ * \brief  Test of the acceleration algorithms of the fixed point iterations
++ * (`AccelerationAlgorithmFactory`) on fixed point maps `G` given in closed
++ * form, the iterations being the ones of the fixed point solver
++ * (`X_{n+1} = G(X_n)`, replaced by the estimate of the algorithm):
++ *
++ * - on a scalar affine map, each algorithm gives the fixed point at its
++ *   first accelerated iteration, and reports the iterations it accelerates;
++ * - on a coupled non linear map, the algorithms which are particular cases
++ *   of Anderson's method in the classification of Ramière and Helfer give
++ *   the estimates of Anderson's method with the corresponding options
++ *   (`AlternateSecant`, `Alternate2Delta`, `Secant` and `Cast3M`, up to
++ *   rounding errors; `UAnderson` and `FAnderson`, to the last bit), and the
++ *   crossed secant method, the method of Irons and Tuck and the `δ²`
++ *   methods give the estimates of their formulas;
++ * - Steffensen's method converges quadratically on a map whose components
++ *   are independent (Aitken's formula applied to an estimate, its image and
++ *   the image of its image);
++ * - the secant method on the residuals of the problem gives the same
++ *   estimates when the residuals are scaled;
++ * - Anderson's method: trigger, damping, removal of the oldest differences
++ *   by the condition number and of the differences by their angles, on
++ *   sequences of vectors given to the algorithm, compared to the least
++ *   squares problem solved by the test on the expected differences;
++ * - relaxation with a fixed factor;
++ * - an algorithm initialized again gives the estimates of a new one;
++ * - the invalid options are refused.
++ * \date   02/12/2026
++ */
++
++#include <cmath>
++#include <array>
++#include <tuple>
++#include <limits>
++#include <memory>
++#include <string>
++#include <vector>
++#include <cstdlib>
++#include <utility>
++#include <iostream>
++#include <functional>
++#include <algorithm>
++#include <string_view>
++#include "mfem/general/optparser.hpp"
++#include "mfem/linalg/vector.hpp"
++#include "MFEMMGIS/Config.hxx"
++#include "MFEMMGIS/Parameters.hxx"
++#include "MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx"
++#include "Tolerance.hxx"
++
++using mfem_mgis::Parameters;
++using mfem_mgis::real;
++using mfem_mgis::size_type;
++//! \brief values of a vector on the host
++using Values = std::vector<real>;
++
++//! \brief number of failed checks
++static int failures = 0;
++
++static void check(const bool b, const std::string& msg) {
++  if (!b) {
++    std::cerr << "check failed: " << msg << '\n';
++    ++failures;
++  }
++}  // end of check
++
++//! \return a vector of MFEM, on the device if any, with the given values
++static mfem::Vector toVector(const Values& v) {
++  auto r = mfem::Vector(static_cast<int>(v.size()));
++  r.UseDevice(true);
++  auto* const p = r.HostWrite();
++  std::copy(v.begin(), v.end(), p);
++  return r;
++}  // end of toVector
++
++//! \return the values of a vector of MFEM
++static Values toValues(const mfem::Vector& v) {
++  const auto* const p = v.HostRead();
++  return Values(p, p + v.Size());
++}  // end of toValues
++
++//! \return `a + s b`
++static Values add(const Values& a, const real s, const Values& b) {
++  auto r = a;
++  for (std::size_t i = 0; i != r.size(); ++i) {
++    r[i] += s * b[i];
++  }
++  return r;
++}  // end of add
++
++static real dot(const Values& a, const Values& b) {
++  auto r = real{0};
++  for (std::size_t i = 0; i != a.size(); ++i) {
++    r += a[i] * b[i];
++  }
++  return r;
++}  // end of dot
++
++//! \return the maximum absolute value of `a - b`
++static real distance(const Values& a, const Values& b) {
++  auto r = real{0};
++  for (std::size_t i = 0; i != a.size(); ++i) {
++    r = std::max(r, std::abs(a[i] - b[i]));
++  }
++  return r;
++}  // end of distance
++
++//! \return the algorithm of the given name
++static std::unique_ptr<mfem_mgis::AccelerationAlgorithm> generate(
++    const std::string& name, const Parameters& options = {}) {
++  auto ctx = mfem_mgis::Context{};
++  auto a = mfem_mgis::AccelerationAlgorithmFactory::get().generate(ctx, name,
++                                                                   options);
++  if (a == nullptr) {
++    std::cerr << name << ": " << ctx.getErrorMessage() << '\n';
++    std::exit(EXIT_FAILURE);
++  }
++  return a;
++}  // end of generate
++
++//! \brief fixed point map
++struct FixedPointMap {
++  //! \brief image of an estimate
++  std::function<Values(const Values&)> image;
++  /*!
++   * \brief residual of the problem, from the estimate and the fixed point
++   * residual (the opposite of the fixed point residual if not given)
++   */
++  std::function<Values(const Values&, const Values&)> residual = {};
++  //! \brief scale of the residuals of the problem
++  real residual_scale = real(1e-12);
++  //! \brief scale of the unknowns
++  real unknowns_scale = real(1e-12);
++};
++
++//! \brief an iteration
++struct Iteration {
++  //! \brief estimate at the beginning of the iteration
++  Values x;
++  //! \brief image of the estimate by the fixed point map
++  Values g;
++  //! \brief fixed point residual
++  Values d;
++  //! \brief estimate at the end of the iteration
++  Values estimate;
++  //! \brief if true, the estimate was modified by the algorithm
++  bool accelerated = false;
++};
++
++/*!
++ * \return the iterations of the fixed point solver
++ * \param[in, out] a: algorithm
++ * \param[in] m: fixed point map
++ * \param[in] x0: initial estimate
++ * \param[in] n: number of iterations
++ */
++static std::vector<Iteration> iterate(mfem_mgis::AccelerationAlgorithm& a,
++                                      const FixedPointMap& m,
++                                      const Values& x0,
++                                      const size_type n) {
++  a.initialize(
++      static_cast<size_type>(x0.size()),
++      [](const mfem::Vector& u, const mfem::Vector& v) { return u * v; });
++  auto iterations = std::vector<Iteration>{};
++  auto x = x0;
++  for (size_type i = 1; i <= n; ++i) {
++    auto& it = iterations.emplace_back();
++    it.x = x;
++    it.g = m.image(x);
++    it.d = add(it.g, -1, x);
++    const auto r =
++        m.residual ? m.residual(x, it.d) : add(Values(x.size()), -1, it.d);
++    auto xn = toVector(it.g);
++    const auto dx = toVector(it.d);
++    const auto rv = toVector(r);
++    it.accelerated =
++        a.execute(xn, dx, rv, m.residual_scale, m.unknowns_scale, i);
++    it.estimate = toValues(xn);
++    x = it.estimate;
++  }
++  return iterations;
++}  // end of iterate
++
++/*!
++ * \return the coefficients minimizing `|| f - Σ c_k df_k ||`, computed by
++ * the normal equations solved by Gauss elimination, the diagonal of their
++ * matrix being increased by its largest term times the regularization
++ * \param[in] df: vectors
++ * \param[in] f: vector
++ * \param[in] regularization: relative regularization
++ */
++static std::vector<real> solveLeastSquares(const std::vector<Values>& df,
++                                           const Values& f,
++                                           const real regularization) {
++  const auto m = df.size();
++  auto A = std::vector<std::vector<real>>(m, std::vector<real>(m + 1));
++  auto dmax = real{0};
++  for (std::size_t i = 0; i != m; ++i) {
++    for (std::size_t j = 0; j != m; ++j) {
++      A[i][j] = dot(df[i], df[j]);
++    }
++    A[i][m] = dot(df[i], f);
++    dmax = std::max(dmax, A[i][i]);
++  }
++  for (std::size_t i = 0; i != m; ++i) {
++    A[i][i] += regularization * dmax;
++  }
++  for (std::size_t i = 0; i != m; ++i) {
++    auto p = i;
++    for (std::size_t k = i + 1; k != m; ++k) {
++      if (std::abs(A[k][i]) > std::abs(A[p][i])) {
++        p = k;
++      }
++    }
++    std::swap(A[i], A[p]);
++    for (std::size_t k = i + 1; k != m; ++k) {
++      const auto s = A[k][i] / A[i][i];
++      for (std::size_t j = i; j <= m; ++j) {
++        A[k][j] -= s * A[i][j];
++      }
++    }
++  }
++  auto c = std::vector<real>(m);
++  for (std::size_t i = m; i != 0; --i) {
++    auto v = A[i - 1][m];
++    for (std::size_t j = i; j != m; ++j) {
++      v -= A[i - 1][j] * c[j];
++    }
++    c[i - 1] = v / A[i - 1][i - 1];
++  }
++  return c;
++}  // end of solveLeastSquares
++
++//! \brief tolerance on the estimates compared to the ones of a formula
++static constexpr auto estimate_tolerance =
++    mfem_mgis::unit_tests::tolerance(1e-9, 1e-3);
++
++/*!
++ * \brief coupled non linear contraction of six unknowns,
++ * `G(x)_k = b_k + λ_k x_k + Σ_j C_kj x_j + sin(x_k) / 20`, whose plain
++ * iterations converge with a rate of about 0.75 (`λ` from 0.7 to -0.5,
++ * `|C_kj| <= 0.03`), the residual of the problem being `K (x - G(x))` with
++ * a diagonal matrix `K`
++ */
++static FixedPointMap makeCoupledMap() {
++  constexpr auto n = std::size_t{6};
++  auto image = [](const Values& x) {
++    constexpr auto slopes =
++        std::array<double, n>{0.7, 0.55, 0.4, 0.2, -0.3, -0.5};
++    auto g = Values(n);
++    for (std::size_t k = 0; k != n; ++k) {
++      auto s = 0.1 * static_cast<double>(k + 1) +
++               slopes[k] * static_cast<double>(x[k]) +
++               std::sin(static_cast<double>(x[k])) / 20;
++      for (std::size_t j = 0; j != n; ++j) {
++        s += 0.03 *
++             std::sin(1. + 3. * static_cast<double>(k) +
++                      7. * static_cast<double>(j)) *
++             static_cast<double>(x[j]);
++      }
++      g[k] = static_cast<real>(s);
++    }
++    return g;
++  };
++  auto residual = [](const Values&, const Values& d) {
++    auto r = Values(n);
++    for (std::size_t k = 0; k != n; ++k) {
++      r[k] = -static_cast<real>(1 + k) * d[k];
++    }
++    return r;
++  };
++  return {.image = image, .residual = residual};
++}  // end of makeCoupledMap
++
++/*!
++ * \brief contraction of six unknowns made of three rotations of angles 1,
++ * 1.7 and 2.4 in the planes of two successive unknowns, scaled by 0.6, and
++ * of a small coupling: the residuals of successive iterations are not
++ * colinear. The residual of the problem is the one of `makeCoupledMap`.
++ */
++static FixedPointMap makeRotationMap() {
++  auto m = makeCoupledMap();
++  m.image = [](const Values& x) {
++    auto g = Values(x.size());
++    for (std::size_t p = 0; p != 3; ++p) {
++      const auto angle = 1 + 0.7 * static_cast<double>(p);
++      const auto c = static_cast<real>(0.6 * std::cos(angle));
++      const auto s = static_cast<real>(0.6 * std::sin(angle));
++      const auto a = x[2 * p];
++      const auto b = x[2 * p + 1];
++      g[2 * p] = real(0.5) + c * a - s * b + std::sin(x[(2 * p + 2) % 6]) / 20;
++      g[2 * p + 1] = real(-0.2) + s * a + c * b;
++    }
++    return g;
++  };
++  return m;
++}  // end of makeRotationMap
++
++//! \brief each algorithm gives the fixed point of a scalar affine map
++static void testScalarAffineMap() {
++  constexpr auto slope = real(-0.6);
++  constexpr auto fixed_point = real(2);
++  const auto m = FixedPointMap{
++      .image =
++          [](const Values& x) {
++            return Values{fixed_point + slope * (x[0] - fixed_point)};
++          },
++      .residual = [](const Values&,
++                     const Values& d) { return Values{-3 * d[0]}; }};
++  struct Case {
++    const char* name;
++    // first accelerated iteration
++    size_type trigger;
++    Parameters options = {};
++  };
++  const auto cases = std::vector<Case>{
++      {"Relaxation", 1, {{"Factor", 1 / (1 - static_cast<double>(slope))}}},
++      {"Anderson", 2},
++      {"Anderson", 3, {{"Trigger", 3}}},
++      {"UAnderson", 2},
++      {"FAnderson", 2},
++      {"Cast3M", 4},
++      {"Secant", 3},
++      {"CrossedSecant", 2},
++      {"AlternateSecant", 2},
++      {"IronsTuck", 2},
++      {"Steffensen", 3},
++      {"CrossedDelta2", 3},
++      {"Crossed2Delta", 2},
++      {"Crossed2Deltabis", 2},
++      {"AlternateDelta2", 3},
++      {"Alternate2Delta", 2}};
++  for (const auto& c : cases) {
++    auto a = generate(c.name, c.options);
++    const auto its = iterate(*a, m, {real(0.5)}, c.trigger);
++    const auto name =
++        std::string{c.name} + (c.options.empty() ? "" : " with options");
++    for (size_type i = 1; i != c.trigger; ++i) {
++      check(!its[i - 1].accelerated,
++            name + ": accelerated at the iteration " + std::to_string(i));
++    }
++    check(its.back().accelerated, name + ": not accelerated at the iteration " +
++                                      std::to_string(c.trigger));
++    const auto e = std::abs(its.back().estimate[0] - fixed_point);
++    check(e < mfem_mgis::unit_tests::tolerance(1e-10, 1e-4),
++          name + ": fixed point of a scalar affine map (error " +
++              std::to_string(e) + ")");
++  }
++  // a relaxation factor of one does not modify the estimates
++  auto a = generate("Relaxation");
++  const auto its = iterate(*a, m, {real(0.5)}, 3);
++  for (const auto& it : its) {
++    check((!it.accelerated) && (it.estimate == it.g),
++          "Relaxation: estimates modified with a factor of one");
++  }
++  // (1 - ω) x + ω G(x)
++  auto b = generate("Relaxation", {{"Factor", 0.25}});
++  const auto under = iterate(*b, makeCoupledMap(), Values(6, real(0.3)), 3);
++  for (const auto& it : under) {
++    const auto expected = add(it.x, real(0.25), it.d);
++    check(it.accelerated &&
++              (distance(it.estimate, expected) < estimate_tolerance),
++          "Relaxation: estimate");
++  }
++}  // end of testScalarAffineMap
++
++/*!
++ * \brief the estimates of two algorithms are compared
++ * \param[in] name1: name of the first algorithm
++ * \param[in] name2: name of the second algorithm
++ * \param[in] options2: options of the second algorithm
++ * \param[in] tolerance: tolerance, the estimates being the same to the last
++ * bit if null
++ * \param[in] m: fixed point map
++ */
++static void compareAlgorithms(const std::string& name1,
++                              const std::string& name2,
++                              const Parameters& options2,
++                              const real tolerance,
++                              const FixedPointMap& m = makeCoupledMap()) {
++  const auto x0 = Values(6, real(0.3));
++  constexpr auto n = size_type{12};
++  auto a1 = generate(name1);
++  auto a2 = generate(name2, options2);
++  const auto its1 = iterate(*a1, m, x0, n);
++  const auto its2 = iterate(*a2, m, x0, n);
++  auto accelerated = 0;
++  for (size_type i = 0; i != n; ++i) {
++    const auto name =
++        name1 + " and " + name2 + ", iteration " + std::to_string(i + 1);
++    check(its1[i].accelerated == its2[i].accelerated,
++          name + ": accelerated iterations");
++    accelerated += its1[i].accelerated ? 1 : 0;
++    if (tolerance > 0) {
++      const auto e = distance(its1[i].estimate, its2[i].estimate);
++      check(e < tolerance,
++            name + ": estimates (difference " + std::to_string(e) + ")");
++    } else {
++      check(its1[i].estimate == its2[i].estimate, name + ": estimates");
++    }
++  }
++  check(accelerated >= 4, name1 + ": accelerated iterations");
++}  // end of compareAlgorithms
++
++/*!
++ * \brief particular cases of Anderson's method (alternate methods of
++ * Ramière and Helfer)
++ */
++static void testAndersonParticularCases() {
++  // the regularization of Anderson's method is the smallest one
++  constexpr auto regularization = 1e-14;
++  compareAlgorithms("AlternateSecant", "Anderson",
++                    {{"Depth", 1}, {"Regularization", regularization}},
++                    estimate_tolerance);
++  compareAlgorithms("Alternate2Delta", "Anderson",
++                    {{"Depth", 2}, {"Regularization", regularization}},
++                    estimate_tolerance);
++  compareAlgorithms("Secant", "Anderson",
++                    {{"Depth", 1},
++                     {"Residuals", "Forces"},
++                     {"Trigger", 3},
++                     {"Regularization", regularization}},
++                    estimate_tolerance);
++  // the acceleration of Cast3M combines the images of the last two
++  // iterations but one when the last residuals are almost colinear, which
++  // they are not for rotations
++  compareAlgorithms("Cast3M", "Anderson",
++                    {{"Depth", 2},
++                     {"Residuals", "Forces"},
++                     {"Trigger", 4},
++                     {"Period", 2},
++                     {"Regularization", regularization}},
++                    estimate_tolerance, makeRotationMap());
++  compareAlgorithms("UAnderson", "Anderson", {{"Period", 2}}, 0);
++  compareAlgorithms("FAnderson", "Anderson",
++                    {{"Residuals", "Forces"}, {"Period", 2}}, 0);
++  // explicit default values of the options
++  compareAlgorithms("Anderson", "Anderson",
++                    {{"Depth", 4},
++                     {"Trigger", 2},
++                     {"Period", 1},
++                     {"Residuals", "Unknowns"},
++                     {"Regularization", 1e-12},
++                     {"Damping", 1.},
++                     {"MaximumConditionNumber", 0.},
++                     {"MinimumAngleSine", 0.}},
++                    0);
++}  // end of testAndersonParticularCases
++
++/*!
++ * \brief fixed point residuals after 15 iterations on the coupled map: each
++ * algorithm converges faster than the plain iterations (1.1e-3), Anderson's
++ * methods (from 5e-8 to 3e-7), the acceleration of Cast3M, the crossed
++ * secant method and the alternate method with two differences (from 1e-5
++ * to 3e-5) by more than a factor of ten. The other ones give from 6e-5
++ * (`Crossed2Deltabis`) to 7e-4 (`CrossedDelta2`); Steffensen's method gives
++ * 4e-8, the coupling of the unknowns being weak.
++ */
++static void testConvergence() {
++  const auto m = makeCoupledMap();
++  const auto x0 = Values(6, real(0.3));
++  constexpr auto n = size_type{15};
++  const auto getResidual = [&m, &x0](const char* const name) {
++    auto a = generate(name);
++    const auto its = iterate(*a, m, x0, n);
++    return distance(its.back().g, its.back().x);
++  };
++  const auto plain = getResidual("Relaxation");
++  std::cout << "plain iterations: fixed point residual " << plain << " after "
++            << n << " iterations\n";
++  // minimal ratio of the residual of the plain iterations to the one of
++  // each algorithm
++  for (const auto& [name, ratio] :
++       {std::pair{"Anderson", 10}, std::pair{"UAnderson", 10},
++        std::pair{"FAnderson", 10}, std::pair{"Cast3M", 10},
++        std::pair{"Secant", 1}, std::pair{"CrossedSecant", 10},
++        std::pair{"AlternateSecant", 1}, std::pair{"IronsTuck", 1},
++        std::pair{"Steffensen", 1}, std::pair{"CrossedDelta2", 1},
++        std::pair{"Crossed2Delta", 1}, std::pair{"Crossed2Deltabis", 1},
++        std::pair{"AlternateDelta2", 1}, std::pair{"Alternate2Delta", 10}}) {
++    const auto e = getResidual(name);
++    std::cout << name << ": fixed point residual " << e << '\n';
++    check(e * static_cast<real>(ratio) < plain,
++          std::string{name} + ": convergence");
++  }
++}  // end of testConvergence
++
++//! \brief estimates of the crossed, Irons-Tuck and `δ²` methods
++static void testFormulas() {
++  const auto m = makeCoupledMap();
++  const auto x0 = Values(6, real(0.3));
++  constexpr auto n = size_type{10};
++  /*
++   * expected estimate of the iteration `i` (starting at 0), from the images
++   * `g` and the fixed point residuals `d` of the iterations, or nothing if
++   * the iteration is not accelerated
++   */
++  using Formula = std::function<bool(Values&, const std::vector<Iteration>&,
++                                     const std::size_t)>;
++  // differences of the images and of the fixed point residuals
++  const auto dg = [](const std::vector<Iteration>& its, const std::size_t i) {
++    return add(its[i].g, -1, its[i - 1].g);
++  };
++  const auto dd = [](const std::vector<Iteration>& its, const std::size_t i) {
++    return add(its[i].d, -1, its[i - 1].d);
++  };
++  const auto crossed_secant = [dg, dd](Values& e,
++                                       const std::vector<Iteration>& its,
++                                       const std::size_t i) {
++    if (i < 1) {
++      return false;
++    }
++    const auto ddi = dd(its, i);
++    e = add(its[i].g, -dot(dg(its, i), ddi) / dot(ddi, ddi), its[i].d);
++    return true;
++  };
++  const auto irons_tuck = [dd](Values& e, const std::vector<Iteration>& its,
++                               const std::size_t i) {
++    if ((i < 1) || ((i - 1) % 2 != 0)) {
++      return false;
++    }
++    const auto ddi = dd(its, i);
++    e = add(its[i].g, -dot(its[i].d, ddi) / dot(ddi, ddi), its[i].d);
++    return true;
++  };
++  const auto crossed_delta2 = [dg, dd](Values& e,
++                                       const std::vector<Iteration>& its,
++                                       const std::size_t i) {
++    if (i < 2) {
++      return false;
++    }
++    const auto ddi = dd(its, i);
++    const auto d2d = add(ddi, -1, dd(its, i - 1));
++    e = add(its[i].g, -dot(dg(its, i), d2d) / dot(d2d, d2d), ddi);
++    return true;
++  };
++  const auto alternate_delta2 = [dg, dd](Values& e,
++                                         const std::vector<Iteration>& its,
++                                         const std::size_t i) {
++    if (i < 2) {
++      return false;
++    }
++    const auto d2d = add(dd(its, i), -1, dd(its, i - 1));
++    const auto d2g = add(dg(its, i), -1, dg(its, i - 1));
++    e = add(its[i].g, -dot(d2d, its[i].d) / dot(d2d, d2d), d2g);
++    return true;
++  };
++  for (const auto& [name, formula] :
++       {std::pair<const char*, Formula>{"CrossedSecant", crossed_secant},
++        std::pair<const char*, Formula>{"IronsTuck", irons_tuck},
++        std::pair<const char*, Formula>{"CrossedDelta2", crossed_delta2},
++        std::pair<const char*, Formula>{"AlternateDelta2", alternate_delta2}}) {
++    auto a = generate(name);
++    const auto its = iterate(*a, m, x0, n);
++    auto accelerated = 0;
++    for (std::size_t i = 0; i != its.size(); ++i) {
++      auto expected = Values{};
++      const auto applies = formula(expected, its, i);
++      const auto msg =
++          std::string{name} + ", iteration " + std::to_string(i + 1);
++      check(its[i].accelerated == applies, msg + ": accelerated iteration");
++      if (!applies) {
++        check(its[i].estimate == its[i].g, msg + ": estimate modified");
++        continue;
++      }
++      ++accelerated;
++      const auto e = distance(its[i].estimate, expected);
++      check(e < estimate_tolerance,
++            msg + ": estimate (difference " + std::to_string(e) + ")");
++    }
++    check(accelerated >= 4, std::string{name} + ": accelerated iterations");
++    if (std::string_view{name} == "IronsTuck") {
++      // an accelerated iteration follows a plain one: the difference of the
++      // images is the fixed point residual, and the crossed and alternate
++      // secant methods give the same estimate
++      for (std::size_t i = 1; i < its.size(); i += 2) {
++        check(distance(dg(its, i), its[i].d) < estimate_tolerance,
++              "IronsTuck: accelerated iteration after an accelerated one");
++      }
++    }
++  }
++}  // end of testFormulas
++
++/*!
++ * \brief Steffensen's method on a map whose components are independent,
++ * `G(x)_k = cos(a_k x_k)`: quadratic convergence
++ */
++static void testSteffensen() {
++  const auto slopes = Values{real(1), real(0.7), real(1.3), real(0.4)};
++  const auto m = FixedPointMap{.image = [slopes](const Values& x) {
++    auto g = Values(x.size());
++    for (std::size_t k = 0; k != x.size(); ++k) {
++      g[k] = std::cos(slopes[k] * x[k]);
++    }
++    return g;
++  }};
++  auto a = generate("Steffensen");
++  const auto its = iterate(*a, m, Values(4, real(0.3)), 11);
++  for (std::size_t i = 0; i != its.size(); ++i) {
++    check(its[i].accelerated == ((i >= 2) && (i % 2 == 0)),
++          "Steffensen: accelerated iterations");
++  }
++  // fixed point residual below 1e-15 after four accelerations. The sequence
++  // of MTest, which applies Aitken's formula to the images of the last
++  // three iterations, the second one being the image of an accelerated
++  // estimate, converges linearly from the second acceleration: about 4e-3
++  // here.
++  const auto e = distance(its.back().g, its.back().x);
++  check(e < mfem_mgis::unit_tests::tolerance(1e-12, 1e-5),
++        "Steffensen: quadratic convergence (fixed point residual " +
++            std::to_string(e) + ")");
++}  // end of testSteffensen
++
++/*!
++ * \brief the secant method on the residuals of the problem gives the same
++ * estimates when the residuals and their scale are multiplied by a power of
++ * two
++ */
++static void testSecantScaling() {
++  auto m = makeCoupledMap();
++  const auto x0 = Values(6, real(0.3));
++  auto a = generate("Secant");
++  const auto reference = iterate(*a, m, x0, 8);
++  // in float, the squares of the scaled residuals shall not underflow
++  const auto scale = static_cast<real>(
++      std::ldexp(1., sizeof(real) == sizeof(double) ? -100 : -40));
++  const auto residual = m.residual;
++  m.residual = [residual, scale](const Values& x, const Values& d) {
++    auto r = residual(x, d);
++    for (auto& v : r) {
++      v *= scale;
++    }
++    return r;
++  };
++  m.residual_scale *= scale;
++  const auto scaled = iterate(*a, m, x0, 8);
++  auto accelerated = 0;
++  for (std::size_t i = 0; i != reference.size(); ++i) {
++    accelerated += scaled[i].accelerated ? 1 : 0;
++    check((reference[i].accelerated == scaled[i].accelerated) &&
++              (reference[i].estimate == scaled[i].estimate),
++          "Secant: estimates changed by the scaling of the residuals");
++  }
++  check(accelerated == 6, "Secant: accelerated iterations");
++}  // end of testSecantScaling
++
++/*!
++ * \brief sequence of images and of residuals given to Anderson's method
++ * \return the estimates
++ * \param[in, out] a: algorithm
++ * \param[in] g: images
++ * \param[in] f: fixed point residuals
++ */
++static std::vector<Iteration> feed(mfem_mgis::AccelerationAlgorithm& a,
++                                   const std::vector<Values>& g,
++                                   const std::vector<Values>& f) {
++  a.initialize(
++      static_cast<size_type>(g[0].size()),
++      [](const mfem::Vector& u, const mfem::Vector& v) { return u * v; });
++  auto iterations = std::vector<Iteration>{};
++  for (std::size_t i = 0; i != g.size(); ++i) {
++    auto& it = iterations.emplace_back();
++    it.g = g[i];
++    it.d = f[i];
++    auto xn = toVector(g[i]);
++    const auto dx = toVector(f[i]);
++    const auto r = toVector(f[i]);
++    it.accelerated = a.execute(xn, dx, r, real(1e-12), real(1e-12),
++                               static_cast<size_type>(i + 1));
++    it.estimate = toValues(xn);
++  }
++  return iterations;
++}  // end of feed
++
++/*!
++ * \return the estimate of Anderson's method at the last iteration of a
++ * sequence, the least squares problem being restricted to the given
++ * differences
++ * \param[in] g: images
++ * \param[in] f: fixed point residuals
++ * \param[in] kept: differences used, the difference `k` being the one of
++ * the iterations `k` and `k + 1`
++ * \param[in] damping: damping
++ * \param[in] regularization: regularization given to the algorithm, raised
++ * to ten times the machine epsilon as the algorithm does
++ */
++static Values getAndersonEstimate(const std::vector<Values>& g,
++                                  const std::vector<Values>& f,
++                                  const std::vector<std::size_t>& kept,
++                                  const real damping = 1,
++                                  const double regularization = 1e-14) {
++  auto df = std::vector<Values>{};
++  auto dg = std::vector<Values>{};
++  for (const auto k : kept) {
++    df.push_back(add(f[k + 1], -1, f[k]));
++    dg.push_back(add(g[k + 1], -1, g[k]));
++  }
++  const auto c = solveLeastSquares(
++      df, f.back(),
++      static_cast<real>(std::max(
++          regularization,
++          10 * static_cast<double>(std::numeric_limits<real>::epsilon()))));
++  auto e = g.back();
++  auto fb = f.back();
++  for (std::size_t k = 0; k != c.size(); ++k) {
++    e = add(e, -c[k], dg[k]);
++    fb = add(fb, -c[k], df[k]);
++  }
++  // (x - Σ c dx) + β (f - Σ c df), with g = x + f
++  return add(e, damping - 1, fb);
++}  // end of getAndersonEstimate
++
++//! \brief options of Anderson's method
++static void testAndersonOptions() {
++  const auto e1 = Values{1, 0, 0, 0};
++  const auto e2 = Values{0, 1, 0, 0};
++  const auto e3 = Values{0, 0, 1, 0};
++  const auto e4 = Values{0, 0, 0, 1};
++  // images: any vectors which are not combinations of each other
++  const auto g =
++      std::vector<Values>{{real(0.3), real(-1), real(2), real(0.5)},
++                          {real(1.1), real(0.2), real(-0.7), real(3)},
++                          {real(-2), real(1.5), real(0.9), real(0.1)},
++                          {real(0.4), real(-0.6), real(1.7), real(-1.2)},
++                          {real(2.2), real(0.8), real(-0.3), real(0.6)}};
++  // residuals of the iterations from the differences of the residuals
++  const auto residuals = [](const Values& f0, const std::vector<Values>& df) {
++    auto f = std::vector<Values>{f0};
++    for (const auto& d : df) {
++      f.push_back(add(f.back(), 1, d));
++    }
++    return f;
++  };
++  const auto f0 = Values{real(0.7), real(-0.4), real(1.3), real(0.9)};
++  const auto compare = [&g](const std::vector<Values>& f,
++                            const Parameters& options,
++                            const std::vector<std::size_t>& kept,
++                            const std::string& name, const real damping = 1) {
++    auto o = options;
++    if (!contains(o, "Regularization")) {
++      o.insert(mfem_mgis::throwing, {{"Regularization", 1e-14}});
++    }
++    auto a = generate("Anderson", o);
++    const auto gs = std::vector<Values>(
++        g.begin(), g.begin() + static_cast<std::ptrdiff_t>(f.size()));
++    const auto its = feed(*a, gs, f);
++    const auto expected = getAndersonEstimate(gs, f, kept, damping);
++    const auto e = distance(its.back().estimate, expected);
++    check(its.back().accelerated && (e < estimate_tolerance),
++          "Anderson, " + name + ": estimate (difference " + std::to_string(e) +
++              ")");
++  };
++  // well conditioned differences: all are used, the oldest one being
++  // forgotten when the history is full
++  {
++    const auto f =
++        residuals(f0, {add(e1, real(0.2), e2), add(e2, real(-0.3), e3),
++                       add(e3, real(0.1), e4), add(e4, real(0.5), e1)});
++    compare(f, {}, {0, 1, 2, 3}, "depth 4");
++    compare(f, {{"Depth", 3}}, {1, 2, 3}, "depth 3");
++    compare(f, {{"Depth", 2}}, {2, 3}, "depth 2");
++    compare(f, {{"Damping", 0.4}}, {0, 1, 2, 3}, "damping", real(0.4));
++    compare(f, {{"MaximumConditionNumber", 1e3}, {"MinimumAngleSine", 0.1}},
++            {0, 1, 2, 3}, "filters without effect");
++    // trigger: no acceleration before, the history being built
++    auto a = generate("Anderson", {{"Trigger", 5}});
++    const auto its = feed(*a, g, f);
++    for (std::size_t i = 0; i != 4; ++i) {
++      check((!its[i].accelerated) && (its[i].estimate == g[i]),
++            "Anderson, trigger: accelerated before the trigger");
++    }
++    check(its[4].accelerated &&
++              (distance(its[4].estimate,
++                        getAndersonEstimate(g, f, {0, 1, 2, 3}, 1, 1e-12)) <
++               estimate_tolerance),
++          "Anderson, trigger: estimate");
++    // the period is counted from the trigger
++    auto b = generate("Anderson", {{"Trigger", 3}, {"Period", 2}});
++    const auto periodic =
++        iterate(*b, makeCoupledMap(), Values(6, real(0.3)), 8);
++    for (std::size_t i = 0; i != periodic.size(); ++i) {
++      check(periodic[i].accelerated == ((i >= 2) && (i % 2 == 0)),
++            "Anderson, trigger 3 and period 2: accelerated iterations");
++    }
++  }
++  // condition number: the differences are orthogonal, their norms being
++  // 1, 0.1 and 0.01 from the oldest one to the most recent one. The oldest
++  // ones are removed until the ratio of the norms is below the limit.
++  {
++    auto small = e2;
++    small[1] = real(0.1);
++    auto smaller = e3;
++    smaller[2] = real(0.01);
++    const auto f = residuals(f0, {e1, small, smaller});
++    compare(f, {{"MaximumConditionNumber", 200.}}, {0, 1, 2},
++            "condition number 100, limit 200");
++    compare(f, {{"MaximumConditionNumber", 50.}}, {1, 2},
++            "condition number 100, limit 50");
++    compare(f, {{"MaximumConditionNumber", 5.}}, {2},
++            "condition number 100, limit 5");
++    // a fourth difference of norm 0.03: the condition number of the last
++    // three differences is 10, the one of the last two is 3
++    auto fourth = e4;
++    fourth[3] = real(0.03);
++    const auto f2 = residuals(f0, {e1, small, smaller, fourth});
++    compare(f2, {{"MaximumConditionNumber", 50.}}, {1, 2, 3},
++            "condition number, fifth iteration, limit 50");
++    compare(f2, {{"MaximumConditionNumber", 5.}}, {2, 3},
++            "condition number, fifth iteration, limit 5");
++  }
++  // angles: the sine of the angle between the difference 1 and the most
++  // recent one (2) is 0.1; the oldest difference (0) is orthogonal to them
++  {
++    const auto close =
++        add(Values{0, 0, real(std::sqrt(1 - 0.01)), 0}, real(0.1), e2);
++    const auto f = residuals(f0, {e1, close, e3});
++    compare(f, {{"MinimumAngleSine", 0.08}}, {0, 1, 2}, "sine 0.1, limit 0.08");
++    compare(f, {{"MinimumAngleSine", 0.2}}, {0, 2}, "sine 0.1, limit 0.2");
++    // the angles do not depend on the norms of the differences: the
++    // difference 1 is multiplied by 10, the oldest one by 0.1
++    const auto scaled = residuals(
++        f0, {add(Values(4), real(0.1), e1), add(Values(4), 10, close), e3});
++    compare(scaled, {{"MinimumAngleSine", 0.08}}, {0, 1, 2},
++            "sine 0.1, limit 0.08, scaled differences");
++    compare(scaled, {{"MinimumAngleSine", 0.2}}, {0, 2},
++            "sine 0.1, limit 0.2, scaled differences");
++    // the removed difference is not used by the following iterations
++    const auto f2 = residuals(f0, {e1, close, e3, e4});
++    auto a = generate("Anderson",
++                      {{"MinimumAngleSine", 0.2}, {"Regularization", 1e-14}});
++    const auto its = feed(*a, g, f2);
++    check(distance(its[4].estimate, getAndersonEstimate(g, f2, {0, 2, 3})) <
++              estimate_tolerance,
++          "Anderson, angles: removed difference used again");
++    // a limit close to one only keeps the differences orthogonal to the
++    // more recent ones; the most recent one is always kept
++    const auto f3 = residuals(f0, {e1, close, add(e3, real(0.5), e1)});
++    compare(f3, {{"MinimumAngleSine", 0.999}}, {2}, "sine limit 0.999");
++  }
++}  // end of testAndersonOptions
++
++//! \brief an algorithm initialized again gives the estimates of a new one
++static void testInitialization() {
++  const auto m = makeCoupledMap();
++  for (const auto* const name :
++       {"Relaxation", "Anderson", "UAnderson", "FAnderson", "Cast3M", "Secant",
++        "CrossedSecant", "AlternateSecant", "IronsTuck", "Steffensen",
++        "CrossedDelta2", "Crossed2Delta", "Crossed2Deltabis", "AlternateDelta2",
++        "Alternate2Delta"}) {
++    const auto options =
++        std::string_view{name} == "Relaxation"
++            ? Parameters{{"Factor", 0.7}}
++            : (std::string_view{name} == "Anderson"
++                   ? Parameters{{"MinimumAngleSine", 0.3}, {"Depth", 3}}
++                   : Parameters{});
++    auto a = generate(name, options);
++    const auto first = iterate(*a, m, Values(6, real(0.3)), 9);
++    // another sequence, then the first one again
++    std::ignore = iterate(*a, m, Values(6, real(-0.8)), 7);
++    const auto second = iterate(*a, m, Values(6, real(0.3)), 9);
++    auto same = true;
++    for (std::size_t i = 0; i != first.size(); ++i) {
++      same = same && (first[i].accelerated == second[i].accelerated) &&
++             (first[i].estimate == second[i].estimate);
++    }
++    check(same,
++          std::string{name} + ": estimates changed by the previous resolution");
++  }
++}  // end of testInitialization
++
++//! \brief invalid options
++static void testRefusals() {
++  const auto refused = [](const char* const name, const Parameters& options,
++                          const char* const message) {
++    auto ctx = mfem_mgis::Context{};
++    const auto a = mfem_mgis::AccelerationAlgorithmFactory::get().generate(
++        ctx, name, options);
++    const auto e = ctx.getErrorMessage();
++    check((a == nullptr) && (e.find(message) != std::string::npos),
++          std::string{name} +
++              ": invalid options accepted, or unexpected "
++              "message (" +
++              e + ")");
++  };
++  refused("Relaxation", {{"Factor", 0.}}, "the factor must be in ]0, 2[");
++  refused("Relaxation", {{"Factor", 2.}}, "the factor must be in ]0, 2[");
++  refused("Relaxation", {{"Trigger", 2}}, "Trigger");
++  refused("Anderson", {{"Trigger", 1}}, "the trigger must be greater");
++  refused("Anderson", {{"Damping", 0.}}, "the damping must be in ]0, 1]");
++  refused("Anderson", {{"Damping", 1.5}}, "the damping must be in ]0, 1]");
++  refused("Anderson", {{"Damping", 0.5}, {"Residuals", "Forces"}},
++          "the damping applies to the fixed point residuals");
++  refused("FAnderson", {{"Damping", 0.5}},
++          "the damping applies to the fixed point residuals");
++  refused("Anderson", {{"MaximumConditionNumber", 1.}},
++          "the maximum condition number");
++  refused("Anderson", {{"MaximumConditionNumber", -2.}},
++          "the maximum condition number");
++  refused("Anderson", {{"MaximumConditionNumber", 1e9}},
++          "the maximum condition number");
++  refused("Anderson", {{"MinimumAngleSine", 1.}},
++          "the minimum sine of the angles");
++  refused("Anderson", {{"MinimumAngleSine", -0.1}},
++          "the minimum sine of the angles");
++  refused("UAnderson", {{"Residuals", "Forces"}}, "Residuals");
++}  // end of testRefusals
++
++int main(int argc, char** argv) {
++  mfem_mgis::initialize(argc, argv);
++  auto args = mfem::OptionsParser(argc, argv);
++  mfem_mgis::declareDefaultOptions(args);
++  args.Parse();
++  if (!args.Good()) {
++    args.PrintUsage(std::cerr);
++    return EXIT_FAILURE;
++  }
++  testScalarAffineMap();
++  testAndersonParticularCases();
++  testConvergence();
++  testFormulas();
++  testSteffensen();
++  testSecantScaling();
++  testAndersonOptions();
++  testInitialization();
++  testRefusals();
++  std::cout << (failures == 0 ? "success" : "failure") << '\n';
++  return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
++}  // end of main
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index a2c258a..5affc1d 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -2052,6 +2052,17 @@ set_tests_properties(${abort_tests} PROPERTIES
+   PASS_REGULAR_EXPRESSION "abort after the sum"
+   FAIL_REGULAR_EXPRESSION "static object destroyed;HIP error;CUDA error")
+ 
++# AccelerationAlgorithmsTest executable: acceleration algorithms of the
++# fixed point solver on fixed point maps given in closed form (formulas,
++# options, initialization), on the host and on the debug device of MFEM
++add_test_executable(AccelerationAlgorithmsTest)
++add_test(NAME AccelerationAlgorithmsTest COMMAND AccelerationAlgorithmsTest)
++add_test(NAME AccelerationAlgorithmsTest-debug
++         COMMAND AccelerationAlgorithmsTest --device debug)
++set_tests_properties(AccelerationAlgorithmsTest
++                     AccelerationAlgorithmsTest-debug
++                     PROPERTIES FAIL_REGULAR_EXPRESSION "check failed")
++
+ # DirectSolverReuseAnalysisTest executable: analysis of the direct solvers
+ # (MUMPS, cuDSS) reused for a new operator only if its pattern is the same
+ # on all processes. A wrong reuse may block the solver: the tests have a
+diff --git a/tests/FixedPointSolverTest.cxx b/tests/FixedPointSolverTest.cxx
+index 699a892..cd512ef 100644
+--- a/tests/FixedPointSolverTest.cxx
++++ b/tests/FixedPointSolverTest.cxx
+@@ -9,13 +9,23 @@
+  * without acceleration, the asymptotic rate of convergence of the fixed
+  * point on the elastic operator is bounded by `3μ / (3μ + H)`; the invalid
+  * options are
+- * refused. Newton's method with the tangent operator inverted by an
+- * iterative solver preconditioned by the linear solver of the elastic
+- * operator (`NewtonK0`) makes the iterations of the Newton solver, with
+- * each iterative solver of MFEM, with an assembled tangent operator or
+- * without assembly. The options may be changed between two time steps.
+- * With the `--parallel` option, the elastic operator is also solved by one
+- * cycle of BoomerAMG per iteration, or by the conjugate gradient of hypre
++ * refused. The relaxation with a fixed factor changes the rate of
++ * convergence as expected. The robustness options of the accelerations are
++ * checked with an acceleration declared by the test, which moves the
++ * estimate too far every given number of iterations and records its calls:
++ * with the safeguard, its estimates are rejected and the iterations are the
++ * plain ones, to the last bit; its history is discarded periodically, or
++ * when the residual increases; the resolution fails when the residual has
++ * increased during the given number of consecutive iterations. With a
++ * criterion on the correction, the iterations go on until the correction
++ * is small enough. With their default values given explicitly, these
++ * options give the same iterations to the last bit. Newton's method with the
++ * tangent operator inverted by an iterative solver preconditioned by the linear
++ * solver of the elastic operator (`NewtonK0`) makes the iterations of the
++ * Newton solver, with each iterative solver of MFEM, with an assembled tangent
++ * operator or without assembly. The options may be changed between two time
++ * steps. With the `--parallel` option, the elastic operator is also solved by
++ * one cycle of BoomerAMG per iteration, or by the conjugate gradient of hypre
+  * preconditioned by BoomerAMG. Newton's method with a relative tolerance of
+  * the linear solver adapted to the decrease of the residual (Eisenstat and
+  * Walker) gives the same solution with fewer iterations of the linear
+@@ -60,6 +70,7 @@
+ #include "MFEMMGIS/Material.hxx"
+ #include "MFEMMGIS/NonLinearEvolutionProblem.hxx"
+ #include "MFEMMGIS/UniformImposedPressureBoundaryCondition.hxx"
++#include "MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx"
+ #include "MFEMMGIS/NonLinearSolvers/AdaptiveLinearSolverTolerance.hxx"
+ #include "SequentialLinearSolver.hxx"
+ #include "Tolerance.hxx"
+@@ -104,10 +115,20 @@ struct Results {
+   std::vector<mfem_mgis::real> linear_residual_norms;
+   //! \brief norms of the residual during the last time step
+   std::vector<mfem_mgis::real> norms;
++  //! \brief error message of the resolution which failed, if any
++  std::string error_message;
+   //! \brief information on an iteration
+   struct Iteration {
+     //! \brief norm of the residual at the end of the iteration
+     mfem_mgis::real norm = 0;
++    //! \brief norm of the correction, if given
++    std::optional<mfem_mgis::real> correction_norm;
++    //! \brief if true, the estimate is the one of the acceleration
++    bool accelerated = false;
++    //! \brief if true, the estimate of the acceleration was rejected
++    bool rejected = false;
++    //! \brief if true, the history of the acceleration was discarded
++    bool restarted = false;
+     //! \brief relative tolerance of the linear solver, if adapted
+     std::optional<mfem_mgis::real> tolerance;
+     //! \brief norm of the residual of the linear solve, if computed
+@@ -198,6 +219,70 @@ static void declareCountingLinearSolver() {
+   }
+ }  // end of declareCountingLinearSolver
+ 
++/*!
++ * \brief acceleration of the tests of the robustness options of the fixed
++ * point solver: every `period` iterations since its initialization, the
++ * estimate is moved by `factor` times the correction beyond the image of
++ * the previous estimate. The initializations and the numbers of the
++ * iterations given by the solver are recorded.
++ */
++struct OvershootingAcceleration final : mfem_mgis::AccelerationAlgorithm {
++  /*!
++   * \brief numbers of the iterations given to the algorithm, a null value
++   * standing for an initialization
++   */
++  static inline std::vector<mfem_mgis::size_type> calls;
++  /*!
++   * \param[in] f: factor
++   * \param[in] p: period
++   */
++  OvershootingAcceleration(const mfem_mgis::real f,
++                           const mfem_mgis::size_type p)
++      : factor(f), period(p) {}
++  void initialize(const mfem_mgis::size_type, ScalarProduct) override {
++    calls.push_back(0);
++  }
++  bool execute(mfem::Vector& x,
++               const mfem::Vector& dx,
++               const mfem::Vector&,
++               const mfem_mgis::real,
++               const mfem_mgis::real,
++               const mfem_mgis::size_type i) override {
++    calls.push_back(i);
++    if (i % this->period != 0) {
++      return false;
++    }
++    x.Add(this->factor, dx);
++    return true;
++  }
++
++ private:
++  //! \brief factor of the correction added to the estimate
++  const mfem_mgis::real factor;
++  //! \brief number of iterations between two modified estimates
++  const mfem_mgis::size_type period;
++};
++
++//! \brief declares the `OvershootingAcceleration`
++static void declareOvershootingAcceleration() {
++  using namespace mfem_mgis;
++  auto ctx = Context{};
++  auto or_die = ctx.getFatalFailureHandler();
++  AccelerationAlgorithmFactory::get().add(
++      ctx, "Overshooting",
++      [](Context& c,
++         const Parameters& opts) -> std::unique_ptr<AccelerationAlgorithm> {
++        const auto f = get<double>(c, opts, "Factor");
++        const auto p = get<int>(c, opts, "Period");
++        if (isInvalid(f) || isInvalid(p)) {
++          return {};
++        }
++        return std::make_unique<OvershootingAcceleration>(
++            static_cast<real>(*f), static_cast<size_type>(*p));
++      }) |
++      or_die;
++}  // end of declareOvershootingAcceleration
++
+ //! \brief options of a computation
+ struct ComputationOptions {
+   /*!
+@@ -229,6 +314,12 @@ struct ComputationOptions {
+    * pressure on the face `Xmax`, instead of the displacement of this face
+    */
+   std::vector<double> stresses = {};
++  /*!
++   * \brief if true, the non linear solver has a criterion on the
++   * correction: the correction which satisfies it is given by a last linear
++   * solve, which is not an iteration
++   */
++  bool correction_criterion = false;
+   /*!
+    * \brief if not null, mesh of a cube made of two materials replacing the
+    * mesh of the cube: the material 1 (x < 1/2) has the behaviour of the
+@@ -409,6 +500,15 @@ static Results compute(mfem_mgis::Context& ctx,
+         r.norms.push_back(get<double>(throwing, p, "Norm"));
+         iteration.norm = r.norms.back();
+       }
++      if (contains(p, "CorrectionNorm")) {
++        iteration.correction_norm = get<double>(throwing, p, "CorrectionNorm");
++      }
++      if (contains(p, "Acceleration")) {
++        const auto& a = get<Parameters>(throwing, p, "Acceleration");
++        iteration.accelerated = get<bool>(throwing, a, "Applied");
++        iteration.rejected = get<bool>(throwing, a, "Rejected");
++        iteration.restarted = get<bool>(throwing, a, "Restarted");
++      }
+       if (contains(p, "LinearSolver")) {
+         const auto& ls_information =
+             get<Parameters>(throwing, p, "LinearSolver");
+@@ -440,15 +540,27 @@ static Results compute(mfem_mgis::Context& ctx,
+     }
+     // the information on the iterations of a failed resolution is kept
+     if (!o.status) {
+-      std::cerr << c.getErrorMessage() << '\n';
++      r.error_message = c.getErrorMessage();
++      std::cerr << r.error_message << '\n';
+       return r;
+     }
+     // the messages, written by the first process, give the iterations of
+     // the linear solver of each iteration
+     if (isMPIMainProcess(problem.getFiniteElementDiscretization())) {
+-      check(readLinearSolverIterations(log.str()) == recorded_linear_iterations,
++      auto messages = readLinearSolverIterations(log.str());
++      if (opts.correction_criterion) {
++        check(messages.size() == recorded_linear_iterations.size() + 1,
++              "last linear solve of the criterion on the correction in the "
++              "messages of the time step " +
++                  std::to_string(i));
++        if (!messages.empty()) {
++          messages.pop_back();
++        }
++      }
++      check(messages == recorded_linear_iterations,
+             "iterations of the linear solver in the messages of the time "
+-            "step " + std::to_string(i));
++            "step " +
++                std::to_string(i));
+     }
+     problem.update(ctx) | or_die;
+     t += dt;
+@@ -891,9 +1003,9 @@ int main(int argc, char** argv) {
+          {.prediction = bots}});
+   }
+   // the other accelerations, ported from MTest: the solution only is
+-  // checked. Steffensen's method, applied component by component, diverges
+-  // on this problem (as expected for a coupled system): its declaration is
+-  // checked by the refusal of an invalid trigger.
++  // checked. Steffensen's method, applied component by component, converges
++  // more slowly than the plain iterations on this coupled problem (with
++  // the sequence of MTest, it did not converge in 1000 iterations).
+   cases.push_back({"fixed point, Anderson on the residuals, period 2",
+                    {{"Acceleration",
+                      Parameters{{"Anderson", Parameters{{"Residuals", "Forces"},
+@@ -901,8 +1013,8 @@ int main(int argc, char** argv) {
+                    false});
+   for (const auto* const a :
+        {"UAnderson", "FAnderson", "Secant", "CrossedSecant", "AlternateSecant",
+-        "IronsTuck", "CrossedDelta2", "Crossed2Delta", "Crossed2Deltabis",
+-        "AlternateDelta2", "Alternate2Delta"}) {
++        "IronsTuck", "Steffensen", "CrossedDelta2", "Crossed2Delta",
++        "Crossed2Deltabis", "AlternateDelta2", "Alternate2Delta"}) {
+     cases.push_back({std::string{"fixed point, "} + a,
+                      {{"Acceleration", std::string{a}}},
+                      false});
+@@ -1394,7 +1506,326 @@ int main(int argc, char** argv) {
+               " resolutions by the linear solver of the problem, " +
+               std::to_string(expected) + " expected");
+   }
++  // relaxation with a fixed factor. The plain iterations reduce the error
++  // by 1 - (1 - ρ), ρ being 0 for the elastic modes and the rate of
++  // convergence measured above (0.64) for the slowest one: with a factor ω,
++  // by 1 - ω (1 - ρ). A factor of 1.3 gives a rate of 0.54, a factor of 0.5
++  // a rate of 0.82; a factor of one gives the plain iterations.
++  {
++    auto relaxation = [&](const double w) {
++      return compute(
++          ctx, mesh, library,
++          makeFixedPointSolver(
++              {{"Acceleration",
++                Parameters{{"Relaxation", Parameters{{"Factor", w}}}}}}));
++    };
++    const auto plain = relaxation(1);
++    const auto over = relaxation(1.3);
++    const auto under = relaxation(0.5);
++    std::cout << "fixed point, relaxation: " << over.iterations
++              << " iterations with a factor of 1.3, " << under.iterations
++              << " with a factor of 0.5, " << none.iterations
++              << " without relaxation\n";
++    check(plain.status && (plain.norms == none.norms) && (plain.u == none.u),
++          "relaxation with a factor of one: iterations");
++    for (const auto* const r : {&over, &under}) {
++      check(r->status &&
++                (getRelativeDifference(reference.u, r->u) < solution_tolerance),
++            "relaxation: solution");
++    }
++    check((4 * over.iterations < 3 * none.iterations) &&
++              (2 * over.iterations > none.iterations),
++          "relaxation with a factor of 1.3: number of iterations");
++    check((under.iterations > 2 * none.iterations) &&
++              (under.iterations < 3 * none.iterations),
++          "relaxation with a factor of 0.5: number of iterations");
++  }
++  // robustness options of the accelerations, with their default values
++  // given explicitly: same iterations to the last bit
++  {
++    const auto anderson =
++        compute(ctx, mesh, library,
++                makeFixedPointSolver({{"Acceleration", "Anderson"}}));
++    const auto defaults =
++        compute(ctx, mesh, library,
++                makeFixedPointSolver({{"Acceleration", "Anderson"},
++                                      {"AccelerationRestartPeriod", 0},
++                                      {"AccelerationRestartFactor", 0.},
++                                      {"AccelerationSafeguardFactor", 0.},
++                                      {"MaximumNumberOfResidualIncreases", 0},
++                                      {"CorrectionRelativeTolerance", 0.},
++                                      {"CorrectionAbsoluteTolerance", 0.}}));
++    check(anderson.status && defaults.status &&
++              (anderson.norms == defaults.norms) && (anderson.u == defaults.u),
++          "default values of the robustness options: iterations");
++    // the iterations accelerated by Anderson's method are reported: all
++    // but the first one of each resolution
++    auto reported = true;
++    for (const auto& step : anderson.iterations_information) {
++      for (std::size_t k = 0; k != step.size(); ++k) {
++        reported = reported && (step[k].accelerated == (k != 0)) &&
++                   (!step[k].rejected) && (!step[k].restarted) &&
++                   (!step[k].correction_norm.has_value());
++      }
++    }
++    check(reported, "Anderson: information on the accelerated iterations");
++  }
++  // acceleration moving the estimate too far every third iteration: the
++  // norm of the residual increases at these iterations
++  declareOvershootingAcceleration();
++  auto overshooting = [&](const int period, const Parameters& options) {
++    auto o = Parameters{
++        {"Acceleration",
++         Parameters{{"Overshooting",
++                     Parameters{{"Factor", 5.}, {"Period", period}}}}}};
++    for (const auto& [k, v] : options) {
++      o.insert(throwing, {{k, v}});
++    }
++    OvershootingAcceleration::calls.clear();
++    return compute(ctx, mesh, library, makeFixedPointSolver(o));
++  };
++  // numbers of the iterations given to the acceleration during resolutions
++  // of the given numbers of iterations (a null value stands for an
++  // initialization), its history being discarded every `period` iterations,
++  // at the beginning of the next iteration (`after` false) or at the end of
++  // the iteration (`after` true: rejection, increase of the residual)
++  auto expectedCalls = [](const std::vector<size_type>& iterations,
++                          const size_type period, const bool after = false) {
++    auto calls = std::vector<size_type>{};
++    for (const auto n : iterations) {
++      calls.push_back(0);
++      for (size_type i = 0; i != n; ++i) {
++        if ((!after) && (i != 0) && (i % period == 0)) {
++          calls.push_back(0);
++        }
++        calls.push_back(i % period + 1);
++        if (after && (i % period + 1 == period)) {
++          calls.push_back(0);
++        }
++      }
++    }
++    return calls;
++  };
++  {
++    // without safeguard, the estimates are kept: the residual increases
++    // every third iteration
++    const auto r = overshooting(3, {});
++    auto increases = true;
++    auto n = 0;
++    for (const auto& step : r.iterations_information) {
++      for (std::size_t k = 1; k < step.size(); ++k) {
++        increases = increases && (step[k].accelerated == (k % 3 == 2)) &&
++                    ((step[k].norm > step[k - 1].norm) == (k % 3 == 2));
++        n += step[k].accelerated ? 1 : 0;
++      }
++    }
++    std::cout << "fixed point, estimate moved too far every third iteration: "
++              << r.iterations << " iterations\n";
++    check(r.status && increases && (n > 10) &&
++              (getRelativeDifference(reference.u, r.u) < solution_tolerance),
++          "overshooting acceleration: residual increased by the accelerated "
++          "iterations");
++    check(OvershootingAcceleration::calls ==
++              expectedCalls(r.iterations_per_step, 1000),
++          "overshooting acceleration: iterations given to the acceleration");
++  }
++  {
++    // safeguard: the accelerated estimates are rejected, the iterations are
++    // the plain ones to the last bit, and the acceleration starts again
++    // after each rejection
++    const auto r = overshooting(3, {{"AccelerationSafeguardFactor", 1.}});
++    auto flags = true;
++    for (const auto& step : r.iterations_information) {
++      for (std::size_t k = 0; k != step.size(); ++k) {
++        const auto rejected = k % 3 == 2;
++        flags = flags && (!step[k].accelerated) &&
++                (step[k].rejected == rejected) &&
++                (step[k].restarted == rejected);
++      }
++    }
++    check(r.status && (r.norms == none.norms) && (r.u == none.u) &&
++              (r.iterations_per_step == none.iterations_per_step),
++          "safeguard: iterations of the plain fixed point");
++    check(flags, "safeguard: information on the rejected estimates");
++    check(OvershootingAcceleration::calls ==
++              expectedCalls(r.iterations_per_step, 3, true),
++          "safeguard: iterations given to the acceleration");
++    // a large factor accepts the estimates
++    const auto accepted =
++        overshooting(3, {{"AccelerationSafeguardFactor", 100.}});
++    auto rejections = 0;
++    for (const auto& step : accepted.iterations_information) {
++      for (const auto& it : step) {
++        rejections += it.rejected ? 1 : 0;
++      }
++    }
++    check(accepted.status && (rejections == 0) &&
++              (accepted.iterations > none.iterations),
++          "safeguard with a factor of 100: estimates rejected");
++  }
++  {
++    // history discarded when the residual increases: the estimates are
++    // kept, the acceleration starts again
++    const auto kept = overshooting(3, {});
++    const auto r = overshooting(3, {{"AccelerationRestartFactor", 1.}});
++    auto flags = true;
++    for (const auto& step : r.iterations_information) {
++      for (std::size_t k = 0; k != step.size(); ++k) {
++        const auto restarted = k % 3 == 2;
++        flags = flags && (step[k].accelerated == restarted) &&
++                (!step[k].rejected) && (step[k].restarted == restarted);
++      }
++    }
++    check(r.status && (r.norms == kept.norms) && (r.u == kept.u),
++          "restart on an increase of the residual: iterations");
++    check(flags, "restart on an increase of the residual: information");
++    check(OvershootingAcceleration::calls ==
++              expectedCalls(r.iterations_per_step, 3, true),
++          "restart on an increase of the residual: iterations given to the "
++          "acceleration");
++    // no restart if the factor is not reached
++    const auto no_restart =
++        overshooting(3, {{"AccelerationRestartFactor", 100.}});
++    check(no_restart.status &&
++              (OvershootingAcceleration::calls ==
++               expectedCalls(no_restart.iterations_per_step, 1000)),
++          "restart with a factor of 100: history discarded");
++  }
++  {
++    // history discarded every four iterations: the acceleration, applied
++    // at its fifth iteration, never applies
++    const auto r = overshooting(5, {{"AccelerationRestartPeriod", 4}});
++    auto flags = true;
++    for (const auto& step : r.iterations_information) {
++      for (std::size_t k = 0; k != step.size(); ++k) {
++        flags = flags && (!step[k].accelerated) && (!step[k].rejected) &&
++                (step[k].restarted == ((k != 0) && (k % 4 == 0)));
++      }
++    }
++    check(r.status && (r.norms == none.norms) && (r.u == none.u),
++          "periodic restart: iterations of the plain fixed point");
++    check(flags, "periodic restart: information");
++    check(OvershootingAcceleration::calls ==
++              expectedCalls(r.iterations_per_step, 4),
++          "periodic restart: iterations given to the acceleration");
++  }
++  {
++    // estimate moved too far at each iteration: the residual increases at
++    // each iteration, and the resolution fails after the given number of
++    // increases
++    const auto r = overshooting(1, {{"MaximumNumberOfResidualIncreases", 4}});
++    const auto& step = r.iterations_information.back();
++    check((!r.status) && (step.size() == 4) &&
++              (r.error_message.find("the norm of the residual increased "
++                                    "during 4 consecutive iterations") !=
++               std::string::npos),
++          "detection of the divergence: " + std::to_string(step.size()) +
++              " iterations, message '" + r.error_message + "'");
++    // the increases shall be consecutive
++    const auto consecutive =
++        overshooting(3, {{"MaximumNumberOfResidualIncreases", 2}});
++    check(consecutive.status,
++          "detection of the divergence: increases which are not consecutive");
++    // with the safeguard, the residual never increases
++    const auto safe = overshooting(1, {{"MaximumNumberOfResidualIncreases", 4},
++                                       {"AccelerationSafeguardFactor", 1.}});
++    check(safe.status && (safe.norms == none.norms) && (safe.u == none.u),
++          "detection of the divergence with the safeguard: iterations");
++  }
++  // criterion on the correction: with a loose criterion on the residual,
++  // the iterations go on until the correction is small enough
++  {
++    const auto residual_only =
++        compute(ctx, mesh, library,
++                makeFixedPointSolver({{"Acceleration", "Anderson"}}),
++                {.solver_parameters = {{"RelativeTolerance", 1e-3}}});
++    const auto loose =
++        ComputationOptions{.solver_parameters = {{"RelativeTolerance", 1e-3}},
++                           .correction_criterion = true};
++    constexpr auto correction_tolerance =
++        mfem_mgis::unit_tests::tolerance(1e-9, 1e-4);
++    const auto r = compute(ctx, mesh, library,
++                           makeFixedPointSolver({{"Acceleration", "Anderson"},
++                                                 {"CorrectionRelativeTolerance",
++                                                  correction_tolerance}}),
++                           loose);
++    std::cout << "fixed point, Anderson, criterion on the correction: "
++              << r.iterations << " iterations, " << residual_only.iterations
++              << " without\n";
++    auto norms = true;
++    for (const auto& step : r.iterations_information) {
++      for (std::size_t k = 0; k != step.size(); ++k) {
++        // the correction of an iteration which is made does not satisfy
++        // the criterion
++        norms = norms && step[k].correction_norm.has_value() &&
++                (*(step[k].correction_norm) >
++                 correction_tolerance * *(step[0].correction_norm) * (k != 0));
++      }
++    }
++    check(residual_only.status && r.status &&
++              (r.iterations > residual_only.iterations + 4),
++          "criterion on the correction: number of iterations");
++    check(norms, "criterion on the correction: norms of the corrections");
++    check(getRelativeDifference(reference.u, r.u) < 100 * correction_tolerance,
++          "criterion on the correction: solution");
++    check(getRelativeDifference(reference.u, residual_only.u) >
++              100 * correction_tolerance,
++          "loose criterion on the residual: solution");
++    // a criterion which is always satisfied does not change the iterations
++    const auto anderson =
++        compute(ctx, mesh, library,
++                makeFixedPointSolver({{"Acceleration", "Anderson"}}));
++    const auto absolute =
++        compute(ctx, mesh, library,
++                makeFixedPointSolver({{"Acceleration", "Anderson"},
++                                      {"CorrectionAbsoluteTolerance", 1e30}}),
++                {.correction_criterion = true});
++    check(absolute.status && (absolute.norms == anderson.norms) &&
++              (absolute.u == anderson.u),
++          "criterion on the correction always satisfied: iterations");
++    // the correction which satisfies the criterion is computed when the
++    // maximum number of iterations is reached
++    const auto n =
++        static_cast<int>(*std::max_element(anderson.iterations_per_step.begin(),
++                                           anderson.iterations_per_step.end()));
++    auto limited = [&](const int maximum_number_of_iterations) {
++      return compute(
++          ctx, mesh, library,
++          makeFixedPointSolver({{"Acceleration", "Anderson"},
++                                {"CorrectionAbsoluteTolerance", 1e30}}),
++          {.solver_parameters = {{"MaximumNumberOfIterations",
++                                  maximum_number_of_iterations}},
++           .correction_criterion = true});
++    };
++    check(limited(n).status && (!limited(n - 1).status),
++          "criterion on the correction: maximum number of iterations");
++  }
+   // invalid options
++  for (const auto* const o :
++       {"AccelerationRestartFactor", "AccelerationSafeguardFactor",
++        "CorrectionRelativeTolerance", "CorrectionAbsoluteTolerance"}) {
++    checkRefusal(mesh, {{o, -1.}},
++                 std::string{"a negative value of the option "} + o,
++                 "must not be negative");
++    checkRefusal(mesh, {{o, "None"}},
++                 std::string{"a string for the option "} + o);
++  }
++  for (const auto* const o :
++       {"AccelerationRestartPeriod", "MaximumNumberOfResidualIncreases"}) {
++    checkRefusal(mesh, {{o, -1}},
++                 std::string{"a negative value of the option "} + o,
++                 "must not be negative");
++    checkRefusal(mesh, {{o, 1.5}}, std::string{"a real for the option "} + o);
++  }
++  checkRefusal(mesh,
++               {{"Acceleration",
++                 Parameters{{"Relaxation", Parameters{{"Factor", 2.5}}}}}},
++               "a relaxation factor greater than 2",
++               "the factor must be in ]0, 2[");
++  checkRefusal(
++      mesh,
++      {{"Acceleration", Parameters{{"Anderson", Parameters{{"Damping", 0.}}}}}},
++      "a null damping of Anderson's method", "the damping must be in ]0, 1]");
+   checkRefusal(mesh, {{"Method", "Secant"}}, "an invalid method");
+   checkRefusal(mesh, {{"Acceleration", "Unknown"}}, "an invalid acceleration");
+   checkRefusal(
+-- 
+2.34.1
+

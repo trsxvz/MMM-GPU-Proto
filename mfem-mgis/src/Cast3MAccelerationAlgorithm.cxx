@@ -18,9 +18,13 @@ namespace mfem_mgis::internals {
   /*!
    * \brief acceleration of Cast3M, as `mtest::CastemAccelerationAlgorithm`:
    * every `period` iterations from the `trigger`-th one, the new estimate is
-   * the combination of the last three estimates whose combination of the
-   * associated residuals has the smallest norm (or of the last two estimates
-   * if the last residuals are almost colinear)
+   * the combination of the last three images of the estimates by the fixed
+   * point map whose combination of the associated residuals of the problem
+   * has the smallest norm (projection of the null vector on the plane of
+   * these residuals), or of the last two images if the last residuals are
+   * almost colinear. This is Anderson's method on the residuals of the
+   * problem with two differences, applied every `period` iterations, the
+   * history being the one of the last three iterations.
    */
   struct Cast3MAccelerationAlgorithm final : AccelerationAlgorithm {
     /*!
@@ -39,7 +43,7 @@ namespace mfem_mgis::internals {
         *v = real{0};
       }
     }
-    void execute(mfem::Vector& x,
+    bool execute(mfem::Vector& x,
                  const mfem::Vector&,
                  const mfem::Vector& r,
                  const real r_eps,
@@ -53,13 +57,13 @@ namespace mfem_mgis::internals {
       this->u2 = x;
       this->r2 = r;
       if ((i < this->trigger) || ((i - this->trigger) % this->period != 0)) {
-        return;
+        return false;
       }
       subtract(this->r1, this->r0, this->tmp0);
       subtract(this->r2, this->r0, this->tmp1);
       const auto nr0 = std::sqrt(this->dot(this->tmp0, this->tmp0));
       if (nr0 <= eps) {
-        return;
+        return false;
       }
       this->n0 = this->tmp0;
       this->n0 /= nr0;
@@ -83,6 +87,7 @@ namespace mfem_mgis::internals {
         const auto c0 = -this->dot(this->r0, this->n0) / nr0;
         add(1 - c0, this->u0, c0, this->u1, x);
       }
+      return true;
     }
 
    private:
