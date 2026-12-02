@@ -104,10 +104,11 @@ namespace mfem_mgis {
    *   `]0, 1]`, 1 by default, with the fixed point residuals only),
    *   `MaximumConditionNumber` (the oldest differences are removed until
    *   the condition number of the least squares problem is lower, in
-   *   `]1, 1e6]`; 0 by default: no removal) and `MinimumAngleSine` (the
-   *   differences whose angle with the space spanned by the more recent
-   *   ones has a sine lower than this value, in `]0, 1[`, are removed; 0 by
-   *   default: no removal);
+   *   `]1, 1e6]`, `]1, 289]` with float, the condition number being
+   *   computed from the scalar products of the differences; 0 by default:
+   *   no removal) and `MinimumAngleSine` (the differences whose angle with
+   *   the space spanned by the more recent ones has a sine lower than this
+   *   value, in `]0, 1[`, are removed; 0 by default: no removal);
    * - `UAnderson` and `FAnderson`: Anderson's method on the fixed point
    *   residuals and on the residuals of the problem, accelerating every two
    *   iterations by default, as MTest (same options as `Anderson`, except

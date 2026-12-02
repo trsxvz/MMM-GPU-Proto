@@ -1,0 +1,414 @@
+From 0ea1ab4d43543a1b590cfc2b2a6a2d5dffdfaede Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Wed, 2 Dec 2026 18:30:32 +0100
+Subject: [PATCH] Fixed point and explicit dynamics tests: float, direct
+ solvers, parallel
+
+The tests added by the patches 0315 to 0317 were run in double precision
+only, sequentially and without SuiteSparse (the linear solver of the
+sequential tests is then GMRES). They failed in single precision, and
+with UMFPACK and MUMPS:
+
+- CentralDifferenceTimeIntegratorTest: the critical time step was
+  compared to h / c up to 1e-12. In float, the speed of the waves and the
+  quotient are rounded (relative difference of 2e-8): ten times the
+  machine epsilon.
+- AccelerationAlgorithmsTest: a maximum condition number of 1e3 was
+  refused in float, where Anderson's method accepts at most 289
+  (0.1 / sqrt(epsilon): the condition number is computed from the scalar
+  products of the differences). 100 is used, the condition number of the
+  differences being 1.7. The default value (0, no removal) is valid in
+  both precisions; the bound in float is now documented.
+- LimitedMemoryBFGSTest: with a criterion of 1e-4 in float, one pair
+  converges before ten pairs (5, 3 and 4 iterations without pair, with
+  one pair and with ten pairs, the same in double). The residual
+  stagnates at about 4e-8 times the initial one in float: the criterion
+  is ten times the machine epsilon (1.2e-6), and the ten pairs give
+  fewer iterations than one pair in double (10, 7 and 6 iterations), as
+  many in float (8, 5 and 5).
+- FixedPointSolverTest:
+  - the last linear solve of the criterion on the correction writes its
+    number of iterations with an iterative linear solver only: none is
+    expected with UMFPACK or MUMPS;
+  - in parallel, two identical computations do not always give the same
+    results to the last bit (MUMPS, whose tasks are scheduled
+    dynamically; differences of up to 16 times the machine epsilon,
+    relatively to the initial residual): the computations which make the
+    same iterations are compared up to a thousand times the machine
+    epsilon in parallel (`haveSameIterations`), to the last bit
+    sequentially;
+  - in float, the solutions of the loose criterion on the residual (1e-3)
+    and of the criterion on the correction (1e-4) differ from the one of
+    the Newton solver by 8.5e-4 and 9.3e-5, which a hundred times the
+    criterion on the correction does not separate: the loose criterion
+    is 1e-1 in float (0.12), and the two solutions are compared to ten
+    times the criterion on the correction (in double: 6e-10 and 8e-4
+    against 1e-8).
+---
+ docs/source/user_guide/glossary.rst           |  5 +-
+ .../user_guide/nonlinear_algorithms.rst       |  9 +-
+ .../AccelerationAlgorithm.hxx                 |  9 +-
+ tests/AccelerationAlgorithmsTest.cxx          |  4 +-
+ tests/CentralDifferenceTimeIntegratorTest.cxx |  5 +-
+ tests/FixedPointSolverTest.cxx                | 93 +++++++++++++------
+ tests/LimitedMemoryBFGSTest.cxx               | 22 +++--
+ 7 files changed, 102 insertions(+), 45 deletions(-)
+
+diff --git a/docs/source/user_guide/glossary.rst b/docs/source/user_guide/glossary.rst
+index 48d30a62..31019d2a 100644
+--- a/docs/source/user_guide/glossary.rst
++++ b/docs/source/user_guide/glossary.rst
+@@ -1013,8 +1013,9 @@ the formulas of the algorithms).
+ |                      | ]0, 1], 1 by default (``Unknowns`` only).         |
+ |                      | ``MinimumAngleSine``: in ]0, 1[, filtering of the |
+ |                      | differences by their angles, 0 by default (none). |
+-|                      | ``MaximumConditionNumber``: in ]1, 1e6], removal  |
+-|                      | of the oldest differences, 0 by default (none).   |
++|                      | ``MaximumConditionNumber``: in ]1, 1e6] (]1, 289] |
++|                      | in single precision), removal of the oldest       |
++|                      | differences, 0 by default (none).                 |
+ +----------------------+---------------------------------------------------+
+ | ``UAnderson``,       | Options of ``Anderson`` except ``Residuals``; the |
+ | ``FAnderson``        | default ``Period`` is 2.                          |
+diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
+index d453e701..2d6673b6 100644
+--- a/docs/source/user_guide/nonlinear_algorithms.rst
++++ b/docs/source/user_guide/nonlinear_algorithms.rst
+@@ -713,10 +713,11 @@ Anderson's method has the following options (see also :doc:`glossary`):
+   spanned by the more recent ones has a sine below this value are removed,
+   the most recent one being kept (filtering of Pollock and Rebholz
+   :cite:`pollock_filtering_2023`). With :cxx:`MaximumConditionNumber` (in
+-  :math:`\left]1,10^{6}\right]`), the oldest differences are removed until
+-  the condition number of the remaining ones is below this value, as
+-  Walker and Ni do :cite:`walker_anderson_2011`. Both are computed from the
+-  scalar products of the differences, without operation on the vectors.
++  :math:`\left]1,10^{6}\right]`, :math:`\left]1,289\right]` in single
++  precision), the oldest differences are removed until the condition
++  number of the remaining ones is below this value, as Walker and Ni do
++  :cite:`walker_anderson_2011`. Both are computed from the scalar products
++  of the differences, without operation on the vectors.
+   They are disabled by default (null values).
+ 
+ .. code-block:: c++
+diff --git a/include/MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx b/include/MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx
+index 1baa8dcc..c05fd2f7 100644
+--- a/include/MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx
++++ b/include/MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx
+@@ -104,10 +104,11 @@ namespace mfem_mgis {
+    *   `]0, 1]`, 1 by default, with the fixed point residuals only),
+    *   `MaximumConditionNumber` (the oldest differences are removed until
+    *   the condition number of the least squares problem is lower, in
+-   *   `]1, 1e6]`; 0 by default: no removal) and `MinimumAngleSine` (the
+-   *   differences whose angle with the space spanned by the more recent
+-   *   ones has a sine lower than this value, in `]0, 1[`, are removed; 0 by
+-   *   default: no removal);
++   *   `]1, 1e6]`, `]1, 289]` with float, the condition number being
++   *   computed from the scalar products of the differences; 0 by default:
++   *   no removal) and `MinimumAngleSine` (the differences whose angle with
++   *   the space spanned by the more recent ones has a sine lower than this
++   *   value, in `]0, 1[`, are removed; 0 by default: no removal);
+    * - `UAnderson` and `FAnderson`: Anderson's method on the fixed point
+    *   residuals and on the residuals of the problem, accelerating every two
+    *   iterations by default, as MTest (same options as `Anderson`, except
+diff --git a/tests/AccelerationAlgorithmsTest.cxx b/tests/AccelerationAlgorithmsTest.cxx
+index 31c430c1..b4c73562 100644
+--- a/tests/AccelerationAlgorithmsTest.cxx
++++ b/tests/AccelerationAlgorithmsTest.cxx
+@@ -761,7 +761,9 @@ static void testAndersonOptions() {
+     compare(f, {{"Depth", 3}}, {1, 2, 3}, "depth 3");
+     compare(f, {{"Depth", 2}}, {2, 3}, "depth 2");
+     compare(f, {{"Damping", 0.4}}, {0, 1, 2, 3}, "damping", real(0.4));
+-    compare(f, {{"MaximumConditionNumber", 1e3}, {"MinimumAngleSine", 0.1}},
++    // condition number of the differences: 1.7 (the limit shall be at most
++    // 289 in float, see makeAnderson)
++    compare(f, {{"MaximumConditionNumber", 100.}, {"MinimumAngleSine", 0.1}},
+             {0, 1, 2, 3}, "filters without effect");
+     // trigger: no acceleration before, the history being built
+     auto a = generate("Anderson", {{"Trigger", 5}});
+diff --git a/tests/CentralDifferenceTimeIntegratorTest.cxx b/tests/CentralDifferenceTimeIntegratorTest.cxx
+index f4e48c90..a294ba3b 100644
+--- a/tests/CentralDifferenceTimeIntegratorTest.cxx
++++ b/tests/CentralDifferenceTimeIntegratorTest.cxx
+@@ -192,9 +192,10 @@ static void test(mfem_mgis::Context& ctx,
+           "unexpected mass of the inner nodes (" + std::to_string(largest[0]) +
+               ")");
+   }
+-  // critical time step
++  // critical time step: in float, the speed of the waves and the quotient
++  // are rounded (relative difference of 2e-8 to the quotient in double)
+   const auto dt = computeCriticalTimeStep(ctx, fed, c) | or_die;
+-  check(std::abs(dt - h / c) < 1e-12 * h / c,
++  check(std::abs(dt - h / c) < mfem_mgis::unit_tests::tolerance(1e-12) * h / c,
+         "unexpected critical time step (" + std::to_string(dt) + ")");
+   {
+     auto refused = Context{};
+diff --git a/tests/FixedPointSolverTest.cxx b/tests/FixedPointSolverTest.cxx
+index 7f6c3928..9bfcc0ce 100644
+--- a/tests/FixedPointSolverTest.cxx
++++ b/tests/FixedPointSolverTest.cxx
+@@ -27,8 +27,10 @@
+  * to the last bit when no pair is stored; with the line search, it
+  * converges on the cube whose stress saturates, and its pairs are discarded
+  * when no step is accepted along its direction, the search being made
+- * again along the one of the linear solver of the elastic operator. Newton's
+- * method with the
++ * again along the one of the linear solver of the elastic operator. In
++ * parallel, the iterations said to be the same to the last bit are the
++ * same up to the round-off errors of MUMPS (see `haveSameIterations`).
++ * Newton's method with the
+  * tangent operator inverted by an iterative solver preconditioned by the linear
+  * solver of the elastic operator (`NewtonK0`) makes the iterations of the
+  * Newton solver, with each iterative solver of MFEM, with an assembled tangent
+@@ -56,6 +58,7 @@
+ 
+ #include <cmath>
+ #include <map>
++#include <limits>
+ #include <cstdlib>
+ #include <functional>
+ #include <memory>
+@@ -586,7 +589,10 @@ static Results compute(mfem_mgis::Context& ctx,
+     // the linear solver of each iteration
+     if (isMPIMainProcess(problem.getFiniteElementDiscretization())) {
+       auto messages = readLinearSolverIterations(log.str());
+-      if (opts.correction_criterion) {
++      // the last linear solve of the criterion on the correction writes its
++      // number of iterations if the linear solver is iterative, i.e. if the
++      // iterations recorded theirs (none for a direct solver)
++      if (opts.correction_criterion && !recorded_linear_iterations.empty()) {
+         check(messages.size() == recorded_linear_iterations.size() + 1,
+               "last linear solve of the criterion on the correction in the "
+               "messages of the time step " +
+@@ -627,6 +633,32 @@ static double getRelativeDifference(const std::vector<mfem_mgis::real>& a,
+   return m == 0 ? d : d / m;
+ }  // end of getRelativeDifference
+ 
++/*!
++ * \return if two computations made the same iterations: same norms of the
++ * residuals during the last time step and same unknowns, to the last bit.
++ * In parallel, two identical computations do not always give the same
++ * results to the last bit (MUMPS, whose tasks are scheduled dynamically):
++ * the norms, relatively to the first one, and the unknowns are then
++ * compared up to a thousand times the machine epsilon (differences of up
++ * to 16 times the machine epsilon measured in float, the accelerations
++ * amplifying the round-off errors)
++ */
++static bool haveSameIterations(const Results& a, const Results& b) {
++  if (!parallel) {
++    return (a.norms == b.norms) && (a.u == b.u);
++  }
++  constexpr auto eps = 1000 * std::numeric_limits<mfem_mgis::real>::epsilon();
++  if ((a.norms.size() != b.norms.size()) || (a.norms.empty())) {
++    return false;
++  }
++  for (std::size_t i = 0; i != a.norms.size(); ++i) {
++    if (std::abs(a.norms[i] - b.norms[i]) > eps * a.norms[0]) {
++      return false;
++    }
++  }
++  return getRelativeDifference(a.u, b.u) < eps;
++}  // end of haveSameIterations
++
+ /*!
+  * \brief checks the norms of the residuals of the linear solves: given,
+  * positive and finite with the first choice of Eisenstat and Walker, not
+@@ -1602,7 +1634,7 @@ int main(int argc, char** argv) {
+               << " iterations with a factor of 1.3, " << under.iterations
+               << " with a factor of 0.5, " << none.iterations
+               << " without relaxation\n";
+-    check(plain.status && (plain.norms == none.norms) && (plain.u == none.u),
++    check(plain.status && haveSameIterations(plain, none),
+           "relaxation with a factor of one: iterations");
+     for (const auto* const r : {&over, &under}) {
+       check(r->status &&
+@@ -1632,7 +1664,7 @@ int main(int argc, char** argv) {
+                                       {"CorrectionRelativeTolerance", 0.},
+                                       {"CorrectionAbsoluteTolerance", 0.}}));
+     check(anderson.status && defaults.status &&
+-              (anderson.norms == defaults.norms) && (anderson.u == defaults.u),
++              haveSameIterations(anderson, defaults),
+           "default values of the robustness options: iterations");
+     // the iterations accelerated by Anderson's method are reported: all
+     // but the first one of each resolution
+@@ -1719,7 +1751,7 @@ int main(int argc, char** argv) {
+                 (step[k].restarted == rejected);
+       }
+     }
+-    check(r.status && (r.norms == none.norms) && (r.u == none.u) &&
++    check(r.status && haveSameIterations(r, none) &&
+               (r.iterations_per_step == none.iterations_per_step),
+           "safeguard: iterations of the plain fixed point");
+     check(flags, "safeguard: information on the rejected estimates");
+@@ -1752,7 +1784,7 @@ int main(int argc, char** argv) {
+                 (!step[k].rejected) && (step[k].restarted == restarted);
+       }
+     }
+-    check(r.status && (r.norms == kept.norms) && (r.u == kept.u),
++    check(r.status && haveSameIterations(r, kept),
+           "restart on an increase of the residual: iterations");
+     check(flags, "restart on an increase of the residual: information");
+     check(OvershootingAcceleration::calls ==
+@@ -1778,7 +1810,7 @@ int main(int argc, char** argv) {
+                 (step[k].restarted == ((k != 0) && (k % 4 == 0)));
+       }
+     }
+-    check(r.status && (r.norms == none.norms) && (r.u == none.u),
++    check(r.status && haveSameIterations(r, none),
+           "periodic restart: iterations of the plain fixed point");
+     check(flags, "periodic restart: information");
+     check(OvershootingAcceleration::calls ==
+@@ -1805,19 +1837,27 @@ int main(int argc, char** argv) {
+     // with the safeguard, the residual never increases
+     const auto safe = overshooting(1, {{"MaximumNumberOfResidualIncreases", 4},
+                                        {"AccelerationSafeguardFactor", 1.}});
+-    check(safe.status && (safe.norms == none.norms) && (safe.u == none.u),
++    check(safe.status && haveSameIterations(safe, none),
+           "detection of the divergence with the safeguard: iterations");
+   }
+   // criterion on the correction: with a loose criterion on the residual,
+-  // the iterations go on until the correction is small enough
++  // the iterations go on until the correction is small enough, which gives
++  // a solution closer to the one of the Newton solver than ten times the
++  // criterion on the correction, unlike the loose criterion alone. In
++  // double: criteria of 1e-9 on the correction and 1e-3 on the residual,
++  // differences of 6e-10 and 8e-4. In float, the residual stagnates at
++  // about 1e-5 times the initial one: criteria of 1e-4 and 1e-1,
++  // differences of 9e-5 and 0.12 (8e-4 with 1e-3 on the residual)
+   {
+-    const auto residual_only =
+-        compute(ctx, mesh, library,
+-                makeFixedPointSolver({{"Acceleration", "Anderson"}}),
+-                {.solver_parameters = {{"RelativeTolerance", 1e-3}}});
+-    const auto loose =
+-        ComputationOptions{.solver_parameters = {{"RelativeTolerance", 1e-3}},
+-                           .correction_criterion = true};
++    constexpr auto residual_tolerance =
++        double{mfem_mgis::unit_tests::tolerance(1e-3, 1e-1)};
++    const auto residual_only = compute(
++        ctx, mesh, library,
++        makeFixedPointSolver({{"Acceleration", "Anderson"}}),
++        {.solver_parameters = {{"RelativeTolerance", residual_tolerance}}});
++    const auto loose = ComputationOptions{
++        .solver_parameters = {{"RelativeTolerance", residual_tolerance}},
++        .correction_criterion = true};
+     constexpr auto correction_tolerance =
+         mfem_mgis::unit_tests::tolerance(1e-9, 1e-4);
+     const auto r = compute(ctx, mesh, library,
+@@ -1825,9 +1865,13 @@ int main(int argc, char** argv) {
+                                                  {"CorrectionRelativeTolerance",
+                                                   correction_tolerance}}),
+                            loose);
++    const auto du = getRelativeDifference(reference.u, r.u);
++    const auto du_residual_only =
++        getRelativeDifference(reference.u, residual_only.u);
+     std::cout << "fixed point, Anderson, criterion on the correction: "
+               << r.iterations << " iterations, " << residual_only.iterations
+-              << " without\n";
++              << " without, relative differences to Newton " << du << " and "
++              << du_residual_only << '\n';
+     auto norms = true;
+     for (const auto& step : r.iterations_information) {
+       for (std::size_t k = 0; k != step.size(); ++k) {
+@@ -1842,10 +1886,9 @@ int main(int argc, char** argv) {
+               (r.iterations > residual_only.iterations + 4),
+           "criterion on the correction: number of iterations");
+     check(norms, "criterion on the correction: norms of the corrections");
+-    check(getRelativeDifference(reference.u, r.u) < 100 * correction_tolerance,
++    check(du < 10 * correction_tolerance,
+           "criterion on the correction: solution");
+-    check(getRelativeDifference(reference.u, residual_only.u) >
+-              100 * correction_tolerance,
++    check(du_residual_only > 10 * correction_tolerance,
+           "loose criterion on the residual: solution");
+     // a criterion which is always satisfied does not change the iterations
+     const auto anderson =
+@@ -1856,8 +1899,7 @@ int main(int argc, char** argv) {
+                 makeFixedPointSolver({{"Acceleration", "Anderson"},
+                                       {"CorrectionAbsoluteTolerance", 1e30}}),
+                 {.correction_criterion = true});
+-    check(absolute.status && (absolute.norms == anderson.norms) &&
+-              (absolute.u == anderson.u),
++    check(absolute.status && haveSameIterations(absolute, anderson),
+           "criterion on the correction always satisfied: iterations");
+     // the correction which satisfies the criterion is computed when the
+     // maximum number of iterations is reached
+@@ -1940,13 +1982,12 @@ int main(int argc, char** argv) {
+         no_pair = no_pair && (!it.lbfgs_pair_stored) && (it.lbfgs_pairs == 0);
+       }
+     }
+-    check(skipped.status && no_pair && (skipped.norms == none.norms) &&
+-              (skipped.u == none.u),
++    check(skipped.status && no_pair && haveSameIterations(skipped, none),
+           "LBFGS, no pair stored: iterations of the fixed point");
+     // line search: the unit steps are accepted, same iterations
+     const auto ls = lbfgs({{"LineSearch", "Backtracking"}});
+     checkSolution(ls, "LBFGS, line search");
+-    check(ls.norms == r.norms, "LBFGS, line search: iterations");
++    check(haveSameIterations(ls, r), "LBFGS, line search: iterations");
+     // elastic operator assembled once, solved by its own linear solver,
+     // then acceleration of the fixed point on the elastic operator
+     const auto changed = compute(
+diff --git a/tests/LimitedMemoryBFGSTest.cxx b/tests/LimitedMemoryBFGSTest.cxx
+index 09096687..cb83dfff 100644
+--- a/tests/LimitedMemoryBFGSTest.cxx
++++ b/tests/LimitedMemoryBFGSTest.cxx
+@@ -15,7 +15,8 @@
+  * - a pair whose curvature is below the threshold is not stored, and the
+  *   pairs are discarded by `reset` and by `initialize`;
+  * - the iterations `x - H r(x)` with unit steps converge to the solution,
+- *   faster than the ones of the initial approximation.
++ *   faster than the ones of the initial approximation, ten pairs giving
++ *   fewer iterations than one pair (as many in float).
+  * \date   02/12/2026
+  */
+ 
+@@ -28,6 +29,7 @@
+ #include <utility>
+ #include <iostream>
+ #include <algorithm>
++#include <type_traits>
+ #include "mfem/general/optparser.hpp"
+ #include "mfem/linalg/vector.hpp"
+ #include "MFEMMGIS/Config.hxx"
+@@ -320,8 +322,15 @@ static void testCurvature() {
+ 
+ //! \brief iterations with unit steps
+ static void testIterations() {
+-  // number of iterations to divide the norm of the residual by 1e8
+-  const auto iterate = [](const size_type m) {
++  // number of iterations to divide the norm of the residual by 1e8. In
++  // float, the residual stagnates at about 4e-8 times the initial one: the
++  // criterion is ten times the machine epsilon (1.2e-6). The ten pairs then
++  // give one iteration less than one pair in double (10, 7 and 6 iterations
++  // without pair, with one pair and with ten pairs), as many in float (8, 5
++  // and 5); they give one more with a criterion of 1e-4 (5, 3 and 4
++  // iterations in both precisions)
++  const auto criterion = mfem_mgis::unit_tests::tolerance(1e-8);
++  const auto iterate = [criterion](const size_type m) {
+     auto lbfgs = mfem_mgis::LimitedMemoryBFGS(std::max(m, size_type{1}),
+                                               m == 0 ? real(0.999999) : 0);
+     lbfgs.initialize(
+@@ -338,8 +347,7 @@ static void testIterations() {
+       }
+       r = getResidual(x);
+       std::ignore = lbfgs.update(toVector(x), toVector(r));
+-      if (std::sqrt(dot(r, r)) <
+-          mfem_mgis::unit_tests::tolerance(1e-8, 1e-4) * r0) {
++      if (std::sqrt(dot(r, r)) < criterion * r0) {
+         return i;
+       }
+     }
+@@ -352,7 +360,9 @@ static void testIterations() {
+   const auto ten = iterate(10);
+   std::cout << "iterations: " << plain << " without pair, " << one
+             << " with one pair, " << ten << " with ten pairs\n";
+-  check((ten < one) && (one < plain) && (plain < 200),
++  constexpr auto in_double = std::is_same_v<real, double>;
++  check((in_double ? (ten < one) : (ten <= one)) && (one < plain) &&
++            (plain < 200),
+         "numbers of iterations (" + std::to_string(plain) + ", " +
+             std::to_string(one) + " and " + std::to_string(ten) + ")");
+ }  // end of testIterations
+-- 
+2.34.1
+

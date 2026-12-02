@@ -1013,8 +1013,9 @@ the formulas of the algorithms).
 |                      | ]0, 1], 1 by default (``Unknowns`` only).         |
 |                      | ``MinimumAngleSine``: in ]0, 1[, filtering of the |
 |                      | differences by their angles, 0 by default (none). |
-|                      | ``MaximumConditionNumber``: in ]1, 1e6], removal  |
-|                      | of the oldest differences, 0 by default (none).   |
+|                      | ``MaximumConditionNumber``: in ]1, 1e6] (]1, 289] |
+|                      | in single precision), removal of the oldest       |
+|                      | differences, 0 by default (none).                 |
 +----------------------+---------------------------------------------------+
 | ``UAnderson``,       | Options of ``Anderson`` except ``Residuals``; the |
 | ``FAnderson``        | default ``Period`` is 2.                          |

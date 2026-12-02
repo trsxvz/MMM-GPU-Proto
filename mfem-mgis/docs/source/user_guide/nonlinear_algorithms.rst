@@ -713,10 +713,11 @@ Anderson's method has the following options (see also :doc:`glossary`):
   spanned by the more recent ones has a sine below this value are removed,
   the most recent one being kept (filtering of Pollock and Rebholz
   :cite:`pollock_filtering_2023`). With :cxx:`MaximumConditionNumber` (in
-  :math:`\left]1,10^{6}\right]`), the oldest differences are removed until
-  the condition number of the remaining ones is below this value, as
-  Walker and Ni do :cite:`walker_anderson_2011`. Both are computed from the
-  scalar products of the differences, without operation on the vectors.
+  :math:`\left]1,10^{6}\right]`, :math:`\left]1,289\right]` in single
+  precision), the oldest differences are removed until the condition
+  number of the remaining ones is below this value, as Walker and Ni do
+  :cite:`walker_anderson_2011`. Both are computed from the scalar products
+  of the differences, without operation on the vectors.
   They are disabled by default (null values).
 
 .. code-block:: c++

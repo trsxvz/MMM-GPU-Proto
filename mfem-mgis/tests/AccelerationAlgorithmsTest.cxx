@@ -761,7 +761,9 @@ static void testAndersonOptions() {
     compare(f, {{"Depth", 3}}, {1, 2, 3}, "depth 3");
     compare(f, {{"Depth", 2}}, {2, 3}, "depth 2");
     compare(f, {{"Damping", 0.4}}, {0, 1, 2, 3}, "damping", real(0.4));
-    compare(f, {{"MaximumConditionNumber", 1e3}, {"MinimumAngleSine", 0.1}},
+    // condition number of the differences: 1.7 (the limit shall be at most
+    // 289 in float, see makeAnderson)
+    compare(f, {{"MaximumConditionNumber", 100.}, {"MinimumAngleSine", 0.1}},
             {0, 1, 2, 3}, "filters without effect");
     // trigger: no acceleration before, the history being built
     auto a = generate("Anderson", {{"Trigger", 5}});

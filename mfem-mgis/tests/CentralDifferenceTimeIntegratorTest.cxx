@@ -192,9 +192,10 @@ static void test(mfem_mgis::Context& ctx,
           "unexpected mass of the inner nodes (" + std::to_string(largest[0]) +
               ")");
   }
-  // critical time step
+  // critical time step: in float, the speed of the waves and the quotient
+  // are rounded (relative difference of 2e-8 to the quotient in double)
   const auto dt = computeCriticalTimeStep(ctx, fed, c) | or_die;
-  check(std::abs(dt - h / c) < 1e-12 * h / c,
+  check(std::abs(dt - h / c) < mfem_mgis::unit_tests::tolerance(1e-12) * h / c,
         "unexpected critical time step (" + std::to_string(dt) + ")");
   {
     auto refused = Context{};
