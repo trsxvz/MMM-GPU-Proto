@@ -13,7 +13,8 @@ One line per GPU computation, in the order of the job (Markdown):
   sampled every 2 s by rocm-smi during the computation), per GPU: the
   smallest and the largest speeds of the clocks sclk, fclk and mclk seen
   while the GPU computes (sclk above 500 MHz: it is about 95 MHz when the
-  GPU is idle), the largest junction temperature and the mean power;
+  GPU is idle), with the mean of sclk, the largest junction temperature
+  and the mean power;
 - from <name>.gpus.txt (state before and after the computation, all the
   nodes): the smallest free memory of a NUMA node before the computation;
 - from kernels-<name>.txt (FM_TRACE_ALL=1): the time spent in kernels by
@@ -60,12 +61,15 @@ def samples(path):
     return cards
 
 
-def span(values, unit=""):
+def span(values, unit="", mean=False):
     if not values:
         return "-"
     if min(values) == max(values):
         return f"{min(values)}{unit}"
-    return f"{min(values)} to {max(values)}{unit}"
+    text = f"{min(values)} to {max(values)}{unit}"
+    if mean:
+        text += f" (mean {sum(values) / len(values):.0f})"
+    return text
 
 
 def main():
@@ -99,7 +103,8 @@ def main():
                                         open(kernels).read()))
         print(f"| {name} ({fields[2]}) | {values.get('per_step', '-')} | "
               f"{values.get('after', '-')} | "
-              + "; ".join(span(cards[c]["sclk"]) for c in order) + " | "
+              + "; ".join(span(cards[c]["sclk"], mean=True)
+                          for c in order) + " | "
               + "; ".join(span(cards[c]["fclk"]) for c in order) + " | "
               + "; ".join(span(cards[c]["mclk"]) for c in order) + " | "
               + "; ".join(f"{max(cards[c]['temperature']):.0f}"

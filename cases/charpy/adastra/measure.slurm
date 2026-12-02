@@ -49,7 +49,12 @@
 #   the GPU computations (libGenericParallelBehaviour-hip.so);
 # - FM_TRACE=1: after the repetitions, one GPU computation per layout whose
 #   process 0 runs under rocprofv3 (kernel trace), summed by kernels.py in
-#   <results>/kernels-<layout>.txt; the traces are removed;
+#   <results>/kernels-<layout>.txt; the traces are removed, unless
+#   FM_TRACE_KEEP=1: their tables (CSV) are then kept in
+#   <results>/trace-<layout>[-<ordering>]/. FM_TRACE_MORE: other options of
+#   rocprofv3 for these computations (for instance "--memory-copy-trace
+#   --memory-allocation-trace": copies between the host and the device,
+#   addresses of the allocations on the device);
 # - FM_GPU_STATE=1: state of the GPUs of the nodes (rocm-smi: clocks,
 #   temperatures, power, use), free memory of their NUMA nodes, free blocks
 #   of memory by size (/proc/buddyinfo) and huge pages written before and
@@ -255,7 +260,7 @@ for i in $(seq "${FM_GPU_REPS:-3}"); do
 done
 if [ "${FM_TRACE:-0}" = 1 ]; then
   export FM_TRACE_RANKS=0
-  export FM_TRACE_OPTIONS="--kernel-trace --output-format csv"
+  export FM_TRACE_OPTIONS="--kernel-trace ${FM_TRACE_MORE:-} --output-format csv"
   # one traced computation per layout and per ordering (the names of the
   # first ordering do not hold it)
   for ordering in $orderings; do
@@ -270,6 +275,11 @@ if [ "${FM_TRACE:-0}" = 1 ]; then
       python3 -I "$SLURM_SUBMIT_DIR/scripts/kernels.py" "$FM_TRACE_DIR" \
         "${FM_STEPS:-200}" 40 150 \
         > "$out/kernels-$(short "$layout")$suffix.txt" 2>&1
+      if [ "${FM_TRACE_KEEP:-0}" = 1 ]; then
+        mkdir -p "$out/trace-$(short "$layout")$suffix"
+        find "$FM_TRACE_DIR" -name "*.csv" \
+          -exec cp {} "$out/trace-$(short "$layout")$suffix/" \;
+      fi
       rm -rf "$FM_TRACE_DIR"
     done
   done
