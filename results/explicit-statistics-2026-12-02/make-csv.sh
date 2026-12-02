@@ -43,51 +43,51 @@ gpu() {
   # The cores of the allocations of the statistics ran 300 steps, before
   # the impact: the cores on the 1000 steps are the ones of job 6138099.
   # shellcheck disable=SC2046
-  $csv phases charpy 2 gpus aos first-1000-steps 6139077+6139196 \
+  $csv phases copies charpy 2 gpus aos byNODES first-1000-steps 6139077+6139196 \
     $(gpu aos "" charpy-n2-A-6139077 charpy-n2-B-6139196)
   # shellcheck disable=SC2046
-  $csv phases charpy 2 gpus soa first-1000-steps 6139077+6139196 \
+  $csv phases copies charpy 2 gpus soa byNODES first-1000-steps 6139077+6139196 \
     $(gpu soa "charpy-n2-A-6139077/3 charpy-n2-B-6139196/4 charpy-n2-B-6139196/5" \
       charpy-n2-A-6139077 charpy-n2-B-6139196)
   for l in aos soa; do
-    $csv phases charpy 2 cores $l first-1000-steps 6138099 \
+    $csv phases copies charpy 2 cores $l byNODES first-1000-steps 6138099 \
       "$c/tfel-blocks/r3-1000-steps-2-nodes-6138099/r3-cpu-$l-byNODES-rep1.txt"
   done
-  $csv phases charpy 2 gpus aos whole 6140042 \
+  $csv phases copies charpy 2 gpus aos byNODES whole 6140042 \
     "$c/r3-whole-2-nodes-aos-b-6140042/r3-gpu-aos-byNODES-rep1.txt"
-  $csv phases charpy 2 gpus soa whole 6139954 \
+  $csv phases copies charpy 2 gpus soa byNODES whole 6139954 \
     "$c/r3-whole-2-nodes-soa-6139954/r3-gpu-soa-byNODES-rep1.txt"
   # Rolling test, 512 x 128 x 128 hexahedra. Slower runs left out: AoS,
   # 6139078 run 3 (10.19 ms); whole test, AoS run of job 6139955 (10.50
   # ms). The cores of the statistics ran 300 steps (same cost per step as
   # 1000 for this case).
   # shellcheck disable=SC2046
-  $csv phases rolling 2 gpus aos first-1000-steps 6139078+6139197 \
+  $csv phases copies rolling 2 gpus aos byNODES first-1000-steps 6139078+6139197 \
     $(gpu aos "rolling-n2-A-6139078/3" rolling-n2-A-6139078 rolling-n2-B-6139197)
   # shellcheck disable=SC2046
-  $csv phases rolling 2 gpus soa first-1000-steps 6139078+6139197 \
+  $csv phases copies rolling 2 gpus soa byNODES first-1000-steps 6139078+6139197 \
     $(gpu soa "" rolling-n2-A-6139078 rolling-n2-B-6139197)
   for l in aos soa; do
-    $csv phases rolling 2 cores $l first-300-steps 6139078+6139197 \
+    $csv phases copies rolling 2 cores $l byNODES first-300-steps 6139078+6139197 \
       "$runs/rolling-n2-A-6139078/r3-cpu-$l-byNODES-rep1.txt" \
       "$runs/rolling-n2-B-6139197/r3-cpu-$l-byNODES-rep1.txt"
   done
-  $csv phases rolling 2 cores aos whole 6139955 \
+  $csv phases copies rolling 2 cores aos byNODES whole 6139955 \
     "$r/g512-whole-2nodes-6139955/r3-cpu-aos-byNODES-rep1.txt"
-  $csv phases rolling 2 gpus aos whole 6142321 \
+  $csv phases copies rolling 2 gpus aos byNODES whole 6142321 \
     "$r"/g512-whole-2nodes-gpus-6142321/r3-gpu-aos-byNODES-rep[12].txt
-  $csv phases rolling 2 gpus soa whole 6139955+6142321 \
+  $csv phases copies rolling 2 gpus soa byNODES whole 6139955+6142321 \
     "$r/g512-whole-2nodes-6139955/r3-gpu-soa-byNODES-rep1.txt" \
     "$r"/g512-whole-2nodes-gpus-6142321/r3-gpu-soa-byNODES-rep[12].txt
 } > "$D/step-phases-2-nodes.csv"
 {
   $csv header kernels
   for l in aos soa; do
-    $csv kernels charpy 1 $l first-1000-steps 6138098 \
+    $csv kernels copies charpy 1 $l byNODES first-1000-steps 6138098 \
       "$c/tfel-blocks/r3-1000-steps-6138098/kernels-$l.txt"
   done
   for l in aos soa; do
-    $csv kernels rolling 1 $l first-1000-steps 6138630 \
+    $csv kernels copies rolling 1 $l byNODES first-1000-steps 6138630 \
       "$r/g512-6138630/kernels-$l.txt"
   done
 } > "$D/gpu-kernels.csv"
