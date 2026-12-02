@@ -35,6 +35,21 @@ simulations; ordering of the unknowns byVDIM against byNODES added at
 jacobians and weights of the points laid out as the arrays of the
 materials. Budget: about 5 + 0.5 + 1 node-hours.
 
+State at 18:30 (hand-back "exchange validated on the paths of the cases"):
+branch `worktree-agent-a088316a00be584d4`, commits `615a149a` (patch 0318
+of mfem-mgis), `c029c881` (cases, scripts), `7669b62a` (validation
+outputs), `2fc3c680` (patch count, integration notes), on top of main
+`d53cc2ee`. Still queued: the whole test-suite of mfem-mgis with the
+exchange forced (6143514), the measurements A (6143520 to 6143524) and the
+development job of phase 9 (6143575: the layout of the inverses of the
+jacobians is written, not committed, not built yet); all announced for
+19:15 by the queue. Phase 9 as written: `ElementsJacobians::layout`, the
+inverses stored over the points of all the elements point by point or
+component by component, in the layout of the gradients given to the
+problem (as the derivatives of the unknowns), read by all the kernels with
+the strides of this layout (`getInverseJacobiansStrides`); the
+determinants (one value per point) and the weights are not concerned.
+
 State at 18:20: **the exchange is written, committed (patch 0318 of
 mfem-mgis, cases, scripts) and validated on the paths of the two cases;
 the whole test-suite of mfem-mgis with the exchange forced is waiting for
