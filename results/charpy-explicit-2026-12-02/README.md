@@ -11,6 +11,29 @@ cores per node), jobs `fm-charpy-*` of 02/12/2026, scripts in `cases/charpy/adas
 The definition of the problem and its differences with Manta are in
 `cases/charpy/README.md`.
 
+## Headline numbers
+
+Statistics of 02/12 (`results/explicit-statistics-2026-12-02`: 10 to 12
+GPU runs per layout in two or three allocations on different nodes, the
+order of the layouts reversed between them, no run left out; cores once
+per allocation, on the same 1000 steps), mesh of Manta refined three times
+(8.8 M hexahedra, 27 M unknowns), ms per step:
+
+| | one node (4 MI300A or 96 cores) | two nodes |
+|---|---|---|
+| cores, AoS | 278.9 (275.4 to 283.2; 4 allocations) | 148.1 (147.6 to 149.2; 3 allocations) |
+| cores, SoA | 435.5 (432.3 to 443.5), 1.56 times slower | 202.8 (200.7 to 205.5), 1.37 times slower |
+| GPUs, AoS: mean ± standard deviation (smallest to largest) | 17.26 ± 0.11 (17.13 to 17.44) | 9.06 ± 0.05 (9.00 to 9.13) |
+| GPUs, SoA | 13.57 ± 0.19 (13.37 to 13.96) | 7.18 ± 0.24 (6.97 to 7.72) |
+| GPUs: AoS / SoA (bootstrap interval at 95 %) | **1.27** (1.265 to 1.278) | **1.26** (1.24 to 1.28) |
+| GPUs in SoA against cores in AoS | **20.6** (20.2 and 20.4 in the two allocations where both ran these steps) | **20.6** (21.2 in the one such allocation) |
+| GPUs in AoS against cores in AoS | 16.2 (15.8 and 15.9) | 16.4 (16.5) |
+
+One GPU run in twelve is 2 to 12 % slower than the others of its group, as
+often in SoA as in AoS; these runs are kept. The sections below are the
+measurements of the night (3 runs per layout, one allocation per state of
+TFEL).
+
 ## Summary
 
 Mesh of Manta refined three times (8.8 M hexahedra, 27 M unknowns, 70 M

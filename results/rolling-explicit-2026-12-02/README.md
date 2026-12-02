@@ -14,6 +14,30 @@ their 96 cores per node), jobs `fm-charpy-roll*` of 02/12/2026, scripts of
 `cases/charpy/adastra/`. The definition of the problem is in
 `cases/rolling/README.md`.
 
+## Headline numbers
+
+Statistics of 02/12 (`results/explicit-statistics-2026-12-02`: 10 GPU runs
+per layout in two allocations on different nodes, the order of the layouts
+reversed between them, no run left out; cores once per allocation), grid
+of 512 x 128 x 128 hexahedra (8.4 M hexahedra, 25.6 M unknowns), 1000
+steps, ms per step:
+
+| | one node (4 MI300A or 96 cores) | two nodes |
+|---|---|---|
+| cores, AoS | 251.1 (249.5 and 252.7) | 133.9 (133.5 and 134.2) |
+| cores, SoA | 397.0 (395.9 and 398.1), 1.58 times slower | 184.8 (182.8 and 186.8), 1.38 times slower |
+| GPUs, AoS: mean ± standard deviation (smallest to largest) | 18.09 ± 0.71 (17.73 to 20.00) | 9.64 ± 0.21 (9.49 to 10.19) |
+| GPUs, SoA | 13.94 ± 0.19 (13.80 to 14.44) | 7.48 ± 0.03 (7.43 to 7.56) |
+| GPUs: AoS / SoA (bootstrap interval at 95 %) | **1.30** (1.27 to 1.33); 1.24 to 1.33 over six nodes | **1.29** (1.275 to 1.306) |
+| GPUs in SoA against cores in AoS | **18.0** (17.8 and 18.3 per allocation) | **17.9** (17.8 and 18.0) |
+| GPUs in AoS against cores in AoS | 13.9 (13.7 and 14.1) | 13.9 (13.8 and 14.0) |
+
+One run in twelve is 2 to 12 % slower than the others of its group, as
+often in SoA as in AoS; these runs are kept. The sections below are the
+measurements of the morning (3 runs per layout, one allocation); one of
+their numbers was wrong and is corrected in place (the AoS run on two
+nodes at 13.58 ms per step: an error of the timing).
+
 ## Summary
 
 - **The reference of Manta is reproduced with 15 digits.** The six values
@@ -150,7 +174,7 @@ ms per step, without the first step:
 |---|---|---|---|---|---|---|---|
 | 256 x 64 x 64, 1 node, 2000 steps (6138631) | 32.71 | 45.49 | 3.154 (3.122 to 3.201) | 2.579 (2.544 to 2.633) | 1.223 | 12.7 | 10.4 |
 | 512 x 128 x 128, 1 node, 1000 steps (6138630) | 252.2 | 402.0 | 17.852 (17.831 to 17.892) | 14.031 (14.024 to 14.042) | 1.272 | 18.0 | 14.1 |
-| 512 x 128 x 128, 2 nodes, 1000 steps (6138736) | 135.2 | 183.8 | 9.489, 9.535 and 13.581 | 7.446 (7.355 to 7.564) | 1.28 (1.46 with the third AoS run) | 18.2 | 14.2 (12.4 with the third AoS run) |
+| 512 x 128 x 128, 2 nodes, 1000 steps (6138736) | 135.2 | 183.8 | 9.489, 9.535 and 9.60 (13.581 written by the program: error of its timing, see below) | 7.446 (7.355 to 7.564) | 1.28 | 18.2 | 14.2 |
 
 - The results are the same in the two layouts on the GPUs (values printed
   with 10 and 17 digits), and the same on the cores within 1e-9 (10 digits
@@ -158,10 +182,15 @@ ms per step, without the first step:
   the roll).
 - From one to two nodes: 1.88 times faster on the GPUs in both layouts,
   1.87 times on the cores in AoS (2.19 times in SoA).
-- The third AoS run on two nodes took 4 ms per step more than the two
-  others; the sections of its profile (means over the processes) are the
-  same as theirs: a process was late outside them. Not explained; the
-  ratios are given without it and with it.
+- The program wrote 13.581 ms per step for the third AoS run on two
+  nodes. Its 1000 steps took the same time as the ones of the two others
+  (9.94 s in the sections of the time step of its profile, against 9.82
+  and 9.88 s: 9.60 ms per step without the first one); the 3.98 s left
+  were spent after the loop, in the first use of the kernels of the norms
+  of Manta, which the timer of the loop included (0.002 to 0.07 s in the
+  other runs). The timer was fixed afterwards (`de790c27`: it stops at a
+  reduction already used, and the time after the loop is printed apart);
+  the other numbers of this page are not changed by more than 0.4 %.
 - Charpy example for comparison (`results/charpy-explicit-2026-12-02`,
   same TFEL): 8.8 M hexahedra on one node, 276.9 and 433.7 ms per step on
   the cores, 17.42 and 13.58 on the GPUs (1.28; 20.4 and 15.9 times faster
@@ -189,12 +218,12 @@ the two orders:
 - The AoS run of the first job took 20.5 ms per step from its first steps
   to the last ones, 16 % more than the AoS run of the second job and than
   the same steps in job 6138630 (the short AoS run made just before it on
-  the same node took 17.5 ms per step). With the third AoS run on two
-  nodes (above), two AoS runs on the GPUs out of the twelve of these jobs
-  were slower than the others over their whole duration (16 and 43 %), and
-  none of the twelve SoA runs. Not explained (the nodes are not shared; not seen in the Charpy
-  campaign): the ratio of the layouts on a whole simulation is 1.26 with
-  the runs at the usual speed.
+  the same node took 17.5 ms per step). It is one of the slower runs
+  studied in `results/explicit-statistics-2026-12-02`: one GPU run in
+  twelve is 2 to 12 % slower than the others, as often in SoA as in AoS,
+  one process being late at every step while the kernels of the GPUs take
+  the same time. The ratio of the layouts on a whole simulation is 1.26
+  with the two runs at the usual speed, 1.44 with this one.
 - The cores were not run: 20,497 steps at 252 ms would take 86 minutes in
   AoS.
 
@@ -234,7 +263,7 @@ kernel, the same law).
   with little plasticity; the whole simulations show the time per step
   with the plasticity developed and up to 50,000 nodes in contact.
 - One run per layout on the cores at each grid (the GPU runs are repeated;
-  spreads of 0.1 to 3 %, one AoS run on two nodes apart, see above).
+  spreads of 0.1 to 3 % here, 4 % with the ten runs of the statistics).
 - The cores integrate the behaviour point by point through the generic
   interface, the GPUs by batches through the generic-parallel interface
   (see the caveats of the Charpy example).
