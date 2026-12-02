@@ -28,7 +28,9 @@
 # - FM_LAYOUTS: values of MFEM_MGIS_QUADRATURE_DATA_LAYOUT (default
 #   "PointByPoint ComponentByComponent"); FM_CPU_LAYOUTS: layouts of the
 #   computations on the cores, if they differ (for instance PointByPoint
-#   alone for a long computation);
+#   alone for a long computation); FM_ALTERNATE=1: the GPU computations of
+#   the even repetitions take the layouts in the reverse order (AoS, SoA,
+#   SoA, AoS with two repetitions);
 # - FM_ORDERINGS: orderings of the nodal vectors (default "byNODES");
 # - FM_GPU_REPS, FM_CPU_REPS: repetitions on all the GPUs (default 3) and on
 #   all the cores (default 1) of the nodes; a CPU computation of each
@@ -199,8 +201,15 @@ run() {
 # shellcheck disable=SC2086
 [ "${FM_WARMUP:-1}" = 0 ] || run warmup gpu PointByPoint byNODES -n 20
 for i in $(seq "${FM_GPU_REPS:-3}"); do
-  for ordering in $orderings; do
+  gpu_layouts=$layouts
+  if [ "${FM_ALTERNATE:-0}" = 1 ] && [ $((i % 2)) = 0 ]; then
+    gpu_layouts=
     for layout in $layouts; do
+      gpu_layouts="$layout $gpu_layouts"
+    done
+  fi
+  for ordering in $orderings; do
+    for layout in $gpu_layouts; do
       # shellcheck disable=SC2086
       run "r$r-gpu-$(short "$layout")-$ordering-rep$i" gpu "$layout" \
         "$ordering" $options
