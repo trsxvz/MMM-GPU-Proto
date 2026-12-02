@@ -1630,6 +1630,27 @@ Statistics of the two cases of explicit dynamics on the MI300A
 - not done: the cause of the slower runs on the host side (host threads
   not traced); more than three nodes per configuration; float.
 
+Whole simulations of the two cases of Manta on the MI300A (02/12/2026
+afternoon, `results/charpy-explicit-2026-12-02`,
+`results/rolling-explicit-2026-12-02`; `cases/charpy/adastra/whole.py`):
+
+- Charpy impact test on 8.8 M hexahedra, 327,865 steps on 8 MI300A: AoS
+  and SoA give the same history bit for bit (327 lines, 17 quantities;
+  two jobs on different nodes); balance of the energies -1.4e-12 J for
+  57.6 J, balance of the momentum 3.6e-13 kg.m/s for 0.0708;
+- rolling test on 8.4 M hexahedra, 20,497 steps: same history bit for bit
+  in AoS and in SoA on 8 MI300A; balance of the energies 3e-15 on the GPUs
+  and 4e-15 on 192 cores;
+- limit: on this grid the histories of the rolling test are not the same
+  on 4, 8 and 192 processes (differences of 1e-12 at step 500, 1e-4 to
+  1e-2 after step 3000; force of the roll at the end 1.313 to 1.324 MN):
+  the cores and the GPUs are compared on times, not on identical
+  histories;
+- not done: the cores on the whole Charpy simulation; a second AoS run of
+  the whole rolling test on the GPUs of two nodes (the one made is one of
+  the slower runs); the cause of the cheaper steps of the Charpy case
+  before the impact.
+
 ## Single precision
 
 Each library is also built and tested in `float`, with the

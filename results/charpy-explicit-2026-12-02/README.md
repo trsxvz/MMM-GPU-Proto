@@ -34,10 +34,34 @@ often in SoA as in AoS; these runs are kept. The sections below are the
 measurements of the night (3 runs per layout, one allocation per state of
 TFEL).
 
+Whole simulation on this mesh (1 ms, 327,865 steps), measured on the 8
+MI300A of two nodes, one job per layout on different nodes (02/12
+afternoon, see "Whole simulation on the mesh refined three times"):
+
+| 8.8 M hexahedra, two nodes | steps | initialisation and end | loop over the steps | per step | whole wall time | energy of the nodes |
+|---|---|---|---|---|---|---|
+| 192 cores, AoS | | | not run (14 to 16 hours: estimate from fixed numbers of steps, not a measurement) | | | |
+| 8 MI300A, AoS (job 6140042) | 327,865 | 13.6 s | 3301.0 s (55 min) | 10.07 ms | 3314.7 s | 18.5 MJ |
+| 8 MI300A, SoA (job 6139954) | 327,865 | 13.5 s | 2493.9 s (42 min) | 7.61 ms | 2507.5 s | 14.3 MJ |
+| GPUs: AoS / SoA | | | **1.32** | 1.32 | 1.32 | 1.30 |
+
+Same histories in the two layouts bit for bit (17 quantities every 1000
+steps); balance of the energies -1.4e-12 J for 57.6 J of work of the
+contact forces. The time per step of the whole simulation is 9 to 12 %
+above the one of the first 1000 steps (9.02 and 6.97 ms in these two
+runs, as in the table above), in both layouts: the striker reaches the
+specimen at step 650 to 700, and the steps before it are cheaper. Neither
+run is one of the slower runs. The ratio of the GPUs to the cores on a
+whole simulation is not measured for this case (20 to 23 on fixed numbers
+of steps of the same allocation).
+
 ## Summary
 
 Mesh of Manta refined three times (8.8 M hexahedra, 27 M unknowns, 70 M
-integration points), 1000 steps from the start (striker in contact), same
+integration points), 1000 steps from the start (the striker reaches the
+specimen at step 650 to 700, and the steps before the impact are cheaper
+than the ones of the rest of the simulation: see "Whole simulation on the
+mesh refined three times"), same
 mesh, same steps and same time step for all, GPUs and cores of the same
 node in the same allocation. Last measurements (job 6138098, TFEL of the
 repository after the two changes of the morning of 02/12, see below):
@@ -179,10 +203,11 @@ Findings on the example of Manta:
   | Manta fine (`charpy_fine.geo`) | 78,704 | 0.5 | 129,719 | 5.0222 | 13.18 | 64.52 | 0.159 |
   | r1 | 137,472 | 0.5 | 81,967 | 5.0190 | 12.96 | 63.57 | 0.157 |
   | r2 | 1,099,776 | 0.5 | 163,933 | 4.9958 | 11.83 | 60.29 | 0.206 |
+  | r3 (8 MI300A, 02/12 afternoon) | 8,798,208 | 0.5 | 327,865 | 4.9987 | 11.14 | 57.46 | 0.181 |
 
-  The work of the inner forces decreases by 6 % then 5 % at each
+  The work of the inner forces decreases by 6 %, 5 % then 5 % at each
   refinement: not
-  converged at 1.1 M hexahedra (almost perfect plasticity at the notch,
+  converged at 8.8 M hexahedra (almost perfect plasticity at the notch,
   hexahedra of order 1 with full integration, contact on a few nodes). The
   forces oscillate (contact by velocity constraints): their values at 1 ms
   are one sample.
@@ -287,12 +312,112 @@ the arrays of the material ("MaterialArrays: array too large for MFEM").
 | r2, 1,099,776, factor 0.5 (6137342) | 163,933 | (1 h 45, from 2000 steps) | | 721.5 s | 656.9 s | 1.098 |
 
 One node (4 MI300A or 96 cores), time of the steps. The time per step does
-not change along the simulations (r2 in SoA: 3.99 to 4.02 ms over 8 windows
-of the history): the plasticity which develops changes nothing, and the
-measurements on a fixed number of steps from the start stand for the whole
-simulation. On the mesh of Manta, 4 GPUs are not faster than 96 cores: 4300
-hexahedra per GPU, the time is the one of the launches of the kernels (33
-per step).
+not change along the simulations once the striker is on the specimen (r2
+in SoA: 3.99 to 4.02 ms over 8 windows of the history): the plasticity
+which develops changes nothing. On the mesh of Manta, 4 GPUs are not faster
+than 96 cores: 4300 hexahedra per GPU, the time is the one of the launches
+of the kernels (33 per step).
+
+Corrected on 02/12 afternoon: this paragraph said that "the measurements
+on a fixed number of steps from the start stand for the whole simulation".
+It does not hold for the 1000 steps of r3: the striker reaches the
+specimen about 2 microseconds after the start (step 650 to 700 of r3), the
+steps before the impact are cheaper, and the 1000 steps hold 700 of them
+(see below). The histories of the runs of this table could not show it:
+their first line (step 400 on r2) comes after the impact.
+
+### Whole simulation on the mesh refined three times (02/12 afternoon)
+
+The whole 1 ms on r3 (8.8 M hexahedra, 27 M unknowns): 327,865 steps of
+3.05e-9 s (factor 0.5), on the 8 MI300A of two nodes, history every 1000
+steps, one job per layout so that each one fits in the hour of the debug
+queue, the two jobs on different nodes (`whole-simulations-r3.md`, table of
+`cases/charpy/adastra/whole.py`):
+
+| | AoS (job 6140042, a[1079,1110]) | SoA (job 6139954, a[1003,1034]) | AoS / SoA |
+|---|---|---|---|
+| whole wall time of the command | 3314.7 s | 2507.5 s | 1.32 |
+| initialisation and end (wall time without the loop) | 13.6 s | 13.5 s | |
+| loop over the 327,865 steps | 3301.0 s | 2493.9 s | 1.324 |
+| per step, whole simulation | 10.067 ms | 7.605 ms | 1.324 |
+| per step, first 1000 steps of the run | 9.02 ms | 6.97 ms | 1.295 |
+| per step over each tenth of the run, smallest to largest | 9.91 to 10.25 ms | 7.57 to 7.75 ms | 1.30 to 1.35 |
+| integration of the behaviour, residual, update (ms per step) | 5.83, 2.44, 1.36 | 3.64, 2.36, 1.24 | |
+| balance of the energies | -1.4e-12 J (2e-14) | the same | |
+| energy of the two nodes during the run (counters of Slurm) | 18.5 MJ | 14.3 MJ | 1.30 |
+
+- Initialisation: 13.6 s between the launch of the command and the end
+  which are not in the loop: 1.0 s for the mesh (read, refined three times
+  in parallel) and 0.3 s for the discretisation; the rest is the launch of
+  the 8 processes and of their GPUs, the behaviour, the lumped mass, the
+  critical time step and the end, which the program does not time apart.
+  The history costs 0.07 s (327 lines).
+- Nothing overflows: the steps are counted by an `int` (327,865), the sums
+  of the works and of the impulse are accumulated in double precision, the
+  history holds 108 kB.
+- Results: deflection 4.9987 mm, force of the striker 11.14 kN on 4311
+  nodes, of the supports 11.04 kN on 1397 nodes, work of the inner forces
+  57.46 J, kinetic energy 0.18 J; balance of the energies -1.4e-12 J,
+  balance of the momentum 3.6e-13 kg.m/s (0.0708 kg.m/s).
+- AoS and SoA: the 327 lines of the two histories (17 quantities each,
+  wall time left out) are the same bit for bit, on different nodes.
+- Time per step against the statistics on 1000 steps (9.06 ± 0.05 ms in
+  AoS, 7.18 ± 0.24 in SoA on two nodes): the first 1000 steps of these two
+  runs take 9.02 and 6.97 ms per step, as in the statistics; from step
+  1000 to the end the steps take 10.07 and 7.61 ms, 12 % and 9 % more. The
+  reason is in the case, not in the runs: the striker reaches the specimen
+  between steps 650 and 700 of r3, and the steps before the impact are
+  cheaper, on the GPUs and on the cores, in both layouts. Histories every
+  50 steps of the runs of job 6138098 (one node, same TFEL; ms per step):
+
+  | one node | steps 50 to 650 | steps 850 to 1000 | |
+  |---|---|---|---|
+  | 96 cores, AoS | 261.3 | 324.9 | + 24 % |
+  | 96 cores, SoA | 420.2 | 482.3 | + 15 % |
+  | 4 MI300A, AoS (3 runs) | 17.03 to 17.13 | 18.52 to 18.55 | + 8 to 9 % |
+  | 4 MI300A, SoA (3 runs) | 13.32 to 13.37 | 14.27 to 14.43 | + 7 to 8 % |
+
+  The 1000 steps of the measurements on a fixed number of steps (and of
+  the statistics) hold 700 cheap steps: they compare the layouts and the
+  architectures on the same steps, they do not give the time per step of a
+  whole simulation. On the steps 850 to 1000 of this job the GPUs are 1.28
+  to 1.30 times faster in SoA than in AoS, and in SoA 22.5 to 22.8 times
+  faster than the cores in AoS (20.4 over the 1000 steps). Against the
+  runs of 1000 steps on two nodes, the residual of the whole simulations
+  takes 10 to 15 % more (2.10 to 2.15 ms over 1000 steps), the update 2 to
+  10 % more (1.16 to 1.26 ms), the integration of the behaviour 2 % more in
+  AoS and 4 % less in SoA (other nodes). **Cause not identified**: the law
+  has no iteration and its plastic branch concerns few points; the clock
+  and the power of a GPU sampled every 2 s during a run of job 6139194 do
+  not change at the impact (1.48 to 1.51 GHz, 537 to 551 W). Not
+  investigated further (a kernel trace split at the impact would tell
+  which kernels slow down; on the cores, the denormal numbers ahead of the
+  waves are a hypothesis, not checked).
+- Slower runs: neither run is one of them by the signature of the
+  statistics (first 1000 steps at or under the medians of their groups,
+  9.05 and 7.11 ms; difference between the processes in the residual 0.11
+  and 0.07 ms per step, for 0.06 to 0.15 in the usual runs and 0.18 to 0.31
+  in the slower ones). The time per step fluctuates along both runs
+  (windows of 10,000 steps: 9.84 to 10.38 ms in AoS, 7.54 to 7.97 in SoA).
+- AoS / SoA: 1.32 on the whole simulation, for 1.26 (1.24 to 1.28) in the
+  statistics on 1000 steps. The two layouts did not run on the same nodes
+  here (the ratio of the first 1000 steps of these two runs is already
+  1.295; the statistics give 1.25 and 1.28 per pair of nodes): the whole
+  simulation gives 1.30 to 1.35 along its tenths, not a more precise
+  number.
+- Cores: not run (the whole simulation would take more than half a day on
+  the 192 cores of the two nodes: 148 ms per step over the first 1000
+  steps, more after the impact, that is 14 to 16 hours; this is an
+  estimate from fixed numbers of steps, not a measurement). The ratio of
+  the GPUs to the cores on a whole simulation is measured on the rolling
+  test only (`results/rolling-explicit-2026-12-02`: 17.6 on two nodes).
+- A first AoS job (6139953, a[1043,1052]) was cancelled after 9 minutes:
+  its warm-up run of 20 steps had passed, then the whole simulation wrote
+  nothing in 8 minutes (the SoA job started at the same time had written
+  50 lines of history), its processes using one core each. Submitted again
+  on other nodes (6140042), where it ran. Second GPU run of this case which
+  stops progressing (with the SoA run of job 6138101, after 139,600 steps);
+  not explained. Its files are in `r3-whole-2-nodes-aos-6139953/`.
 
 ### Phases of a step
 
@@ -679,14 +804,22 @@ journal).
   Adastra (18/11), whose law kernel is 1.6 to 1.8 times slower; a storage
   target of `/lus/work` holding files of the deployed TFEL stopped
   answering during the night, and the campaign built its own.
-- The measurements on a fixed number of steps start from rest (contact of
-  the striker only, little plasticity); the whole simulations show the same
-  time per step.
+- The measurements on a fixed number of steps start from rest: on r3 the
+  striker reaches the specimen at step 650 to 700, and at step 1000 the
+  steps cost 7 to 9 % more than before the impact on the GPUs, 15 to 24 %
+  more on the cores (cause not identified). The 1000 steps compare layouts
+  and architectures on the same steps; the time per step of a whole
+  simulation is 9 to 12 % above theirs on the GPUs (measured on r3, two
+  nodes), and the cores were not run on a whole simulation of r3.
+- The two whole simulations on r3 ran on different pairs of nodes (one job
+  per layout, to fit in one hour each).
 - Weak scaling beyond 2.2 M hexahedra per GPU was not measured (r4 refused,
   see above).
-- One run of the night stopped progressing (SoA run of
-  the whole simulation in job 6138101, see "Blocks of the tangent operator
-  given by member functions"): not reproduced, not explained.
+- Two GPU runs stopped progressing: the SoA run of the whole simulation
+  in job 6138101 after 139,600 steps (see "Blocks of the tangent operator
+  given by member functions"), and the AoS whole simulation on r3 of job
+  6139953 from its start (cancelled after 9 minutes). Each one ran when
+  submitted again; not explained.
 
 ## Files
 
@@ -720,6 +853,14 @@ journal).
   logs, table of the sections by `beam-table.py`), polycrystal
   (`polycrystal/`: lines of the computations, sections, tables of
   `layout-table.py`).
+- `r3-whole-2-nodes-aos-b-6140042/`, `r3-whole-2-nodes-soa-6139954/`:
+  whole simulations on r3 (output with the sections of the time step,
+  history every 1000 steps, state of the GPUs before and after,
+  `series.txt`, `energy.txt`); `r3-whole-2-nodes-aos-6139953/`: the job
+  which wrote nothing and was cancelled; `whole-simulations-r3.md`: table
+  of `cases/charpy/adastra/whole.py` on these directories (times, balance,
+  time per step along the run, comparison of the histories). On Adastra:
+  `/lus/scratch/RES1/genden15/tchenaille/stats-2026-12-02/runs`.
 - `PROGRESS.md`: log of the night.
 - On Adastra: `/lus/scratch/RES1/genden15/tchenaille/charpy-2026-12-02`
   (`runs/`: all the outputs and the whole histories; `jobs.log`), and
@@ -781,3 +922,19 @@ Blocks of the tangent operator given by member functions:
 
 5.2 node-hours for these jobs (allowance of this part: about 8), 12.9 in
 all.
+
+Whole simulation on the mesh refined three times (02/12 afternoon):
+
+| job | purpose | nodes | node-hours |
+|---|---|---|---|
+| 6139953 | r3, whole 1 ms, AoS: wrote nothing, cancelled after 9 minutes | 2 | 0.30 |
+| 6139954 | r3, whole 1 ms, SoA | 2 | 1.41 |
+| 6140042 | r3, whole 1 ms, AoS, on other nodes | 2 | 1.86 |
+
+3.6 node-hours for these jobs, and 1.8 for the whole rolling test on two
+nodes (`results/rolling-explicit-2026-12-02`): 5.3 for the whole
+simulations of the two cases (allowance: about 4.5; 0.3 lost in the
+cancelled job, 0.3 for the rolling test on two nodes with its GPU runs,
+the queue starting no job of more than one hour before the next day, 0.3
+because the steps of this case cost more after the impact than over the
+first 1000).
