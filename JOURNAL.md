@@ -10136,8 +10136,8 @@ impact test of the gallery of Manta).
   - the measurements of 01/12 used the TFEL deployed on 18/11 and the
     executable of 01/12: the sources of mfem-mgis changed too.
   - not measured: the same computations with the behaviours built with
-    the TFEL of main of 24/11 (its build job was still waiting in the
-    queue at the end of the night).
+    the TFEL of main of 24/11 (its build job waited in the queue of the
+    morning and was cancelled).
 - End-of-step update of mfem-mgis by exchange of the arrays instead of
   copies (three copies per step, 2.4 of the 12 ms of kernels of a SoA step
   of the Charpy case): not done. The update is the one of MGIS (`s1` copied

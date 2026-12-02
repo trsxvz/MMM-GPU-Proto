@@ -627,8 +627,10 @@ then, and these lines are not a measure of the changes of TFEL.
   runs, as on 01/12: this law is bound by its computations.
 - Not measured: the same computations with the library of the behaviours
   built with the TFEL of main of 24/11, which would isolate the changes of
-  TFEL as for the beam (the build job was still waiting in the queue at
-  the end of the night).
+  TFEL as for the beam (its build job, 6138459, was waiting in the queue
+  of the morning and was cancelled). To do it: `build.sh` with
+  `FM_CASES=polycrystal` in a campaign directory holding the sources of
+  that TFEL, then `polycrystal.sh` with this directory.
 
 Not done: the end-of-step update of mfem-mgis by exchange of the arrays
 instead of copies (the largest kernel of a SoA step of the Charpy case).
@@ -694,7 +696,13 @@ journal).
   `layout-table.py`).
 - `PROGRESS.md`: log of the night.
 - On Adastra: `/lus/scratch/RES1/genden15/tchenaille/charpy-2026-12-02`
-  (`runs/`: all the outputs and the whole histories; `jobs.log`).
+  (`runs/`: all the outputs and the whole histories; `jobs.log`), and
+  next to it `charpy-2026-12-02-frame` and `charpy-2026-12-02-blocks`
+  (same contents with the two changes of TFEL),
+  `charpy-2026-12-02-beam-main` and `charpy-2026-12-02-beam-blocks` (beam
+  built with the two TFEL, outputs in `beam-runs` and `beam-runs-r7` of
+  the second one), `charpy-2026-12-02-poly-blocks` (polycrystal;
+  outputs in `fm/2026-12-02-tfel`).
 
 ## Jobs and node-hours
 
