@@ -1,0 +1,19 @@
+2026-12-02 07:19:22 job 6138110: start on a1013: common options -r 5 -n 10 -mi 3000 -nls fixed-point -fpm elastic -k0 -ls pcg-amg
+2026-12-02 07:19:22 job 6138110: common options -r 5 -n 10 -mi 3000 -nls fixed-point -k0 -ls pcg-amg
+2026-12-02 07:20:02 job 6138110: r5-newtonk0-new-aos-1: status 0, 40.1 s, solve 11.445885 s, 133.695848 | 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 07:20:21 job 6138110: r5-newtonk0-new-soa-1: status 0, 18.5 s, solve 8.448554 s, 133.695848 | 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 07:20:41 job 6138110: r5-newtonk0-main-aos-1: status 0, 19.6 s, solve 9.409732 s, 133.695848 | 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 07:21:01 job 6138110: r5-newtonk0-main-soa-1: status 0, 20.3 s, solve 9.888420 s, 133.695848 | 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 07:21:21 job 6138110: r5-cast3m-new-aos-1: status 0, 19.7 s, solve 9.745471 s, 133.69582 | 0 0 16 32 60 84 98 108 114 122 | total 634
+2026-12-02 07:21:40 job 6138110: r5-cast3m-new-soa-1: status 0, 19.4 s, solve 8.971259 s, 133.695838 | 0 0 16 32 54 74 87 96 104 110 | total 573
+2026-12-02 07:22:01 job 6138110: r5-cast3m-main-aos-1: status 0, 21.1 s, solve 10.755937 s, 133.6958591 | 0 0 16 32 64 86 102 116 124 128 | total 668
+2026-12-02 07:22:22 job 6138110: r5-cast3m-main-soa-1: status 0, 20.4 s, solve 10.216663 s, 133.6958332 | 0 0 16 30 60 84 100 106 116 122 | total 634
+2026-12-02 07:22:41 job 6138110: r5-newtonk0-new-aos-2: status 0, 19.2 s, solve 8.681925 s, 133.695848 | 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 07:23:00 job 6138110: r5-newtonk0-new-soa-2: status 0, 18.9 s, solve 8.678240 s, 133.695848 | 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 07:23:19 job 6138110: r5-newtonk0-main-aos-2: status 0, 19.2 s, solve 8.756506 s, 133.695848 | 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 07:23:39 job 6138110: r5-newtonk0-main-soa-2: status 0, 19.9 s, solve 9.422590 s, 133.695848 | 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 07:23:59 job 6138110: r5-cast3m-new-aos-2: status 0, 20.4 s, solve 10.146578 s, 133.6958402 | 0 0 16 30 67 86 102 112 118 126 | total 657
+2026-12-02 07:24:19 job 6138110: r5-cast3m-new-soa-2: status 0, 19.4 s, solve 9.234285 s, 133.6958182 | 0 0 16 32 56 76 92 102 110 120 | total 604
+2026-12-02 07:24:40 job 6138110: r5-cast3m-main-aos-2: status 0, 20.9 s, solve 10.678765 s, 133.695815 | 0 0 16 32 63 86 101 110 121 125 | total 654
+2026-12-02 07:25:01 job 6138110: r5-cast3m-main-soa-2: status 0, 21.2 s, solve 10.860969 s, 133.6959065 | 0 0 16 33 74 94 110 121 132 134 | total 714
+2026-12-02 07:25:01 job 6138110: end

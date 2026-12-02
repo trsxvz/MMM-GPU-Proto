@@ -1,0 +1,21 @@
+# Beam r5 on one MI300A: NewtonK0 and fixed point on K0 with the acceleration
+# of Cast3M (one cycle of BoomerAMG, aggressive coarsening, Chebyshev
+# smoother), layouts alternated, beam built with the TFEL of the campaign
+# (default executable) and with the TFEL of main of 24/11 (4th field)
+common|-r 5 -n 10 -mi 3000 -nls fixed-point -k0 -ls pcg-amg
+r5-newtonk0-new-aos-1|-fpm newton-k0 -els amg -lt 1e-4|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint
+r5-newtonk0-new-soa-1|-fpm newton-k0 -els amg -lt 1e-4|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent
+r5-newtonk0-main-aos-1|-fpm newton-k0 -els amg -lt 1e-4|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint|/lus/scratch/RES1/genden15/tchenaille/charpy-2026-12-02-beam-main/beam/bin/beam
+r5-newtonk0-main-soa-1|-fpm newton-k0 -els amg -lt 1e-4|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent|/lus/scratch/RES1/genden15/tchenaille/charpy-2026-12-02-beam-main/beam/bin/beam
+r5-cast3m-new-aos-1|-fpm elastic -els amg -amgo AggressiveCoarseningLevels=1,RelaxationType=16 -acc cast3m|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint
+r5-cast3m-new-soa-1|-fpm elastic -els amg -amgo AggressiveCoarseningLevels=1,RelaxationType=16 -acc cast3m|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent
+r5-cast3m-main-aos-1|-fpm elastic -els amg -amgo AggressiveCoarseningLevels=1,RelaxationType=16 -acc cast3m|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint|/lus/scratch/RES1/genden15/tchenaille/charpy-2026-12-02-beam-main/beam/bin/beam
+r5-cast3m-main-soa-1|-fpm elastic -els amg -amgo AggressiveCoarseningLevels=1,RelaxationType=16 -acc cast3m|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent|/lus/scratch/RES1/genden15/tchenaille/charpy-2026-12-02-beam-main/beam/bin/beam
+r5-newtonk0-new-aos-2|-fpm newton-k0 -els amg -lt 1e-4|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint
+r5-newtonk0-new-soa-2|-fpm newton-k0 -els amg -lt 1e-4|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent
+r5-newtonk0-main-aos-2|-fpm newton-k0 -els amg -lt 1e-4|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint|/lus/scratch/RES1/genden15/tchenaille/charpy-2026-12-02-beam-main/beam/bin/beam
+r5-newtonk0-main-soa-2|-fpm newton-k0 -els amg -lt 1e-4|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent|/lus/scratch/RES1/genden15/tchenaille/charpy-2026-12-02-beam-main/beam/bin/beam
+r5-cast3m-new-aos-2|-fpm elastic -els amg -amgo AggressiveCoarseningLevels=1,RelaxationType=16 -acc cast3m|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint
+r5-cast3m-new-soa-2|-fpm elastic -els amg -amgo AggressiveCoarseningLevels=1,RelaxationType=16 -acc cast3m|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent
+r5-cast3m-main-aos-2|-fpm elastic -els amg -amgo AggressiveCoarseningLevels=1,RelaxationType=16 -acc cast3m|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint|/lus/scratch/RES1/genden15/tchenaille/charpy-2026-12-02-beam-main/beam/bin/beam
+r5-cast3m-main-soa-2|-fpm elastic -els amg -amgo AggressiveCoarseningLevels=1,RelaxationType=16 -acc cast3m|MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent|/lus/scratch/RES1/genden15/tchenaille/charpy-2026-12-02-beam-main/beam/bin/beam

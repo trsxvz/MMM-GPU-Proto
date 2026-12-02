@@ -1,0 +1,34 @@
+srun: Job step's --cpus-per-task value exceeds that of job (24 > 1). Job step may never run.
+elements 1099776 | dofs 3451635 | smallest edge 6.177798581e-05 m | critical time step 1.220017466e-08 s | time step 6.10008733e-09 s
+steps 2000 | time 1.220017466e-05 s | ||u|| 0.01016787712 | deflection -5.095819303e-05 m | striker force -8568.820973 N on 297 nodes | supports force 0 N on 0 nodes
+kinetic energy 0.09723048729 J | internal work 0.2169259662 J | constraints work 0.3141561357 J | balance -1.110223025e-15 J
+momentum along y -0.06283787624 kg.m/s | impulse of the contact forces -0.06283787624 N.s | balance 7.402148134e-18 kg.m/s
+time 6.132 s | first step 0.089 s | outputs 0.000 s | per step 3.0228 ms
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+ |-- start timetable ----------------------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                                 |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                                 |                  1 |           6.464058 |           6.480555 |           6.526282 |        100.000000% |          0.705600% |
+ | |--> Mesh::Constructor                 |                  1 |           0.258745 |           0.270196 |           0.283247 |          4.340104% |          4.830266% |
+ |    |--> Mesh::LoadMesh                 |                  1 |           0.030010 |           0.030557 |           0.031272 |          0.479171% |          2.340089% |
+ |    |--> Mesh::Run_ParUniformRefinement |                  2 |           0.211799 |           0.222407 |           0.235362 |          3.606366% |          5.824846% |
+ | |--> FED::Constructor                  |                  1 |           0.051299 |           0.067396 |           0.083800 |          1.284034% |         24.339658% |
+ | |--> CDTI::advance                     |               2000 |           5.399336 |           5.416104 |           5.429059 |         83.187637% |          0.239210% |
+ |    |--> CDTI::predict                  |               2000 |           0.057983 |           0.063391 |           0.067051 |          1.027396% |          5.773005% |
+ |    |--> CDTI::setup                    |               2000 |           0.024436 |           0.041454 |           0.049891 |          0.764458% |         20.351276% |
+ |       |--> NLEPIB::setup               |               2000 |           0.023546 |           0.040351 |           0.048091 |          0.736877% |         19.181511% |
+ |    |--> CDTI::integrate                |               2000 |           3.692084 |           3.692167 |           3.692209 |         56.574473% |          0.001140% |
+ |    |--> CDTI::residual                 |               2000 |           1.335854 |           1.370907 |           1.408118 |         21.576112% |          2.714359% |
+ |    |--> CDTI::accelerations            |               2000 |           0.039123 |           0.043135 |           0.047829 |          0.732864% |         10.882570% |
+ |    |--> CDTI::constraints              |               2000 |           0.096069 |           0.139279 |           0.178523 |          2.735447% |         28.176404% |
+ |    |--> CDTI::correct                  |               2000 |           0.053433 |           0.055552 |           0.056845 |          0.871016% |          2.328200% |
+ | |--> NLEPIB::update                    |               2000 |           0.700124 |           0.713259 |           0.730175 |         11.188225% |          2.371694% |
+ |-- end timetable ------------------------------------------------------------------------------------------------------------------------------------------------------|
+ copies of the arrays of the materials
+ host to device: 20 copies, 2885.81 MB, 0.0575154 s
+ device to host: 0 copies, 0 MB, 0 s
