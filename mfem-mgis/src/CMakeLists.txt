@@ -80,6 +80,7 @@ list(APPEND MFEMMGIS_SOURCES
   AccelerationAlgorithm.cxx
   AndersonAccelerationAlgorithm.cxx
   Cast3MAccelerationAlgorithm.cxx
+  RelaxationAccelerationAlgorithm.cxx
   SecantAccelerationAlgorithms.cxx
   FixedPointSolver.cxx
   KINSOLSolver.cxx

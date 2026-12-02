@@ -2052,6 +2052,17 @@ set_tests_properties(${abort_tests} PROPERTIES
   PASS_REGULAR_EXPRESSION "abort after the sum"
   FAIL_REGULAR_EXPRESSION "static object destroyed;HIP error;CUDA error")
 
+# AccelerationAlgorithmsTest executable: acceleration algorithms of the
+# fixed point solver on fixed point maps given in closed form (formulas,
+# options, initialization), on the host and on the debug device of MFEM
+add_test_executable(AccelerationAlgorithmsTest)
+add_test(NAME AccelerationAlgorithmsTest COMMAND AccelerationAlgorithmsTest)
+add_test(NAME AccelerationAlgorithmsTest-debug
+         COMMAND AccelerationAlgorithmsTest --device debug)
+set_tests_properties(AccelerationAlgorithmsTest
+                     AccelerationAlgorithmsTest-debug
+                     PROPERTIES FAIL_REGULAR_EXPRESSION "check failed")
+
 # DirectSolverReuseAnalysisTest executable: analysis of the direct solvers
 # (MUMPS, cuDSS) reused for a new operator only if its pattern is the same
 # on all processes. A wrong reuse may block the solver: the tests have a

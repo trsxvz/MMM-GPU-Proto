@@ -16,6 +16,15 @@
 namespace mfem_mgis::internals {
 
   /*!
+   * \return the relaxation with a fixed factor (see
+   * `AccelerationAlgorithmFactory`)
+   * \param[in, out] ctx: execution context
+   * \param[in] opts: options
+   */
+  [[nodiscard]] std::unique_ptr<AccelerationAlgorithm>
+  makeRelaxationAccelerationAlgorithm(Context& ctx,
+                                      const Parameters& opts) noexcept;
+  /*!
    * \return Anderson's method (see `AccelerationAlgorithmFactory`)
    * \param[in, out] ctx: execution context
    * \param[in] opts: options

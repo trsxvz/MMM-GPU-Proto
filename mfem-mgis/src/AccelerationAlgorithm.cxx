@@ -32,6 +32,8 @@ namespace mfem_mgis {
         eh.registerErrorMessage(ctx.getErrorMessage().c_str());
       }
     };
+    check(this->add(ctx, "Relaxation",
+                    internals::makeRelaxationAccelerationAlgorithm));
     check(this->add(ctx, "Anderson",
                     internals::makeAndersonAccelerationAlgorithm));
     check(this->add(ctx, "UAnderson",

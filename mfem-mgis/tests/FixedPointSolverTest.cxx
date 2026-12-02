@@ -9,13 +9,23 @@
  * without acceleration, the asymptotic rate of convergence of the fixed
  * point on the elastic operator is bounded by `3μ / (3μ + H)`; the invalid
  * options are
- * refused. Newton's method with the tangent operator inverted by an
- * iterative solver preconditioned by the linear solver of the elastic
- * operator (`NewtonK0`) makes the iterations of the Newton solver, with
- * each iterative solver of MFEM, with an assembled tangent operator or
- * without assembly. The options may be changed between two time steps.
- * With the `--parallel` option, the elastic operator is also solved by one
- * cycle of BoomerAMG per iteration, or by the conjugate gradient of hypre
+ * refused. The relaxation with a fixed factor changes the rate of
+ * convergence as expected. The robustness options of the accelerations are
+ * checked with an acceleration declared by the test, which moves the
+ * estimate too far every given number of iterations and records its calls:
+ * with the safeguard, its estimates are rejected and the iterations are the
+ * plain ones, to the last bit; its history is discarded periodically, or
+ * when the residual increases; the resolution fails when the residual has
+ * increased during the given number of consecutive iterations. With a
+ * criterion on the correction, the iterations go on until the correction
+ * is small enough. With their default values given explicitly, these
+ * options give the same iterations to the last bit. Newton's method with the
+ * tangent operator inverted by an iterative solver preconditioned by the linear
+ * solver of the elastic operator (`NewtonK0`) makes the iterations of the
+ * Newton solver, with each iterative solver of MFEM, with an assembled tangent
+ * operator or without assembly. The options may be changed between two time
+ * steps. With the `--parallel` option, the elastic operator is also solved by
+ * one cycle of BoomerAMG per iteration, or by the conjugate gradient of hypre
  * preconditioned by BoomerAMG. Newton's method with a relative tolerance of
  * the linear solver adapted to the decrease of the residual (Eisenstat and
  * Walker) gives the same solution with fewer iterations of the linear
@@ -60,6 +70,7 @@
 #include "MFEMMGIS/Material.hxx"
 #include "MFEMMGIS/NonLinearEvolutionProblem.hxx"
 #include "MFEMMGIS/UniformImposedPressureBoundaryCondition.hxx"
+#include "MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx"
 #include "MFEMMGIS/NonLinearSolvers/AdaptiveLinearSolverTolerance.hxx"
 #include "SequentialLinearSolver.hxx"
 #include "Tolerance.hxx"
@@ -104,10 +115,20 @@ struct Results {
   std::vector<mfem_mgis::real> linear_residual_norms;
   //! \brief norms of the residual during the last time step
   std::vector<mfem_mgis::real> norms;
+  //! \brief error message of the resolution which failed, if any
+  std::string error_message;
   //! \brief information on an iteration
   struct Iteration {
     //! \brief norm of the residual at the end of the iteration
     mfem_mgis::real norm = 0;
+    //! \brief norm of the correction, if given
+    std::optional<mfem_mgis::real> correction_norm;
+    //! \brief if true, the estimate is the one of the acceleration
+    bool accelerated = false;
+    //! \brief if true, the estimate of the acceleration was rejected
+    bool rejected = false;
+    //! \brief if true, the history of the acceleration was discarded
+    bool restarted = false;
     //! \brief relative tolerance of the linear solver, if adapted
     std::optional<mfem_mgis::real> tolerance;
     //! \brief norm of the residual of the linear solve, if computed
@@ -198,6 +219,70 @@ static void declareCountingLinearSolver() {
   }
 }  // end of declareCountingLinearSolver
 
+/*!
+ * \brief acceleration of the tests of the robustness options of the fixed
+ * point solver: every `period` iterations since its initialization, the
+ * estimate is moved by `factor` times the correction beyond the image of
+ * the previous estimate. The initializations and the numbers of the
+ * iterations given by the solver are recorded.
+ */
+struct OvershootingAcceleration final : mfem_mgis::AccelerationAlgorithm {
+  /*!
+   * \brief numbers of the iterations given to the algorithm, a null value
+   * standing for an initialization
+   */
+  static inline std::vector<mfem_mgis::size_type> calls;
+  /*!
+   * \param[in] f: factor
+   * \param[in] p: period
+   */
+  OvershootingAcceleration(const mfem_mgis::real f,
+                           const mfem_mgis::size_type p)
+      : factor(f), period(p) {}
+  void initialize(const mfem_mgis::size_type, ScalarProduct) override {
+    calls.push_back(0);
+  }
+  bool execute(mfem::Vector& x,
+               const mfem::Vector& dx,
+               const mfem::Vector&,
+               const mfem_mgis::real,
+               const mfem_mgis::real,
+               const mfem_mgis::size_type i) override {
+    calls.push_back(i);
+    if (i % this->period != 0) {
+      return false;
+    }
+    x.Add(this->factor, dx);
+    return true;
+  }
+
+ private:
+  //! \brief factor of the correction added to the estimate
+  const mfem_mgis::real factor;
+  //! \brief number of iterations between two modified estimates
+  const mfem_mgis::size_type period;
+};
+
+//! \brief declares the `OvershootingAcceleration`
+static void declareOvershootingAcceleration() {
+  using namespace mfem_mgis;
+  auto ctx = Context{};
+  auto or_die = ctx.getFatalFailureHandler();
+  AccelerationAlgorithmFactory::get().add(
+      ctx, "Overshooting",
+      [](Context& c,
+         const Parameters& opts) -> std::unique_ptr<AccelerationAlgorithm> {
+        const auto f = get<double>(c, opts, "Factor");
+        const auto p = get<int>(c, opts, "Period");
+        if (isInvalid(f) || isInvalid(p)) {
+          return {};
+        }
+        return std::make_unique<OvershootingAcceleration>(
+            static_cast<real>(*f), static_cast<size_type>(*p));
+      }) |
+      or_die;
+}  // end of declareOvershootingAcceleration
+
 //! \brief options of a computation
 struct ComputationOptions {
   /*!
@@ -229,6 +314,12 @@ struct ComputationOptions {
    * pressure on the face `Xmax`, instead of the displacement of this face
    */
   std::vector<double> stresses = {};
+  /*!
+   * \brief if true, the non linear solver has a criterion on the
+   * correction: the correction which satisfies it is given by a last linear
+   * solve, which is not an iteration
+   */
+  bool correction_criterion = false;
   /*!
    * \brief if not null, mesh of a cube made of two materials replacing the
    * mesh of the cube: the material 1 (x < 1/2) has the behaviour of the
@@ -409,6 +500,15 @@ static Results compute(mfem_mgis::Context& ctx,
         r.norms.push_back(get<double>(throwing, p, "Norm"));
         iteration.norm = r.norms.back();
       }
+      if (contains(p, "CorrectionNorm")) {
+        iteration.correction_norm = get<double>(throwing, p, "CorrectionNorm");
+      }
+      if (contains(p, "Acceleration")) {
+        const auto& a = get<Parameters>(throwing, p, "Acceleration");
+        iteration.accelerated = get<bool>(throwing, a, "Applied");
+        iteration.rejected = get<bool>(throwing, a, "Rejected");
+        iteration.restarted = get<bool>(throwing, a, "Restarted");
+      }
       if (contains(p, "LinearSolver")) {
         const auto& ls_information =
             get<Parameters>(throwing, p, "LinearSolver");
@@ -440,15 +540,27 @@ static Results compute(mfem_mgis::Context& ctx,
     }
     // the information on the iterations of a failed resolution is kept
     if (!o.status) {
-      std::cerr << c.getErrorMessage() << '\n';
+      r.error_message = c.getErrorMessage();
+      std::cerr << r.error_message << '\n';
       return r;
     }
     // the messages, written by the first process, give the iterations of
     // the linear solver of each iteration
     if (isMPIMainProcess(problem.getFiniteElementDiscretization())) {
-      check(readLinearSolverIterations(log.str()) == recorded_linear_iterations,
+      auto messages = readLinearSolverIterations(log.str());
+      if (opts.correction_criterion) {
+        check(messages.size() == recorded_linear_iterations.size() + 1,
+              "last linear solve of the criterion on the correction in the "
+              "messages of the time step " +
+                  std::to_string(i));
+        if (!messages.empty()) {
+          messages.pop_back();
+        }
+      }
+      check(messages == recorded_linear_iterations,
             "iterations of the linear solver in the messages of the time "
-            "step " + std::to_string(i));
+            "step " +
+                std::to_string(i));
     }
     problem.update(ctx) | or_die;
     t += dt;
@@ -891,9 +1003,9 @@ int main(int argc, char** argv) {
          {.prediction = bots}});
   }
   // the other accelerations, ported from MTest: the solution only is
-  // checked. Steffensen's method, applied component by component, diverges
-  // on this problem (as expected for a coupled system): its declaration is
-  // checked by the refusal of an invalid trigger.
+  // checked. Steffensen's method, applied component by component, converges
+  // more slowly than the plain iterations on this coupled problem (with
+  // the sequence of MTest, it did not converge in 1000 iterations).
   cases.push_back({"fixed point, Anderson on the residuals, period 2",
                    {{"Acceleration",
                      Parameters{{"Anderson", Parameters{{"Residuals", "Forces"},
@@ -901,8 +1013,8 @@ int main(int argc, char** argv) {
                    false});
   for (const auto* const a :
        {"UAnderson", "FAnderson", "Secant", "CrossedSecant", "AlternateSecant",
-        "IronsTuck", "CrossedDelta2", "Crossed2Delta", "Crossed2Deltabis",
-        "AlternateDelta2", "Alternate2Delta"}) {
+        "IronsTuck", "Steffensen", "CrossedDelta2", "Crossed2Delta",
+        "Crossed2Deltabis", "AlternateDelta2", "Alternate2Delta"}) {
     cases.push_back({std::string{"fixed point, "} + a,
                      {{"Acceleration", std::string{a}}},
                      false});
@@ -1394,7 +1506,326 @@ int main(int argc, char** argv) {
               " resolutions by the linear solver of the problem, " +
               std::to_string(expected) + " expected");
   }
+  // relaxation with a fixed factor. The plain iterations reduce the error
+  // by 1 - (1 - ρ), ρ being 0 for the elastic modes and the rate of
+  // convergence measured above (0.64) for the slowest one: with a factor ω,
+  // by 1 - ω (1 - ρ). A factor of 1.3 gives a rate of 0.54, a factor of 0.5
+  // a rate of 0.82; a factor of one gives the plain iterations.
+  {
+    auto relaxation = [&](const double w) {
+      return compute(
+          ctx, mesh, library,
+          makeFixedPointSolver(
+              {{"Acceleration",
+                Parameters{{"Relaxation", Parameters{{"Factor", w}}}}}}));
+    };
+    const auto plain = relaxation(1);
+    const auto over = relaxation(1.3);
+    const auto under = relaxation(0.5);
+    std::cout << "fixed point, relaxation: " << over.iterations
+              << " iterations with a factor of 1.3, " << under.iterations
+              << " with a factor of 0.5, " << none.iterations
+              << " without relaxation\n";
+    check(plain.status && (plain.norms == none.norms) && (plain.u == none.u),
+          "relaxation with a factor of one: iterations");
+    for (const auto* const r : {&over, &under}) {
+      check(r->status &&
+                (getRelativeDifference(reference.u, r->u) < solution_tolerance),
+            "relaxation: solution");
+    }
+    check((4 * over.iterations < 3 * none.iterations) &&
+              (2 * over.iterations > none.iterations),
+          "relaxation with a factor of 1.3: number of iterations");
+    check((under.iterations > 2 * none.iterations) &&
+              (under.iterations < 3 * none.iterations),
+          "relaxation with a factor of 0.5: number of iterations");
+  }
+  // robustness options of the accelerations, with their default values
+  // given explicitly: same iterations to the last bit
+  {
+    const auto anderson =
+        compute(ctx, mesh, library,
+                makeFixedPointSolver({{"Acceleration", "Anderson"}}));
+    const auto defaults =
+        compute(ctx, mesh, library,
+                makeFixedPointSolver({{"Acceleration", "Anderson"},
+                                      {"AccelerationRestartPeriod", 0},
+                                      {"AccelerationRestartFactor", 0.},
+                                      {"AccelerationSafeguardFactor", 0.},
+                                      {"MaximumNumberOfResidualIncreases", 0},
+                                      {"CorrectionRelativeTolerance", 0.},
+                                      {"CorrectionAbsoluteTolerance", 0.}}));
+    check(anderson.status && defaults.status &&
+              (anderson.norms == defaults.norms) && (anderson.u == defaults.u),
+          "default values of the robustness options: iterations");
+    // the iterations accelerated by Anderson's method are reported: all
+    // but the first one of each resolution
+    auto reported = true;
+    for (const auto& step : anderson.iterations_information) {
+      for (std::size_t k = 0; k != step.size(); ++k) {
+        reported = reported && (step[k].accelerated == (k != 0)) &&
+                   (!step[k].rejected) && (!step[k].restarted) &&
+                   (!step[k].correction_norm.has_value());
+      }
+    }
+    check(reported, "Anderson: information on the accelerated iterations");
+  }
+  // acceleration moving the estimate too far every third iteration: the
+  // norm of the residual increases at these iterations
+  declareOvershootingAcceleration();
+  auto overshooting = [&](const int period, const Parameters& options) {
+    auto o = Parameters{
+        {"Acceleration",
+         Parameters{{"Overshooting",
+                     Parameters{{"Factor", 5.}, {"Period", period}}}}}};
+    for (const auto& [k, v] : options) {
+      o.insert(throwing, {{k, v}});
+    }
+    OvershootingAcceleration::calls.clear();
+    return compute(ctx, mesh, library, makeFixedPointSolver(o));
+  };
+  // numbers of the iterations given to the acceleration during resolutions
+  // of the given numbers of iterations (a null value stands for an
+  // initialization), its history being discarded every `period` iterations,
+  // at the beginning of the next iteration (`after` false) or at the end of
+  // the iteration (`after` true: rejection, increase of the residual)
+  auto expectedCalls = [](const std::vector<size_type>& iterations,
+                          const size_type period, const bool after = false) {
+    auto calls = std::vector<size_type>{};
+    for (const auto n : iterations) {
+      calls.push_back(0);
+      for (size_type i = 0; i != n; ++i) {
+        if ((!after) && (i != 0) && (i % period == 0)) {
+          calls.push_back(0);
+        }
+        calls.push_back(i % period + 1);
+        if (after && (i % period + 1 == period)) {
+          calls.push_back(0);
+        }
+      }
+    }
+    return calls;
+  };
+  {
+    // without safeguard, the estimates are kept: the residual increases
+    // every third iteration
+    const auto r = overshooting(3, {});
+    auto increases = true;
+    auto n = 0;
+    for (const auto& step : r.iterations_information) {
+      for (std::size_t k = 1; k < step.size(); ++k) {
+        increases = increases && (step[k].accelerated == (k % 3 == 2)) &&
+                    ((step[k].norm > step[k - 1].norm) == (k % 3 == 2));
+        n += step[k].accelerated ? 1 : 0;
+      }
+    }
+    std::cout << "fixed point, estimate moved too far every third iteration: "
+              << r.iterations << " iterations\n";
+    check(r.status && increases && (n > 10) &&
+              (getRelativeDifference(reference.u, r.u) < solution_tolerance),
+          "overshooting acceleration: residual increased by the accelerated "
+          "iterations");
+    check(OvershootingAcceleration::calls ==
+              expectedCalls(r.iterations_per_step, 1000),
+          "overshooting acceleration: iterations given to the acceleration");
+  }
+  {
+    // safeguard: the accelerated estimates are rejected, the iterations are
+    // the plain ones to the last bit, and the acceleration starts again
+    // after each rejection
+    const auto r = overshooting(3, {{"AccelerationSafeguardFactor", 1.}});
+    auto flags = true;
+    for (const auto& step : r.iterations_information) {
+      for (std::size_t k = 0; k != step.size(); ++k) {
+        const auto rejected = k % 3 == 2;
+        flags = flags && (!step[k].accelerated) &&
+                (step[k].rejected == rejected) &&
+                (step[k].restarted == rejected);
+      }
+    }
+    check(r.status && (r.norms == none.norms) && (r.u == none.u) &&
+              (r.iterations_per_step == none.iterations_per_step),
+          "safeguard: iterations of the plain fixed point");
+    check(flags, "safeguard: information on the rejected estimates");
+    check(OvershootingAcceleration::calls ==
+              expectedCalls(r.iterations_per_step, 3, true),
+          "safeguard: iterations given to the acceleration");
+    // a large factor accepts the estimates
+    const auto accepted =
+        overshooting(3, {{"AccelerationSafeguardFactor", 100.}});
+    auto rejections = 0;
+    for (const auto& step : accepted.iterations_information) {
+      for (const auto& it : step) {
+        rejections += it.rejected ? 1 : 0;
+      }
+    }
+    check(accepted.status && (rejections == 0) &&
+              (accepted.iterations > none.iterations),
+          "safeguard with a factor of 100: estimates rejected");
+  }
+  {
+    // history discarded when the residual increases: the estimates are
+    // kept, the acceleration starts again
+    const auto kept = overshooting(3, {});
+    const auto r = overshooting(3, {{"AccelerationRestartFactor", 1.}});
+    auto flags = true;
+    for (const auto& step : r.iterations_information) {
+      for (std::size_t k = 0; k != step.size(); ++k) {
+        const auto restarted = k % 3 == 2;
+        flags = flags && (step[k].accelerated == restarted) &&
+                (!step[k].rejected) && (step[k].restarted == restarted);
+      }
+    }
+    check(r.status && (r.norms == kept.norms) && (r.u == kept.u),
+          "restart on an increase of the residual: iterations");
+    check(flags, "restart on an increase of the residual: information");
+    check(OvershootingAcceleration::calls ==
+              expectedCalls(r.iterations_per_step, 3, true),
+          "restart on an increase of the residual: iterations given to the "
+          "acceleration");
+    // no restart if the factor is not reached
+    const auto no_restart =
+        overshooting(3, {{"AccelerationRestartFactor", 100.}});
+    check(no_restart.status &&
+              (OvershootingAcceleration::calls ==
+               expectedCalls(no_restart.iterations_per_step, 1000)),
+          "restart with a factor of 100: history discarded");
+  }
+  {
+    // history discarded every four iterations: the acceleration, applied
+    // at its fifth iteration, never applies
+    const auto r = overshooting(5, {{"AccelerationRestartPeriod", 4}});
+    auto flags = true;
+    for (const auto& step : r.iterations_information) {
+      for (std::size_t k = 0; k != step.size(); ++k) {
+        flags = flags && (!step[k].accelerated) && (!step[k].rejected) &&
+                (step[k].restarted == ((k != 0) && (k % 4 == 0)));
+      }
+    }
+    check(r.status && (r.norms == none.norms) && (r.u == none.u),
+          "periodic restart: iterations of the plain fixed point");
+    check(flags, "periodic restart: information");
+    check(OvershootingAcceleration::calls ==
+              expectedCalls(r.iterations_per_step, 4),
+          "periodic restart: iterations given to the acceleration");
+  }
+  {
+    // estimate moved too far at each iteration: the residual increases at
+    // each iteration, and the resolution fails after the given number of
+    // increases
+    const auto r = overshooting(1, {{"MaximumNumberOfResidualIncreases", 4}});
+    const auto& step = r.iterations_information.back();
+    check((!r.status) && (step.size() == 4) &&
+              (r.error_message.find("the norm of the residual increased "
+                                    "during 4 consecutive iterations") !=
+               std::string::npos),
+          "detection of the divergence: " + std::to_string(step.size()) +
+              " iterations, message '" + r.error_message + "'");
+    // the increases shall be consecutive
+    const auto consecutive =
+        overshooting(3, {{"MaximumNumberOfResidualIncreases", 2}});
+    check(consecutive.status,
+          "detection of the divergence: increases which are not consecutive");
+    // with the safeguard, the residual never increases
+    const auto safe = overshooting(1, {{"MaximumNumberOfResidualIncreases", 4},
+                                       {"AccelerationSafeguardFactor", 1.}});
+    check(safe.status && (safe.norms == none.norms) && (safe.u == none.u),
+          "detection of the divergence with the safeguard: iterations");
+  }
+  // criterion on the correction: with a loose criterion on the residual,
+  // the iterations go on until the correction is small enough
+  {
+    const auto residual_only =
+        compute(ctx, mesh, library,
+                makeFixedPointSolver({{"Acceleration", "Anderson"}}),
+                {.solver_parameters = {{"RelativeTolerance", 1e-3}}});
+    const auto loose =
+        ComputationOptions{.solver_parameters = {{"RelativeTolerance", 1e-3}},
+                           .correction_criterion = true};
+    constexpr auto correction_tolerance =
+        mfem_mgis::unit_tests::tolerance(1e-9, 1e-4);
+    const auto r = compute(ctx, mesh, library,
+                           makeFixedPointSolver({{"Acceleration", "Anderson"},
+                                                 {"CorrectionRelativeTolerance",
+                                                  correction_tolerance}}),
+                           loose);
+    std::cout << "fixed point, Anderson, criterion on the correction: "
+              << r.iterations << " iterations, " << residual_only.iterations
+              << " without\n";
+    auto norms = true;
+    for (const auto& step : r.iterations_information) {
+      for (std::size_t k = 0; k != step.size(); ++k) {
+        // the correction of an iteration which is made does not satisfy
+        // the criterion
+        norms = norms && step[k].correction_norm.has_value() &&
+                (*(step[k].correction_norm) >
+                 correction_tolerance * *(step[0].correction_norm) * (k != 0));
+      }
+    }
+    check(residual_only.status && r.status &&
+              (r.iterations > residual_only.iterations + 4),
+          "criterion on the correction: number of iterations");
+    check(norms, "criterion on the correction: norms of the corrections");
+    check(getRelativeDifference(reference.u, r.u) < 100 * correction_tolerance,
+          "criterion on the correction: solution");
+    check(getRelativeDifference(reference.u, residual_only.u) >
+              100 * correction_tolerance,
+          "loose criterion on the residual: solution");
+    // a criterion which is always satisfied does not change the iterations
+    const auto anderson =
+        compute(ctx, mesh, library,
+                makeFixedPointSolver({{"Acceleration", "Anderson"}}));
+    const auto absolute =
+        compute(ctx, mesh, library,
+                makeFixedPointSolver({{"Acceleration", "Anderson"},
+                                      {"CorrectionAbsoluteTolerance", 1e30}}),
+                {.correction_criterion = true});
+    check(absolute.status && (absolute.norms == anderson.norms) &&
+              (absolute.u == anderson.u),
+          "criterion on the correction always satisfied: iterations");
+    // the correction which satisfies the criterion is computed when the
+    // maximum number of iterations is reached
+    const auto n =
+        static_cast<int>(*std::max_element(anderson.iterations_per_step.begin(),
+                                           anderson.iterations_per_step.end()));
+    auto limited = [&](const int maximum_number_of_iterations) {
+      return compute(
+          ctx, mesh, library,
+          makeFixedPointSolver({{"Acceleration", "Anderson"},
+                                {"CorrectionAbsoluteTolerance", 1e30}}),
+          {.solver_parameters = {{"MaximumNumberOfIterations",
+                                  maximum_number_of_iterations}},
+           .correction_criterion = true});
+    };
+    check(limited(n).status && (!limited(n - 1).status),
+          "criterion on the correction: maximum number of iterations");
+  }
   // invalid options
+  for (const auto* const o :
+       {"AccelerationRestartFactor", "AccelerationSafeguardFactor",
+        "CorrectionRelativeTolerance", "CorrectionAbsoluteTolerance"}) {
+    checkRefusal(mesh, {{o, -1.}},
+                 std::string{"a negative value of the option "} + o,
+                 "must not be negative");
+    checkRefusal(mesh, {{o, "None"}},
+                 std::string{"a string for the option "} + o);
+  }
+  for (const auto* const o :
+       {"AccelerationRestartPeriod", "MaximumNumberOfResidualIncreases"}) {
+    checkRefusal(mesh, {{o, -1}},
+                 std::string{"a negative value of the option "} + o,
+                 "must not be negative");
+    checkRefusal(mesh, {{o, 1.5}}, std::string{"a real for the option "} + o);
+  }
+  checkRefusal(mesh,
+               {{"Acceleration",
+                 Parameters{{"Relaxation", Parameters{{"Factor", 2.5}}}}}},
+               "a relaxation factor greater than 2",
+               "the factor must be in ]0, 2[");
+  checkRefusal(
+      mesh,
+      {{"Acceleration", Parameters{{"Anderson", Parameters{{"Damping", 0.}}}}}},
+      "a null damping of Anderson's method", "the damping must be in ]0, 1]");
   checkRefusal(mesh, {{"Method", "Secant"}}, "an invalid method");
   checkRefusal(mesh, {{"Acceleration", "Unknown"}}, "an invalid acceleration");
   checkRefusal(

@@ -25,6 +25,13 @@ namespace mfem_mgis::internals {
    * (`mtest::*AccelerationAlgorithm`). With the notations of MTest, at
    * iteration `n`, `G(X_n)` is the new estimate given to `execute` and
    * `Delta X_n = G(X_n) - X_n` the fixed point residual (the correction).
+   * `dG` and `dDelta` are the differences of the images and of the fixed
+   * point residuals of two successive iterations, `X_n` being the estimate
+   * retained at the previous iteration, accelerated or not. In the
+   * classification of Ramière and Helfer, the crossed methods combine the
+   * fixed point residuals with coefficients computed from the differences of
+   * the images, and the alternate methods combine the differences of the
+   * images with coefficients computed from the fixed point residuals.
    * \tparam N: number of vectors kept by the algorithm
    */
   template <std::size_t N>
@@ -58,14 +65,20 @@ namespace mfem_mgis::internals {
   };
 
   /*!
-   * \brief secant method on the residuals (forces):
+   * \brief secant method on the residuals of the problem (forces):
    * `G(X_n) - a (G(X_n) - G(X_{n-1}))`, `a` minimizing the norm of the
-   * corresponding combination of the residuals
+   * corresponding combination of the residuals of the problem (the
+   * alternate secant method, the fixed point residuals being replaced by the
+   * residuals of the problem). The difference of the residuals is
+   * considered null below the square of the threshold of the residuals
+   * (MTest compares the square of its norm to the threshold itself, which
+   * disables the acceleration for the problems whose residuals are small in
+   * their system of units).
    */
   struct SecantAccelerationAlgorithm final
       : HistoryAccelerationAlgorithmBase<5> {
     using HistoryAccelerationAlgorithmBase<5>::HistoryAccelerationAlgorithmBase;
-    void execute(mfem::Vector& x,
+    bool execute(mfem::Vector& x,
                  const mfem::Vector&,
                  const mfem::Vector& r,
                  const real r_eps,
@@ -77,14 +90,18 @@ namespace mfem_mgis::internals {
       r1 = r;
       u1 = x;
       subtract(r1, r0, dr);
-      if (i >= this->trigger) {
-        const auto nr2_dr = this->dot(dr, dr);
-        if (nr2_dr > getThreshold(r_eps)) {
-          const auto a = this->dot(r1, dr) / nr2_dr;
-          x.Add(-a, u1);
-          x.Add(a, u0);
-        }
+      if (i < this->trigger) {
+        return false;
       }
+      const auto eps = getThreshold(r_eps);
+      const auto nr2_dr = this->dot(dr, dr);
+      if (!(nr2_dr > eps * eps)) {
+        return false;
+      }
+      const auto a = this->dot(r1, dr) / nr2_dr;
+      x.Add(-a, u1);
+      x.Add(a, u0);
+      return true;
     }
   };
 
@@ -95,7 +112,7 @@ namespace mfem_mgis::internals {
   struct CrossedSecantAccelerationAlgorithm final
       : HistoryAccelerationAlgorithmBase<6> {
     using HistoryAccelerationAlgorithmBase<6>::HistoryAccelerationAlgorithmBase;
-    void execute(mfem::Vector& x,
+    bool execute(mfem::Vector& x,
                  const mfem::Vector& dx,
                  const mfem::Vector&,
                  const real,
@@ -109,12 +126,15 @@ namespace mfem_mgis::internals {
       u1 = x;
       subtract(u1, u0, du);
       subtract(r1, r0, dr);
-      if (i >= this->trigger) {
-        const auto nr2_dr = this->dot(dr, dr);
-        if (nr2_dr > eps * eps) {
-          x.Add(-this->dot(du, dr) / nr2_dr, r1);
-        }
+      if (i < this->trigger) {
+        return false;
       }
+      const auto nr2_dr = this->dot(dr, dr);
+      if (!(nr2_dr > eps * eps)) {
+        return false;
+      }
+      x.Add(-this->dot(du, dr) / nr2_dr, r1);
+      return true;
     }
   };
 
@@ -125,7 +145,7 @@ namespace mfem_mgis::internals {
   struct AlternateSecantAccelerationAlgorithm final
       : HistoryAccelerationAlgorithmBase<6> {
     using HistoryAccelerationAlgorithmBase<6>::HistoryAccelerationAlgorithmBase;
-    void execute(mfem::Vector& x,
+    bool execute(mfem::Vector& x,
                  const mfem::Vector& dx,
                  const mfem::Vector&,
                  const real,
@@ -139,23 +159,29 @@ namespace mfem_mgis::internals {
       u1 = x;
       subtract(u1, u0, du);
       subtract(r1, r0, dr);
-      if (i >= this->trigger) {
-        const auto nr2_dr = this->dot(dr, dr);
-        if (nr2_dr > eps * eps) {
-          x.Add(-this->dot(dr, r1) / nr2_dr, du);
-        }
+      if (i < this->trigger) {
+        return false;
       }
+      const auto nr2_dr = this->dot(dr, dr);
+      if (!(nr2_dr > eps * eps)) {
+        return false;
+      }
+      x.Add(-this->dot(dr, r1) / nr2_dr, du);
+      return true;
     }
   };
 
   /*!
    * \brief method of Irons and Tuck, applied every two iterations:
-   * `G(X_n) - a Delta X_n` with `a = (Delta X_n . dDelta) / |dDelta|²`
+   * `G(X_n) - a Delta X_n` with `a = (Delta X_n . dDelta) / |dDelta|²`.
+   * The accelerated iteration follows a plain fixed point iteration, for
+   * which `dG = Delta X_n`: the crossed and the alternate secant methods
+   * then give this same estimate.
    */
   struct IronsTuckAccelerationAlgorithm final
       : HistoryAccelerationAlgorithmBase<3> {
     using HistoryAccelerationAlgorithmBase<3>::HistoryAccelerationAlgorithmBase;
-    void execute(mfem::Vector& x,
+    bool execute(mfem::Vector& x,
                  const mfem::Vector& dx,
                  const mfem::Vector&,
                  const real,
@@ -165,24 +191,32 @@ namespace mfem_mgis::internals {
       const auto eps = getThreshold(u_eps);
       std::swap(r0, r1);
       r1 = dx;
-      if ((i >= this->trigger) && ((i - this->trigger) % 2 == 0)) {
-        subtract(r1, r0, dr);
-        const auto nr2_dr = this->dot(dr, dr);
-        if (nr2_dr > eps * eps) {
-          x.Add(-this->dot(r1, dr) / nr2_dr, r1);
-        }
+      if ((i < this->trigger) || ((i - this->trigger) % 2 != 0)) {
+        return false;
       }
+      subtract(r1, r0, dr);
+      const auto nr2_dr = this->dot(dr, dr);
+      if (!(nr2_dr > eps * eps)) {
+        return false;
+      }
+      x.Add(-this->dot(r1, dr) / nr2_dr, r1);
+      return true;
     }
   };
 
   /*!
-   * \brief method of Steffensen, component by component, applied every two
-   * iterations. The components are combined on the host.
+   * \brief method of Steffensen (Aitken's delta squared), component by
+   * component, applied every two iterations to an estimate, its image and
+   * the image of its image: after an acceleration, the accelerated estimate
+   * is the first vector of the next triple (MTest keeps the image which the
+   * acceleration replaced, which is not Aitken's formula from the second
+   * acceleration: the quadratic convergence of the method on independent
+   * components is lost). The components are combined on the host.
    */
   struct SteffensenAccelerationAlgorithm final
       : HistoryAccelerationAlgorithmBase<3> {
     using HistoryAccelerationAlgorithmBase<3>::HistoryAccelerationAlgorithmBase;
-    void execute(mfem::Vector& x,
+    bool execute(mfem::Vector& x,
                  const mfem::Vector&,
                  const mfem::Vector&,
                  const real,
@@ -194,23 +228,30 @@ namespace mfem_mgis::internals {
       std::swap(u1, u2);
       u2 = x;
       if ((i < this->trigger) || ((i - this->trigger) % 2 != 0)) {
-        return;
+        return false;
       }
-      const auto* const pu0 = u0.HostRead();
-      const auto* const pu1 = u1.HostRead();
-      const auto* const pu2 = u2.HostRead();
-      auto* const px = x.HostReadWrite();
-      for (int id = 0; id != x.Size(); ++id) {
-        const auto du2 = pu2[id] - pu1[id];
-        const auto du1 = pu1[id] - pu0[id];
-        if ((std::abs(du2) > eps) && (std::abs(du1) > eps)) {
-          const auto i1 = 1 / du2;
-          const auto i2 = 1 / du1;
-          if (std::abs(i1 - i2) > eps) {
-            px[id] = pu1[id] + 1 / (i1 - i2);
+      {
+        const auto* const pu0 = u0.HostRead();
+        const auto* const pu1 = u1.HostRead();
+        const auto* const pu2 = u2.HostRead();
+        auto* const px = x.HostReadWrite();
+        for (int id = 0; id != x.Size(); ++id) {
+          const auto du2 = pu2[id] - pu1[id];
+          const auto du1 = pu1[id] - pu0[id];
+          if ((std::abs(du2) > eps) && (std::abs(du1) > eps)) {
+            const auto i1 = 1 / du2;
+            const auto i2 = 1 / du1;
+            if (std::abs(i1 - i2) > eps) {
+              px[id] = pu1[id] + 1 / (i1 - i2);
+            }
           }
         }
       }
+      // the accelerated estimate starts the next triple. The components are
+      // modified independently on each process: the acceleration is
+      // reported as applied on all of them
+      u2 = x;
+      return true;
     }
   };
 
@@ -222,7 +263,7 @@ namespace mfem_mgis::internals {
   struct CrossedDelta2AccelerationAlgorithm final
       : HistoryAccelerationAlgorithmBase<8> {
     using HistoryAccelerationAlgorithmBase<8>::HistoryAccelerationAlgorithmBase;
-    void execute(mfem::Vector& x,
+    bool execute(mfem::Vector& x,
                  const mfem::Vector& dx,
                  const mfem::Vector&,
                  const real,
@@ -239,19 +280,22 @@ namespace mfem_mgis::internals {
       subtract(r1, r0, dr1);
       subtract(dr1, dr0, d2r);
       if (i < this->trigger) {
-        return;
+        return false;
       }
       if (i == 2) {
         const auto nr2_dr = this->dot(dr1, dr1);
-        if (nr2_dr > eps * eps) {
-          x.Add(-this->dot(du, dr1) / nr2_dr, r1);
+        if (!(nr2_dr > eps * eps)) {
+          return false;
         }
-      } else {
-        const auto nr2_d2r = this->dot(d2r, d2r);
-        if (nr2_d2r > eps * eps) {
-          x.Add(-this->dot(du, d2r) / nr2_d2r, dr1);
-        }
+        x.Add(-this->dot(du, dr1) / nr2_dr, r1);
+        return true;
       }
+      const auto nr2_d2r = this->dot(d2r, d2r);
+      if (!(nr2_d2r > eps * eps)) {
+        return false;
+      }
+      x.Add(-this->dot(du, d2r) / nr2_d2r, dr1);
+      return true;
     }
   };
 
@@ -264,7 +308,7 @@ namespace mfem_mgis::internals {
   struct Crossed2DeltaAccelerationAlgorithm final
       : HistoryAccelerationAlgorithmBase<7> {
     using HistoryAccelerationAlgorithmBase<7>::HistoryAccelerationAlgorithmBase;
-    void execute(mfem::Vector& x,
+    bool execute(mfem::Vector& x,
                  const mfem::Vector& dx,
                  const mfem::Vector&,
                  const real,
@@ -280,7 +324,7 @@ namespace mfem_mgis::internals {
       subtract(u1, u0, du);
       subtract(r1, r0, dr1);
       if (i < this->trigger) {
-        return;
+        return false;
       }
       const auto nr2_dr1 = this->dot(dr1, dr1);
       if (i != 2) {
@@ -294,12 +338,14 @@ namespace mfem_mgis::internals {
           const auto l2 = (nr2_dr1 * b2 - dr1_dr0 * b1) / det;
           x.Add(-l1, r1);
           x.Add(-l2, r0);
-          return;
+          return true;
         }
       }
-      if (nr2_dr1 > eps * eps) {
-        x.Add(-this->dot(du, dr1) / nr2_dr1, r1);
+      if (!(nr2_dr1 > eps * eps)) {
+        return false;
       }
+      x.Add(-this->dot(du, dr1) / nr2_dr1, r1);
+      return true;
     }
   };
 
@@ -311,7 +357,7 @@ namespace mfem_mgis::internals {
       : HistoryAccelerationAlgorithmBase<12> {
     using HistoryAccelerationAlgorithmBase<
         12>::HistoryAccelerationAlgorithmBase;
-    void execute(mfem::Vector& x,
+    bool execute(mfem::Vector& x,
                  const mfem::Vector& dx,
                  const mfem::Vector&,
                  const real,
@@ -329,11 +375,13 @@ namespace mfem_mgis::internals {
       u1 = x;
       subtract(u1, u0, du);
       subtract(r1, r0, dr);
+      auto accelerated = false;
       if (i >= this->trigger) {
         const auto ma = this->dot(dr, dr);
         auto crossed_secant = [&] {
           if (ma > eps * eps) {
             x.Add(-this->dot(du, dr) / ma, r1);
+            accelerated = true;
           }
         };
         if (i == 2) {
@@ -354,6 +402,7 @@ namespace mfem_mgis::internals {
             subtract(u1, x0, dudx);
             x.Add(-l1, r1);
             x.Add(-l2, dudx);
+            accelerated = true;
           } else {
             crossed_secant();
           }
@@ -361,6 +410,7 @@ namespace mfem_mgis::internals {
       }
       x2 = x;
       subtract(x2, x1, dx2);
+      return accelerated;
     }
   };
 
@@ -373,7 +423,7 @@ namespace mfem_mgis::internals {
       : HistoryAccelerationAlgorithmBase<10> {
     using HistoryAccelerationAlgorithmBase<
         10>::HistoryAccelerationAlgorithmBase;
-    void execute(mfem::Vector& x,
+    bool execute(mfem::Vector& x,
                  const mfem::Vector& dx,
                  const mfem::Vector&,
                  const real,
@@ -392,19 +442,22 @@ namespace mfem_mgis::internals {
       subtract(r1, r0, dr1);
       subtract(dr1, dr0, d2r);
       if (i < this->trigger) {
-        return;
+        return false;
       }
       if (i == 2) {
         const auto nr2_dr = this->dot(dr1, dr1);
-        if (nr2_dr > eps * eps) {
-          x.Add(-this->dot(dr1, r1) / nr2_dr, du1);
+        if (!(nr2_dr > eps * eps)) {
+          return false;
         }
-      } else {
-        const auto nr2_d2r = this->dot(d2r, d2r);
-        if (nr2_d2r > eps * eps) {
-          x.Add(-this->dot(d2r, r1) / nr2_d2r, d2u);
-        }
+        x.Add(-this->dot(dr1, r1) / nr2_dr, du1);
+        return true;
       }
+      const auto nr2_d2r = this->dot(d2r, d2r);
+      if (!(nr2_d2r > eps * eps)) {
+        return false;
+      }
+      x.Add(-this->dot(d2r, r1) / nr2_d2r, d2u);
+      return true;
     }
   };
 
@@ -417,7 +470,7 @@ namespace mfem_mgis::internals {
   struct Alternate2DeltaAccelerationAlgorithm final
       : HistoryAccelerationAlgorithmBase<8> {
     using HistoryAccelerationAlgorithmBase<8>::HistoryAccelerationAlgorithmBase;
-    void execute(mfem::Vector& x,
+    bool execute(mfem::Vector& x,
                  const mfem::Vector& dx,
                  const mfem::Vector&,
                  const real,
@@ -434,7 +487,7 @@ namespace mfem_mgis::internals {
       subtract(u1, u0, du1);
       subtract(r1, r0, dr1);
       if (i < this->trigger) {
-        return;
+        return false;
       }
       const auto nr2_dr1 = this->dot(dr1, dr1);
       if (i != 2) {
@@ -448,12 +501,14 @@ namespace mfem_mgis::internals {
           const auto l2 = (nr2_dr1 * b2 - dr1_dr0 * b1) / det;
           x.Add(-l1, du1);
           x.Add(-l2, du0);
-          return;
+          return true;
         }
       }
-      if (nr2_dr1 > eps * eps) {
-        x.Add(-this->dot(dr1, r1) / nr2_dr1, du1);
+      if (!(nr2_dr1 > eps * eps)) {
+        return false;
       }
+      x.Add(-this->dot(dr1, r1) / nr2_dr1, du1);
+      return true;
     }
   };
 
