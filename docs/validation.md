@@ -1420,6 +1420,57 @@ scratch of Adastra):
   test and the case); the smallest edge of a mesh whose elements are not
   cubes is only covered by the tests of the case (mutation t2).
 
+View of a point of the generic-parallel interface of TFEL without stored
+addresses (02/12/2026, TFEL series: patch 0004 for the header
+`MFront/GenericParallelBehaviour/Integrate.hxx` and patch 0012 for the
+documentation; results in `results/charpy-explicit-2026-12-02/` and in
+`charpy-2026-12-02-frame` on the scratch of Adastra):
+
+- series: the twelve patches of `patches/tfel/` applied by `git am
+  --keep-cr` on `753cd76da` in a clone of the official repository give the
+  tree `tfel/` of the repository (same tree hash as the series rebuilt in
+  this clone, itself compared to `tfel/` by `diff -r`);
+- no build on the laptop: everything on Adastra (TFEL built from the tree
+  of the repository on a node, `hipcc` of ROCm 6.4.3, gcc 14);
+- tests of the generic-parallel interfaces of TFEL (installed test-suite
+  run by `tfel-check`, `cases/charpy/adastra/tfel-tests.sh`), with the TFEL
+  of main (job 6137791) and with the change (job 6137792), same results:
+  behaviours with hip-hipcc on a MI300A (library of all the test
+  behaviours, comparison of each of them with the `generic` interface,
+  libraries also containing the functions of the `generic` interface,
+  refused names): success, 12 minutes; behaviours with openmp-host-gcc:
+  success, 20 minutes; material properties with openmp-host-gcc: success;
+  material properties with hip-hipcc: failure in both (2 commands:
+  `undefined symbol` of the libstdc++ of gcc 14 when the comparison
+  program loads the library built by `hipcc`; environment of these jobs,
+  and code which the change does not touch); `tdls` sub-tests skipped in
+  both (requirements not met by this installation);
+- kernels (compiled on the login node, `roc-obj -t gfx942` and
+  `llvm-readelf --notes`; objects left in memory read in the optimised
+  device code given by `hipcc --cuda-device-only -emit-llvm`): private
+  memory of the kernel of the law of the Charpy case 2872 -> 640 bytes in
+  3D (the behaviour object, whose reference member `dsig_ddeto` points to
+  its member `Dt`) and 1424 to 2024 -> 0 bytes for the other hypotheses;
+  no `memcpy` of the function object left;
+- same results on the MI300A, bit for bit: histories of the Charpy case
+  (7 quantities at each output) with the law library of the TFEL of main
+  and with the one of the changed header, same executable: 1000 steps of
+  r3 (27 M unknowns, 20 outputs) in both layouts (jobs 6137314 and
+  6137711), whole simulation on r2 (163,933 steps, 409 outputs) in both
+  layouts with everything built from the changed TFEL (jobs 6137342 and
+  6137796);
+- mfem-mgis and case built from the changed TFEL (job 6137792):
+  `CentralDifferenceTimeIntegratorTest` 4 out of 4 on the host and 4 out
+  of 4 with the kernels on a MI300A, 17 tests of the case out of 17 (the
+  generic-parallel library on the host and on a MI300A in the two layouts
+  and the two orderings among them);
+- not done: the other backends of the interface, which share the header
+  (CUDA with `nvcc` or clang, Kokkos, RAJA, SYCL, OpenACC, OpenMP offload,
+  Arcane, Parallel STL: none of their toolchains is installed in this
+  environment of Adastra; the header keeps reading the outputs through the
+  pointers of the behaviour data, as the note on `nvcc` 13.0 requires); the
+  whole test-suite of TFEL; a build in float; the laptop.
+
 The examples of mfem-mgis-examples and the cases of mm-opera-hpc are validated
 in `cases/` (build `build/cases-post`, linked to an installation of
 mfem-mgis and to the builds of the examples and of mm-opera-hpc): each

@@ -1,0 +1,13 @@
+new behaviours hip-hipcc hip-hipcc SUCCESS
+new behaviours hip-hipcc hip-hipcc/tdls skipped
+new behaviours hip-hipcc: 7 commands succeeded, 0 failed, 697 s
+new behaviours openmp-host-gcc openmp-host-gcc SUCCESS
+new behaviours openmp-host-gcc openmp-host-gcc/tdls skipped
+new behaviours openmp-host-gcc: 7 commands succeeded, 0 failed, 1180 s
+new material-properties hip-hipcc hip-hipcc FAILED
+new material-properties hip-hipcc: 15 commands succeeded, 3 failed, 25 s
+15:** Exec-13 sh ../compare-all.sh ./compare hip --tolerance=1e-13        [ FAILED]
+16:** Exec-14 sh ../check-generic-functions.sh mfront config-hip-hipcc... [ FAILED]
+20:* end of test './test.check'                                           [ FAILED]
+new material-properties openmp-host-gcc openmp-host-gcc SUCCESS
+new material-properties openmp-host-gcc: 19 commands succeeded, 0 failed, 16 s
