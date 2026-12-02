@@ -1,0 +1,42 @@
+From 99d721430c635701c49c5b11449faa3ddee4f719 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Wed, 2 Dec 2026 18:31:32 +0100
+Subject: [PATCH] ex7: tests of mox2 locked on the file of the mean stresses
+
+All the tests of mox2 write the mean stresses in the file `avgStress` of
+the build directory, then compare it to the reference. The lock of this
+file (`RESOURCE_LOCK avgStress`) was only declared for `mox2` with PETSc:
+without PETSc, `mox2` and `mox2-mumps` could run at the same time and
+fail ("'avgStress' and 'OneSphere-avgStress-40steps.ref' do not have the
+same number of rows", seen with `ctest -j 7`; they pass one after the
+other). The lock is now declared for `mox2` in all cases.
+---
+ ex7/CMakeLists.txt | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/ex7/CMakeLists.txt b/ex7/CMakeLists.txt
+index d1f801b4..2690b967 100755
+--- a/ex7/CMakeLists.txt
++++ b/ex7/CMakeLists.txt
+@@ -78,6 +78,8 @@ set(mox2_test_options --no-post-processing --order 2 --mesh mesh/OneSphere.msh
+ 
+ set(test "mox2")
+ add_test(NAME ${test} COMMAND mox2 ${mox2_test_options})
++# all the tests of this example write the mean stresses in the same file
++set_tests_properties(${test} PROPERTIES RESOURCE_LOCK avgStress)
+ 
+ # a direct solver (MUMPS, symmetric positive definite matrices) gives the
+ # same mean stresses
+@@ -95,8 +97,7 @@ if(MFEM_USE_PETSC)
+   add_test(NAME ${test}-petsc
+            COMMAND mox2 ${mox2_test_options}
+                    --use-petsc --petsc-configuration-file petscrc)
+-  # both tests write the mean stresses in the same file
+-  set_tests_properties(${test} ${test}-petsc PROPERTIES RESOURCE_LOCK avgStress)
++  set_tests_properties(${test}-petsc PROPERTIES RESOURCE_LOCK avgStress)
+ endif()
+ 
+ # the same computation on a GPU, and with the behaviours integrated on the
+-- 
+2.34.1
+
