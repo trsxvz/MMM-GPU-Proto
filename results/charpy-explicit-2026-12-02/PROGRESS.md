@@ -24,6 +24,36 @@ Times are the ones of Adastra (CET).
   sensitivity study; non-law point kernels reported separately; TFEL of the
   repository (20-24/11) as a lever (done, see below).
 
+## Phase 6 (coordinator, 11:20; main is `3089e4ba`, same as this branch)
+
+Requested: whole simulations of the two cases: 1. Charpy r3, the whole 1
+ms on the GPUs in AoS and in SoA (2 nodes, one job per layout); 2. rolling
+512 x 128 x 128, the whole test on the cores in AoS; 3. tables in the
+results READMEs, journal. About 4.5 node-hours.
+
+State at 11:27:
+
+- Checked before submitting: 327,865 steps for the Charpy case (time step
+  3.05e-9 s with the factor 0.5), far from the limits of the counters (the
+  steps are an `int`, the sums of the energies and of the impulse are
+  accumulated in double, the arrays are the ones of the runs of 1000
+  steps); history every 1000 steps (328 lines), every 500 for the rolling
+  case (41 lines). Time per step expected flat (whole simulation on r2:
+  2.83 to 2.98 ms in AoS along its 164,000 steps): 49.5 min in AoS and 39
+  min in SoA on two nodes, plus the start.
+- The queue does not start a job of more than one hour before tomorrow
+  07:46 (`sbatch --test-only` of a job of 1 h 55 on one node), a job of one
+  hour within 10 minutes: the rolling test on the cores of one node (86
+  minutes) is replaced, as planned in that case, by the 192 cores of two
+  nodes (about 46 minutes), with the whole simulations on the 8 MI300A of
+  the same nodes in AoS and in SoA before it, in the same allocation.
+- Submitted at 11:25 (executables of the statistics campaign,
+  `measure.slurm` with `FM_CPU_LAYOUTS`): 6139953 (Charpy, AoS, 2 nodes,
+  limit of the run 3460 s), 6139954 (Charpy, SoA), 6139955 (rolling: GPUs
+  AoS, GPUs SoA, cores AoS; limit of each run 3060 s). Expected: 3.0 + 1.8
+  = 4.8 node-hours, a little above the allowance (the cores on one node
+  would have cost 0.3 less).
+
 ## Phase 5 (coordinator, 10:00; main is `d783512e`, same as this branch)
 
 Requested: 1. statistics of the two cases of Manta (Charpy r3, rolling
