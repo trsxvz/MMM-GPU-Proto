@@ -1,0 +1,16 @@
+charpy-cpu-PointByPoint-byNODES: reference 0 39f43bd0071a 301 | copy 0 39f43bd0071a 301 | exchange 0 39f43bd0071a 301 | same histories
+charpy-cpu-PointByPoint-byVDIM: reference 0 de6742d5eef6 301 | copy 0 de6742d5eef6 301 | exchange 0 de6742d5eef6 301 | same histories
+charpy-cpu-ComponentByComponent-byNODES: reference 0 39f43bd0071a 301 | copy 0 39f43bd0071a 301 | exchange 0 39f43bd0071a 301 | same histories
+charpy-cpu-ComponentByComponent-byVDIM: reference 0 de6742d5eef6 301 | copy 0 de6742d5eef6 301 | exchange 0 de6742d5eef6 301 | same histories
+charpy-gpu-PointByPoint-byNODES: reference 0 3c0d34de471e 301 | copy 0 3c0d34de471e 301 | exchange 0 3c0d34de471e 301 | same histories
+charpy-gpu-PointByPoint-byVDIM: reference 0 60e835bfc72b 301 | copy 0 60e835bfc72b 301 | exchange 0 60e835bfc72b 301 | same histories
+charpy-gpu-ComponentByComponent-byNODES: reference 0 3c0d34de471e 301 | copy 0 3c0d34de471e 301 | exchange 0 3c0d34de471e 301 | same histories
+charpy-gpu-ComponentByComponent-byVDIM: reference 0 60e835bfc72b 301 | copy 0 60e835bfc72b 301 | exchange 0 60e835bfc72b 301 | same histories
+rolling-cpu-PointByPoint-byNODES: reference 0 415cb189919b 401 | copy 0 415cb189919b 401 | exchange 0 415cb189919b 401 | same histories
+rolling-cpu-PointByPoint-byVDIM: reference 0 43664accbc75 401 | copy 0 43664accbc75 401 | exchange 0 43664accbc75 401 | same histories
+rolling-cpu-ComponentByComponent-byNODES: reference 0 415cb189919b 401 | copy 0 415cb189919b 401 | exchange 0 415cb189919b 401 | same histories
+rolling-cpu-ComponentByComponent-byVDIM: reference 0 43664accbc75 401 | copy 0 43664accbc75 401 | exchange 0 43664accbc75 401 | same histories
+rolling-gpu-PointByPoint-byNODES: reference 0 8c9cbb988338 401 | copy 0 8c9cbb988338 401 | exchange 0 8c9cbb988338 401 | same histories
+rolling-gpu-PointByPoint-byVDIM: reference 0 f124ef1cffd9 401 | copy 0 f124ef1cffd9 401 | exchange 0 f124ef1cffd9 401 | same histories
+rolling-gpu-ComponentByComponent-byNODES: reference 0 8c9cbb988338 401 | copy 0 8c9cbb988338 401 | exchange 0 8c9cbb988338 401 | same histories
+rolling-gpu-ComponentByComponent-byVDIM: reference 0 f124ef1cffd9 401 | copy 0 f124ef1cffd9 401 | exchange 0 f124ef1cffd9 401 | same histories

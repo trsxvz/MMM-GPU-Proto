@@ -1,0 +1,33 @@
+17:35:22
+ctest charpy 0: 100% tests passed, 0 tests failed out of 23
+17:41:36
+ctest rolling 0: 100% tests passed, 0 tests failed out of 21
+17:44:02
+charpy-cpu-PointByPoint-byNODES: reference 0 39f43bd0071a 301 | copy 0 39f43bd0071a 301 | exchange 0 39f43bd0071a 301 | same histories
+charpy-cpu-PointByPoint-byVDIM: reference 0 de6742d5eef6 301 | copy 0 de6742d5eef6 301 | exchange 0 de6742d5eef6 301 | same histories
+charpy-cpu-ComponentByComponent-byNODES: reference 0 39f43bd0071a 301 | copy 0 39f43bd0071a 301 | exchange 0 39f43bd0071a 301 | same histories
+charpy-cpu-ComponentByComponent-byVDIM: reference 0 de6742d5eef6 301 | copy 0 de6742d5eef6 301 | exchange 0 de6742d5eef6 301 | same histories
+charpy-gpu-PointByPoint-byNODES: reference 0 3c0d34de471e 301 | copy 0 3c0d34de471e 301 | exchange 0 3c0d34de471e 301 | same histories
+charpy-gpu-PointByPoint-byVDIM: reference 0 60e835bfc72b 301 | copy 0 60e835bfc72b 301 | exchange 0 60e835bfc72b 301 | same histories
+charpy-gpu-ComponentByComponent-byNODES: reference 0 3c0d34de471e 301 | copy 0 3c0d34de471e 301 | exchange 0 3c0d34de471e 301 | same histories
+charpy-gpu-ComponentByComponent-byVDIM: reference 0 60e835bfc72b 301 | copy 0 60e835bfc72b 301 | exchange 0 60e835bfc72b 301 | same histories
+17:48:04
+rolling-cpu-PointByPoint-byNODES: reference 0 415cb189919b 401 | copy 0 415cb189919b 401 | exchange 0 415cb189919b 401 | same histories
+rolling-cpu-PointByPoint-byVDIM: reference 0 43664accbc75 401 | copy 0 43664accbc75 401 | exchange 0 43664accbc75 401 | same histories
+rolling-cpu-ComponentByComponent-byNODES: reference 0 415cb189919b 401 | copy 0 415cb189919b 401 | exchange 0 415cb189919b 401 | same histories
+rolling-cpu-ComponentByComponent-byVDIM: reference 0 43664accbc75 401 | copy 0 43664accbc75 401 | exchange 0 43664accbc75 401 | same histories
+rolling-gpu-PointByPoint-byNODES: reference 0 8c9cbb988338 401 | copy 0 8c9cbb988338 401 | exchange 0 8c9cbb988338 401 | same histories
+rolling-gpu-PointByPoint-byVDIM: reference 0 f124ef1cffd9 401 | copy 0 f124ef1cffd9 401 | exchange 0 f124ef1cffd9 401 | same histories
+rolling-gpu-ComponentByComponent-byNODES: reference 0 8c9cbb988338 401 | copy 0 8c9cbb988338 401 | exchange 0 8c9cbb988338 401 | same histories
+rolling-gpu-ComponentByComponent-byVDIM: reference 0 f124ef1cffd9 401 | copy 0 f124ef1cffd9 401 | exchange 0 f124ef1cffd9 401 | same histories
+17:51:22
+39f43bd0071aa63c9c06069fc0581bc0  charpy-cpu-ComponentByComponent-byNODES-exchange.values
+39f43bd0071aa63c9c06069fc0581bc0  charpy-cpu-PointByPoint-byNODES-exchange.values
+3c0d34de471e9f35680606814813854f  charpy-gpu-ComponentByComponent-byNODES-exchange.values
+3c0d34de471e9f35680606814813854f  charpy-gpu-PointByPoint-byNODES-exchange.values
+415cb189919b9fa32ac709c175703c97  rolling-cpu-ComponentByComponent-byNODES-exchange.values
+415cb189919b9fa32ac709c175703c97  rolling-cpu-PointByPoint-byNODES-exchange.values
+8c9cbb988338bfc4658f7dcb74031e69  rolling-gpu-ComponentByComponent-byNODES-exchange.values
+8c9cbb988338bfc4658f7dcb74031e69  rolling-gpu-PointByPoint-byNODES-exchange.values
+97
+17:51:23
