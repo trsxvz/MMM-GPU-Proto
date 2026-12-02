@@ -1,0 +1,1630 @@
+From 76d599e80527344696adc219daabbc95ec10818f Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Wed, 2 Dec 2026 03:10:05 +0100
+Subject: [PATCH] Fixed point solver: limited-memory BFGS method (LBFGS)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+New method `LBFGS` of the `FixedPoint` solver: quasi-Newton iterations
+`x - θ H r(x)`, `H` being the limited-memory BFGS approximation of the
+inverse of the tangent operator (Matthies and Strang, 1979; Nocedal, 1980)
+whose initial approximation is the linear solver of the elastic operator.
+
+- The elastic operator is computed, updated and solved as with the
+  `ElasticOperator` method (`ElasticOperatorComputation`,
+  `ElasticOperatorUpdate`, `ElasticOperatorLinearSolver`, or the linear
+  solver of the problem), and the behaviours are integrated without tangent
+  operator: an iteration costs one integration of the behaviours and one
+  resolution by the linear solver of the elastic operator, as an iteration
+  of the fixed point, plus two scalar products per stored pair.
+- `LimitedMemoryBFGS`: pairs of the differences of the last estimates and
+  of their residuals, two-loop recursion; the vectors remain on the device
+  of MFEM. A pair is only stored if its curvature is positive enough
+  (`y . s > ε ||y|| ||s||`). Options `LBFGSHistorySize` (10 by default),
+  `LBFGSCurvatureThreshold` (1e-8) and `LBFGSRestartPeriod` (pairs
+  discarded periodically, never by default).
+- Unit step, or line search by backtracking on the norm of the residual
+  (`LineSearch`, as for `NewtonK0`). When no step is accepted along the
+  direction of the method, the pairs are discarded and the search is made
+  again along the direction of the linear solver of the elastic operator.
+- The method assumes a symmetric tangent operator. It can't be
+  accelerated; the detection of the divergence and the criterion on the
+  correction apply. Entry `LBFGS` of the information on the iterations.
+
+The information on the iterations which the methods add (acceleration,
+correction, pairs) is written by a function of its own.
+
+Tests: LimitedMemoryBFGSTest (the two-loop recursion against the BFGS
+updates of dense matrices, for histories of 10, 3 and 1 pairs; secant
+equation; curvature threshold; reset), FixedPointSolverTest (plastic cube:
+solution of the Newton solver in 42 iterations, 103 for the fixed point;
+sizes of the history, periodic restart, pairs stored at each iteration; no
+pair stored: iterations of the fixed point to the last bit; line search;
+cube whose stress saturates; direction refused by the line search, the
+linear solver of the elastic operator giving once a correction which
+increases the residual: pairs discarded, search made again from the
+residual at the estimate of the iteration; refusals).
+---
+ CHANGELOG.md                                  |   5 +
+ docs/source/bibliography.bib                  |  39 ++
+ docs/source/user_guide/glossary.rst           |  27 +-
+ .../user_guide/nonlinear_algorithms.rst       | 110 +++++-
+ .../NonLinearSolvers/FixedPointSolver.hxx     |  44 ++-
+ .../NonLinearSolvers/LimitedMemoryBFGS.hxx    | 112 ++++++
+ src/CMakeLists.txt                            |   1 +
+ src/FixedPointSolver.cxx                      | 169 ++++++--
+ src/LimitedMemoryBFGS.cxx                     | 108 +++++
+ tests/CMakeLists.txt                          |  10 +
+ tests/FixedPointSolverTest.cxx                | 236 ++++++++++-
+ tests/LimitedMemoryBFGSTest.cxx               | 374 ++++++++++++++++++
+ 12 files changed, 1194 insertions(+), 41 deletions(-)
+ create mode 100644 include/MFEMMGIS/NonLinearSolvers/LimitedMemoryBFGS.hxx
+ create mode 100644 src/LimitedMemoryBFGS.cxx
+ create mode 100644 tests/LimitedMemoryBFGSTest.cxx
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 85af71f..9d33219 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -91,6 +91,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+   `CorrectionAbsoluteTolerance` (convergence criterion on the correction);
+   entries `Acceleration` and `CorrectionNorm` of the information on the
+   iterations
++- `LBFGS` method of the `FixedPoint` solver: limited-memory BFGS method,
++  whose initial approximation of the inverse of the tangent operator is the
++  linear solver of the elastic operator (class `LimitedMemoryBFGS`; options
++  `LBFGSHistorySize`, `LBFGSCurvatureThreshold`, `LBFGSRestartPeriod` and
++  `LineSearch`)
+ - `AdaptiveLinearSolverTolerance` option (Eisenstat-Walker) of the Newton
+   solver and of the `NewtonK0` method
+ - `LineSearch` option of the Newton solver and of the `NewtonK0` method:
+diff --git a/docs/source/bibliography.bib b/docs/source/bibliography.bib
+index 7a2135e..d3f94b8 100644
+--- a/docs/source/bibliography.bib
++++ b/docs/source/bibliography.bib
+@@ -214,3 +214,42 @@ The aim of this paper is to give some insights about some innovative features in
+ 	author = {Pollock, Sara and Rebholz, Leo G.},
+ 	year = {2023}
+ }
++
++@article{matthies_solution_1979,
++	title = {The solution of nonlinear finite element equations},
++	volume = {14},
++	doi = {10.1002/nme.1620141104},
++	pages = {1613--1626},
++	number = {11},
++	journal = {International Journal for Numerical Methods in Engineering},
++	author = {Matthies, Hermann and Strang, Gilbert},
++	year = {1979}
++}
++
++@article{nocedal_updating_1980,
++	title = {Updating quasi-{Newton} matrices with limited storage},
++	volume = {35},
++	doi = {10.1090/S0025-5718-1980-0572855-7},
++	pages = {773--782},
++	number = {151},
++	journal = {Mathematics of Computation},
++	author = {Nocedal, Jorge},
++	year = {1980}
++}
++
++@book{nocedal_numerical_2006,
++	title = {Numerical optimization},
++	edition = {2},
++	publisher = {Springer},
++	author = {Nocedal, Jorge and Wright, Stephen J.},
++	year = {2006}
++}
++
++@article{wicht_quasi_2020,
++	title = {On quasi-{Newton} methods in fast {Fourier} transform-based micromechanics},
++	volume = {121},
++	number = {8},
++	journal = {International Journal for Numerical Methods in Engineering},
++	author = {Wicht, Daniel and Schneider, Matti and B{\"o}hlke, Thomas},
++	year = {2020}
++}
+diff --git a/docs/source/user_guide/glossary.rst b/docs/source/user_guide/glossary.rst
+index 8852ca4..48d30a6 100644
+--- a/docs/source/user_guide/glossary.rst
++++ b/docs/source/user_guide/glossary.rst
+@@ -923,8 +923,9 @@ at the end of each resolution (the predictions keep it).
+ Line search (LineSearch)
+ ------------------------
+ 
+-The corrections of the Newton solver, and of the ``NewtonK0`` method of the
+-``FixedPoint`` solver, may be reduced by a line search by backtracking on
++The corrections of the Newton solver, and of the ``NewtonK0`` and ``LBFGS``
++methods of the ``FixedPoint`` solver, may be reduced by a line search by
++backtracking on
+ the norm of the residual (Eisenstat and Walker, 1994 and 1996): the step is
+ halved until the norm of the residual decreases sufficiently, an estimate at
+ which the integration of the behaviours fails being refused. The resolution
+@@ -1085,6 +1086,28 @@ values), see :doc:`nonlinear_algorithms`:
+ |                                      | correction.                       |
+ +--------------------------------------+-----------------------------------+
+ 
++Options of the ``LBFGS`` method of the ``FixedPoint`` solver (limited-memory
++BFGS method, see :doc:`nonlinear_algorithms`), which also has the option
++``LineSearch``:
++
+++--------------------------------------+-----------------------------------+
++| Key                                  | Description                       |
+++======================================+===================================+
++| ``LBFGSHistorySize``                 | Maximum number of stored pairs of |
++|                                      | differences of estimates and of   |
++|                                      | residuals, at least 1, 10 by      |
++|                                      | default.                          |
+++--------------------------------------+-----------------------------------+
++| ``LBFGSCurvatureThreshold``          | A pair is stored if the cosine of |
++|                                      | the angle between its two vectors |
++|                                      | is greater than this value, in    |
++|                                      | [0, 1[, 1e-8 by default.          |
+++--------------------------------------+-----------------------------------+
++| ``LBFGSRestartPeriod``               | Number of iterations after which  |
++|                                      | the stored pairs are discarded, 0 |
++|                                      | by default (never).               |
+++--------------------------------------+-----------------------------------+
++
+ **Example:**
+ 
+ .. code-block:: cpp
+diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
+index c5b0f58..d453e70 100644
+--- a/docs/source/user_guide/nonlinear_algorithms.rst
++++ b/docs/source/user_guide/nonlinear_algorithms.rst
+@@ -449,6 +449,12 @@ The option :cxx:`Method` selects :math:`\mathbb{S}`:
+   instance :cxx:`HypreBoomerAMG` set up on :math:`\mathbb{K}_{0}` instead
+   of a new setup at each iteration. The tangent operator can be applied
+   without assembly (see :ref:`mfem_mgis_batch_computations_matrix_free`).
++- :cxx:`LBFGS`: the limited-memory BFGS approximation of the inverse of the
++  tangent operator, built from the linear solver of the elastic operator
++  and from the last iterations (see :ref:`mfem_mgis_fixed_point_lbfgs`).
++  The elastic operator is computed and solved as with the
++  :cxx:`ElasticOperator` method, and the behaviours are integrated without
++  tangent operator.
+ 
+ The linear solver of the elastic operator (option
+ :cxx:`ElasticOperatorLinearSolver`) is one of the linear solvers of the
+@@ -459,9 +465,9 @@ for one V-cycle of MueLu (Trilinos). With the
+ problem is used, and set up with :math:`\mathbb{K}_{0}` at each
+ resolution. The value :cxx:`None` removes the linear solver of the elastic
+ operator (option :cxx:`ElasticOperatorLinearSolver`) or the acceleration
+-(option :cxx:`Acceleration`). The :cxx:`NewtonK0` method can't be
+-accelerated, and the :cxx:`ModifiedNewton` method refuses the option
+-:cxx:`ElasticOperatorLinearSolver`.
++(option :cxx:`Acceleration`). The :cxx:`NewtonK0` and :cxx:`LBFGS` methods
++can't be accelerated, and the :cxx:`ModifiedNewton` method refuses the
++option :cxx:`ElasticOperatorLinearSolver`.
+ 
+ The option :cxx:`PredictionLinearSolver` gives the linear solver of the
+ elastic prediction of the problem: :cxx:`Problem` (default), the linear
+@@ -497,7 +503,8 @@ one, ten times at most (an accelerated estimate is first replaced by the
+ plain one if the option :cxx:`AccelerationSafeguardFactor` is given). The
+ iterations stop if the norm of the residual is not finite.
+ 
+-The :cxx:`NewtonK0` method has the line search of the Newton solver (option
++The :cxx:`NewtonK0` and :cxx:`LBFGS` methods have the line search of the
++Newton solver (option
+ :cxx:`LineSearch`, see :ref:`mfem_mgis_line_search`): the step is halved
+ until the norm of the residual decreases sufficiently, an estimate at which
+ the integration of the behaviours fails being a refused trial, and the
+@@ -807,6 +814,101 @@ criterion costs one more linear solve per resolution. The norm of the
+ correction of each iteration is given by the entry :cxx:`CorrectionNorm`
+ of the information on the iterations.
+ 
++.. _mfem_mgis_fixed_point_lbfgs:
++
++Limited-memory BFGS method
++--------------------------
++
++The :cxx:`LBFGS` method of the :cxx:`FixedPoint` solver is a quasi-Newton
++method :cite:`matthies_solution_1979`: the corrections are
++
++.. math::
++
++   \mathbb{u}^{(n+1)} = \mathbb{u}^{(n)}-\theta\,\mathbb{H}_{n}\,\cdot\,\mathbb{r}\left(\mathbb{u}^{(n)}\right)
++
++where :math:`\mathbb{H}_{n}` is the approximation of the inverse of the
++tangent operator given by the BFGS updates of an initial approximation
++:math:`\mathbb{H}_{0}`, the linear solver of the elastic operator
++:math:`\mathbb{K}_{0}`, for the pairs
++
++.. math::
++
++   \mathbb{s}_{k}=\mathbb{u}^{(k+1)}-\mathbb{u}^{(k)},\quad
++   \mathbb{y}_{k}=\mathbb{r}\left(\mathbb{u}^{(k+1)}\right)-\mathbb{r}\left(\mathbb{u}^{(k)}\right)
++
++of the last iterations of the resolution. Each update makes the
++approximation satisfy the secant equation
++:math:`\mathbb{H}\,\cdot\,\mathbb{y}_{k}=\mathbb{s}_{k}` of its pair:
++
++.. math::
++
++   \mathbb{H} \leftarrow
++   \left(\mathbb{I}-\rho_{k}\,\mathbb{s}_{k}\,\mathbb{y}_{k}^{T}\right)\,\mathbb{H}\,
++   \left(\mathbb{I}-\rho_{k}\,\mathbb{y}_{k}\,\mathbb{s}_{k}^{T}\right)
++   +\rho_{k}\,\mathbb{s}_{k}\,\mathbb{s}_{k}^{T},\quad
++   \rho_{k}=\frac{1}{\mathbb{y}_{k}\cdot\mathbb{s}_{k}}
++
++The approximation is not stored: it is applied to the residual by the
++two-loop recursion :cite:`nocedal_updating_1980,nocedal_numerical_2006`,
++which uses the stored pairs, two scalar products per pair and one
++application of the linear solver of the elastic operator. An iteration thus
++costs one integration of the behaviours without tangent operator and one
++resolution by the linear solver of the elastic operator, as an iteration of
++the :cxx:`ElasticOperator` method; the elastic operator is computed and
++solved with the same options (:cxx:`ElasticOperatorComputation`,
++:cxx:`ElasticOperatorUpdate`, :cxx:`ElasticOperatorLinearSolver`). The
++vectors remain on the device of :code:`MFEM`, if any. Quasi-Newton
++methods of this kind, started from the elastic operator, are also used in
++FFT-based homogenization :cite:`wicht_quasi_2020`.
++
++The method assumes a symmetric tangent operator (hyperelasticity,
++associated plasticity...): :math:`\mathbb{y}_{k}` is then the product of
++:math:`\mathbb{s}_{k}` by a symmetric matrix, the mean tangent operator of
++the step. The linear solver of the elastic operator should be a symmetric
++positive definite approximation of its inverse (direct solver, cycles of a
++multigrid with a symmetric smoother, conjugate gradient). The options of
++the method are:
++
++- :cxx:`LBFGSHistorySize`: maximum number of stored pairs (10 by default),
++  the oldest pair being replaced when the history is full. Each pair is
++  two vectors of unknowns.
++- :cxx:`LBFGSCurvatureThreshold`: a pair is only stored if its curvature is
++  positive enough,
++  :math:`\mathbb{y}_{k}\cdot\mathbb{s}_{k}>\epsilon\,\left\|\mathbb{y}_{k}\right\|\,\left\|\mathbb{s}_{k}\right\|`
++  (:math:`\epsilon` in :math:`\left[0,1\right[`, :math:`10^{-8}` by
++  default), which keeps the approximation positive definite; otherwise the
++  update is skipped.
++- :cxx:`LBFGSRestartPeriod`: the stored pairs are discarded every given
++  number of iterations (never by default).
++- :cxx:`LineSearch`: by default, the step :math:`\theta` is one. With the
++  line search by backtracking (see :ref:`mfem_mgis_line_search`), the step
++  is halved until the norm of the residual decreases sufficiently. The
++  direction of the method may not decrease the norm of the residual, of
++  which it is not the Newton direction: when no step is accepted, the
++  stored pairs are discarded and the search is made again along the
++  direction given by the linear solver of the elastic operator, at the
++  price of one more resolution by this solver; the resolution fails if this
++  second search fails.
++
++The pairs are discarded at the beginning of each resolution. The method
++can't be accelerated; the detection of the divergence and the criterion on
++the correction apply to it. The information on each iteration has an entry
++:cxx:`LBFGS`, which gives the number of stored pairs
++(:cxx:`NumberOfPairs`), tells if the pair of the iteration was stored
++(:cxx:`PairStored`) and if the pairs were discarded (:cxx:`Restarted`).
++
++.. code-block:: c++
++
++   {"NonLinearSolver",
++    mfem_mgis::Parameters{
++        {"FixedPoint",
++         mfem_mgis::Parameters{{"Method", "LBFGS"},
++                               {"ElasticOperatorUpdate", "Once"},
++                               {"ElasticOperatorLinearSolver",
++                                "HypreBoomerAMG"},
++                               {"LBFGSHistorySize", 8},
++                               {"LineSearch", "Backtracking"}}}}}
++
+ Solver of KINSOL
+ ================
+ 
+diff --git a/include/MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx b/include/MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx
+index c149045..89aca39 100644
+--- a/include/MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx
++++ b/include/MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx
+@@ -17,6 +17,7 @@
+ #include "MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx"
+ #include "MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx"
+ #include "MFEMMGIS/NonLinearSolvers/AdaptiveLinearSolverTolerance.hxx"
++#include "MFEMMGIS/NonLinearSolvers/LimitedMemoryBFGS.hxx"
+ #include "MFEMMGIS/NonLinearSolvers/LineSearch.hxx"
+ 
+ namespace mfem_mgis {
+@@ -58,6 +59,27 @@ namespace mfem_mgis {
+    *   `TangentLinearSolver` (see below). The tangent operator may be applied
+    *   without assembly (parameter `TangentOperatorComputation` of the
+    *   problem set to `MatrixFree`).
++   * - `LBFGS`: limited-memory BFGS method (see `LimitedMemoryBFGS`). `S` is
++   *   the approximation of the inverse of the tangent operator given by the
++   *   BFGS updates of the linear solver of the elastic operator `K0`, for
++   *   the differences of the last estimates and of their residuals. `K0` is
++   *   computed and solved as with the `ElasticOperator` method, and the
++   *   behaviours are integrated without tangent operator at each
++   *   iteration: an iteration costs one integration of the behaviours and
++   *   one application of the linear solver of `K0`, as an iteration of the
++   *   `ElasticOperator` method, plus the scalar products of the two-loop
++   *   recursion. The method assumes a symmetric tangent operator (associated
++   *   plasticity, hyperelasticity...). Options: `LBFGSHistorySize` (maximum
++   *   number of stored pairs of differences, 10 by default),
++   *   `LBFGSCurvatureThreshold` (`ε`, in `[0, 1[`, 1e-8 by default: the pair
++   *   `s`, `y` of an iteration is only stored if
++   *   `y . s > ε ||y|| ||s||`) and `LBFGSRestartPeriod` (the stored pairs
++   *   are discarded every given number of iterations, never if null, the
++   *   default). The step is the unit one, or the one of the line search
++   *   (option `LineSearch`): when no step along the direction of the method
++   *   is accepted, the stored pairs are discarded and the search is made
++   *   again along the direction given by the linear solver of `K0`. The
++   *   method can't be accelerated.
+    *
+    * Linear solver of `K0` (option `ElasticOperatorLinearSolver`, a linear
+    * solver of the factory of the linear solvers, `LinearSolverFactory`, for
+@@ -137,10 +159,11 @@ namespace mfem_mgis {
+    * tolerance given by `TangentLinearSolver` is restored at the end of each
+    * resolution.
+    *
+-   * Line search of the `NewtonK0` method by backtracking on the norm of the
+-   * residual (option `LineSearch`, see `LineSearch`): refused with the other
+-   * methods, whose corrections are not the ones of an inexact Newton method
+-   * and whose accelerations do not give descent directions. An estimate at
++   * Line search of the `NewtonK0` and `LBFGS` methods by backtracking on
++   * the norm of the residual (option `LineSearch`, see `LineSearch`):
++   * refused with the other methods, whose corrections are not the ones of
++   * an inexact Newton method and whose accelerations do not give descent
++   * directions. An estimate at
+    * which the integration of the behaviours fails is then a refused trial,
+    * and the resolution fails if no step is acceptable: the behaviours are
+    * integrated at the last trial, and the time step shall be reverted.
+@@ -171,7 +194,7 @@ namespace mfem_mgis {
+    */
+   struct MFEM_MGIS_EXPORT FixedPointSolver final : NonLinearSolverBase {
+     //! \brief methods
+-    enum struct Method { ELASTIC_OPERATOR, MODIFIED_NEWTON, NEWTON_K0 };
++    enum struct Method { ELASTIC_OPERATOR, MODIFIED_NEWTON, NEWTON_K0, LBFGS };
+ #ifdef MFEM_USE_MPI
+     /*!
+      * \brief constructor
+@@ -306,6 +329,17 @@ namespace mfem_mgis {
+      * disabled if both tolerances are null.
+      */
+     real correction_absolute_tolerance = 0;
++    //! \brief maximum number of pairs stored by the `LBFGS` method
++    size_type lbfgs_history_size = 10;
++    //! \brief threshold of the curvature of the pairs of the `LBFGS` method
++    real lbfgs_curvature_threshold = real(1e-8);
++    /*!
++     * \brief number of iterations after which the pairs of the `LBFGS`
++     * method are discarded (option `LBFGSRestartPeriod`), never if null
++     */
++    size_type lbfgs_restart_period = 0;
++    //! \brief approximation of the inverse of the `LBFGS` method
++    mutable std::unique_ptr<LimitedMemoryBFGS> lbfgs;
+     //! \brief linear solver of the elastic operator, if any
+     LinearSolverHandler elastic_operator_linear_solver;
+     //! \brief elastic operator
+diff --git a/include/MFEMMGIS/NonLinearSolvers/LimitedMemoryBFGS.hxx b/include/MFEMMGIS/NonLinearSolvers/LimitedMemoryBFGS.hxx
+new file mode 100644
+index 0000000..8bb7412
+--- /dev/null
++++ b/include/MFEMMGIS/NonLinearSolvers/LimitedMemoryBFGS.hxx
+@@ -0,0 +1,112 @@
++/*!
++ * \file   MFEMMGIS/NonLinearSolvers/LimitedMemoryBFGS.hxx
++ * \brief  This file declares the `LimitedMemoryBFGS` class
++ * \date   02/12/2026
++ */
++
++#ifndef LIB_MFEMMGIS_NONLINEARSOLVERS_LIMITEDMEMORYBFGS_HXX
++#define LIB_MFEMMGIS_NONLINEARSOLVERS_LIMITEDMEMORYBFGS_HXX
++
++#include <vector>
++#include <functional>
++#include "mfem/linalg/vector.hpp"
++#include "MFEMMGIS/Config.hxx"
++
++namespace mfem_mgis {
++
++  /*!
++   * \brief approximation of the inverse of the tangent operator of a
++   * residual `r` by the limited-memory BFGS method (see the `LBFGS` method
++   * of `FixedPointSolver`): the inverse is the one given by the BFGS updates
++   * of an initial approximation `H_0` (for instance the linear solver of the
++   * elastic operator) for the last pairs `s_k = x_{k+1} - x_k`,
++   * `y_k = r(x_{k+1}) - r(x_k)` of differences of successive estimates and
++   * of their residuals. It is applied by the two-loop recursion of Nocedal,
++   * which only uses the stored pairs, scalar products and one application
++   * of `H_0`: the vectors remain on the device of MFEM, if any.
++   *
++   * The updates assume a symmetric tangent operator, positive definite
++   * along the steps: a pair is only stored if its curvature is positive
++   * enough, `y_k . s_k > ε ||y_k|| ||s_k||`, which keeps the approximation
++   * positive definite.
++   */
++  struct MFEM_MGIS_EXPORT LimitedMemoryBFGS {
++    //! \brief scalar product reduced over all the processes
++    using ScalarProduct =
++        std::function<real(const mfem::Vector&, const mfem::Vector&)>;
++    /*!
++     * \brief initial approximation of the inverse: its application to the
++     * first vector is written in the second one
++     */
++    using InitialInverse =
++        std::function<void(const mfem::Vector&, mfem::Vector&)>;
++    /*!
++     * \param[in] m: maximum number of stored pairs
++     * \param[in] e: threshold `ε` of the curvature of the stored pairs
++     */
++    LimitedMemoryBFGS(const size_type m, const real e);
++    /*!
++     * \brief initializes the approximation at the beginning of a
++     * resolution: the stored pairs are discarded
++     * \param[in] n: number of unknowns of the current process
++     * \param[in] dot: scalar product
++     */
++    void initialize(const size_type n, ScalarProduct dot);
++    //! \brief discards the stored pairs
++    void reset() noexcept;
++    /*!
++     * \brief sets the estimate from which the next pair is computed
++     * \param[in] x: estimate
++     * \param[in] r: residual at this estimate
++     */
++    void setEstimate(const mfem::Vector& x, const mfem::Vector& r);
++    /*!
++     * \brief computes the pair of the differences between a new estimate
++     * and the previous one (see `setEstimate`), and stores it if its
++     * curvature is positive enough, in place of the oldest pair if the
++     * history is full. The new estimate becomes the previous one.
++     * \return true if the pair is stored
++     * \param[in] x: new estimate
++     * \param[in] r: residual at the new estimate
++     */
++    [[nodiscard]] bool update(const mfem::Vector& x, const mfem::Vector& r);
++    /*!
++     * \brief applies the approximation of the inverse
++     * \param[out] z: result
++     * \param[in] r: vector, for instance the residual at the last estimate
++     * \param[in] h0: initial approximation of the inverse
++     */
++    void apply(mfem::Vector& z,
++               const mfem::Vector& r,
++               const InitialInverse& h0);
++    //! \return the residual at the last estimate (see `setEstimate`)
++    [[nodiscard]] const mfem::Vector& getResidual() const noexcept;
++    //! \return the number of stored pairs
++    [[nodiscard]] size_type getNumberOfPairs() const noexcept;
++    //! \brief destructor
++    ~LimitedMemoryBFGS();
++
++   private:
++    //! \brief maximum number of stored pairs
++    const size_type history_size;
++    //! \brief threshold of the curvature of the stored pairs
++    const real curvature_threshold;
++    //! \brief differences of the estimates of the stored pairs
++    std::vector<mfem::Vector> s;
++    //! \brief differences of the residuals of the stored pairs
++    std::vector<mfem::Vector> y;
++    //! \brief inverses of the scalar products `y_k . s_k`
++    std::vector<real> rho;
++    //! \brief slots of the stored pairs, the oldest first
++    std::vector<size_type> stored;
++    //! \brief last estimate and its residual
++    mfem::Vector x_previous, r_previous;
++    //! \brief workspace of the two-loop recursion
++    mfem::Vector q;
++    //! \brief scalar product
++    ScalarProduct dot;
++  };  // end of struct LimitedMemoryBFGS
++
++}  // end of namespace mfem_mgis
++
++#endif /* LIB_MFEMMGIS_NONLINEARSOLVERS_LIMITEDMEMORYBFGS_HXX */
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index f8d0eed..12ea06c 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -82,6 +82,7 @@ list(APPEND MFEMMGIS_SOURCES
+   Cast3MAccelerationAlgorithm.cxx
+   RelaxationAccelerationAlgorithm.cxx
+   SecantAccelerationAlgorithms.cxx
++  LimitedMemoryBFGS.cxx
+   FixedPointSolver.cxx
+   KINSOLSolver.cxx
+   PETScSNESSolver.cxx
+diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
+index 1f319fe..79d9b5c 100644
+--- a/src/FixedPointSolver.cxx
++++ b/src/FixedPointSolver.cxx
+@@ -141,6 +141,9 @@ namespace mfem_mgis {
+                                  "MaximumNumberOfResidualIncreases",
+                                  "CorrectionRelativeTolerance",
+                                  "CorrectionAbsoluteTolerance",
++                                 "LBFGSHistorySize",
++                                 "LBFGSCurvatureThreshold",
++                                 "LBFGSRestartPeriod",
+                                  "PredictionLinearSolver",
+                                  "TangentLinearSolver",
+                                  "AdaptiveLinearSolverTolerance",
+@@ -179,14 +182,15 @@ namespace mfem_mgis {
+     auto new_linear_solver = std::optional<LinearSolverHandler>{};
+     auto new_acceleration = std::unique_ptr<AccelerationAlgorithm>{};
+     if (contains(params, "Method")) {
+-      const auto om =
+-          read("Method", {"ElasticOperator", "ModifiedNewton", "NewtonK0"});
++      const auto om = read(
++          "Method", {"ElasticOperator", "ModifiedNewton", "NewtonK0", "LBFGS"});
+       if (isInvalid(om)) {
+         return false;
+       }
+       new_method = (*om == "ElasticOperator")  ? Method::ELASTIC_OPERATOR
+                    : (*om == "ModifiedNewton") ? Method::MODIFIED_NEWTON
+-                                               : Method::NEWTON_K0;
++                   : (*om == "NewtonK0")       ? Method::NEWTON_K0
++                                               : Method::LBFGS;
+     }
+     if (contains(params, "ElasticOperatorComputation")) {
+       const auto oc =
+@@ -296,6 +300,29 @@ namespace mfem_mgis {
+         isInvalid(new_correction_absolute_tolerance)) {
+       return false;
+     }
++    // settings of the `LBFGS` method
++    const auto new_lbfgs_history_size = read_non_negative(
++        "LBFGSHistorySize", static_cast<int>(this->lbfgs_history_size));
++    const auto new_lbfgs_curvature_threshold =
++        read_non_negative("LBFGSCurvatureThreshold",
++                          static_cast<double>(this->lbfgs_curvature_threshold));
++    const auto new_lbfgs_restart_period = read_non_negative(
++        "LBFGSRestartPeriod", static_cast<int>(this->lbfgs_restart_period));
++    if (isInvalid(new_lbfgs_history_size) ||
++        isInvalid(new_lbfgs_curvature_threshold) ||
++        isInvalid(new_lbfgs_restart_period)) {
++      return false;
++    }
++    if (*new_lbfgs_history_size == 0) {
++      return ctx.registerErrorMessage(
++          "FixedPointSolver: the option 'LBFGSHistorySize' must be strictly "
++          "positive");
++    }
++    if (!(*new_lbfgs_curvature_threshold < 1)) {
++      return ctx.registerErrorMessage(
++          "FixedPointSolver: the option 'LBFGSCurvatureThreshold' must be "
++          "lower than one");
++    }
+     // the iterative solvers of the predictions and of the tangent operator
+     // are given by the factory of the linear solvers
+     auto new_prediction = std::optional<LinearSolverHandler>{};
+@@ -366,11 +393,12 @@ namespace mfem_mgis {
+       }
+       new_line_search = *ol;
+     }
+-    if ((new_method != Method::NEWTON_K0) && (new_line_search.isEnabled())) {
++    if ((new_method != Method::NEWTON_K0) && (new_method != Method::LBFGS) &&
++        (new_line_search.isEnabled())) {
+       return ctx.registerErrorMessage(
+           "FixedPointSolver: the line search (option 'LineSearch') is only "
+-          "used by the 'NewtonK0' method (set it to 'None' to change the "
+-          "method)");
++          "used by the 'NewtonK0' and 'LBFGS' methods (set it to 'None' to "
++          "change the method)");
+     }
+     const auto has_linear_solver =
+         (!remove_linear_solver) &&
+@@ -388,6 +416,10 @@ namespace mfem_mgis {
+       return ctx.registerErrorMessage(
+           "FixedPointSolver: the 'NewtonK0' method can't be accelerated");
+     }
++    if ((new_method == Method::LBFGS) && has_acceleration) {
++      return ctx.registerErrorMessage(
++          "FixedPointSolver: the 'LBFGS' method can't be accelerated");
++    }
+     if ((new_method == Method::MODIFIED_NEWTON) && has_linear_solver) {
+       return ctx.registerErrorMessage(
+           "FixedPointSolver: the linear solver of the elastic operator "
+@@ -442,6 +474,18 @@ namespace mfem_mgis {
+         static_cast<real>(*new_correction_relative_tolerance);
+     this->correction_absolute_tolerance =
+         static_cast<real>(*new_correction_absolute_tolerance);
++    this->lbfgs_history_size = static_cast<size_type>(*new_lbfgs_history_size);
++    this->lbfgs_curvature_threshold =
++        static_cast<real>(*new_lbfgs_curvature_threshold);
++    this->lbfgs_restart_period =
++        static_cast<size_type>(*new_lbfgs_restart_period);
++    // approximation of the inverse of the `LBFGS` method, with the current
++    // settings
++    this->lbfgs.reset();
++    if (this->method == Method::LBFGS) {
++      this->lbfgs = std::make_unique<LimitedMemoryBFGS>(
++          this->lbfgs_history_size, this->lbfgs_curvature_threshold);
++    }
+     if (new_prediction.has_value()) {
+       this->prediction_linear_solver = std::move(*new_prediction);
+     }
+@@ -588,7 +632,8 @@ namespace mfem_mgis {
+       return this->getPreconditionedSolver(this->tangent_linear_solver,
+                                            this->tangent_preconditioner);
+     }
+-    if ((this->method == Method::ELASTIC_OPERATOR) &&
++    if (((this->method == Method::ELASTIC_OPERATOR) ||
++         (this->method == Method::LBFGS)) &&
+         (this->elastic_operator_linear_solver.linear_solver != nullptr)) {
+       return *(this->elastic_operator_linear_solver.linear_solver);
+     }
+@@ -743,12 +788,31 @@ namespace mfem_mgis {
+       }
+       this->iterations_information.push_back(iteration);
+     };
++    // approximation of the inverse of the `LBFGS` method: the initial one is
++    // the linear solver of the corrections, the history starts at the first
++    // estimate and is discarded periodically, if required
++    const auto lbfgs_initial_inverse = [&solver](const mfem::Vector& q,
++                                                 mfem::Vector& z) {
++      z = real{0};
++      solver.Mult(q, z);
++    };
++    auto lbfgs_start = size_type{};
++    if (this->method == Method::LBFGS) {
++      this->lbfgs->initialize(
++          static_cast<size_type>(n),
++          [this](const mfem::Vector& a, const mfem::Vector& b) {
++            return this->Dot(a, b);
++          });
++      this->lbfgs->setEstimate(x, r);
++    }
+     // the information on the last iteration is completed by the norm of the
+-    // correction, if computed, and by the given information on the
+-    // acceleration, if any
++    // correction, if computed, by the given information on the acceleration,
++    // if any, and by the one on the `LBFGS` method, whose pair of the
++    // iteration is stored, if its curvature allows it
+     auto complete_iteration_information =
+-        [this, &correction_norm](
+-            const Parameters* const acceleration_information) {
++        [this, &x, &r, &correction_norm](
++            const Parameters* const acceleration_information,
++            const bool lbfgs_restarted) {
+           auto information = Parameters{};
+           if (correction_norm.has_value()) {
+             information.replaceOrInsert("CorrectionNorm", *correction_norm);
+@@ -757,6 +821,15 @@ namespace mfem_mgis {
+             information.replaceOrInsert("Acceleration",
+                                         *acceleration_information);
+           }
++          if (this->method == Method::LBFGS) {
++            const auto stored = this->lbfgs->update(x, r);
++            auto lbfgs_information = Parameters{};
++            lbfgs_information.replaceOrInsert("PairStored", stored);
++            lbfgs_information.replaceOrInsert("NumberOfPairs",
++                                              this->lbfgs->getNumberOfPairs());
++            lbfgs_information.replaceOrInsert("Restarted", lbfgs_restarted);
++            information.replaceOrInsert("LBFGS", lbfgs_information);
++          }
+           if (information.empty()) {
+             return;
+           }
+@@ -822,8 +895,17 @@ namespace mfem_mgis {
+               << *linear_solver_tolerance << '\n';
+         }
+       }
++      auto lbfgs_restarted = false;
++      if ((this->method == Method::LBFGS) &&
++          (this->lbfgs_restart_period != 0) &&
++          (it - lbfgs_start == this->lbfgs_restart_period)) {
++        this->lbfgs->reset();
++        lbfgs_start = it;
++        lbfgs_restarted = true;
++      }
+       const auto solved = this->callAndHandleFailures(
+-          [this, &solver, &r, &c, &x, &adaptive_tolerance] {
++          [this, &solver, &r, &c, &x, &adaptive_tolerance,
++           &lbfgs_initial_inverse] {
+             auto* J = static_cast<mfem::Operator*>(nullptr);
+             if (this->method == Method::NEWTON_K0) {
+               // the tangent operator is given to the iterative solver, whose
+@@ -842,8 +924,12 @@ namespace mfem_mgis {
+                                             "MFEM::Mult(r,c)",
+                                             this->ctx_ptr->isProfilingEnabled())
+                                       : mgis::ProfilingSection{};
+-            c = real{0};
+-            solver.Mult(r, c);
++            if (this->method == Method::LBFGS) {
++              this->lbfgs->apply(c, r, lbfgs_initial_inverse);
++            } else {
++              c = real{0};
++              solver.Mult(r, c);
++            }
+             clearHypreErrors();
+             if ((J != nullptr) && (adaptive_tolerance.has_value()) &&
+                 (adaptive_tolerance->requiresLinearResidualNorm())) {
+@@ -907,18 +993,47 @@ namespace mfem_mgis {
+         }
+       }
+       if (this->line_search.isEnabled()) {
+-        // `NewtonK0` method with a line search by backtracking on the norm
+-        // of the residual: an estimate at which the integration of the
+-        // behaviours fails is a refused trial
+-        const auto ls = this->line_search.search(
+-            xn, x, c, norm, linear_solver_tolerance.value_or(real{0}),
++        // `NewtonK0` and `LBFGS` methods with a line search by backtracking
++        // on the norm of the residual: an estimate at which the integration
++        // of the behaviours fails is a refused trial
++        const auto evaluate =
+             [this, it_type,
+              &update_residual](const mfem::Vector& u) -> std::optional<real> {
+-              if (!this->integrate(u, it_type)) {
+-                return {};
+-              }
+-              return update_residual(u);
+-            });
++          if (!this->integrate(u, it_type)) {
++            return {};
++          }
++          return update_residual(u);
++        };
++        auto ls = this->line_search.search(
++            xn, x, c, norm, linear_solver_tolerance.value_or(real{0}),
++            evaluate);
++        if ((!ls.success) && (this->method == Method::LBFGS) &&
++            (this->lbfgs->getNumberOfPairs() != 0)) {
++          // no step along the direction of the `LBFGS` method decreases the
++          // norm of the residual: its history is discarded, and the search
++          // is made again along the direction given by the linear solver of
++          // the corrections, from the residual at the current estimate,
++          // kept by the method
++          if (shall_print) {
++            log << "Fixed point iteration " << std::setw(2) << it
++                << " : line search failed, history of the LBFGS method "
++                   "discarded\n";
++          }
++          this->lbfgs->reset();
++          lbfgs_start = it;
++          lbfgs_restarted = true;
++          const auto solved_again =
++              this->callAndHandleFailures([this, &c, &lbfgs_initial_inverse] {
++                this->lbfgs->apply(c, this->lbfgs->getResidual(),
++                                   lbfgs_initial_inverse);
++                clearHypreErrors();
++                return true;
++              });
++          if (!solved_again) {
++            break;
++          }
++          ls = this->line_search.search(xn, x, c, norm, real{0}, evaluate);
++        }
+         auto ls_information = Parameters{};
+         ls_information.replaceOrInsert("StepLength", ls.step_length);
+         ls_information.replaceOrInsert("NumberOfStepReductions",
+@@ -955,7 +1070,7 @@ namespace mfem_mgis {
+         x = xn;
+         norm = ls.norm;
+         add_iteration_information(norm, true, &ls_information);
+-        complete_iteration_information(nullptr);
++        complete_iteration_information(nullptr, lbfgs_restarted);
+         ++it;
+         continue;
+       }
+@@ -1050,9 +1165,9 @@ namespace mfem_mgis {
+         acceleration_information.replaceOrInsert("Applied", accelerated);
+         acceleration_information.replaceOrInsert("Rejected", rejected);
+         acceleration_information.replaceOrInsert("Restarted", restarted);
+-        complete_iteration_information(&acceleration_information);
++        complete_iteration_information(&acceleration_information, false);
+       } else {
+-        complete_iteration_information(nullptr);
++        complete_iteration_information(nullptr, lbfgs_restarted);
+       }
+       ++it;
+     }
+diff --git a/src/LimitedMemoryBFGS.cxx b/src/LimitedMemoryBFGS.cxx
+new file mode 100644
+index 0000000..60b8071
+--- /dev/null
++++ b/src/LimitedMemoryBFGS.cxx
+@@ -0,0 +1,108 @@
++/*!
++ * \file   src/LimitedMemoryBFGS.cxx
++ * \brief  This file implements the `LimitedMemoryBFGS` class
++ * \date   02/12/2026
++ */
++
++#include <cmath>
++#include <utility>
++#include <algorithm>
++#include "MFEMMGIS/NonLinearSolvers/LimitedMemoryBFGS.hxx"
++
++namespace mfem_mgis {
++
++  LimitedMemoryBFGS::LimitedMemoryBFGS(const size_type m, const real e)
++      : history_size(m),
++        curvature_threshold(e),
++        // one more slot than stored pairs: a new pair is computed before it
++        // is known if it replaces the oldest one
++        s(m + 1),
++        y(m + 1),
++        rho(m + 1) {}  // end of LimitedMemoryBFGS
++
++  void LimitedMemoryBFGS::initialize(const size_type n, ScalarProduct p) {
++    this->dot = std::move(p);
++    for (auto* const vectors : {&(this->s), &(this->y)}) {
++      for (auto& v : *vectors) {
++        v.UseDevice(true);
++        v.SetSize(static_cast<int>(n));
++      }
++    }
++    for (auto* const v :
++         {&(this->x_previous), &(this->r_previous), &(this->q)}) {
++      v->UseDevice(true);
++      v->SetSize(static_cast<int>(n));
++    }
++    this->reset();
++  }  // end of initialize
++
++  void LimitedMemoryBFGS::reset() noexcept {
++    this->stored.clear();
++  }  // end of reset
++
++  void LimitedMemoryBFGS::setEstimate(const mfem::Vector& x,
++                                      const mfem::Vector& r) {
++    this->x_previous = x;
++    this->r_previous = r;
++  }  // end of setEstimate
++
++  bool LimitedMemoryBFGS::update(const mfem::Vector& x, const mfem::Vector& r) {
++    // first slot which holds no stored pair
++    auto k = size_type{};
++    while (std::find(this->stored.begin(), this->stored.end(), k) !=
++           this->stored.end()) {
++      ++k;
++    }
++    subtract(x, this->x_previous, this->s[k]);
++    subtract(r, this->r_previous, this->y[k]);
++    this->setEstimate(x, r);
++    const auto ys = this->dot(this->y[k], this->s[k]);
++    const auto yy = this->dot(this->y[k], this->y[k]);
++    const auto ss = this->dot(this->s[k], this->s[k]);
++    if (!(ys > this->curvature_threshold * std::sqrt(yy) * std::sqrt(ss))) {
++      return false;
++    }
++    if (this->stored.size() == static_cast<std::size_t>(this->history_size)) {
++      this->stored.erase(this->stored.begin());
++    }
++    this->stored.push_back(k);
++    this->rho[k] = 1 / ys;
++    return true;
++  }  // end of update
++
++  void LimitedMemoryBFGS::apply(mfem::Vector& z,
++                                const mfem::Vector& r,
++                                const InitialInverse& h0) {
++    const auto m = this->stored.size();
++    if (m == 0) {
++      h0(r, z);
++      return;
++    }
++    // two-loop recursion, from the most recent pair to the oldest one, then
++    // from the oldest one to the most recent one
++    auto alpha = std::vector<real>(m);
++    this->q = r;
++    for (auto i = m; i != 0; --i) {
++      const auto k = this->stored[i - 1];
++      alpha[i - 1] = this->rho[k] * this->dot(this->s[k], this->q);
++      this->q.Add(-alpha[i - 1], this->y[k]);
++    }
++    h0(this->q, z);
++    for (std::size_t i = 0; i != m; ++i) {
++      const auto k = this->stored[i];
++      const auto beta = this->rho[k] * this->dot(this->y[k], z);
++      z.Add(alpha[i] - beta, this->s[k]);
++    }
++  }  // end of apply
++
++  const mfem::Vector& LimitedMemoryBFGS::getResidual() const noexcept {
++    return this->r_previous;
++  }  // end of getResidual
++
++  size_type LimitedMemoryBFGS::getNumberOfPairs() const noexcept {
++    return static_cast<size_type>(this->stored.size());
++  }  // end of getNumberOfPairs
++
++  LimitedMemoryBFGS::~LimitedMemoryBFGS() = default;
++
++}  // end of namespace mfem_mgis
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 5affc1d..ed6bc69 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -2063,6 +2063,16 @@ set_tests_properties(AccelerationAlgorithmsTest
+                      AccelerationAlgorithmsTest-debug
+                      PROPERTIES FAIL_REGULAR_EXPRESSION "check failed")
+ 
++# LimitedMemoryBFGSTest executable: approximation of the inverse of a
++# tangent operator by the limited-memory BFGS method, compared to the BFGS
++# updates of dense matrices, on the host and on the debug device of MFEM
++add_test_executable(LimitedMemoryBFGSTest)
++add_test(NAME LimitedMemoryBFGSTest COMMAND LimitedMemoryBFGSTest)
++add_test(NAME LimitedMemoryBFGSTest-debug
++         COMMAND LimitedMemoryBFGSTest --device debug)
++set_tests_properties(LimitedMemoryBFGSTest LimitedMemoryBFGSTest-debug
++                     PROPERTIES FAIL_REGULAR_EXPRESSION "check failed")
++
+ # DirectSolverReuseAnalysisTest executable: analysis of the direct solvers
+ # (MUMPS, cuDSS) reused for a new operator only if its pattern is the same
+ # on all processes. A wrong reuse may block the solver: the tests have a
+diff --git a/tests/FixedPointSolverTest.cxx b/tests/FixedPointSolverTest.cxx
+index cd512ef..7f6c392 100644
+--- a/tests/FixedPointSolverTest.cxx
++++ b/tests/FixedPointSolverTest.cxx
+@@ -19,7 +19,16 @@
+  * increased during the given number of consecutive iterations. With a
+  * criterion on the correction, the iterations go on until the correction
+  * is small enough. With their default values given explicitly, these
+- * options give the same iterations to the last bit. Newton's method with the
++ * options give the same iterations to the last bit. The limited-memory BFGS
++ * method (`LBFGS`) gives the solution of the Newton solver in fewer
++ * iterations than the fixed point on the elastic operator, stores the
++ * pairs its options allow (size of the history, threshold of the
++ * curvature, periodic restart), and gives the iterations of the fixed point
++ * to the last bit when no pair is stored; with the line search, it
++ * converges on the cube whose stress saturates, and its pairs are discarded
++ * when no step is accepted along its direction, the search being made
++ * again along the one of the linear solver of the elastic operator. Newton's
++ * method with the
+  * tangent operator inverted by an iterative solver preconditioned by the linear
+  * solver of the elastic operator (`NewtonK0`) makes the iterations of the
+  * Newton solver, with each iterative solver of MFEM, with an assembled tangent
+@@ -129,6 +138,12 @@ struct Results {
+     bool rejected = false;
+     //! \brief if true, the history of the acceleration was discarded
+     bool restarted = false;
++    //! \brief number of pairs stored by the `LBFGS` method, if given
++    std::optional<mfem_mgis::size_type> lbfgs_pairs;
++    //! \brief if true, the pair of the iteration was stored
++    bool lbfgs_pair_stored = false;
++    //! \brief if true, the pairs of the `LBFGS` method were discarded
++    bool lbfgs_restarted = false;
+     //! \brief relative tolerance of the linear solver, if adapted
+     std::optional<mfem_mgis::real> tolerance;
+     //! \brief norm of the residual of the linear solve, if computed
+@@ -157,6 +172,14 @@ struct Results {
+ struct CountingLinearSolver final : mfem::Solver {
+   //! \brief number of resolutions
+   static inline int count = 0;
++  /*!
++   * \brief number of the resolution, starting at one, whose result is
++   * multiplied by -1000, if positive: the correction it gives increases the
++   * residual, whatever the step
++   */
++  static inline int faulty_resolution = 0;
++  //! \brief norms of the right-hand sides of the resolutions
++  static inline std::vector<mfem_mgis::real> right_hand_side_norms;
+   //! \param[in] s: linear solver
+   explicit CountingLinearSolver(std::unique_ptr<mfem::Solver> s)
+       : solver(std::move(s)) {}
+@@ -167,7 +190,16 @@ struct CountingLinearSolver final : mfem::Solver {
+   }
+   void Mult(const mfem::Vector& x, mfem::Vector& y) const override {
+     ++count;
++#ifdef MFEM_USE_MPI
++    right_hand_side_norms.push_back(std::sqrt(
++        parallel ? mfem::InnerProduct(MPI_COMM_WORLD, x, x) : (x * x)));
++#else  /* MFEM_USE_MPI */
++    right_hand_side_norms.push_back(std::sqrt(x * x));
++#endif /* MFEM_USE_MPI */
+     this->solver->Mult(x, y);
++    if (count == faulty_resolution) {
++      y *= mfem_mgis::real{-1000};
++    }
+   }
+ 
+  private:
+@@ -509,6 +541,12 @@ static Results compute(mfem_mgis::Context& ctx,
+         iteration.rejected = get<bool>(throwing, a, "Rejected");
+         iteration.restarted = get<bool>(throwing, a, "Restarted");
+       }
++      if (contains(p, "LBFGS")) {
++        const auto& l = get<Parameters>(throwing, p, "LBFGS");
++        iteration.lbfgs_pairs = get<int>(throwing, l, "NumberOfPairs");
++        iteration.lbfgs_pair_stored = get<bool>(throwing, l, "PairStored");
++        iteration.lbfgs_restarted = get<bool>(throwing, l, "Restarted");
++      }
+       if (contains(p, "LinearSolver")) {
+         const auto& ls_information =
+             get<Parameters>(throwing, p, "LinearSolver");
+@@ -1282,6 +1320,44 @@ int main(int argc, char** argv) {
+                 std::to_string(newton_steps.size()) +
+                 " with the Newton solver)");
+     }
++    // limited-memory BFGS method: same solution with unit steps and with
++    // the line search, which reduces a step
++    {
++      const auto lbfgs_options =
++          Parameters{{"Method", "LBFGS"},
++                     {"ElasticOperatorUpdate", "Once"},
++                     {"ElasticOperatorLinearSolver", direct_solver}};
++      auto computation = saturation;
++      computation.solver_parameters = {{"MaximumNumberOfIterations", 200}};
++      const auto unit_steps = compute(
++          ctx, mesh, library, makeFixedPointSolver(lbfgs_options), computation);
++      auto options = lbfgs_options;
++      options.insert(throwing, {{"LineSearch", "Backtracking"}});
++      const auto r = compute(ctx, mesh, library, makeFixedPointSolver(options),
++                             computation);
++      const auto du = getRelativeDifference(newton.u, r.u);
++      auto restarts = 0;
++      for (const auto& step : r.iterations_information) {
++        for (const auto& it : step) {
++          restarts += it.lbfgs_restarted ? 1 : 0;
++        }
++      }
++      std::cout << "LBFGS, saturation, line search: " << r.iterations
++                << " iterations, " << getReducedSteps(r).size()
++                << " reduced steps, pairs discarded " << restarts
++                << " times, relative difference to Newton " << du
++                << "; without line search: status " << unit_steps.status << ", "
++                << unit_steps.iterations << " iterations\n";
++      check(r.status, "LBFGS, saturation, line search: resolution failed");
++      check(du < solution_tolerance,
++            "LBFGS, saturation, line search: solution");
++      check(!getReducedSteps(r).empty(),
++            "LBFGS, saturation, line search: no step reduced");
++      check(
++          unit_steps.status && (getRelativeDifference(newton.u, unit_steps.u) <
++                                solution_tolerance),
++          "LBFGS, saturation: solution");
++    }
+     // line search enabled before the second time step
+     {
+       const auto name =
+@@ -1800,6 +1876,160 @@ int main(int argc, char** argv) {
+     check(limited(n).status && (!limited(n - 1).status),
+           "criterion on the correction: maximum number of iterations");
+   }
++  // limited-memory BFGS method, the initial approximation of the inverse
++  // being the linear solver of the elastic operator
++  {
++    auto lbfgs = [&](const Parameters& options) {
++      auto o = Parameters{{"Method", "LBFGS"}};
++      for (const auto& [k, v] : options) {
++        o.insert(throwing, {{k, v}});
++      }
++      return compute(ctx, mesh, library, makeFixedPointSolver(o));
++    };
++    // numbers of pairs stored after each iteration: all the pairs are
++    // stored, up to the size of the history, from the last restart (every
++    // `period` iterations)
++    auto checkPairs = [](const Results& r, const size_type history,
++                         const size_type period, const std::string& name) {
++      auto pairs = true;
++      for (const auto& step : r.iterations_information) {
++        for (std::size_t k = 0; k != step.size(); ++k) {
++          const auto restarted = (period != 0) && (k != 0) &&
++                                 (k % static_cast<std::size_t>(period) == 0);
++          const auto since_restart =
++              (period != 0) ? k % static_cast<std::size_t>(period) : k;
++          pairs =
++              pairs && step[k].lbfgs_pair_stored &&
++              (step[k].lbfgs_restarted == restarted) &&
++              (step[k].lbfgs_pairs ==
++               std::min(static_cast<size_type>(since_restart) + 1, history));
++        }
++      }
++      check(pairs, name + ": pairs stored at each iteration");
++    };
++    auto checkSolution = [&](const Results& r, const std::string& name) {
++      const auto du = getRelativeDifference(reference.u, r.u);
++      std::cout << name << ": " << r.iterations
++                << " iterations, relative difference to Newton " << du << '\n';
++      check(r.status, name + ": resolution failed");
++      check(du < solution_tolerance, name + ": solution");
++    };
++    const auto r = lbfgs({});
++    checkSolution(r, "LBFGS");
++    checkPairs(r, 10, 0, "LBFGS");
++    // 42 iterations, 103 for the fixed point on the elastic operator
++    check(r.iterations <= 48, "LBFGS: number of iterations");
++    const auto h3 = lbfgs({{"LBFGSHistorySize", 3}});
++    checkSolution(h3, "LBFGS, history of 3 pairs");
++    checkPairs(h3, 3, 0, "LBFGS, history of 3 pairs");
++    const auto h1 = lbfgs({{"LBFGSHistorySize", 1}});
++    checkSolution(h1, "LBFGS, history of 1 pair");
++    checkPairs(h1, 1, 0, "LBFGS, history of 1 pair");
++    check((r.iterations <= h3.iterations) && (h3.iterations < h1.iterations) &&
++              (h1.iterations < none.iterations),
++          "LBFGS: numbers of iterations for the sizes of the history");
++    const auto periodic = lbfgs({{"LBFGSRestartPeriod", 4}});
++    checkSolution(periodic, "LBFGS, pairs discarded every 4 iterations");
++    checkPairs(periodic, 10, 4, "LBFGS, pairs discarded every 4 iterations");
++    // threshold of the curvature close to one: no pair is stored, the
++    // iterations are the ones of the fixed point on the elastic operator
++    const auto skipped = lbfgs({{"LBFGSCurvatureThreshold", 0.999999}});
++    auto no_pair = true;
++    for (const auto& step : skipped.iterations_information) {
++      for (const auto& it : step) {
++        no_pair = no_pair && (!it.lbfgs_pair_stored) && (it.lbfgs_pairs == 0);
++      }
++    }
++    check(skipped.status && no_pair && (skipped.norms == none.norms) &&
++              (skipped.u == none.u),
++          "LBFGS, no pair stored: iterations of the fixed point");
++    // line search: the unit steps are accepted, same iterations
++    const auto ls = lbfgs({{"LineSearch", "Backtracking"}});
++    checkSolution(ls, "LBFGS, line search");
++    check(ls.norms == r.norms, "LBFGS, line search: iterations");
++    // elastic operator assembled once, solved by its own linear solver,
++    // then acceleration of the fixed point on the elastic operator
++    const auto changed = compute(
++        ctx, mesh, library,
++        makeFixedPointSolver({{"Method", "LBFGS"},
++                              {"ElasticOperatorUpdate", "Once"},
++                              {"ElasticOperatorLinearSolver", direct_solver}}),
++        {.changes = {{"Method", "ElasticOperator"},
++                     {"Acceleration", "Anderson"}}});
++    checkSolution(changed, "LBFGS, then fixed point, Anderson");
++    check(changed.iterations_per_step.at(0) == r.iterations_per_step.at(0),
++          "LBFGS, own linear solver: number of iterations");
++    // line search refusing the direction of the method: the fourth
++    // resolution of the linear solver of the elastic operator, the one of
++    // the fourth iteration, gives a correction which increases the
++    // residual. The pairs are discarded, the search is made again along the
++    // direction given by the next resolution of this linear solver, and the
++    // iterations go on with the pair of this iteration. This resolution is
++    // given the residual at the estimate of the iteration, not the one at
++    // the last trial of the search which failed.
++    {
++      CountingLinearSolver::count = 0;
++      CountingLinearSolver::right_hand_side_norms.clear();
++      CountingLinearSolver::faulty_resolution = 4;
++      const auto faulty =
++          compute(ctx, mesh, library,
++                  makeFixedPointSolver(
++                      {{"Method", "LBFGS"},
++                       {"ElasticOperatorUpdate", "Once"},
++                       {"ElasticOperatorLinearSolver", "CountingLinearSolver"},
++                       {"LineSearch", "Backtracking"}}));
++      CountingLinearSolver::faulty_resolution = 0;
++      checkSolution(faulty, "LBFGS, direction refused by the line search");
++      auto flags = !faulty.iterations_information.empty();
++      for (std::size_t i = 0; i != faulty.iterations_information.size(); ++i) {
++        const auto& step = faulty.iterations_information[i];
++        for (std::size_t k = 0; k != step.size(); ++k) {
++          const auto restarted = (i == 0) && (k == 3);
++          flags = flags && (step[k].lbfgs_restarted == restarted) &&
++                  ((!restarted) || (step[k].lbfgs_pairs == 1));
++        }
++      }
++      check(flags,
++            "LBFGS, direction refused by the line search: pairs "
++            "discarded at the fourth iteration");
++      // one more resolution of the linear solver than iterations
++      check(CountingLinearSolver::count ==
++                static_cast<int>(faulty.iterations) + 1,
++            "LBFGS, direction refused by the line search: " +
++                std::to_string(CountingLinearSolver::count) +
++                " resolutions of the linear solver for " +
++                std::to_string(faulty.iterations) + " iterations");
++      const auto& norms = CountingLinearSolver::right_hand_side_norms;
++      const auto& first_step = faulty.iterations_information.at(0);
++      // norm of the residual at the end of the third iteration
++      const auto nr =
++          (first_step.size() > 2) ? first_step[2].norm : mfem_mgis::real{};
++      check((norms.size() > 4) && (nr > 0) &&
++                (std::abs(norms[4] - nr) <= 1e-12 * nr),
++            "LBFGS, direction refused by the line search: resolution made "
++            "again from the residual at the estimate of the iteration");
++    }
++    checkRefusal(mesh, {{"Method", "LBFGS"}, {"Acceleration", "Anderson"}},
++                 "an accelerated LBFGS method", "can't be accelerated");
++    checkRefusal(mesh, {{"Method", "LBFGS"}, {"LBFGSHistorySize", 0}},
++                 "a null size of the history of the LBFGS method",
++                 "must be strictly positive");
++    checkRefusal(mesh, {{"Method", "LBFGS"}, {"LBFGSHistorySize", -1}},
++                 "a negative size of the history of the LBFGS method",
++                 "must not be negative");
++    checkRefusal(mesh, {{"Method", "LBFGS"}, {"LBFGSCurvatureThreshold", 1.}},
++                 "a threshold of the curvature of the LBFGS method of one",
++                 "must be lower than one");
++    checkRefusal(mesh, {{"Method", "LBFGS"}, {"LBFGSRestartPeriod", -2}},
++                 "a negative restart period of the LBFGS method",
++                 "must not be negative");
++    checkRefusal(mesh,
++                 {{"Method", "LBFGS"},
++                  {"AdaptiveLinearSolverTolerance", "EisenstatWalker2"}},
++                 "an adaptive tolerance of the linear solver with the LBFGS "
++                 "method",
++                 "only used by the 'NewtonK0' method");
++  }
+   // invalid options
+   for (const auto* const o :
+        {"AccelerationRestartFactor", "AccelerationSafeguardFactor",
+@@ -1916,11 +2146,11 @@ int main(int argc, char** argv) {
+                "only used by the 'NewtonK0' method");
+   checkRefusal(mesh, {{"LineSearch", "Backtracking"}},
+                "a line search with the fixed point on the elastic operator",
+-               "only used by the 'NewtonK0' method");
++               "only used by the 'NewtonK0' and 'LBFGS' methods");
+   checkRefusal(mesh,
+                {{"Method", "ModifiedNewton"}, {"LineSearch", "Backtracking"}},
+                "a line search with the modified Newton method",
+-               "only used by the 'NewtonK0' method");
++               "only used by the 'NewtonK0' and 'LBFGS' methods");
+   {
+     auto options = newton_k0("CGSolver");
+     options.insert(throwing, {{"LineSearch", "Bisection"}});
+diff --git a/tests/LimitedMemoryBFGSTest.cxx b/tests/LimitedMemoryBFGSTest.cxx
+new file mode 100644
+index 0000000..0909668
+--- /dev/null
++++ b/tests/LimitedMemoryBFGSTest.cxx
+@@ -0,0 +1,374 @@
++/*!
++ * \file   LimitedMemoryBFGSTest.cxx
++ * \brief  Test of the approximation of the inverse of a tangent operator by
++ * the limited-memory BFGS method (`LimitedMemoryBFGS`), on the residual
++ * `r(x) = A x - b + c x³` of six unknowns (`A` symmetric positive
++ * definite, the cube being taken component by component), the initial
++ * approximation of the inverse being the inverse of the diagonal of `A`:
++ *
++ * - without pair, the approximation is the initial one;
++ * - the approximation applied to a vector is the product by the matrix
++ *   given by the BFGS updates of the initial approximation, computed by
++ *   the test, for the pairs of the estimates given to the method: all of
++ *   them, or the last ones when the history is full;
++ * - the approximation satisfies the secant equation of the last pair;
++ * - a pair whose curvature is below the threshold is not stored, and the
++ *   pairs are discarded by `reset` and by `initialize`;
++ * - the iterations `x - H r(x)` with unit steps converge to the solution,
++ *   faster than the ones of the initial approximation.
++ * \date   02/12/2026
++ */
++
++#include <cmath>
++#include <array>
++#include <tuple>
++#include <string>
++#include <vector>
++#include <cstdlib>
++#include <utility>
++#include <iostream>
++#include <algorithm>
++#include "mfem/general/optparser.hpp"
++#include "mfem/linalg/vector.hpp"
++#include "MFEMMGIS/Config.hxx"
++#include "MFEMMGIS/NonLinearSolvers/LimitedMemoryBFGS.hxx"
++#include "Tolerance.hxx"
++
++using mfem_mgis::real;
++using mfem_mgis::size_type;
++//! \brief number of unknowns
++static constexpr auto n = std::size_t{6};
++//! \brief values of a vector on the host
++using Values = std::array<real, n>;
++//! \brief dense matrix
++using Matrix = std::array<Values, n>;
++
++//! \brief number of failed checks
++static int failures = 0;
++
++static void check(const bool b, const std::string& msg) {
++  if (!b) {
++    std::cerr << "check failed: " << msg << '\n';
++    ++failures;
++  }
++}  // end of check
++
++//! \return a vector of MFEM, on the device if any, with the given values
++static mfem::Vector toVector(const Values& v) {
++  auto r = mfem::Vector(static_cast<int>(n));
++  r.UseDevice(true);
++  std::copy(v.begin(), v.end(), r.HostWrite());
++  return r;
++}  // end of toVector
++
++//! \return the values of a vector of MFEM
++static Values toValues(const mfem::Vector& v) {
++  auto r = Values{};
++  std::copy(v.HostRead(), v.HostRead() + n, r.begin());
++  return r;
++}  // end of toValues
++
++static real dot(const Values& a, const Values& b) {
++  auto r = real{0};
++  for (std::size_t i = 0; i != n; ++i) {
++    r += a[i] * b[i];
++  }
++  return r;
++}  // end of dot
++
++//! \return the maximum absolute value of `a - b`
++static real distance(const Values& a, const Values& b) {
++  auto r = real{0};
++  for (std::size_t i = 0; i != n; ++i) {
++    r = std::max(r, std::abs(a[i] - b[i]));
++  }
++  return r;
++}  // end of distance
++
++//! \return the matrix `A`: diagonal from 2 to 7, small coupling
++static Matrix getMatrix() {
++  auto A = Matrix{};
++  for (std::size_t i = 0; i != n; ++i) {
++    for (std::size_t j = 0; j != n; ++j) {
++      A[i][j] = (i == j) ? static_cast<real>(2 + i)
++                         : static_cast<real>(
++                               0.3 / (1. + std::abs(static_cast<double>(i) -
++                                                    static_cast<double>(j))));
++    }
++  }
++  return A;
++}  // end of getMatrix
++
++//! \return the residual `A x - b + x³ / 10`
++static Values getResidual(const Values& x) {
++  const auto A = getMatrix();
++  auto r = Values{};
++  for (std::size_t i = 0; i != n; ++i) {
++    r[i] = dot(A[i], x) - static_cast<real>(1 + i) + x[i] * x[i] * x[i] / 10;
++  }
++  return r;
++}  // end of getResidual
++
++//! \return the product of a matrix by a vector
++static Values multiply(const Matrix& H, const Values& v) {
++  auto r = Values{};
++  for (std::size_t i = 0; i != n; ++i) {
++    r[i] = dot(H[i], v);
++  }
++  return r;
++}  // end of multiply
++
++//! \return the initial approximation of the inverse: inverse of the diagonal
++static Matrix getInitialInverse() {
++  const auto A = getMatrix();
++  auto H = Matrix{};
++  for (std::size_t i = 0; i != n; ++i) {
++    H[i][i] = 1 / A[i][i];
++  }
++  return H;
++}  // end of getInitialInverse
++
++/*!
++ * \return the BFGS update of an approximation of the inverse,
++ * `(I - ρ s yᵀ) H (I - ρ y sᵀ) + ρ s sᵀ` with `ρ = 1 / (y . s)`
++ * \param[in] H: approximation
++ * \param[in] s: difference of two estimates
++ * \param[in] y: difference of their residuals
++ */
++static Matrix update(const Matrix& H, const Values& s, const Values& y) {
++  const auto rho = 1 / dot(y, s);
++  // V = I - ρ y sᵀ
++  auto V = Matrix{};
++  for (std::size_t i = 0; i != n; ++i) {
++    for (std::size_t j = 0; j != n; ++j) {
++      V[i][j] = ((i == j) ? real{1} : real{0}) - rho * y[i] * s[j];
++    }
++  }
++  auto HV = Matrix{};
++  for (std::size_t i = 0; i != n; ++i) {
++    for (std::size_t j = 0; j != n; ++j) {
++      for (std::size_t k = 0; k != n; ++k) {
++        HV[i][j] += H[i][k] * V[k][j];
++      }
++    }
++  }
++  auto R = Matrix{};
++  for (std::size_t i = 0; i != n; ++i) {
++    for (std::size_t j = 0; j != n; ++j) {
++      R[i][j] = rho * s[i] * s[j];
++      for (std::size_t k = 0; k != n; ++k) {
++        R[i][j] += V[k][i] * HV[k][j];
++      }
++    }
++  }
++  return R;
++}  // end of update
++
++//! \brief tolerance on the vectors compared to the ones of the matrices
++static constexpr auto tolerance = mfem_mgis::unit_tests::tolerance(1e-11, 1e-4);
++
++//! \brief initial approximation of the inverse given to the method
++static void applyInitialInverse(const mfem::Vector& q, mfem::Vector& z) {
++  const auto H = getInitialInverse();
++  const auto v = multiply(H, toValues(q));
++  z = toVector(v);
++}  // end of applyInitialInverse
++
++//! \return the approximation applied to a vector
++static Values applyApproximation(mfem_mgis::LimitedMemoryBFGS& lbfgs,
++                                 const Values& r) {
++  auto z = mfem::Vector(static_cast<int>(n));
++  z.UseDevice(true);
++  lbfgs.apply(z, toVector(r), applyInitialInverse);
++  return toValues(z);
++}  // end of applyApproximation
++
++//! \brief estimates of the tests: any vectors
++static std::vector<Values> getEstimates() {
++  auto x = std::vector<Values>{};
++  for (std::size_t k = 0; k != 6; ++k) {
++    auto& v = x.emplace_back();
++    for (std::size_t i = 0; i != n; ++i) {
++      v[i] = static_cast<real>(std::sin(1. + 2. * static_cast<double>(k) +
++                                        5. * static_cast<double>(i)));
++    }
++  }
++  return x;
++}  // end of getEstimates
++
++//! \brief the approximation is the one of the BFGS updates of the pairs
++static void testUpdates() {
++  const auto x = getEstimates();
++  const auto v = Values{real(0.3), real(-1), real(2), real(0.5), real(-0.7), 1};
++  for (const auto m : {size_type{10}, size_type{3}, size_type{1}}) {
++    auto lbfgs = mfem_mgis::LimitedMemoryBFGS(m, real(1e-8));
++    lbfgs.initialize(
++        static_cast<size_type>(n),
++        [](const mfem::Vector& a, const mfem::Vector& b) { return a * b; });
++    const auto name = "history of " + std::to_string(m) + " pairs";
++    // without pair: initial approximation
++    check(distance(applyApproximation(lbfgs, v),
++                   multiply(getInitialInverse(), v)) < tolerance,
++          name + ": approximation without pair");
++    lbfgs.setEstimate(toVector(x[0]), toVector(getResidual(x[0])));
++    auto pairs = std::vector<std::pair<Values, Values>>{};
++    for (std::size_t k = 1; k != x.size(); ++k) {
++      const auto stored =
++          lbfgs.update(toVector(x[k]), toVector(getResidual(x[k])));
++      auto s = Values{};
++      auto y = Values{};
++      const auto r0 = getResidual(x[k - 1]);
++      const auto r1 = getResidual(x[k]);
++      for (std::size_t i = 0; i != n; ++i) {
++        s[i] = x[k][i] - x[k - 1][i];
++        y[i] = r1[i] - r0[i];
++      }
++      // the tangent operator is positive definite: all the pairs are stored
++      check(stored && (dot(y, s) > 0), name + ": pair not stored");
++      pairs.emplace_back(s, y);
++      const auto first =
++          pairs.size() > static_cast<std::size_t>(m) ? pairs.size() - m : 0;
++      check(lbfgs.getNumberOfPairs() ==
++                static_cast<size_type>(pairs.size() - first),
++            name + ": number of pairs");
++      // updates of the initial approximation for the last pairs
++      auto H = getInitialInverse();
++      for (auto p = first; p != pairs.size(); ++p) {
++        H = update(H, pairs[p].first, pairs[p].second);
++      }
++      const auto e = distance(applyApproximation(lbfgs, v), multiply(H, v));
++      check(e < tolerance, name + ", " + std::to_string(k) +
++                               " pairs given: approximation (difference " +
++                               std::to_string(e) + ")");
++      // secant equation of the last pair
++      check(distance(applyApproximation(lbfgs, y), s) < tolerance,
++            name + ": secant equation");
++    }
++    // the pairs are discarded
++    lbfgs.reset();
++    check((lbfgs.getNumberOfPairs() == 0) &&
++              (distance(applyApproximation(lbfgs, v),
++                        multiply(getInitialInverse(), v)) < tolerance),
++          name + ": approximation after the pairs are discarded");
++  }
++}  // end of testUpdates
++
++//! \brief pairs whose curvature is below the threshold
++static void testCurvature() {
++  const auto x = getEstimates();
++  const auto scalar_product = [](const mfem::Vector& a, const mfem::Vector& b) {
++    return a * b;
++  };
++  // residuals given to the method: the opposite of the residual, whose
++  // pairs have a negative curvature
++  const auto opposite = [](const Values& v) {
++    auto r = getResidual(v);
++    for (auto& c : r) {
++      c = -c;
++    }
++    return r;
++  };
++  auto lbfgs = mfem_mgis::LimitedMemoryBFGS(4, real{0});
++  lbfgs.initialize(static_cast<size_type>(n), scalar_product);
++  lbfgs.setEstimate(toVector(x[0]), toVector(opposite(x[0])));
++  check((!lbfgs.update(toVector(x[1]), toVector(opposite(x[1])))) &&
++            (lbfgs.getNumberOfPairs() == 0),
++        "pair of negative curvature stored");
++  // the estimate of a pair which is not stored is the previous one of the
++  // next pair: a pair of positive curvature is stored
++  auto y = getResidual(x[2]);
++  const auto r1 = opposite(x[1]);
++  auto s = Values{};
++  for (std::size_t i = 0; i != n; ++i) {
++    s[i] = x[2][i] - x[1][i];
++    y[i] = r1[i] + 3 * s[i];
++  }
++  check(lbfgs.update(toVector(x[2]), toVector(y)) &&
++            (lbfgs.getNumberOfPairs() == 1),
++        "pair of positive curvature not stored");
++  for (std::size_t i = 0; i != n; ++i) {
++    y[i] -= r1[i];
++  }
++  check(distance(applyApproximation(lbfgs, y), s) < tolerance,
++        "secant equation after a pair which is not stored");
++  // threshold: the cosine of the angle between the differences of the
++  // estimates and of the residuals is about 0.9 for the first pair
++  const auto r0 = getResidual(x[0]);
++  const auto r = getResidual(x[1]);
++  auto s0 = Values{};
++  auto y0 = Values{};
++  for (std::size_t i = 0; i != n; ++i) {
++    s0[i] = x[1][i] - x[0][i];
++    y0[i] = r[i] - r0[i];
++  }
++  const auto cosine =
++      dot(y0, s0) / std::sqrt(dot(y0, y0)) / std::sqrt(dot(s0, s0));
++  std::cout << "cosine of the first pair: " << cosine << '\n';
++  for (const auto& [factor, expected] :
++       {std::pair{real(0.99), true}, std::pair{real(1.01), false}}) {
++    auto l = mfem_mgis::LimitedMemoryBFGS(4, factor * cosine);
++    l.initialize(static_cast<size_type>(n), scalar_product);
++    l.setEstimate(toVector(x[0]), toVector(r0));
++    check(l.update(toVector(x[1]), toVector(r)) == expected,
++          "threshold of the curvature: pair " +
++              std::string{expected ? "not stored" : "stored"});
++  }
++  // a new resolution discards the pairs
++  lbfgs.initialize(static_cast<size_type>(n), scalar_product);
++  check(lbfgs.getNumberOfPairs() == 0, "pairs kept by the initialization");
++}  // end of testCurvature
++
++//! \brief iterations with unit steps
++static void testIterations() {
++  // number of iterations to divide the norm of the residual by 1e8
++  const auto iterate = [](const size_type m) {
++    auto lbfgs = mfem_mgis::LimitedMemoryBFGS(std::max(m, size_type{1}),
++                                              m == 0 ? real(0.999999) : 0);
++    lbfgs.initialize(
++        static_cast<size_type>(n),
++        [](const mfem::Vector& a, const mfem::Vector& b) { return a * b; });
++    auto x = Values{};
++    auto r = getResidual(x);
++    const auto r0 = std::sqrt(dot(r, r));
++    lbfgs.setEstimate(toVector(x), toVector(r));
++    for (size_type i = 1; i != 200; ++i) {
++      const auto c = applyApproximation(lbfgs, r);
++      for (std::size_t k = 0; k != n; ++k) {
++        x[k] -= c[k];
++      }
++      r = getResidual(x);
++      std::ignore = lbfgs.update(toVector(x), toVector(r));
++      if (std::sqrt(dot(r, r)) <
++          mfem_mgis::unit_tests::tolerance(1e-8, 1e-4) * r0) {
++        return i;
++      }
++    }
++    return size_type{200};
++  };
++  // a threshold close to one stores no pair: iterations of the initial
++  // approximation
++  const auto plain = iterate(0);
++  const auto one = iterate(1);
++  const auto ten = iterate(10);
++  std::cout << "iterations: " << plain << " without pair, " << one
++            << " with one pair, " << ten << " with ten pairs\n";
++  check((ten < one) && (one < plain) && (plain < 200),
++        "numbers of iterations (" + std::to_string(plain) + ", " +
++            std::to_string(one) + " and " + std::to_string(ten) + ")");
++}  // end of testIterations
++
++int main(int argc, char** argv) {
++  mfem_mgis::initialize(argc, argv);
++  auto args = mfem::OptionsParser(argc, argv);
++  mfem_mgis::declareDefaultOptions(args);
++  args.Parse();
++  if (!args.Good()) {
++    args.PrintUsage(std::cerr);
++    return EXIT_FAILURE;
++  }
++  testUpdates();
++  testCurvature();
++  testIterations();
++  std::cout << (failures == 0 ? "success" : "failure") << '\n';
++  return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
++}  // end of main
+-- 
+2.34.1
+

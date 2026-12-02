@@ -449,6 +449,12 @@ The option :cxx:`Method` selects :math:`\mathbb{S}`:
   instance :cxx:`HypreBoomerAMG` set up on :math:`\mathbb{K}_{0}` instead
   of a new setup at each iteration. The tangent operator can be applied
   without assembly (see :ref:`mfem_mgis_batch_computations_matrix_free`).
+- :cxx:`LBFGS`: the limited-memory BFGS approximation of the inverse of the
+  tangent operator, built from the linear solver of the elastic operator
+  and from the last iterations (see :ref:`mfem_mgis_fixed_point_lbfgs`).
+  The elastic operator is computed and solved as with the
+  :cxx:`ElasticOperator` method, and the behaviours are integrated without
+  tangent operator.
 
 The linear solver of the elastic operator (option
 :cxx:`ElasticOperatorLinearSolver`) is one of the linear solvers of the
@@ -459,9 +465,9 @@ for one V-cycle of MueLu (Trilinos). With the
 problem is used, and set up with :math:`\mathbb{K}_{0}` at each
 resolution. The value :cxx:`None` removes the linear solver of the elastic
 operator (option :cxx:`ElasticOperatorLinearSolver`) or the acceleration
-(option :cxx:`Acceleration`). The :cxx:`NewtonK0` method can't be
-accelerated, and the :cxx:`ModifiedNewton` method refuses the option
-:cxx:`ElasticOperatorLinearSolver`.
+(option :cxx:`Acceleration`). The :cxx:`NewtonK0` and :cxx:`LBFGS` methods
+can't be accelerated, and the :cxx:`ModifiedNewton` method refuses the
+option :cxx:`ElasticOperatorLinearSolver`.
 
 The option :cxx:`PredictionLinearSolver` gives the linear solver of the
 elastic prediction of the problem: :cxx:`Problem` (default), the linear
@@ -497,7 +503,8 @@ one, ten times at most (an accelerated estimate is first replaced by the
 plain one if the option :cxx:`AccelerationSafeguardFactor` is given). The
 iterations stop if the norm of the residual is not finite.
 
-The :cxx:`NewtonK0` method has the line search of the Newton solver (option
+The :cxx:`NewtonK0` and :cxx:`LBFGS` methods have the line search of the
+Newton solver (option
 :cxx:`LineSearch`, see :ref:`mfem_mgis_line_search`): the step is halved
 until the norm of the residual decreases sufficiently, an estimate at which
 the integration of the behaviours fails being a refused trial, and the
@@ -806,6 +813,101 @@ correction is computed at the last estimate and is not applied: the
 criterion costs one more linear solve per resolution. The norm of the
 correction of each iteration is given by the entry :cxx:`CorrectionNorm`
 of the information on the iterations.
+
+.. _mfem_mgis_fixed_point_lbfgs:
+
+Limited-memory BFGS method
+--------------------------
+
+The :cxx:`LBFGS` method of the :cxx:`FixedPoint` solver is a quasi-Newton
+method :cite:`matthies_solution_1979`: the corrections are
+
+.. math::
+
+   \mathbb{u}^{(n+1)} = \mathbb{u}^{(n)}-\theta\,\mathbb{H}_{n}\,\cdot\,\mathbb{r}\left(\mathbb{u}^{(n)}\right)
+
+where :math:`\mathbb{H}_{n}` is the approximation of the inverse of the
+tangent operator given by the BFGS updates of an initial approximation
+:math:`\mathbb{H}_{0}`, the linear solver of the elastic operator
+:math:`\mathbb{K}_{0}`, for the pairs
+
+.. math::
+
+   \mathbb{s}_{k}=\mathbb{u}^{(k+1)}-\mathbb{u}^{(k)},\quad
+   \mathbb{y}_{k}=\mathbb{r}\left(\mathbb{u}^{(k+1)}\right)-\mathbb{r}\left(\mathbb{u}^{(k)}\right)
+
+of the last iterations of the resolution. Each update makes the
+approximation satisfy the secant equation
+:math:`\mathbb{H}\,\cdot\,\mathbb{y}_{k}=\mathbb{s}_{k}` of its pair:
+
+.. math::
+
+   \mathbb{H} \leftarrow
+   \left(\mathbb{I}-\rho_{k}\,\mathbb{s}_{k}\,\mathbb{y}_{k}^{T}\right)\,\mathbb{H}\,
+   \left(\mathbb{I}-\rho_{k}\,\mathbb{y}_{k}\,\mathbb{s}_{k}^{T}\right)
+   +\rho_{k}\,\mathbb{s}_{k}\,\mathbb{s}_{k}^{T},\quad
+   \rho_{k}=\frac{1}{\mathbb{y}_{k}\cdot\mathbb{s}_{k}}
+
+The approximation is not stored: it is applied to the residual by the
+two-loop recursion :cite:`nocedal_updating_1980,nocedal_numerical_2006`,
+which uses the stored pairs, two scalar products per pair and one
+application of the linear solver of the elastic operator. An iteration thus
+costs one integration of the behaviours without tangent operator and one
+resolution by the linear solver of the elastic operator, as an iteration of
+the :cxx:`ElasticOperator` method; the elastic operator is computed and
+solved with the same options (:cxx:`ElasticOperatorComputation`,
+:cxx:`ElasticOperatorUpdate`, :cxx:`ElasticOperatorLinearSolver`). The
+vectors remain on the device of :code:`MFEM`, if any. Quasi-Newton
+methods of this kind, started from the elastic operator, are also used in
+FFT-based homogenization :cite:`wicht_quasi_2020`.
+
+The method assumes a symmetric tangent operator (hyperelasticity,
+associated plasticity...): :math:`\mathbb{y}_{k}` is then the product of
+:math:`\mathbb{s}_{k}` by a symmetric matrix, the mean tangent operator of
+the step. The linear solver of the elastic operator should be a symmetric
+positive definite approximation of its inverse (direct solver, cycles of a
+multigrid with a symmetric smoother, conjugate gradient). The options of
+the method are:
+
+- :cxx:`LBFGSHistorySize`: maximum number of stored pairs (10 by default),
+  the oldest pair being replaced when the history is full. Each pair is
+  two vectors of unknowns.
+- :cxx:`LBFGSCurvatureThreshold`: a pair is only stored if its curvature is
+  positive enough,
+  :math:`\mathbb{y}_{k}\cdot\mathbb{s}_{k}>\epsilon\,\left\|\mathbb{y}_{k}\right\|\,\left\|\mathbb{s}_{k}\right\|`
+  (:math:`\epsilon` in :math:`\left[0,1\right[`, :math:`10^{-8}` by
+  default), which keeps the approximation positive definite; otherwise the
+  update is skipped.
+- :cxx:`LBFGSRestartPeriod`: the stored pairs are discarded every given
+  number of iterations (never by default).
+- :cxx:`LineSearch`: by default, the step :math:`\theta` is one. With the
+  line search by backtracking (see :ref:`mfem_mgis_line_search`), the step
+  is halved until the norm of the residual decreases sufficiently. The
+  direction of the method may not decrease the norm of the residual, of
+  which it is not the Newton direction: when no step is accepted, the
+  stored pairs are discarded and the search is made again along the
+  direction given by the linear solver of the elastic operator, at the
+  price of one more resolution by this solver; the resolution fails if this
+  second search fails.
+
+The pairs are discarded at the beginning of each resolution. The method
+can't be accelerated; the detection of the divergence and the criterion on
+the correction apply to it. The information on each iteration has an entry
+:cxx:`LBFGS`, which gives the number of stored pairs
+(:cxx:`NumberOfPairs`), tells if the pair of the iteration was stored
+(:cxx:`PairStored`) and if the pairs were discarded (:cxx:`Restarted`).
+
+.. code-block:: c++
+
+   {"NonLinearSolver",
+    mfem_mgis::Parameters{
+        {"FixedPoint",
+         mfem_mgis::Parameters{{"Method", "LBFGS"},
+                               {"ElasticOperatorUpdate", "Once"},
+                               {"ElasticOperatorLinearSolver",
+                                "HypreBoomerAMG"},
+                               {"LBFGSHistorySize", 8},
+                               {"LineSearch", "Backtracking"}}}}}
 
 Solver of KINSOL
 ================

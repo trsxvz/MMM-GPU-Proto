@@ -17,6 +17,7 @@
 #include "MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx"
 #include "MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx"
 #include "MFEMMGIS/NonLinearSolvers/AdaptiveLinearSolverTolerance.hxx"
+#include "MFEMMGIS/NonLinearSolvers/LimitedMemoryBFGS.hxx"
 #include "MFEMMGIS/NonLinearSolvers/LineSearch.hxx"
 
 namespace mfem_mgis {
@@ -58,6 +59,27 @@ namespace mfem_mgis {
    *   `TangentLinearSolver` (see below). The tangent operator may be applied
    *   without assembly (parameter `TangentOperatorComputation` of the
    *   problem set to `MatrixFree`).
+   * - `LBFGS`: limited-memory BFGS method (see `LimitedMemoryBFGS`). `S` is
+   *   the approximation of the inverse of the tangent operator given by the
+   *   BFGS updates of the linear solver of the elastic operator `K0`, for
+   *   the differences of the last estimates and of their residuals. `K0` is
+   *   computed and solved as with the `ElasticOperator` method, and the
+   *   behaviours are integrated without tangent operator at each
+   *   iteration: an iteration costs one integration of the behaviours and
+   *   one application of the linear solver of `K0`, as an iteration of the
+   *   `ElasticOperator` method, plus the scalar products of the two-loop
+   *   recursion. The method assumes a symmetric tangent operator (associated
+   *   plasticity, hyperelasticity...). Options: `LBFGSHistorySize` (maximum
+   *   number of stored pairs of differences, 10 by default),
+   *   `LBFGSCurvatureThreshold` (`ε`, in `[0, 1[`, 1e-8 by default: the pair
+   *   `s`, `y` of an iteration is only stored if
+   *   `y . s > ε ||y|| ||s||`) and `LBFGSRestartPeriod` (the stored pairs
+   *   are discarded every given number of iterations, never if null, the
+   *   default). The step is the unit one, or the one of the line search
+   *   (option `LineSearch`): when no step along the direction of the method
+   *   is accepted, the stored pairs are discarded and the search is made
+   *   again along the direction given by the linear solver of `K0`. The
+   *   method can't be accelerated.
    *
    * Linear solver of `K0` (option `ElasticOperatorLinearSolver`, a linear
    * solver of the factory of the linear solvers, `LinearSolverFactory`, for
@@ -137,10 +159,11 @@ namespace mfem_mgis {
    * tolerance given by `TangentLinearSolver` is restored at the end of each
    * resolution.
    *
-   * Line search of the `NewtonK0` method by backtracking on the norm of the
-   * residual (option `LineSearch`, see `LineSearch`): refused with the other
-   * methods, whose corrections are not the ones of an inexact Newton method
-   * and whose accelerations do not give descent directions. An estimate at
+   * Line search of the `NewtonK0` and `LBFGS` methods by backtracking on
+   * the norm of the residual (option `LineSearch`, see `LineSearch`):
+   * refused with the other methods, whose corrections are not the ones of
+   * an inexact Newton method and whose accelerations do not give descent
+   * directions. An estimate at
    * which the integration of the behaviours fails is then a refused trial,
    * and the resolution fails if no step is acceptable: the behaviours are
    * integrated at the last trial, and the time step shall be reverted.
@@ -171,7 +194,7 @@ namespace mfem_mgis {
    */
   struct MFEM_MGIS_EXPORT FixedPointSolver final : NonLinearSolverBase {
     //! \brief methods
-    enum struct Method { ELASTIC_OPERATOR, MODIFIED_NEWTON, NEWTON_K0 };
+    enum struct Method { ELASTIC_OPERATOR, MODIFIED_NEWTON, NEWTON_K0, LBFGS };
 #ifdef MFEM_USE_MPI
     /*!
      * \brief constructor
@@ -306,6 +329,17 @@ namespace mfem_mgis {
      * disabled if both tolerances are null.
      */
     real correction_absolute_tolerance = 0;
+    //! \brief maximum number of pairs stored by the `LBFGS` method
+    size_type lbfgs_history_size = 10;
+    //! \brief threshold of the curvature of the pairs of the `LBFGS` method
+    real lbfgs_curvature_threshold = real(1e-8);
+    /*!
+     * \brief number of iterations after which the pairs of the `LBFGS`
+     * method are discarded (option `LBFGSRestartPeriod`), never if null
+     */
+    size_type lbfgs_restart_period = 0;
+    //! \brief approximation of the inverse of the `LBFGS` method
+    mutable std::unique_ptr<LimitedMemoryBFGS> lbfgs;
     //! \brief linear solver of the elastic operator, if any
     LinearSolverHandler elastic_operator_linear_solver;
     //! \brief elastic operator
