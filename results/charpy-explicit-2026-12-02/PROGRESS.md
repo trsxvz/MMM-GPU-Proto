@@ -39,7 +39,7 @@ comparison is not done). Temporary directories of the session removed on
 Adastra (uploads, development directories, test runs, TFEL and kernels
 on the login node); the campaign directories named in the results README
 are kept (about 1300 files). Everything is committed: **ready to merge**
-(5 commits on top of main `0c93e013`).
+(branch on top of main `0c93e013`).
 
 State at 08:20:
 
