@@ -14,6 +14,11 @@ their 96 cores per node), jobs `fm-charpy-roll*` of 02/12/2026, scripts of
 `cases/charpy/adastra/`. The definition of the problem is in
 `cases/rolling/README.md`.
 
+**Current numbers on two nodes: `results/explicit-exchange-2026-12-02`.**
+The numbers below were measured with the states of the materials updated
+by copies; the two cases now update them by an exchange of their arrays
+(their default), which removes 1.2 to 1.4 ms per step on the GPUs.
+
 ## Headline numbers
 
 Statistics of 02/12 (`results/explicit-statistics-2026-12-02`: 10 GPU runs
