@@ -1,0 +1,341 @@
+#### r3-gpu-aos-byNODES-rep1
+== before 10:18:31
+-- a1099
+-- a1105
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,57.0,53.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,150.0,0
+card1,58.0,52.0,N/A,N/A,N/A,N/A,(94Mhz),S,(29Mhz),S,121.0,0
+card2,59.0,53.0,N/A,N/A,(1300Mhz),3,(94Mhz),S,(35Mhz),S,144.0,0
+card3,56.0,51.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,140.0,0
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,57.0,52.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,128.0,0
+card1,59.0,58.0,(1600Mhz),1,(1100Mhz),1,(95Mhz),S,(30Mhz),S,104.0,0
+card2,56.0,52.0,(1600Mhz),1,(1100Mhz),1,(93Mhz),S,(31Mhz),S,104.0,0
+card3,58.0,55.0,(1600Mhz),1,(1100Mhz),1,(94Mhz),S,(30Mhz),S,103.0,0
+node 0 free: 123154 MB;node 1 free: 124094 MB;node 2 free: 124193 MB;node 3 free: 124166 MB;
+node 0 free: 122682 MB;node 1 free: 123993 MB;node 2 free: 124079 MB;node 3 free: 123596 MB;
+== after 10:18:54
+-- a1105
+-- a1099
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,58.0,54.0,(2000Mhz),3,(1300Mhz),3,(97Mhz),S,(36Mhz),S,152.0,0
+card1,60.0,54.0,N/A,N/A,(1100Mhz),1,(96Mhz),S,(30Mhz),S,126.0,0
+card2,61.0,55.0,N/A,N/A,N/A,N/A,(96Mhz),S,(26Mhz),S,102.0,0
+card3,58.0,52.0,N/A,N/A,N/A,N/A,(96Mhz),S,(32Mhz),S,124.0,0
+node 0 free: 123164 MB;node 1 free: 124104 MB;node 2 free: 124176 MB;node 3 free: 124146 MB;
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,59.0,54.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,129.0,0
+card1,62.0,60.0,N/A,N/A,(1200Mhz),2,(96Mhz),S,(34Mhz),S,121.0,0
+card2,57.0,53.0,(1200Mhz),0,(900Mhz),0,(95Mhz),S,(25Mhz),S,81.0,0
+card3,60.0,56.0,(1200Mhz),0,(900Mhz),0,(95Mhz),S,(25Mhz),S,78.0,0
+node 0 free: 122688 MB;node 1 free: 123912 MB;node 2 free: 123932 MB;node 3 free: 123578 MB;
+#### r3-gpu-aos-byNODES-rep2
+== before 10:23:16
+-- a1099
+-- a1105
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,57.0,53.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,129.0,0
+card1,60.0,59.0,N/A,N/A,N/A,N/A,(95Mhz),S,(30Mhz),S,102.0,0
+card2,57.0,52.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,126.0,0
+card3,59.0,55.0,(1600Mhz),1,(1100Mhz),1,(94Mhz),S,(31Mhz),S,105.0,0
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,57.0,53.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,151.0,0
+card1,58.0,53.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,154.0,0
+card2,60.0,53.0,N/A,N/A,(1100Mhz),1,(95Mhz),S,(31Mhz),S,121.0,0
+card3,57.0,52.0,(1600Mhz),1,(1100Mhz),1,(95Mhz),S,(31Mhz),S,118.0,0
+node 0 free: 123243 MB;node 1 free: 124280 MB;node 2 free: 124066 MB;node 3 free: 124277 MB;
+node 0 free: 123152 MB;node 1 free: 124344 MB;node 2 free: 124697 MB;node 3 free: 124292 MB;
+== after 10:23:39
+-- a1099
+-- a1105
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,59.0,55.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,131.0,0
+card1,62.0,61.0,N/A,N/A,(1100Mhz),1,(95Mhz),S,(30Mhz),S,105.0,0
+card2,58.0,54.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,130.0,0
+card3,61.0,57.0,(1600Mhz),1,(1100Mhz),1,(95Mhz),S,(30Mhz),S,106.0,0
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,59.0,54.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,152.0,0
+card1,60.0,54.0,N/A,N/A,N/A,N/A,(95Mhz),S,(29Mhz),S,123.0,0
+card2,62.0,55.0,N/A,N/A,(1100Mhz),1,(95Mhz),S,(31Mhz),S,123.0,0
+card3,58.0,53.0,(1600Mhz),1,(1100Mhz),1,(95Mhz),S,(31Mhz),S,118.0,0
+node 0 free: 123206 MB;node 1 free: 124169 MB;node 2 free: 123988 MB;node 3 free: 123972 MB;
+node 0 free: 123059 MB;node 1 free: 124303 MB;node 2 free: 124667 MB;node 3 free: 124277 MB;
+#### r3-gpu-aos-byNODES-rep3
+== before 10:24:02
+-- a1099
+-- a1105
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,58.0,53.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,129.0,0
+card1,61.0,60.0,N/A,N/A,N/A,N/A,(95Mhz),S,(35Mhz),S,127.0,0
+card2,57.0,52.0,(1600Mhz),1,(1100Mhz),1,(95Mhz),S,(31Mhz),S,103.0,0
+card3,60.0,56.0,(1600Mhz),1,(1100Mhz),1,(95Mhz),S,(30Mhz),S,104.0,0
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,57.0,53.0,(2000Mhz),3,(1300Mhz),3,(96Mhz),S,(36Mhz),S,151.0,0
+card1,59.0,53.0,N/A,N/A,N/A,N/A,(95Mhz),S,(30Mhz),S,123.0,0
+card2,60.0,54.0,N/A,N/A,(1100Mhz),1,(95Mhz),S,(31Mhz),S,123.0,0
+card3,57.0,52.0,(1600Mhz),1,(1100Mhz),1,(95Mhz),S,(31Mhz),S,118.0,0
+node 0 free: 123162 MB;node 1 free: 124117 MB;node 2 free: 123838 MB;node 3 free: 123669 MB;
+node 0 free: 123041 MB;node 1 free: 124385 MB;node 2 free: 124562 MB;node 3 free: 124104 MB;
+== after 10:24:25
+-- a1105
+-- a1099
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,59.0,55.0,(2000Mhz),3,(1300Mhz),3,(96Mhz),S,(36Mhz),S,153.0,0
+card1,61.0,55.0,N/A,N/A,N/A,N/A,(97Mhz),S,(35Mhz),S,152.0,0
+card2,62.0,56.0,N/A,N/A,(1100Mhz),1,(96Mhz),S,(31Mhz),S,124.0,0
+card3,59.0,54.0,(1600Mhz),1,(1100Mhz),1,(97Mhz),S,(31Mhz),S,120.0,0
+node 0 free: 123075 MB;node 1 free: 124357 MB;node 2 free: 124511 MB;node 3 free: 124270 MB;
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,59.0,55.0,(2000Mhz),3,(1300Mhz),3,(96Mhz),S,(36Mhz),S,131.0,0
+card1,63.0,62.0,(1900Mhz),2,N/A,N/A,(96Mhz),S,(34Mhz),S,125.0,0
+card2,58.0,55.0,N/A,N/A,N/A,N/A,(95Mhz),S,(32Mhz),S,111.0,0
+card3,62.0,58.0,(1600Mhz),1,(1100Mhz),1,(96Mhz),S,(31Mhz),S,107.0,0
+node 0 free: 123069 MB;node 1 free: 124084 MB;node 2 free: 123815 MB;node 3 free: 123681 MB;
+#### r3-gpu-aos-byNODES-rep4
+== before 10:24:48
+-- a1099
+-- a1105
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,58.0,54.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,130.0,0
+card1,62.0,60.0,N/A,N/A,(1100Mhz),1,(95Mhz),S,(30Mhz),S,104.0,0
+card2,57.0,53.0,(1600Mhz),1,(1100Mhz),1,(94Mhz),S,(31Mhz),S,105.0,0
+card3,60.0,57.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,131.0,0
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,58.0,54.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,151.0,0
+card1,59.0,54.0,N/A,N/A,N/A,N/A,(95Mhz),S,(32Mhz),S,135.0,0
+card2,61.0,54.0,(1600Mhz),1,(1100Mhz),1,(95Mhz),S,(30Mhz),S,120.0,0
+card3,58.0,52.0,(1600Mhz),1,(1100Mhz),1,(95Mhz),S,(31Mhz),S,118.0,0
+node 0 free: 123002 MB;node 1 free: 123914 MB;node 2 free: 123772 MB;node 3 free: 123629 MB;
+node 0 free: 123092 MB;node 1 free: 124243 MB;node 2 free: 124482 MB;node 3 free: 124303 MB;
+== after 10:25:12
+-- a1105
+-- a1099
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,59.0,55.0,(2000Mhz),3,(1300Mhz),3,(136Mhz),S,(37Mhz),S,155.0,1
+card1,61.0,55.0,N/A,N/A,N/A,N/A,(135Mhz),S,(30Mhz),S,123.0,1
+card2,62.0,56.0,(2000Mhz),3,(1300Mhz),3,(135Mhz),S,(37Mhz),S,154.0,1
+card3,59.0,54.0,(1600Mhz),1,(1100Mhz),1,(118Mhz),S,(32Mhz),S,121.0,1
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,59.0,56.0,(2000Mhz),3,(1300Mhz),3,(112Mhz),S,(36Mhz),S,132.0,0
+card1,64.0,62.0,(2000Mhz),3,(1300Mhz),3,(103Mhz),S,(36Mhz),S,141.0,0
+card2,58.0,54.0,(2000Mhz),3,(1300Mhz),3,(104Mhz),S,(36Mhz),S,132.0,0
+card3,62.0,58.0,(2000Mhz),3,(1300Mhz),3,(102Mhz),S,(36Mhz),S,137.0,0
+node 0 free: 123093 MB;node 1 free: 124218 MB;node 2 free: 124493 MB;node 3 free: 124222 MB;
+node 0 free: 122981 MB;node 1 free: 123920 MB;node 2 free: 123754 MB;node 3 free: 123574 MB;
+#### r3-gpu-aos-byNODES-rep5
+== before 10:25:35
+-- a1099
+-- a1105
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,59.0,54.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,130.0,0
+card1,62.0,61.0,(1600Mhz),1,(1100Mhz),1,(95Mhz),S,(30Mhz),S,108.0,0
+card2,57.0,53.0,(1600Mhz),1,(1100Mhz),1,(93Mhz),S,(31Mhz),S,105.0,0
+card3,61.0,57.0,N/A,N/A,(1100Mhz),1,(94Mhz),S,(31Mhz),S,108.0,0
+node 0 free: 122910 MB;node 1 free: 124003 MB;node 2 free: 123769 MB;node 3 free: 123233 MB;
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,58.0,54.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,151.0,0
+card1,59.0,54.0,N/A,N/A,N/A,N/A,(94Mhz),S,(35Mhz),S,150.0,0
+card2,61.0,55.0,(1600Mhz),1,(1100Mhz),1,(94Mhz),S,(31Mhz),S,121.0,0
+card3,58.0,53.0,N/A,N/A,(1100Mhz),1,(94Mhz),S,(31Mhz),S,119.0,0
+node 0 free: 123084 MB;node 1 free: 124186 MB;node 2 free: 124553 MB;node 3 free: 124179 MB;
+== after 10:25:58
+-- a1105
+-- a1099
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,60.0,55.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,153.0,0
+card1,61.0,55.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,155.0,0
+card2,62.0,56.0,N/A,N/A,(1100Mhz),1,(95Mhz),S,(31Mhz),S,124.0,0
+card3,59.0,54.0,(1600Mhz),1,(1100Mhz),1,(95Mhz),S,(31Mhz),S,120.0,0
+node 0 free: 123005 MB;node 1 free: 124078 MB;node 2 free: 124597 MB;node 3 free: 124376 MB;
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,60.0,56.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,132.0,0
+card1,64.0,62.0,(2000Mhz),3,(1300Mhz),3,(96Mhz),S,(36Mhz),S,137.0,0
+card2,59.0,56.0,(1900Mhz),2,N/A,N/A,(95Mhz),S,(35Mhz),S,127.0,0
+card3,62.0,60.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,135.0,0
+node 0 free: 122983 MB;node 1 free: 123972 MB;node 2 free: 123715 MB;node 3 free: 123350 MB;
+#### r3-gpu-soa-byNODES-rep1
+== before 10:18:09
+-- a1105
+-- a1099
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,51.0,47.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,147.0,0
+card1,51.0,47.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,149.0,0
+card2,52.0,48.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,143.0,0
+card3,50.0,46.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,136.0,0
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,51.0,47.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,125.0,0
+card1,53.0,51.0,N/A,N/A,N/A,N/A,(102Mhz),S,(32Mhz),S,106.0,0
+card2,51.0,46.0,(1600Mhz),1,(1100Mhz),1,(93Mhz),S,(30Mhz),S,99.0,0
+card3,53.0,48.0,(1600Mhz),1,(1100Mhz),1,(94Mhz),S,(30Mhz),S,96.0,0
+node 0 free: 123041 MB;node 1 free: 124131 MB;node 2 free: 124295 MB;node 3 free: 124364 MB;
+node 0 free: 122661 MB;node 1 free: 124004 MB;node 2 free: 124115 MB;node 3 free: 123724 MB;
+== after 10:18:30
+-- a1105
+-- a1099
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,58.0,53.0,(2000Mhz),3,(1300Mhz),3,(96Mhz),S,(36Mhz),S,128.0,0
+card1,60.0,59.0,N/A,N/A,(1200Mhz),2,(96Mhz),S,(33Mhz),S,117.0,0
+card2,57.0,52.0,N/A,N/A,N/A,N/A,(94Mhz),S,(35Mhz),S,124.0,0
+card3,60.0,56.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,131.0,0
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,58.0,53.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,152.0,0
+card1,59.0,53.0,(1200Mhz),0,(900Mhz),0,(96Mhz),S,(25Mhz),S,104.0,0
+card2,60.0,54.0,N/A,N/A,N/A,N/A,(96Mhz),S,(26Mhz),S,102.0,0
+card3,57.0,52.0,(2000Mhz),3,(1300Mhz),3,(96Mhz),S,(36Mhz),S,141.0,0
+node 0 free: 122681 MB;node 1 free: 123996 MB;node 2 free: 124080 MB;node 3 free: 123592 MB;
+node 0 free: 123151 MB;node 1 free: 124099 MB;node 2 free: 124193 MB;node 3 free: 124166 MB;
+#### r3-gpu-soa-byNODES-rep2
+== before 10:22:54
+-- a1105
+-- a1099
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%),mclk clock speed:,mclk clock level:
+card0,52.0,49.0,(1900Mhz),2,(94Mhz),S,(35Mhz),S,142.0,0,N/A,N/A
+card1,51.0,48.0,N/A,N/A,(94Mhz),S,(28Mhz),S,114.0,0,N/A,N/A
+card2,53.0,49.0,(1600Mhz),1,(94Mhz),S,(30Mhz),S,116.0,0,(1100Mhz),1
+card3,51.0,47.0,(1600Mhz),1,(94Mhz),S,(31Mhz),S,115.0,0,(1100Mhz),1
+node 0 free: 123265 MB;node 1 free: 124458 MB;node 2 free: 124732 MB;node 3 free: 124592 MB;
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,52.0,49.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,126.0,0
+card1,55.0,53.0,N/A,N/A,N/A,N/A,(95Mhz),S,(29Mhz),S,94.0,0
+card2,52.0,47.0,N/A,N/A,N/A,N/A,(93Mhz),S,(32Mhz),S,106.0,0
+card3,53.0,49.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,128.0,0
+node 0 free: 123287 MB;node 1 free: 124343 MB;node 2 free: 124185 MB;node 3 free: 124343 MB;
+== after 10:23:16
+-- a1105
+-- a1099
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,58.0,53.0,(2000Mhz),3,(1300Mhz),3,(126Mhz),S,(38Mhz),S,155.0,1
+card1,59.0,53.0,(2000Mhz),3,(1300Mhz),3,(123Mhz),S,(37Mhz),S,160.0,1
+card2,61.0,54.0,N/A,N/A,(1100Mhz),1,(124Mhz),S,(33Mhz),S,125.0,1
+card3,58.0,52.0,(2000Mhz),3,(1300Mhz),3,(119Mhz),S,(37Mhz),S,144.0,1
+node 0 free: 123157 MB;node 1 free: 124352 MB;node 2 free: 124698 MB;node 3 free: 124294 MB;
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,58.0,54.0,(2000Mhz),3,(1300Mhz),3,(108Mhz),S,(36Mhz),S,133.0,0
+card1,61.0,60.0,(2000Mhz),3,(1300Mhz),3,(106Mhz),S,(37Mhz),S,136.0,0
+card2,58.0,53.0,(2000Mhz),3,(1300Mhz),3,(104Mhz),S,(36Mhz),S,131.0,0
+card3,60.0,56.0,(2000Mhz),3,(1300Mhz),3,(106Mhz),S,(36Mhz),S,134.0,0
+node 0 free: 123246 MB;node 1 free: 124283 MB;node 2 free: 124071 MB;node 3 free: 124280 MB;
+#### r3-gpu-soa-byNODES-rep3
+== before 10:23:40
+-- a1099
+-- a1105
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,58.0,53.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,129.0,0
+card1,61.0,60.0,(1600Mhz),1,(1100Mhz),1,(95Mhz),S,(31Mhz),S,107.0,0
+card2,57.0,52.0,N/A,N/A,(1100Mhz),1,(93Mhz),S,(31Mhz),S,105.0,0
+card3,60.0,56.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,131.0,0
+node 0 free: 123211 MB;node 1 free: 124169 MB;node 2 free: 123989 MB;node 3 free: 123971 MB;
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,57.0,53.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,151.0,0
+card1,59.0,53.0,N/A,N/A,N/A,N/A,(94Mhz),S,(35Mhz),S,150.0,0
+card2,60.0,54.0,N/A,N/A,(1300Mhz),3,(94Mhz),S,(35Mhz),S,143.0,0
+card3,57.0,52.0,(1200Mhz),0,(900Mhz),0,(94Mhz),S,(25Mhz),S,94.0,0
+node 0 free: 123061 MB;node 1 free: 124305 MB;node 2 free: 124669 MB;node 3 free: 124278 MB;
+== after 10:24:02
+-- a1105
+-- a1099
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,58.0,54.0,(2000Mhz),3,(1300Mhz),3,(124Mhz),S,(37Mhz),S,155.0,1
+card1,60.0,54.0,N/A,N/A,(1100Mhz),1,(122Mhz),S,(32Mhz),S,129.0,1
+card2,61.0,55.0,(2000Mhz),3,(1300Mhz),3,(121Mhz),S,(37Mhz),S,153.0,1
+card3,58.0,53.0,(1600Mhz),1,(1100Mhz),1,(115Mhz),S,(32Mhz),S,120.0,1
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,59.0,54.0,(2000Mhz),3,(1300Mhz),3,(103Mhz),S,(36Mhz),S,132.0,0
+card1,62.0,61.0,(2000Mhz),3,(1300Mhz),3,(99Mhz),S,(36Mhz),S,137.0,0
+card2,58.0,53.0,(1900Mhz),2,N/A,N/A,(98Mhz),S,(35Mhz),S,127.0,0
+card3,61.0,57.0,(2000Mhz),3,(1300Mhz),3,(98Mhz),S,(36Mhz),S,136.0,0
+node 0 free: 123044 MB;node 1 free: 124384 MB;node 2 free: 124563 MB;node 3 free: 124100 MB;
+node 0 free: 123158 MB;node 1 free: 124121 MB;node 2 free: 123837 MB;node 3 free: 123663 MB;
+#### r3-gpu-soa-byNODES-rep4
+== before 10:24:26
+-- a1099
+-- a1105
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,58.0,54.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,130.0,0
+card1,62.0,61.0,N/A,N/A,(1200Mhz),2,(95Mhz),S,(34Mhz),S,122.0,0
+card2,57.0,53.0,(1600Mhz),1,(1100Mhz),1,(93Mhz),S,(31Mhz),S,105.0,0
+card3,61.0,56.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,132.0,0
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,58.0,54.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,152.0,0
+card1,60.0,54.0,N/A,N/A,N/A,N/A,(94Mhz),S,(30Mhz),S,124.0,0
+card2,61.0,55.0,(1600Mhz),1,(1100Mhz),1,(94Mhz),S,(31Mhz),S,121.0,0
+card3,58.0,53.0,N/A,N/A,N/A,N/A,(94Mhz),S,(31Mhz),S,121.0,0
+node 0 free: 123071 MB;node 1 free: 124095 MB;node 2 free: 123815 MB;node 3 free: 123678 MB;
+node 0 free: 123073 MB;node 1 free: 124355 MB;node 2 free: 124511 MB;node 3 free: 124273 MB;
+== after 10:24:48
+-- a1105
+-- a1099
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,59.0,55.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,152.0,0
+card1,61.0,55.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,154.0,0
+card2,62.0,55.0,N/A,N/A,(1100Mhz),1,(96Mhz),S,(31Mhz),S,124.0,0
+card3,59.0,53.0,(1200Mhz),0,(900Mhz),0,(96Mhz),S,(25Mhz),S,95.0,0
+node 0 free: 123090 MB;node 1 free: 124242 MB;node 2 free: 124482 MB;node 3 free: 124304 MB;
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,59.0,55.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,131.0,0
+card1,63.0,62.0,N/A,N/A,N/A,N/A,(95Mhz),S,(29Mhz),S,102.0,0
+card2,59.0,54.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,131.0,0
+card3,62.0,58.0,N/A,N/A,N/A,N/A,(95Mhz),S,(32Mhz),S,113.0,0
+node 0 free: 123007 MB;node 1 free: 123909 MB;node 2 free: 123772 MB;node 3 free: 123631 MB;
+#### r3-gpu-soa-byNODES-rep5
+== before 10:25:12
+-- a1105
+-- a1099
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,58.0,54.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,152.0,0
+card1,60.0,54.0,(1600Mhz),1,(1100Mhz),1,(95Mhz),S,(30Mhz),S,128.0,0
+card2,61.0,55.0,N/A,N/A,(1100Mhz),1,(95Mhz),S,(31Mhz),S,123.0,0
+card3,58.0,53.0,(1600Mhz),1,(1100Mhz),1,(95Mhz),S,(31Mhz),S,119.0,0
+node 0 free: 123091 MB;node 1 free: 124218 MB;node 2 free: 124489 MB;node 3 free: 124218 MB;
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,58.0,54.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,130.0,0
+card1,63.0,61.0,N/A,N/A,N/A,N/A,(95Mhz),S,(29Mhz),S,102.0,0
+card2,57.0,53.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,129.0,0
+card3,60.0,57.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,133.0,0
+node 0 free: 122970 MB;node 1 free: 123914 MB;node 2 free: 123755 MB;node 3 free: 123572 MB;
+== after 10:25:34
+-- a1099
+-- a1105
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,59.0,55.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,131.0,0
+card1,63.0,62.0,N/A,N/A,N/A,N/A,(96Mhz),S,(30Mhz),S,109.0,0
+card2,58.0,54.0,(1600Mhz),1,(1100Mhz),1,(94Mhz),S,(31Mhz),S,106.0,0
+card3,62.0,58.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,134.0,0
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,59.0,55.0,(2000Mhz),3,(1300Mhz),3,(96Mhz),S,(36Mhz),S,152.0,0
+card1,61.0,55.0,N/A,N/A,N/A,N/A,(95Mhz),S,(29Mhz),S,124.0,0
+card2,62.0,55.0,(1600Mhz),1,(1100Mhz),1,(96Mhz),S,(31Mhz),S,122.0,0
+card3,59.0,53.0,(1600Mhz),1,(1100Mhz),1,(96Mhz),S,(31Mhz),S,118.0,0
+node 0 free: 122909 MB;node 1 free: 124002 MB;node 2 free: 123771 MB;node 3 free: 123234 MB;
+node 0 free: 123085 MB;node 1 free: 124187 MB;node 2 free: 124554 MB;node 3 free: 124179 MB;
+#### warmup
+== before 10:17:42
+-- a1099
+-- a1105
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,50.0,46.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,127.0,0
+card1,52.0,51.0,N/A,N/A,N/A,N/A,(95Mhz),S,(32Mhz),S,105.0,0
+card2,50.0,45.0,(2000Mhz),3,(1300Mhz),3,(93Mhz),S,(36Mhz),S,124.0,0
+card3,51.0,47.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,123.0,0
+node 0 free: 123394 MB;node 1 free: 124668 MB;node 2 free: 124553 MB;node 3 free: 124753 MB;
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%),fclk clock speed:,fclk clock level:
+card0,49.0,47.0,(1300Mhz),3,(94Mhz),S,(35Mhz),S,146.0,0,N/A,N/A
+card1,49.0,44.0,(1300Mhz),3,(94Mhz),S,(35Mhz),S,146.0,0,(2000Mhz),3
+card2,50.0,46.0,(1300Mhz),3,(94Mhz),S,(35Mhz),S,142.0,0,N/A,N/A
+card3,48.0,44.0,(1300Mhz),3,(94Mhz),S,(35Mhz),S,133.0,0,N/A,N/A
+node 0 free: 123749 MB;node 1 free: 124775 MB;node 2 free: 125109 MB;node 3 free: 124744 MB;
+== after 10:18:08
+-- a1099
+-- a1105
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,52.0,47.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,125.0,0
+card1,53.0,51.0,N/A,N/A,(1100Mhz),1,(97Mhz),S,(30Mhz),S,96.0,0
+card2,51.0,46.0,(1600Mhz),1,(1100Mhz),1,(94Mhz),S,(31Mhz),S,100.0,0
+card3,53.0,49.0,(1600Mhz),1,(1100Mhz),1,(95Mhz),S,(31Mhz),S,98.0,0
+node 0 free: 122656 MB;node 1 free: 124002 MB;node 2 free: 124120 MB;node 3 free: 123724 MB;
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,51.0,48.0,(2000Mhz),3,(1300Mhz),3,(114Mhz),S,(37Mhz),S,151.0,0
+card1,51.0,47.0,(2000Mhz),3,(1300Mhz),3,(134Mhz),S,(37Mhz),S,154.0,0
+card2,52.0,48.0,(2000Mhz),3,(1300Mhz),3,(118Mhz),S,(37Mhz),S,147.0,1
+card3,50.0,47.0,N/A,N/A,N/A,N/A,(117Mhz),S,(36Mhz),S,136.0,1
+node 0 free: 123045 MB;node 1 free: 124136 MB;node 2 free: 124300 MB;node 3 free: 124366 MB;

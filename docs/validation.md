@@ -1608,6 +1608,28 @@ Rolling test of Manta in explicit dynamics (02/12/2026, `cases/rolling`,
   grid, see the journal); Manta itself was not run (its reference file is
   the comparison).
 
+Statistics of the two cases of explicit dynamics on the MI300A
+(02/12/2026, `results/explicit-statistics-2026-12-02`):
+
+- timers of the loops of `cases/charpy` and `cases/rolling` changed (they
+  stop after a reduction already used, the time after the loop is printed
+  apart): 17 tests of the Charpy case out of 17 and 15 of the rolling case
+  out of 15 on a node of Adastra (job 6139074); same results as before in
+  the 144 GPU runs of the campaign (values printed by the runs of a case
+  on a grid);
+- the error which the change removes: one run of the rolling case counted
+  3.98 s of first use of the kernels of the final norms in its 1000 steps
+  (found by comparing, for every run kept, the time of the loop to the sum
+  of the sections of its steps: 0.002 to 0.07 s elsewhere);
+- measurements: 10 to 12 GPU runs per layout and per configuration (two
+  cases, one and two nodes), in two or three allocations on different
+  nodes, the order of the layouts reversed between allocations; no run
+  left out; cores once per allocation; state of the GPUs recorded before
+  and after each run; three slower launches traced with all their
+  processes;
+- not done: the cause of the slower runs on the host side (host threads
+  not traced); more than three nodes per configuration; float.
+
 ## Single precision
 
 Each library is also built and tested in `float`, with the

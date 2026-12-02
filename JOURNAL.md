@@ -10304,3 +10304,101 @@ impact test of the gallery of Manta).
   - `generateGrid` of Manta takes the centre of the box, not its corner;
   - both norms of the test of Manta are divided by the number of nodes,
     the largest values too.
+
+### 2026-12-02 (end of the morning), explicit dynamics on the MI300A: statistics of the two cases of Manta, the slow AoS runs
+
+- Why. The comparisons of the Charpy and rolling cases (entries above)
+  rested on 3 GPU runs per layout in one allocation, and two AoS runs of
+  the rolling case out of twelve had been slower than the others without
+  explanation. Before the numbers are shown: repetitions in several
+  allocations on different nodes, order of the layouts reversed, and the
+  slow runs looked at (`results/explicit-statistics-2026-12-02`).
+- One of the two slow runs was an error of mine. The AoS run on two nodes
+  written at 13.58 ms per step (job 6138736) took 9.60 ms per step as the
+  others: the sections of the time step of its profile hold 9.94 s for
+  the 1000 steps, the 3.98 s left were spent after the loop, in the first
+  use of the kernels computing the norms of Manta, which the timer of the
+  rolling program included (0.002 to 0.07 s in the other runs, 1.2 s
+  once). Found by comparing the time of the loop to the sum of its
+  sections for every run kept. Fixed (`de790c27`): the timer of the two
+  cases stops after a reduction already used during the run (the momentum
+  over all the nodes), and the time after the loop is printed apart (0.03
+  s at most in the 144 runs which followed). The Charpy program timed one
+  reduction there (0.003 s at most): its numbers stand.
+- Statistics (jobs 6139075 to 6139078, 6139194 to 6139197 and 6139297;
+  `measure.slurm`, `statistics.py`): each case on one and two nodes in two
+  allocations on other nodes (the second ones started with SoA), 5 GPU
+  runs per layout in each, 1000 steps; ms per step, mean ± standard
+  deviation (smallest to largest), ratio AoS / SoA with its bootstrap
+  interval at 95 %:
+  - Charpy r3 (8.8 M hexahedra), one node (12 runs with a third
+    allocation): 17.26 ± 0.11 (17.13 to 17.44) and 13.57 ± 0.19 (13.37 to
+    13.96); 1.27 (1.265 to 1.278);
+  - Charpy, two nodes: 9.06 ± 0.05 (9.00 to 9.13) and 7.18 ± 0.24 (6.97 to
+    7.72); 1.26 (1.24 to 1.28);
+  - rolling 512 x 128 x 128 (8.4 M hexahedra), one node: 18.09 ± 0.71
+    (17.73 to 20.00) and 13.94 ± 0.19 (13.80 to 14.44); 1.30 (1.27 to
+    1.33);
+  - rolling, two nodes: 9.64 ± 0.21 (9.49 to 10.19) and 7.48 ± 0.03 (7.43
+    to 7.56); 1.29 (1.275 to 1.306);
+  - cores (once per allocation): rolling 251.1 ms in AoS and 397.0 in SoA
+    on one node (1.58), 133.9 and 184.8 on two (1.38); Charpy on the same
+    1000 steps 278.9 and 435.5 (4 allocations; 1.56), 148.1 and 202.8 on
+    two nodes (3 allocations; 1.37);
+  - GPUs in SoA against cores in AoS: 20.6 for the Charpy case (20.2 to
+    21.2 in the allocations where both ran the same steps), 18.0 and 17.9
+    for the rolling case; GPUs in AoS against cores in AoS: 16.2 to 16.4
+    and 13.9.
+  The order of the layouts does not change the times. On the rolling case
+  the AoS time depends on the node (17.5 to 18.4 ms on six nodes, SoA 13.8
+  to 14.1): its ratio goes from 1.24 to 1.33 with the node.
+- The first 300 steps of the Charpy case are cheaper on the cores than the
+  1000 (260 ms per step up to step 650, 305 after: the striker has not
+  reached the specimen): the cores of the first allocations, run with 300
+  steps to save node-hours, cannot be compared with the 1000 steps of the
+  GPUs. A third allocation ran the cores on the 1000 steps (275.4 and
+  432.5 ms), as the three allocations of the night had (276.9 to 283.2).
+  The rolling case costs the same over 300 and 1000 steps.
+- Slower runs: 12 of the 144 GPU runs of the campaign are more than 2 %
+  above the median of their group, 6 in AoS and 6 in SoA, from +2 to +12
+  %, in 8 jobs out of 12, on 11 nodes. Same signature as the slow AoS
+  whole simulation of the rolling case (+16 %): all the sections of the
+  step slower over the whole run, and twice the difference between the
+  processes where they wait for each other. Three of them were traced with
+  all their processes (`FM_TRACE_ALL`): each GPU spends the same time in
+  its kernels as in the launches before and after (32.1 s against 31.9
+  and 32.0 for the four GPUs over 500 steps in the launch which is 5.4 %
+  slower), and waits longer between kernels: the time is lost on the host
+  side of one process, not in the kernels reading the data. Not tied to
+  the layout, to a node, to the position in the job (never the first run
+  of a layout, 0 of 24 for 2 expected), to runs on the cores before (a job
+  with launches before and after runs on the 96 cores has its slower
+  launches before), to a build, to the clocks, temperatures and power of
+  the GPUs (sampled every 2 s by `rocm-smi`: sclk 1.4 to 1.8 GHz, 62 to 73
+  °C, 300 to 400 W in all the runs) nor to the free memory of the NUMA
+  nodes. What delays the process is not identified (the host threads were
+  not traced). These runs are not excluded: same program, same data, both
+  layouts, no defect of the measurement; they are in the means and in the
+  intervals, and the medians are given next to them.
+- Headline tables at the top of the two results READMEs; the number of the
+  rolling README which came from the timing error is corrected in place,
+  with the explanation.
+- Validation: 17 tests of the Charpy case and 15 of the rolling case pass
+  after the change of the timers (job 6139074); the options added to
+  `measure.slurm` (`FM_CPU_STEPS`, `FM_CPU_FIRST`, `FM_GPU_STATE`,
+  `FM_TRACE_ALL`) were first run on a small grid in the same job.
+- Node-hours: 3.0 (allowance: about 3).
+- Traps:
+  - a timer which ends after the first use of a kernel can hold seconds
+    of one-off cost (allocation of the workspace of a reduction on the
+    GPU): end it after a reduction already used, and compare the time of
+    the loop to the sum of its sections;
+  - the time per step of a case with contact is not the same over its
+    first steps and over all of them: cores and GPUs must run the same
+    steps;
+  - `scancel` of a job pinned to a busy node, sent when its start was
+    announced an hour later, killed it 24 s after it had started: check
+    the state of a job before cancelling it;
+  - the idle clocks of the four GPUs of a node differ (fclk 1600 to 2000
+    MHz, mclk 1100 to 1300 MHz) and say nothing: under load they are the
+    same.

@@ -1,0 +1,105 @@
+#### kernels-r3-gpu-aos-byNODES-rep10
+GPU 4 (rank00000-a1016): 16051 kernels, busy 8.6 s of 17.1 s (50 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 8.0 s of 17.1 s (46 %), median duration 36 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 8.3 s of 17.1 s (49 %), median duration 29 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 8.0 s of 17.1 s (46 %), median duration 36 us, median size 1048576 work-ite
+#### kernels-r3-gpu-aos-byNODES-rep1
+GPU 4 (rank00000-a1016): 16051 kernels, busy 8.6 s of 17.2 s (50 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 7.9 s of 17.1 s (46 %), median duration 36 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 8.4 s of 17.2 s (49 %), median duration 30 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 8.0 s of 17.2 s (46 %), median duration 36 us, median size 1048576 work-ite
+#### kernels-r3-gpu-aos-byNODES-rep2
+GPU 4 (rank00000-a1016): 16051 kernels, busy 8.6 s of 17.1 s (50 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 7.9 s of 17.1 s (47 %), median duration 35 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 8.3 s of 17.1 s (49 %), median duration 29 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 8.0 s of 17.1 s (47 %), median duration 36 us, median size 1048576 work-ite
+#### kernels-r3-gpu-aos-byNODES-rep3
+GPU 4 (rank00000-a1016): 16051 kernels, busy 8.6 s of 17.2 s (50 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 7.9 s of 17.2 s (46 %), median duration 35 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 8.3 s of 17.2 s (49 %), median duration 29 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 8.0 s of 17.2 s (46 %), median duration 35 us, median size 1048576 work-ite
+#### kernels-r3-gpu-aos-byNODES-rep4
+GPU 4 (rank00000-a1016): 16051 kernels, busy 8.6 s of 17.1 s (50 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 8.0 s of 17.1 s (47 %), median duration 36 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 8.3 s of 17.1 s (49 %), median duration 29 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 8.0 s of 17.1 s (47 %), median duration 36 us, median size 1048576 work-ite
+#### kernels-r3-gpu-aos-byNODES-rep5
+GPU 4 (rank00000-a1016): 16051 kernels, busy 8.7 s of 17.6 s (49 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 8.0 s of 17.6 s (45 %), median duration 36 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 8.5 s of 17.6 s (48 %), median duration 29 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 8.0 s of 17.6 s (45 %), median duration 37 us, median size 1048576 work-ite
+#### kernels-r3-gpu-aos-byNODES-rep6
+GPU 4 (rank00000-a1016): 16051 kernels, busy 8.6 s of 17.3 s (49 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 8.0 s of 17.3 s (46 %), median duration 35 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 8.4 s of 17.3 s (48 %), median duration 29 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 8.0 s of 17.3 s (46 %), median duration 35 us, median size 1048576 work-ite
+#### kernels-r3-gpu-aos-byNODES-rep7
+GPU 4 (rank00000-a1016): 16051 kernels, busy 8.6 s of 17.3 s (50 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 8.0 s of 17.3 s (46 %), median duration 35 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 8.4 s of 17.3 s (48 %), median duration 30 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 8.0 s of 17.3 s (46 %), median duration 35 us, median size 1048576 work-ite
+#### kernels-r3-gpu-aos-byNODES-rep8
+GPU 4 (rank00000-a1016): 16051 kernels, busy 8.6 s of 17.2 s (50 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 8.0 s of 17.2 s (46 %), median duration 35 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 8.3 s of 17.2 s (49 %), median duration 29 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 8.0 s of 17.2 s (46 %), median duration 36 us, median size 1048576 work-ite
+#### kernels-r3-gpu-aos-byNODES-rep9
+GPU 4 (rank00000-a1016): 16051 kernels, busy 8.6 s of 17.2 s (50 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 7.9 s of 17.2 s (46 %), median duration 35 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 8.4 s of 17.2 s (49 %), median duration 29 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 8.0 s of 17.2 s (46 %), median duration 35 us, median size 1048576 work-ite
+#### kernels-r3-gpu-soa-byNODES-rep10
+GPU 4 (rank00000-a1016): 16051 kernels, busy 6.7 s of 16.0 s (42 %), median duration 36 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 6.4 s of 16.0 s (40 %), median duration 35 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 6.5 s of 16.0 s (41 %), median duration 29 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 6.4 s of 16.0 s (40 %), median duration 35 us, median size 1048576 work-ite
+#### kernels-r3-gpu-soa-byNODES-rep1
+GPU 4 (rank00000-a1016): 16051 kernels, busy 6.6 s of 15.5 s (43 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 6.4 s of 15.5 s (41 %), median duration 35 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 6.5 s of 15.5 s (42 %), median duration 30 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 6.4 s of 15.5 s (41 %), median duration 35 us, median size 1048576 work-ite
+#### kernels-r3-gpu-soa-byNODES-rep2
+GPU 4 (rank00000-a1016): 16051 kernels, busy 6.6 s of 15.6 s (42 %), median duration 36 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 6.4 s of 15.6 s (41 %), median duration 34 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 6.5 s of 15.6 s (42 %), median duration 30 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 6.3 s of 15.6 s (41 %), median duration 35 us, median size 1048576 work-ite
+#### kernels-r3-gpu-soa-byNODES-rep3
+GPU 4 (rank00000-a1016): 16051 kernels, busy 6.6 s of 15.4 s (43 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 6.4 s of 15.4 s (42 %), median duration 34 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 6.5 s of 15.4 s (42 %), median duration 30 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 6.4 s of 15.4 s (42 %), median duration 35 us, median size 1048576 work-ite
+#### kernels-r3-gpu-soa-byNODES-rep4
+GPU 4 (rank00000-a1016): 16051 kernels, busy 6.6 s of 15.5 s (42 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 6.4 s of 15.5 s (41 %), median duration 35 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 6.4 s of 15.5 s (41 %), median duration 30 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 6.4 s of 15.5 s (41 %), median duration 35 us, median size 1048576 work-ite
+#### kernels-r3-gpu-soa-byNODES-rep5
+GPU 4 (rank00000-a1016): 16051 kernels, busy 6.6 s of 15.5 s (43 %), median duration 36 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 6.4 s of 15.5 s (41 %), median duration 33 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 6.5 s of 15.5 s (42 %), median duration 30 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 6.4 s of 15.5 s (41 %), median duration 35 us, median size 1048576 work-ite
+#### kernels-r3-gpu-soa-byNODES-rep6
+GPU 4 (rank00000-a1016): 16051 kernels, busy 6.6 s of 15.5 s (43 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 6.4 s of 15.5 s (41 %), median duration 35 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 6.5 s of 15.5 s (42 %), median duration 30 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 6.4 s of 15.5 s (41 %), median duration 35 us, median size 1048576 work-ite
+#### kernels-r3-gpu-soa-byNODES-rep7
+GPU 4 (rank00000-a1016): 16051 kernels, busy 6.6 s of 15.5 s (43 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 6.4 s of 15.5 s (41 %), median duration 35 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 6.4 s of 15.5 s (41 %), median duration 29 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 6.4 s of 15.5 s (41 %), median duration 35 us, median size 1048576 work-ite
+#### kernels-r3-gpu-soa-byNODES-rep8
+GPU 4 (rank00000-a1016): 16051 kernels, busy 6.6 s of 15.6 s (42 %), median duration 36 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 6.4 s of 15.6 s (41 %), median duration 33 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 6.5 s of 15.6 s (42 %), median duration 30 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 6.4 s of 15.6 s (41 %), median duration 35 us, median size 1048576 work-ite
+#### kernels-r3-gpu-soa-byNODES-rep9
+GPU 4 (rank00000-a1016): 16051 kernels, busy 6.6 s of 15.4 s (43 %), median duration 37 us, median size 1047296 work-ite
+GPU 5 (rank00001-a1016): 16061 kernels, busy 6.4 s of 15.5 s (41 %), median duration 35 us, median size 1040128 work-ite
+GPU 6 (rank00002-a1016): 17062 kernels, busy 6.5 s of 15.4 s (42 %), median duration 30 us, median size 233472 work-item
+GPU 7 (rank00003-a1016): 16061 kernels, busy 6.4 s of 15.4 s (41 %), median duration 35 us, median size 1048576 work-ite
+#### kernels-warmup
+GPU 4 (rank00000-a1016): 691 kernels, busy 0.4 s of 8.9 s (4 %), median duration 31 us, median size 1047296 work-items, 
+GPU 5 (rank00001-a1016): 701 kernels, busy 0.3 s of 8.9 s (4 %), median duration 28 us, median size 1040128 work-items, 
+GPU 6 (rank00002-a1016): 742 kernels, busy 0.3 s of 8.9 s (4 %), median duration 23 us, median size 233472 work-items, 3
+GPU 7 (rank00003-a1016): 701 kernels, busy 0.3 s of 8.9 s (4 %), median duration 29 us, median size 1048576 work-items, 
