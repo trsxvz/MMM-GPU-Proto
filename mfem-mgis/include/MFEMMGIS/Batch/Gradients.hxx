@@ -85,24 +85,6 @@ namespace mfem_mgis::batch {
 
   /*!
    * \return the strides, between two points and between two components, of
-   * an array of `nc` components at `n` points stored densely in the given
-   * layout
-   * \param[in] l: layout
-   * \param[in] n: number of points
-   * \param[in] nc: number of components
-   */
-  inline std::pair<long long, long long> getDenseStrides(
-      const mgis::FieldLayout l,
-      const long long n,
-      const long long nc) noexcept {
-    if (l == mgis::FieldLayout::POINT_BY_POINT) {
-      return {nc, 1};
-    }
-    return {1, n};
-  }  // end of getDenseStrides
-
-  /*!
-   * \return the strides, between two points and between two components, of
    * the derivatives of the unknowns (see `UnknownsDerivatives::layout`)
    * \param[in] d: derivatives
    */

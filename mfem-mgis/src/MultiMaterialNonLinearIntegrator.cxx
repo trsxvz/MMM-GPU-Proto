@@ -556,14 +556,9 @@ namespace mfem_mgis {
       const mfem::FiniteElementSpace& fes,
       const mfem::Vector& u) noexcept {
     // derivatives of the unknowns, computed once for each integration rule,
-    // over all the elements of the mesh: their layout is the layout of the
-    // gradients given to the problem, the automatic layout being the
-    // component by component one if the kernels compute on a GPU
-    const auto on_gpu = mfem::Device::Allows(mfem::Backend::CUDA_MASK |
-                                             mfem::Backend::HIP_MASK);
-    const auto layout = this->quadrature_data_layout.gradients.value_or(
-        on_gpu ? mgis::FieldLayout::COMPONENT_BY_COMPONENT
-               : mgis::FieldLayout::POINT_BY_POINT);
+    // over all the elements of the mesh, in the layout of the data of the
+    // points
+    const auto layout = this->getMeshPointsDataLayout();
     const auto rules = this->getIntegrationRules();
     // the derivatives of the rules which are no longer used are released
     std::erase_if(this->unknowns_derivatives, [&rules](const auto& d) {
@@ -666,14 +661,24 @@ namespace mfem_mgis {
     return true;
   }  // end of computeIntegrationPointsWeightsByKernels
 
+  mgis::FieldLayout MultiMaterialNonLinearIntegrator::getMeshPointsDataLayout()
+      const noexcept {
+    const auto on_gpu = mfem::Device::Allows(mfem::Backend::CUDA_MASK |
+                                             mfem::Backend::HIP_MASK);
+    return this->quadrature_data_layout.gradients.value_or(
+        on_gpu ? mgis::FieldLayout::COMPONENT_BY_COMPONENT
+               : mgis::FieldLayout::POINT_BY_POINT);
+  }  // end of getMeshPointsDataLayout
+
   bool MultiMaterialNonLinearIntegrator::computeElementsGeometry(
       Context& ctx, const mfem::FiniteElementSpace& fes) noexcept {
     // computed once for each integration rule (the mesh does not change)
     try {
+      const auto layout = this->getMeshPointsDataLayout();
       for (const auto* const r : this->getIntegrationRules()) {
         if (!this->elements_geometry.contains(r)) {
           if (!batch::computeElementsGeometry(ctx, this->elements_geometry[r],
-                                              fes, *r)) {
+                                              fes, *r, layout)) {
             // no partial entry is kept
             this->elements_geometry.erase(r);
             return false;

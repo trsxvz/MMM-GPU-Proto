@@ -28,8 +28,10 @@ namespace mfem_mgis::batch::internals {
       const FaltusGeometryKernelArguments& a,
       const std::size_t e) {
     loadInverseJacobian<N>(
-        iJ0, a.center_inverse_jacobians + static_cast<std::size_t>(N * N) * e,
-        1);
+        iJ0,
+        a.center_inverse_jacobians +
+            static_cast<long long>(e) * a.center_inverse_jacobians_point_stride,
+        a.center_inverse_jacobians_component_stride);
   }  // end of loadCenterInverseJacobian
 
   /*!
@@ -50,7 +52,11 @@ namespace mfem_mgis::batch::internals {
       const std::size_t q) {
     const auto nq = static_cast<std::size_t>(a.nq);
     const auto detJ = a.determinants[q + nq * e];
-    loadInverseJacobian<N>(iJ, a.inverse_jacobians + q + nq * N * N * e, nq);
+    loadInverseJacobian<N>(
+        iJ,
+        a.inverse_jacobians +
+            static_cast<long long>(q + nq * e) * a.inverse_jacobians_point_stride,
+        a.inverse_jacobians_component_stride);
     return a.weights[q] * detJ;
   }  // end of loadPointInverseJacobian
 
@@ -174,7 +180,10 @@ namespace mfem_mgis::batch::internals {
           const auto e = static_cast<std::size_t>(a.elements[k]);
           real iJ[N * N];
           loadInverseJacobian<N>(
-              iJ, a.inverse_jacobians + static_cast<std::size_t>(N * N) * e, 1);
+              iJ,
+              a.inverse_jacobians +
+                  static_cast<long long>(e) * a.inverse_jacobians_point_stride,
+              a.inverse_jacobians_component_stride);
           // derivatives at the center (one point per element)
           real d0[V * N];
           if (a.derivatives != nullptr) {

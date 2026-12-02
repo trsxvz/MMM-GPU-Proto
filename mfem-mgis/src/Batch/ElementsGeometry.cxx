@@ -5,6 +5,7 @@
  * \date   09/10/2026
  */
 
+#include <tuple>
 #include <limits>
 #include <memory>
 #include <string>
@@ -137,12 +138,14 @@ namespace mfem_mgis::batch {
    * \param[in] mesh: mesh
    * \param[in] ir: integration rule
    * \param[in] elements: elements, all the elements of the mesh if null
+   * \param[in] l: layout of the inverses of the jacobians
    */
   static bool computeJacobians(Context& ctx,
                                ElementsGeometry& g,
                                const mfem::Mesh& mesh,
                                const mfem::IntegrationRule& ir,
-                               const mfem::Array<int>* const elements) {
+                               const mfem::Array<int>* const elements,
+                               const mgis::FieldLayout l) {
     if (std::int64_t{g.ne} * g.nq * g.dim * g.dim >
         std::numeric_limits<int>::max()) {
       return ctx.registerErrorMessage(
@@ -173,6 +176,7 @@ namespace mfem_mgis::batch {
       }
     }
     auto jacobians = std::make_shared<ElementsJacobians>();
+    jacobians->layout = l;
     jacobians->invJ.UseDevice(true);
     jacobians->invJ.SetSize(g.nq * g.dim * g.dim * g.ne);
     jacobians->detJ.UseDevice(true);
@@ -185,6 +189,10 @@ namespace mfem_mgis::batch {
     a.component_stride = n.component_stride;
     a.shape_functions_gradients = gradients.Read(use_device);
     a.inverse_jacobians = jacobians->invJ.Write(use_device);
+    std::tie(a.inverse_jacobians_point_stride,
+             a.inverse_jacobians_component_stride) =
+        getDenseStrides(l, static_cast<long long>(g.nq) * g.ne,
+                        static_cast<long long>(g.dim) * g.dim);
     a.determinants = jacobians->detJ.Write(use_device);
     a.number_of_elements = g.ne;
     a.nodes_per_element = nd;
@@ -206,13 +214,15 @@ namespace mfem_mgis::batch {
    * \param[in] fes: finite element space
    * \param[in] ir: integration rule
    * \param[in] elements: elements, all the elements of the mesh if null
+   * \param[in] l: layout of the inverses of the jacobians
    */
   static bool computeElementsGeometryImplementation(
       Context& ctx,
       ElementsGeometry& g,
       const mfem::FiniteElementSpace& fes,
       const mfem::IntegrationRule& ir,
-      const mfem::Array<int>* const elements) noexcept {
+      const mfem::Array<int>* const elements,
+      const mgis::FieldLayout l) noexcept {
     try {
       auto& mesh = *(fes.GetMesh());
       if (mesh.GetNumGeometries(mesh.Dimension()) > 1) {
@@ -253,7 +263,7 @@ namespace mfem_mgis::batch {
             "cached by the finite element do not match the integration rule");
       }
       // the mesh is not modified (see `mfem::Mesh::EnsureNodes`)
-      if (!computeJacobians(ctx, g, mesh, ir, elements)) {
+      if (!computeJacobians(ctx, g, mesh, ir, elements, l)) {
         return false;
       }
       g.weights.UseDevice(true);
@@ -275,16 +285,19 @@ namespace mfem_mgis::batch {
   bool computeElementsGeometry(Context& ctx,
                                ElementsGeometry& g,
                                const mfem::FiniteElementSpace& fes,
-                               const mfem::IntegrationRule& ir) noexcept {
-    return computeElementsGeometryImplementation(ctx, g, fes, ir, nullptr);
+                               const mfem::IntegrationRule& ir,
+                               const mgis::FieldLayout l) noexcept {
+    return computeElementsGeometryImplementation(ctx, g, fes, ir, nullptr, l);
   }  // end of computeElementsGeometry
 
   bool computeElementsGeometry(Context& ctx,
                                ElementsGeometry& g,
                                const mfem::FiniteElementSpace& fes,
                                const mfem::IntegrationRule& ir,
-                               const mfem::Array<int>& elements) noexcept {
-    return computeElementsGeometryImplementation(ctx, g, fes, ir, &elements);
+                               const mfem::Array<int>& elements,
+                               const mgis::FieldLayout l) noexcept {
+    return computeElementsGeometryImplementation(ctx, g, fes, ir, &elements,
+                                                 l);
   }  // end of computeElementsGeometry
 
 }  // end of namespace mfem_mgis::batch

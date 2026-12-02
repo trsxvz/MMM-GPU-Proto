@@ -120,10 +120,16 @@ namespace mfem_mgis::batch {
     a.elements = elements.Read(use_device);
     a.shape_functions_gradients = g.maps->G.Read(use_device);
     a.inverse_jacobians = g.jacobians->invJ.Read(use_device);
+    std::tie(a.inverse_jacobians_point_stride,
+             a.inverse_jacobians_component_stride) =
+        getInverseJacobiansStrides(g);
     a.determinants = g.jacobians->detJ.Read(use_device);
     a.weights = g.weights.Read(use_device);
     a.center_shape_functions_gradients = g0.maps->G.Read(use_device);
     a.center_inverse_jacobians = g0.jacobians->invJ.Read(use_device);
+    std::tie(a.center_inverse_jacobians_point_stride,
+             a.center_inverse_jacobians_component_stride) =
+        getInverseJacobiansStrides(g0);
     a.alpha = alpha;
     a.number_of_elements = elements.Size();
     a.nd = g.nd;
@@ -194,6 +200,9 @@ namespace mfem_mgis::batch {
             getDerivativesStrides(*d0);
       }
       a.inverse_jacobians = g0.jacobians->invJ.Read(use_device);
+      std::tie(a.inverse_jacobians_point_stride,
+               a.inverse_jacobians_component_stride) =
+          getInverseJacobiansStrides(g0);
       a.centers = data.centers.Write(use_device);
       a.number_of_elements = elements.Size();
       for (std::int64_t c = 0; c != gsize; ++c) {

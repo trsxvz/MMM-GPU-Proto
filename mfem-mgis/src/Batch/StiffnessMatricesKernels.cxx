@@ -365,8 +365,11 @@ namespace mfem_mgis::batch::internals {
       for (std::size_t q = 0; q != nq; ++q) {
         const auto detJ = a.determinants[q + nq * e];
         real iJ[N * N];
-        loadInverseJacobian<N>(iJ, a.inverse_jacobians + q + nq * N * N * e,
-                               nq);
+        loadInverseJacobian<N>(
+            iJ,
+            a.inverse_jacobians + static_cast<long long>(q + nq * e) *
+                                      a.inverse_jacobians_point_stride,
+            a.inverse_jacobians_component_stride);
         const auto o2 =
             static_cast<long long>(a.offsets[k]) + static_cast<long long>(q);
         const auto* const t = a.tangent_operator + o2 * a.point_stride;
@@ -612,13 +615,14 @@ namespace mfem_mgis::batch::internals {
                      a.tangent_operator + o * a.point_stride, a.point_stride,
                      a.component_stride, n,
                      static_cast<int>(Data::tangent_operator_size));
-    // the inverses of the jacobians of an element are stored component by
-    // component (see `loadInverseJacobian`)
+    // inverses of the jacobians of the points, in their layout (see
+    // `ElementsJacobians::invJ`)
     loadPointsValues(
         points + Data::inverse_jacobian, Data::size,
-        a.inverse_jacobians + q0 + nq * Data::inverse_jacobian_size * e, 1,
-        static_cast<long long>(nq), n,
-        static_cast<int>(Data::inverse_jacobian_size));
+        a.inverse_jacobians + static_cast<long long>(q0 + nq * e) *
+                                  a.inverse_jacobians_point_stride,
+        a.inverse_jacobians_point_stride, a.inverse_jacobians_component_stride,
+        n, static_cast<int>(Data::inverse_jacobian_size));
     MFEM_FOREACH_THREAD(iq, x, n) {
       const auto q = q0 + static_cast<std::size_t>(iq);
       points[Data::size * static_cast<std::size_t>(iq) + Data::weight] =
@@ -752,8 +756,11 @@ namespace mfem_mgis::batch::internals {
         for (std::size_t q = 0; q != nq; ++q) {
           const auto detJ = a.determinants[q + nq * e];
           real iJ[N * N];
-          loadInverseJacobian<N>(iJ, a.inverse_jacobians + q + nq * N * N * e,
-                                 nq);
+          loadInverseJacobian<N>(
+              iJ,
+              a.inverse_jacobians + static_cast<long long>(q + nq * e) *
+                                        a.inverse_jacobians_point_stride,
+              a.inverse_jacobians_component_stride);
           const auto o2 =
               static_cast<long long>(a.offsets[k]) + static_cast<long long>(q);
           addStiffnessBlocksAtPoint<K, blocks>(
@@ -1056,7 +1063,10 @@ namespace mfem_mgis::batch::internals {
               const auto sq = b + static_cast<std::size_t>(iq);
               auto* const iJ = inverse_jacobians + N * N * sq;
               loadInverseJacobian<N>(
-                  iJ, a.inverse_jacobians + q + nq * N * N * e, nq);
+                  iJ,
+                  a.inverse_jacobians + static_cast<long long>(q + nq * e) *
+                                            a.inverse_jacobians_point_stride,
+                  a.inverse_jacobians_component_stride);
               // increment of the gradients, B x, without forming B (see
               // `getBOperatorEntries`)
               constexpr auto entries = getBOperatorEntries<K>();

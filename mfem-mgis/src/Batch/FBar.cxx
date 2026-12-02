@@ -190,6 +190,9 @@ namespace mfem_mgis::batch {
           getDerivativesStrides(*d0);
     }
     ca.inverse_jacobians = g0.jacobians->invJ.Read(use_device);
+    std::tie(ca.inverse_jacobians_point_stride,
+             ca.inverse_jacobians_component_stride) =
+        getInverseJacobiansStrides(g0);
     ca.shape_functions_gradients = g0.maps->G.Read(use_device);
     ca.centers = data.centers.Write(use_device);
     ca.b = data.b.Write(use_device);
