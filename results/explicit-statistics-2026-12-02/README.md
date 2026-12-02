@@ -76,7 +76,12 @@ are left out of this table and listed in the README of the rolling case:
   Two AoS runs of whole tests are slower runs (one on one node, one on
   two nodes: + 15 and + 10 %, one process late): they are left out and
   listed with their numbers. With the cores of the other allocation, the
-  GPUs of the four runs are 13.4 times faster in AoS and 17.7 in SoA.
+  GPUs of the four runs are 13.4 times faster in AoS and 17.7 in SoA. On
+  the whole wall times (launch to end: 213.9 s in AoS, 164.7 s in SoA),
+  AoS / SoA is 1.30 for these four runs (1.29 without their first AoS
+  run, which is above the threshold of the slower runs without their
+  signature and is kept); 1.32 for the Charpy case (3314.7 s for 2507.5
+  s).
 - Charpy case: the steps of the whole simulation cost 12 % (AoS) and 9 %
   (SoA) more than the first 1000 (10.07 and 7.61 ms for 9.02 and 6.97 over
   the first 1000 steps of the same runs). The striker reaches the specimen

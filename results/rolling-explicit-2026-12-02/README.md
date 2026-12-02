@@ -76,7 +76,9 @@ it:
   13.4 times faster in AoS and 17.7 times in SoA.
 - With the initialisation, the whole wall time on two nodes is 2747.6 s
   on the cores, 164.6 and 164.7 s on the GPUs in SoA (165.7 s in the
-  allocation of the cores: 16.6 times less), 215.6 and 212.3 s in AoS.
+  allocation of the cores: 16.6 times less), 215.6 and 212.3 s in AoS:
+  on the whole wall times (launch to end) AoS / SoA is 1.30 (213.9 s for
+  164.7 s), 1.29 without the first AoS run (212.3 s).
   Energy of the two nodes during the runs (counters of Slurm): 8.36 MJ on
   the cores, 0.88 MJ on the GPUs in SoA (0.89 in the allocation of the
   cores: 9.3 times less), 1.15 and 1.16 MJ in AoS.
@@ -360,8 +362,11 @@ allocation:
   the constraints 0.13 ms, for 0.50 and 0.36 in the slower run of job
   6139955): its integration, its residual and its update are 1.4 to 3.2 %
   above the ones of the fourth run, with a time per step which moves
-  along the run (9.72 to 10.11 ms over its tenths). It is kept in the mean. Without it the AoS time is
-  198.3 s and the ratio 1.31; with it, 200.3 s and 1.33.
+  along the run (9.72 to 10.11 ms over its tenths). It is kept in the
+  mean (criterion stated before the runs: threshold and signature).
+  Without it the AoS time is 198.3 s and the ratio 1.31 (1.29 on the
+  whole wall times, 212.3 s for 164.7 s); with it, 200.3 s and 1.33 (1.30
+  on the whole wall times, 213.9 s for 164.7 s).
 - The ratio of the layouts on the whole test on two nodes, 1.31 to 1.34,
   is the one of the statistics on 1000 steps (1.29; 1.275 to 1.306) within
   what the pair of nodes changes (the SoA runs of these nodes are 1.4 to
