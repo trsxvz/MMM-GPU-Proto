@@ -617,6 +617,18 @@ namespace mfront {
     std::string getTangentOperatorBlockName(
         const std::pair<VariableDescription, VariableDescription>&) const;
     /*!
+     * \return the names of the tangent operator blocks which the behaviour
+     * class gives by member functions without argument, and which the code
+     * blocks use as variables (see `CodeBlockParserOptions`): the blocks
+     * between two variables which are not arrays. A block is not a member
+     * of the behaviour class: a reference or a view on a part of the
+     * tangent operator stored in the object would hold an address of the
+     * object, and the compilers keep in memory, as a whole, an object which
+     * stores one of its own addresses (in the private memory of each thread
+     * on a GPU).
+     */
+    std::set<std::string> getTangentOperatorBlocksAccessorsNames() const;
+    /*!
      * \return the symbolic name of the given tangent operator block
      * \param[in] block: tangent operator block
      */

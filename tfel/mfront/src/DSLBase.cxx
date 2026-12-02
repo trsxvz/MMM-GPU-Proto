@@ -421,6 +421,7 @@ namespace mfront {
         };
     const auto& smn = options.static_member_names;
     const auto& mn = options.member_names;
+    const auto& mfn = options.member_functions_names;
     const auto& delim1 = options.delim1;
     const auto& delim2 = options.delim2;
     const auto addThisPtr = options.qualifyMemberVariables;
@@ -516,6 +517,9 @@ namespace mfront {
           }
         }
       }
+      if (mfn.find(currentValue) != mfn.end()) {
+        cv += "()";
+      }
       previous = std::prev(this->current);
       if (previous->value == "*") {
         res += "(" + cv + ")";
@@ -576,6 +580,9 @@ namespace mfront {
               cv = currentValue;
             }
           }
+        }
+        if (mfn.find(currentValue) != mfn.end()) {
+          cv += "()";
         }
         res += cv;
       } else {

@@ -167,6 +167,12 @@ namespace mfront {
       std::set<std::string> member_names;
       //! \brief static member names
       std::set<std::string> static_member_names;
+      /*!
+       * \brief names of the members which are member functions without
+       * argument and which the code blocks use as variables: `()` is added
+       * after them (blocks of the tangent operator of the behaviours)
+       */
+      std::set<std::string> member_functions_names;
       //! \brief variables defined by the DSL in this code block
       std::set<std::string> block_variables_names;
       //! \brief modifier applied to variables

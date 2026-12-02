@@ -862,9 +862,11 @@ function object of the kernel (1.4 kB and 0.8 kB for a finite strain
 behaviour in 3D) were written there for each point, which took most of the
 time of the kernel of a simple behaviour (15.5 ms instead of 4.9 ms for
 17 million points of an isotropic plasticity behaviour written in the
-Green-Lagrange strain, on a MI300A). The behaviour object itself is still
-kept in memory in 3D when its tangent operator has one block (640 bytes):
-the name of this block is a reference member to the tangent operator.
+Green-Lagrange strain, on a MI300A). For the same reason, the blocks of
+the tangent operator are member functions of the behaviour class, which
+the code blocks call when they use the name of a block, and not
+references or views stored in the behaviour object: the behaviour object
+(640 bytes for this behaviour) is then kept in registers too (2.2 ms).
 
 The default stack size of `CUDA` threads (1024 bytes) is too small for some
 behaviours. The generated function increases it, if needed, before launching
