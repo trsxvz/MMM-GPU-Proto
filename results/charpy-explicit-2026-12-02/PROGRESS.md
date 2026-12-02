@@ -33,8 +33,43 @@ of the displacements); 2. refined grids on the MI300A, AoS against SoA and
 GPUs against cores, as for the Charpy case. New case `cases/rolling`,
 about 5 more node-hours, jobs of 1 or 2 nodes.
 
-State at 08:50 (**not ready to merge**: the case is committed but has
-not run yet):
+State at 09:17: the case `cases/rolling` is committed (`f2d9a482`) and
+**ready to merge** (branch on top of main `728d16d5`); the measurements
+are running, the results README and the journal will follow.
+
+- 1. done: the reference of Manta is reproduced by the case of mfem-mgis
+  with 15 digits. Relative differences of the six values with
+  `rolling_solution.ar` (development job 6138538): sequential -4e-16,
+  -1e-15, 5e-16, 6e-16, -1e-16, 1e-16; 2 and 4 processes, batches and
+  kernels on the host in SoA, 4 MI300A in AoS and in SoA: 2e-15 at most
+  (the two layouts give the same values on the GPUs). Balance of the
+  energies 1e-15, balance of the momentum too. On other grids the case
+  agrees with the NumPy script: 2e-15 after 200 steps on 16 x 4 x 4,
+  2e-11 at most over the whole simulations on 16 x 4 x 4, 24 x 6 x 6 and
+  32 x 8 x 8 (641 to 1282 steps; 4 MI300A on the last one).
+- Tests on a node of Adastra: 15 tests of the rolling case out of 15
+  (kernels on the host, on the debug device and on the GPU; test of Manta
+  within 1e-12 in sequential, in parallel, by kernels in AoS, SoA and
+  byVDIM, generic-parallel library on the host and on the GPU in both
+  layouts and orderings; free flight; refined grid) and the 17 tests of
+  the Charpy case out of 17 (its sums over the nodes are now shared with
+  the rolling case). The two tests which run the NumPy script are not
+  added on the nodes (no NumPy there): run by hand (above).
+- Finding on the test of Manta: refined, its solution changes with the
+  grid (the upper layer of elements is crushed from 24 x 6 x 6 on; nearly
+  perfect plasticity written in the Green-Lagrange strain): the refined
+  grids are a load for the measurements, not a converged rolling. The
+  factor 0.8 of Manta is stable on the grids tried (whole simulations up
+  to 128 x 32 x 32 hexahedra, balances of the energies at 1e-15).
+- 2. first numbers on 4 MI300A (development job, one run each): 512 x 128
+  x 128 hexahedra (8.4 M, 25.6 M unknowns), 300 steps: 17.8 ms per step
+  in AoS, 13.7 in SoA (1.30); 256 x 64 x 64, 2000 steps: 2.76 and 2.44
+  (1.13); same results in both layouts. Measurement jobs: 6138630 (512 x
+  128 x 128, one node, GPUs and cores, kernels) and 6138631 (256 x 64 x
+  64) running; 6138736 (two nodes) and 6138737 (whole simulation of
+  20,500 steps on the GPUs) in the queue.
+
+State at 08:50 (the case is committed but has not run yet):
 
 - The reference of Manta is reproduced by an independent implementation
   of the test written in NumPy from the equations (`cases/rolling/
