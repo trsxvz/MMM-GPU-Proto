@@ -84,7 +84,11 @@ which the time step does not resolve then hold most of the kinetic energy.
   cores of the same nodes, layouts and orderings alternated and repeated,
   kernels of one GPU by rocprofv3), `mutations.py` and `mutations.slurm`
   (mutations of the code of the scheme, of the lumped mass, of the
-  critical time step and of the case, each one to be detected by a test).
+  critical time step and of the case, each one to be detected by a test),
+  `build-tests.slurm` and `tfel-tests.sh` (build of a campaign directory
+  from its sources, TFEL included, then tests of the generic-parallel
+  interfaces of this TFEL on a MI300A and on the host, of the test of
+  mfem-mgis and of the case; used to compare two versions of TFEL).
 
 ## Tests
 
