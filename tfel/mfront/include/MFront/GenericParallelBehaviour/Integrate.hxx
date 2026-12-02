@@ -517,8 +517,19 @@ namespace mfront::gpb {
    * directly when they are stored point by point gives no measurable gain
    * and doubles the number of kernels.
    *
-   * The behaviour data point to the members of this object, which can't be
-   * copied.
+   * The behaviour data, which the `makeBehaviourData` method returns, point
+   * to the members of this object, which can't be copied.
+   *
+   * This object stores no address: neither the ones of its own members (the
+   * behaviour data are another object), nor the one of the batch data, which
+   * its methods take as an argument. The compilers keep in memory an object
+   * which stores the address of one of its members, as well as every object
+   * whose address it stores: in the stack of the thread on a CPU, in the
+   * private memory of each thread on a GPU. When the view held the
+   * behaviour data and a reference to the batch data, the view (1.4 kB for
+   * a finite strain behaviour in 3D) and a copy of the function object of
+   * the kernel (0.8 kB) were written in the private memory of each thread
+   * of an AMD GPU, which bounded the time of the kernels.
    *
    * The outputs of the behaviour are read through the pointers of the
    * behaviour data, i.e. through the same access path as the behaviour, and
@@ -562,27 +573,15 @@ namespace mfront::gpb {
         const bool gather_end_of_step_state = false,
         const bool gather_beginning_of_step_material_properties =
             false) noexcept
-        : batch(d),
-          index(i),
+        : index(i),
           sizes(s),
+          has_beginning_of_step_material_properties(
+              gather_beginning_of_step_material_properties),
           rdt(rdt0),
           energies0{{internals::value(d.s0.stored_energy, i, 0),
                      internals::value(d.s0.dissipated_energy, i, 0)}},
           energies1{{0, 0}} {
       using namespace internals;
-      auto& bd = this->data;
-      bd.error_message = nullptr;
-      bd.dt = d.dt;
-      bd.rdt = &(this->rdt);
-      bd.speed_of_sound = &(this->speed_of_sound);
-      bd.s0.mass_density = pointer(d.s0.mass_density, i);
-      bd.s1.mass_density = pointer(d.s1.mass_density, i);
-      bd.s0.stored_energy = this->energies0.data();
-      bd.s0.dissipated_energy = this->energies0.data() + 1;
-      // the energies are always computed if the behaviour computes them, and
-      // only exported if requested
-      bd.s1.stored_energy = this->energies1.data();
-      bd.s1.dissipated_energy = this->energies1.data() + 1;
       auto& c = this->copies;
       constexpr auto mps = PointTraits::material_properties_sizes;
       constexpr auto esvs = PointTraits::external_state_variables_sizes;
@@ -602,18 +601,6 @@ namespace mfront::gpb {
         gather(c.isvs1, d.s1.internal_state_variables, i,
                s.internal_state_variables);
       }
-      bd.s0.material_properties =
-          gather_beginning_of_step_material_properties ? c.mp0.data() : nullptr;
-      bd.s1.material_properties = c.mp1.data();
-      bd.s0.external_state_variables = c.esvs0.data();
-      bd.s1.external_state_variables = c.esvs1.data();
-      bd.K = c.K.data();
-      bd.s0.gradients = c.g0.data();
-      bd.s1.gradients = c.g1.data();
-      bd.s0.thermodynamic_forces = c.th0.data();
-      bd.s1.thermodynamic_forces = c.th1.data();
-      bd.s0.internal_state_variables = c.isvs0.data();
-      bd.s1.internal_state_variables = c.isvs1.data();
     }  // end of PointView
     //! \brief copy constructor (deleted)
     PointView(const PointView&) = delete;
@@ -624,55 +611,107 @@ namespace mfront::gpb {
     //! \brief move assignement (deleted)
     PointView& operator=(PointView&&) = delete;
     /*!
+     * \return the behaviour data of the point, as seen by the `generic`
+     * interface, which point to the values of this object
+     * \param[in] d: batch data given to the constructor
+     */
+    TFEL_HOST_DEVICE mfront::gb::BehaviourData makeBehaviourData(
+        const BatchData& d) noexcept {
+      using namespace internals;
+      const auto i = this->index;
+      mfront::gb::BehaviourData bd;
+      bd.error_message = nullptr;
+      bd.dt = d.dt;
+      bd.rdt = &(this->rdt);
+      bd.speed_of_sound = &(this->speed_of_sound);
+      bd.s0.mass_density = pointer(d.s0.mass_density, i);
+      bd.s1.mass_density = pointer(d.s1.mass_density, i);
+      bd.s0.stored_energy = this->energies0.data();
+      bd.s0.dissipated_energy = this->energies0.data() + 1;
+      // the energies are always computed if the behaviour computes them, and
+      // only exported if requested
+      bd.s1.stored_energy = this->energies1.data();
+      bd.s1.dissipated_energy = this->energies1.data() + 1;
+      auto& c = this->copies;
+      bd.s0.material_properties =
+          this->has_beginning_of_step_material_properties ? c.mp0.data()
+                                                           : nullptr;
+      bd.s1.material_properties = c.mp1.data();
+      bd.s0.external_state_variables = c.esvs0.data();
+      bd.s1.external_state_variables = c.esvs1.data();
+      bd.K = c.K.data();
+      bd.s0.gradients = c.g0.data();
+      bd.s1.gradients = c.g1.data();
+      bd.s0.thermodynamic_forces = c.th0.data();
+      bd.s1.thermodynamic_forces = c.th1.data();
+      bd.s0.internal_state_variables = c.isvs0.data();
+      bd.s1.internal_state_variables = c.isvs1.data();
+      return bd;
+    }  // end of makeBehaviourData
+    /*!
      * \brief copy back the thermodynamic forces and the internal state
      * variables at the end of the time step
+     * \param[in] d: batch data given to the constructor
+     * \param[in] bd: behaviour data of the point (see `makeBehaviourData`)
      */
-    TFEL_HOST_DEVICE void scatterState() const noexcept {
-      const auto& d = this->batch;
+    TFEL_HOST_DEVICE void scatterState(
+        const BatchData& d,
+        const mfront::gb::BehaviourData& bd) const noexcept {
       const auto i = this->index;
       constexpr auto c = internals::LocalCopies<PointTraits>::capacities;
       internals::scatterValues<c.thermodynamic_forces>(
-          d.s1.thermodynamic_forces, i, this->data.s1.thermodynamic_forces,
+          d.s1.thermodynamic_forces, i, bd.s1.thermodynamic_forces,
           this->sizes.thermodynamic_forces);
       internals::scatterValues<c.internal_state_variables>(
-          d.s1.internal_state_variables, i,
-          this->data.s1.internal_state_variables,
+          d.s1.internal_state_variables, i, bd.s1.internal_state_variables,
           this->sizes.internal_state_variables);
     }  // end of scatterState
-    //! \brief copy back the tangent operator
-    TFEL_HOST_DEVICE void scatterTangentOperator() const noexcept {
+    /*!
+     * \brief copy back the tangent operator
+     * \param[in] d: batch data given to the constructor
+     * \param[in] bd: behaviour data of the point (see `makeBehaviourData`)
+     */
+    TFEL_HOST_DEVICE void scatterTangentOperator(
+        const BatchData& d,
+        const mfront::gb::BehaviourData& bd) const noexcept {
       constexpr auto c = internals::LocalCopies<PointTraits>::capacities;
       internals::scatterValues<c.tangent_operator>(
-          this->batch.tangent_operators, this->index, this->data.K,
+          d.tangent_operators, this->index, bd.K,
           this->sizes.tangent_operator);
     }  // end of scatterTangentOperator
-    //! \brief copy the energies at the end of the time step, if requested
-    TFEL_HOST_DEVICE void scatterEnergies() const noexcept {
-      const auto& d = this->batch;
+    /*!
+     * \brief copy the energies at the end of the time step, if requested
+     * \param[in] d: batch data given to the constructor
+     * \param[in] bd: behaviour data of the point (see `makeBehaviourData`)
+     */
+    TFEL_HOST_DEVICE void scatterEnergies(
+        const BatchData& d,
+        const mfront::gb::BehaviourData& bd) const noexcept {
       internals::scatter(d.s1.stored_energy, this->index,
-                         *(this->data.s1.stored_energy));
+                         *(bd.s1.stored_energy));
       internals::scatter(d.s1.dissipated_energy, this->index,
-                         *(this->data.s1.dissipated_energy));
+                         *(bd.s1.dissipated_energy));
     }  // end of scatterEnergies
-    //! \brief copy the speed of sound, if requested
-    TFEL_HOST_DEVICE void scatterSpeedOfSound() const noexcept {
-      internals::scatter(this->batch.speed_of_sound, this->index,
-                         *(this->data.speed_of_sound));
+    /*!
+     * \brief copy the speed of sound, if requested
+     * \param[in] d: batch data given to the constructor
+     * \param[in] bd: behaviour data of the point (see `makeBehaviourData`)
+     */
+    TFEL_HOST_DEVICE void scatterSpeedOfSound(
+        const BatchData& d,
+        const mfront::gb::BehaviourData& bd) const noexcept {
+      internals::scatter(d.speed_of_sound, this->index,
+                         *(bd.speed_of_sound));
     }  // end of scatterSpeedOfSound
-    //! \return the time step scaling factor
-    TFEL_HOST_DEVICE real getTimeStepScalingFactor() const noexcept {
-      return *(this->data.rdt);
-    }  // end of getTimeStepScalingFactor
-    //! \brief behaviour data, as seen by the `generic` interface
-    mfront::gb::BehaviourData data;
 
    private:
-    //! \brief batch data
-    const BatchData& batch;
     //! \brief index of the point
     const size_type index;
     //! \brief sizes of the data of the point
     const PointDataSizes sizes;
+    //! \brief if true, the behaviour data give access to the material
+    //! properties at the beginning of the time step
+    const bool has_beginning_of_step_material_properties;
     //! \brief time step scaling factor
     real rdt;
     //! \brief speed of sound
@@ -767,20 +806,21 @@ namespace mfront::gpb {
       auto v = PointView<PointTraits>(
           d, inputs, i, Integrator::template getPointDataSizes<PointTraits>(o),
           d.rdt);
+      auto bd = v.makeBehaviourData(d);
       r.status =
-          Integrator::template integrate<Behaviour>(v.data, o, p, parameters);
-      r.rdt = v.getTimeStepScalingFactor();
+          Integrator::template integrate<Behaviour>(bd, o, p, parameters);
+      r.rdt = *(bd.rdt);
       if (r.status != -1) {
         if (o.isPredictionRequested() || o.isTangentOperatorRequested()) {
-          v.scatterTangentOperator();
+          v.scatterTangentOperator(d, bd);
         }
         if ((!o.isPredictionRequested()) ||
             (updatesStateOnPrediction<Integrator>())) {
-          v.scatterState();
-          v.scatterEnergies();
+          v.scatterState(d, bd);
+          v.scatterEnergies(d, bd);
         }
         if (o.speed_of_sound) {
-          v.scatterSpeedOfSound();
+          v.scatterSpeedOfSound(d, bd);
         }
       }
     }
@@ -1304,14 +1344,15 @@ namespace mfront::gpb {
             d, this->input_fields, i,
             Integrator::template getPointDataSizes<PointTraits>(o), d.rdt, true,
             true);
+        auto bd = v.makeBehaviourData(d);
         auto values = LocalValues<number_of_inputs>{};
         internals::gather(values, this->inputs, i, number_of_inputs);
         const auto status =
             Integrator::template executeInitializeFunction<Behaviour,
                                                            InitializeFunction>(
-                v.data, values.data(), o, this->policy, this->parameters);
+                bd, values.data(), o, this->policy, this->parameters);
         if (status != -1) {
-          v.scatterState();
+          v.scatterState(d, bd);
           r.status = 1;
         }
       }
@@ -1356,12 +1397,13 @@ namespace mfront::gpb {
             d, this->input_fields, i,
             Integrator::template getPointDataSizes<PointTraits>(o), d.rdt,
             true);
+        auto bd = v.makeBehaviourData(d);
         auto values = LocalValues<number_of_outputs>{};
         // the outputs are written and read through the same pointer
         auto* const point_outputs = values.data();
         const auto status = Integrator::template executePostProcessing<
             Behaviour, PostProcessing, use_initial_state>(
-            point_outputs, v.data, o, this->policy, this->parameters);
+            point_outputs, bd, o, this->policy, this->parameters);
         if (status != -1) {
           internals::scatterValues<number_of_outputs>(
               this->outputs, i, point_outputs, number_of_outputs);

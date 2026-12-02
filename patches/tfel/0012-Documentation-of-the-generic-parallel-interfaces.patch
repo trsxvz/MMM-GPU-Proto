@@ -1,4 +1,4 @@
-From 834940d6118db68b9426adb0086da2c26f839322 Mon Sep 17 00:00:00 2001
+From 9d097c4deb2b012483c9dc6ad73f25afd4316c77 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:52 +0100
 Subject: [PATCH] Documentation of the generic-parallel interfaces
@@ -42,7 +42,7 @@ and options of the DSLs, release notes.
  docs/web/behaviour-variable.md                |   17 +
  docs/web/documentations.md                    |    1 +
  docs/web/generic-behaviours-interface.md      |  102 +-
- .../generic-parallel-behaviour-interface.md   | 1445 +++++++++++++++++
+ .../generic-parallel-behaviour-interface.md   | 1459 +++++++++++++++++
  ...ic-parallel-material-property-interface.md |  411 ++++-
  docs/web/initializers.md                      |   10 +-
  docs/web/install.md                           |   13 +
@@ -52,7 +52,7 @@ and options of the DSLs, release notes.
  docs/web/tensors.md                           |    9 +
  docs/web/tfel-config.md                       |   94 +-
  docs/web/tfel-math.md                         |   20 +
- 45 files changed, 4161 insertions(+), 112 deletions(-)
+ 45 files changed, 4175 insertions(+), 112 deletions(-)
  create mode 100644 docs/mfront/LocalVariable.md
  create mode 100644 docs/mfront/SharedData.md
  create mode 100644 docs/web/generic-parallel-behaviour-interface.md
@@ -2121,10 +2121,10 @@ index b135f5240..5b5bc2e88 100644
 +version 5.2 for the writing of behaviours usable with `float`.
 diff --git a/docs/web/generic-parallel-behaviour-interface.md b/docs/web/generic-parallel-behaviour-interface.md
 new file mode 100644
-index 000000000..e0ec4823c
+index 000000000..34f2b2a5c
 --- /dev/null
 +++ b/docs/web/generic-parallel-behaviour-interface.md
-@@ -0,0 +1,1445 @@
+@@ -0,0 +1,1459 @@
 +---
 +title: The `generic-parallel` interface for behaviours
 +lang: en-EN
@@ -2978,6 +2978,20 @@ index 000000000..e0ec4823c
 +Reading and writing the fields directly when they are stored point by point
 +gave no measurable gain, on GPUs and CPUs, and increased the compilation
 +time by 25 to 40% with `nvcc`.
++
++The object holding these copies stores no address: the behaviour data of
++the `generic` interface, which point to the copies, are a separate object,
++and the batch data are an argument of its methods. A compiler keeps in
++memory, as a whole, an object which stores the address of one of its
++members, and every object whose address it stores. On an AMD GPU, this
++memory is the private memory of each thread: the copies and a copy of the
++function object of the kernel (1.4 kB and 0.8 kB for a finite strain
++behaviour in 3D) were written there for each point, which took most of the
++time of the kernel of a simple behaviour (15.5 ms instead of 4.9 ms for
++17 million points of an isotropic plasticity behaviour written in the
++Green-Lagrange strain, on a MI300A). The behaviour object itself is still
++kept in memory in 3D when its tangent operator has one block (640 bytes):
++the name of this block is a reference member to the tangent operator.
 +
 +The default stack size of `CUDA` threads (1024 bytes) is too small for some
 +behaviours. The generated function increases it, if needed, before launching
@@ -5412,5 +5426,5 @@ index c72d8afb1..3c8c0f541 100644
 +
  # References
 -- 
-2.43.0
+2.34.1
 

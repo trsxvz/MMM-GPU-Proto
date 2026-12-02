@@ -852,6 +852,20 @@ Reading and writing the fields directly when they are stored point by point
 gave no measurable gain, on GPUs and CPUs, and increased the compilation
 time by 25 to 40% with `nvcc`.
 
+The object holding these copies stores no address: the behaviour data of
+the `generic` interface, which point to the copies, are a separate object,
+and the batch data are an argument of its methods. A compiler keeps in
+memory, as a whole, an object which stores the address of one of its
+members, and every object whose address it stores. On an AMD GPU, this
+memory is the private memory of each thread: the copies and a copy of the
+function object of the kernel (1.4 kB and 0.8 kB for a finite strain
+behaviour in 3D) were written there for each point, which took most of the
+time of the kernel of a simple behaviour (15.5 ms instead of 4.9 ms for
+17 million points of an isotropic plasticity behaviour written in the
+Green-Lagrange strain, on a MI300A). The behaviour object itself is still
+kept in memory in 3D when its tangent operator has one block (640 bytes):
+the name of this block is a reference member to the tangent operator.
+
 The default stack size of `CUDA` threads (1024 bytes) is too small for some
 behaviours. The generated function increases it, if needed, before launching
 the kernel (see the `preserve_stack_size` option of the execution
