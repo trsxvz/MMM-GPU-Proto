@@ -9427,3 +9427,21 @@ polycrystal on 01/12 (see
   of Ramière and Helfer (2015) and the strength of the approximation of
   the inverse of K0 (one or two AMG cycles, or a resolution to 1e-8) are
   being compared on the beam.
+
+### 2026-12-02, fixed point on the elastic operator against NewtonK0 on the beam, layouts on 8 MI300A
+
+[results/beam-solvers-mi300a-2026-12-02](results/beam-solvers-mi300a-2026-12-02/README.md):
+on the beam r5 (one MI300A), the fixed point on K0 with the acceleration of
+Cast3M and two BoomerAMG cycles per iteration (10.8 to 13.3 s) is the best
+of the accelerations of mfem-mgis, 30 % slower than NewtonK0 (8.3 to 9.0 s);
+with an exact inverse of K0 the iterations fall to those of Cast3M (130 for
+10 steps) but each costs a full resolution. CrossedSecant, IronsTuck and
+Alternate2Delta abort on the GPU (`hipFree` of an invalid pointer). On the
+beam r7 (51 M unknowns, 8 MI300A, 2 nodes), the fixed point of Cast3M is as
+fast as NewtonK0 (113 s), but the behaviour is only 15 % of an iteration
+(28 of 190 ms, the two AMG cycles dominating): SoA shortens the behaviour
+integration by 8 to 14 % and leaves the total within the noise; NewtonK0
+gains 1 to 3 % (part of the 3.4 % measured comes from the run order). The
+layout of the data at the integration points weighs where the behaviour
+and the point kernels make the time: explicit dynamics (next: the Charpy
+impact test of the gallery of Manta).

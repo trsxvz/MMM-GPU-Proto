@@ -1,0 +1,40 @@
+2026-12-02 01:28:42 job 6135991: amg2-anderson-2: status 124, solve s, 
+2026-12-02 01:28:42 job 6135990: newtonk0: status 124, solve s, 
+2026-12-02 01:28:42 job 6135992: exact-anderson-2: status 124, solve s, 
+2026-12-02 01:29:46 job 6135991: amg2-anderson-4: status 0, solve 23.651638s, 0 0 19 103 130 253 246 250 443 435 | total 1879
+2026-12-02 01:29:57 job 6135992: exact-anderson-4: status 0, solve 35.475455s, 1 1 4 10 14 15 14 16 18 20 | total 113
+2026-12-02 01:30:13 job 6135990: amg1-anderson-2: status 0, solve 50.782701s, 0 0 89 260 1483 719 1084 1118 1059 664 | total 6476
+2026-12-02 01:30:33 job 6135991: amg2-Alternate2Delta: status 0, solve 37.537865s, 0 0 40 141 381 666 753 278 811 318 | total 3388
+2026-12-02 01:30:41 job 6135992: exact-Alternate2Delta: status 0, solve 35.391709s, 1 1 4 10 17 20 16 20 22 22 | total 133
+2026-12-02 01:31:00 job 6135991: amg2-AlternateSecant: status 0, solve 17.453900s, 0 0 23 47 172 166 207 195 202 298 | total 1310
+2026-12-02 01:31:33 job 6135992: exact-AlternateSecant: status 0, solve 41.807983s, 1 1 4 10 20 25 27 25 23 26 | total 162
+2026-12-02 01:31:53 job 6135991: amg2-CrossedSecant: status 134, solve s, 
+2026-12-02 01:33:45 job 6135990: amg1-anderson-4: status 124, solve s, 
+2026-12-02 01:34:58 job 6135991: amg2-IronsTuck: status 124, solve s, 
+2026-12-02 01:34:58 job 6135992: exact-CrossedSecant: status 124, solve s, 
+2026-12-02 01:35:18 job 6135991: amg2-cast3m: status 0, solve 10.790597s, 0 0 16 31 65 78 88 88 93 108 | total 567
+2026-12-02 01:35:18 job 6135991: end amg2
+2026-12-02 01:35:43 job 6135992: exact-IronsTuck: status 0, solve 34.653371s, 1 1 4 10 18 18 16 17 21 24 | total 130
+2026-12-02 01:36:01 job 6135990: amg1-Alternate2Delta: status 134, solve s, 
+2026-12-02 01:36:26 job 6135992: exact-cast3m: status 0, solve 33.959955s, 1 1 5 12 16 18 19 18 19 21 | total 130
+2026-12-02 01:36:26 job 6135992: end exact
+2026-12-02 01:36:32 job 6135990: amg1-AlternateSecant: status 0, solve 21.863981s, 0 0 30 93 292 345 392 464 492 360 | total 2468
+2026-12-02 01:37:18 job 6135990: amg1-CrossedSecant: status 134, solve s, 
+2026-12-02 01:38:07 job 6135990: amg1-IronsTuck: status 134, solve s, 
+2026-12-02 01:38:28 job 6135990: amg1-cast3m: status 0, solve 11.709103s, 0 0 22 44 118 164 140 140 186 204 | total 1018
+2026-12-02 01:38:28 job 6135990: end amg1
+2026-12-02 01:44:02 job 6136427: round 2 start
+2026-12-02 01:44:17 job 6136427: r3 warmup PointByPoint: status 0, wall 14.821639586 s, root 100.000000%s, solve 1.734464s, integrate 0.030570s, 2 2 2 2 3 3 3 3 4 3 | total 27
+2026-12-02 01:44:39 job 6136427: r5 cast3m-amg3 PointByPoint: status 0, wall 22.550621027 s, root 100.000000%s, solve 13.313370s, integrate 2.148069s, 0 0 12 25 64 84 94 92 100 100 | total 571
+2026-12-02 01:45:03 job 6136427: r5 cast3m-amg4 PointByPoint: status 0, wall 23.498113450 s, root 100.000000%s, solve 14.494690s, integrate 1.872900s, 0 0 12 22 58 74 80 88 82 83 | total 499
+2026-12-02 01:45:24 job 6136427: r5 cast3m-pcg1e-2 PointByPoint: status 0, wall 21.547922395 s, root 100.000000%s, solve 12.588199s, integrate 0.723355s, 5 6 6 13 18 17 18 20 20 19 | total 142
+2026-12-02 01:45:56 job 6136427: r5 cast3m-pcg1e-3 PointByPoint: status 0, wall 31.143018428 s, root 100.000000%s, solve 22.194548s, integrate 0.721088s, 2 2 7 12 16 18 20 19 20 20 | total 136
+2026-12-02 01:46:14 job 6136427: r5 newtonk0-rep1 PointByPoint: status 0, wall 17.969285143 s, root 100.000000%s, solve 8.986720s, integrate 0.434071s, 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 01:46:34 job 6136427: r5 cast3m-amg2-rep1 PointByPoint: status 0, wall 20.360334523 s, root 100.000000%s, solve 11.508859s, integrate 2.295731s, 0 0 15 32 78 84 86 97 124 128 | total 644
+2026-12-02 01:46:51 job 6136427: r5 newtonk0-rep1 ComponentByComponent: status 0, wall 17.369784088 s, root 100.000000%s, solve 8.510249s, integrate 0.387883s, 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 01:47:12 job 6136427: r5 cast3m-amg2-rep1 ComponentByComponent: status 0, wall 20.095191764 s, root 100.000000%s, solve 11.212435s, integrate 1.936108s, 0 0 14 32 70 107 98 88 118 126 | total 653
+2026-12-02 01:47:29 job 6136427: r5 newtonk0-rep2 PointByPoint: status 0, wall 17.659942161 s, root 100.000000%s, solve 8.731001s, integrate 0.449050s, 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 01:47:52 job 6136427: r5 cast3m-amg2-rep2 PointByPoint: status 0, wall 22.371535546 s, root 100.000000%s, solve 13.304909s, integrate 2.878873s, 0 0 16 34 90 120 142 140 120 160 | total 822
+2026-12-02 01:48:09 job 6136427: r5 newtonk0-rep2 ComponentByComponent: status 0, wall 17.266380348 s, root 100.000000%s, solve 8.296176s, integrate 0.381269s, 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 01:48:29 job 6136427: r5 cast3m-amg2-rep2 ComponentByComponent: status 0, wall 20.222358977 s, root 100.000000%s, solve 11.303067s, integrate 1.911335s, 0 0 16 32 76 110 88 118 96 104 | total 640
+2026-12-02 01:48:29 job 6136427: round 2 end

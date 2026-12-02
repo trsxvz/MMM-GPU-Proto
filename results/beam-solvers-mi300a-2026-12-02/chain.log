@@ -1,0 +1,12 @@
+2026-12-02 00:26:30 job 6135880: start: R=5 NP=1 CONFIGS=fixedpoint newtonk0 newton REPS=1 nodes=a1092
+2026-12-02 00:27:43 job 6135880: r5-np1-fixedpoint-PointByPoint-rep1-6135880: status 0; dofs 839619 | nls fixed-point | ls pcg-amg | ||u|| 133.6958492 | iterations per step: 0 0 31 205 744 810 517 716 862 412 | total 4297
+2026-12-02 00:28:28 job 6135880: r5-np1-fixedpoint-ComponentByComponent-rep1-6135880: status 0; dofs 839619 | nls fixed-point | ls pcg-amg | ||u|| 133.6958484 | iterations per step: 0 0 78 141 582 796 1012 480 545 678 | total 4312
+2026-12-02 00:28:49 job 6135880: r5-np1-newtonk0-PointByPoint-rep1-6135880: status 0; dofs 839619 | nls fixed-point | ls pcg-amg | ||u|| 133.695848 | iterations per step: 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 00:29:11 job 6135880: r5-np1-newtonk0-ComponentByComponent-rep1-6135880: status 0; dofs 839619 | nls fixed-point | ls pcg-amg | ||u|| 133.695848 | iterations per step: 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 00:29:34 job 6135880: r5-np1-newton-PointByPoint-rep1-6135880: status 0; dofs 839619 | nls newton | ls pcg-amg | ||u|| 133.695848 | iterations per step: 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 00:29:56 job 6135880: r5-np1-newton-ComponentByComponent-rep1-6135880: status 0; dofs 839619 | nls newton | ls pcg-amg | ||u|| 133.695848 | iterations per step: 2 2 2 3 3 4 4 4 4 4 | total 32
+2026-12-02 00:29:56 job 6135880: end
+2026-12-02 00:32:31 job 6135902: fixed point tuning, r5, 1 GPU, PointByPoint
+2026-12-02 00:33:20 job 6135902: fp ad8: status 0, solve 30.483826s, 0 0 32 345 288 546 265 405 625 623 | total 3129
+2026-12-02 00:33:49 job 6135902: fp ad16: status 0, solve 20.398574s, 0 0 46 280 136 163 273 218 147 374 | total 1637
+2026-12-02 00:34:13 job 6135902: fp cast3m: status 0, solve 14.541588s, 0 0 21 46 122 150 170 158 170 182 | total 1019
