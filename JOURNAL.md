@@ -10517,3 +10517,87 @@ impact test of the gallery of Manta).
 - Trap: "more than 2 % above a median taken on other nodes" is not enough
   to call a run slower: the AoS time changes by 2 % with the pair of
   nodes; the late process in the sections of the step is the test.
+
+### 2026-12-02 (evening), CI: tests of the fixed point solver and of the explicit dynamics in float, with direct solvers and in parallel; fixed point tests of the polycrystal in float; lock of the tests of mox2
+
+- Cause. Since the push of 03:10 (mfem-mgis patches 0314 to 0317), the
+  job `cpu` of the CI failed in both precisions at the step of mfem-mgis
+  (runs 46800623866 to 46919224014; the examples and mm-opera-hpc were
+  then not run): 13 tests in float, the 5 of `FixedPointSolverTest` in
+  double. The new tests had only run on the laptop, in double, without
+  SuiteSparse (linear solver of the sequential tests: GMRES) nor MUMPS
+  (no parallel test of the fixed point solver).
+- mfem-mgis, patch 0319, after the patch 0318 of the exchange of the
+  states (tests and documentation only, no change of the library):
+  - `CentralDifferenceTimeIntegratorTest` (float): the critical time step
+    was compared to `h / c` up to 1e-12; the speed of the waves and the
+    quotient are rounded in float (2e-8): ten times the machine epsilon.
+  - `AccelerationAlgorithmsTest` (float): the test gave a maximum
+    condition number of 1e3 to Anderson's method, refused in float, where
+    the bound is `0.1 / sqrt(ε)` = 289 (the condition number is computed
+    from the scalar products of the differences); the test stopped there.
+    100 is used (the condition number of these differences is 1.7). The
+    default value, 0 (no removal), is valid in both precisions: no defect
+    of the library; the bound in float is now documented (header of the
+    factory, user guide).
+  - `LimitedMemoryBFGSTest` (float): with the criterion of 1e-4 of float,
+    one pair converges before ten pairs (5, 3 and 4 iterations without
+    pair, with one and with ten pairs, the same in double). The residual
+    stagnates at 4e-8 times the initial one in float: criterion of ten
+    times the machine epsilon (1.2e-6), 8, 5 and 5 iterations; ten pairs
+    give fewer iterations than one pair in double (10, 7 and 6), as many
+    in float.
+  - `FixedPointSolverTest`: (1) the last linear solve of the criterion on
+    the correction writes its number of iterations with an iterative
+    linear solver only: none is expected with UMFPACK (double) and MUMPS
+    (parallel); (2) in parallel, two identical computations do not always
+    give the same results to the last bit (MUMPS: on the laptop, 3 runs
+    out of 12 in float, 1 out of 10 in double): differences of up to 16
+    times the machine epsilon relatively to the initial residual, the
+    accelerations amplifying the round-off errors. The nine comparisons
+    "same iterations" (safeguard, restarts, default values, relaxation of
+    one, LBFGS without pair, ...) use `haveSameIterations`: to the last
+    bit sequentially, up to a thousand times the machine epsilon in
+    parallel; (3) in float, the loose criterion on the residual (1e-3)
+    and the criterion on the correction (1e-4) gave solutions at 8.5e-4
+    and 9.3e-5 of the one of the Newton solver, not separated by a
+    hundred times the criterion on the correction: loose criterion of
+    1e-1 in float (0.12), both compared to ten times the criterion on the
+    correction (6e-10 and 8e-4 against 1e-8 in double).
+- mm-opera-hpc, patch 0057: the three tests of the patch 0056
+  (`UniaxialPolycrystalTest-FixedPoint`, its elastic variant and
+  `-LBFGS`), which had not run on the CI, fail in float: they expect the
+  line of the iteration 3 of the fixed point solver, while the absolute
+  tolerance of the microscopic equilibrium in float (6e4, ten times the
+  floor of the residual) is reached at the iteration 2 (residuals of
+  2.3e5, 7.9e4, then 1.7e4 to 2.2e4). The iteration 2 is expected in
+  float, the iteration 3 in double as before.
+- mfem-mgis-examples, patch 0040: all the tests of `mox2` write the mean
+  stresses in the file `avgStress` of the build directory, but its lock
+  (`RESOURCE_LOCK avgStress`) was only declared for `mox2` with PETSc:
+  without PETSc, `mox2` and `mox2-mumps` failed when run at the same time
+  ("'avgStress' and 'OneSphere-avgStress-40steps.ref' do not have the
+  same number of rows", seen with `ctest -j 7` on the laptop; on the CI,
+  they had not overlapped). The lock is declared for `mox2` in all cases.
+- Validation: whole chain built on the laptop in both precisions as the
+  environments `ci-cpu` and `ci-cpu-float` (TFEL and MGIS of the
+  repository, hypre 3.2.0, MFEM 4.10 with the MUMPS 5.4.1 of Ubuntu in
+  both precisions and UMFPACK in double only; gcc 11, OpenMPI 4.1): the
+  13 tests of the four executables pass in double and in float (the
+  numbers of iterations and the differences above were measured there);
+  `FixedPointSolverTestP` 12 times in float and 10 times in double, all
+  green. Examples in float: 22 out of 22 (`mox2` and `mox2-mumps` run
+  one after the other, before the patch 0040). mm-opera-hpc in float: 27
+  out of 27 with the patch 0057 (24 before). In double: examples 23 out
+  of 23, mm-opera-hpc 27 out of 27. These runs were made before the patch
+  0318 of the exchange of the states; after the rebase onto it, the 13
+  tests of the four executables pass again in double and in float, and
+  `mox2` and `mox2-mumps` pass with `ctest -j 7`, run one after the other
+  by the lock of the patch 0040. Each series (mfem-mgis 0001 to 0319,
+  mm-opera-hpc 0001 to 0057, examples 0001 to 0040) applied by `patch` on
+  its upstream base gives the committed tree. The CI was not run (nothing
+  pushed).
+- Trap: a comparison to the last bit of two computations holds
+  sequentially on the CPU only: MUMPS in parallel (and the atomic
+  assembly on a GPU) changes the order of the operations from one run to
+  the other.
