@@ -33,6 +33,33 @@ of the displacements); 2. refined grids on the MI300A, AoS against SoA and
 GPUs against cores, as for the Charpy case. New case `cases/rolling`,
 about 5 more node-hours, jobs of 1 or 2 nodes.
 
+State at 08:50 (**not ready to merge**: the case is committed but has
+not run yet):
+
+- The reference of Manta is reproduced by an independent implementation
+  of the test written in NumPy from the equations (`cases/rolling/
+  reference.py`, a hundred lines; runs on the laptop in 0.3 s): the six
+  values of `rolling_solution.ar` are obtained with relative differences
+  of 4e-16, -2e-15, -3e-15, 0, -6e-16 and -4e-15 (round-off errors). The
+  reading of the scheme of Manta is thus the right one: central
+  differences, contact detected on the positions predicted at the end of
+  the next step, accelerations imposed on the symmetry planes and on the
+  pushed face, reaction of the roll on the free components of the nodes
+  of the edges, state of the behaviour updated at each step, 321 steps
+  with the factor 0.8, radial return in closed form for `plasticflow_gl`.
+  Without the update of the state the differences are 0.7 to 23 %; with a
+  factor 0.5 instead of 0.8, 0.04 to 0.5 %.
+- `cases/rolling` compiles (built on the login node of Adastra, 16
+  processes: MGIS, mfem-mgis and the case in 2 minutes); the programs do
+  not start there (Umpire of hypre needs a GPU): first runs in the
+  development job 6138538, still waiting (start estimated at 09:20).
+- Added: `constraints-test.cxx` (kernels on nodes placed by hand),
+  tests of the case against the reference of Manta and against the NumPy
+  script on another grid.
+- Cleaning: the core dumps left on the scratch by four of my jobs of the
+  night (`COREDIR/6137293`, `6137294`, `6137295`, `6137315`: 222 GB, the
+  unstable runs with the factor 0.9) are removed.
+
 State at 08:40:
 
 - Read in Manta: the scheme is the one of the Charpy case
