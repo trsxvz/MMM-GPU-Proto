@@ -1,0 +1,76 @@
+== blocks, example: mfront status 0, 08:04:10
+   build status 0, 08:04:21
+   kernel (hypothesis 0): private memory     0 B, VGPR   82, SGPR   83
+   kernel (hypothesis 2): private memory     0 B, VGPR  144, SGPR   83
+   kernel (hypothesis 4): private memory     0 B, VGPR  144, SGPR   83
+   kernel (hypothesis 5): private memory     0 B, VGPR  144, SGPR   83
+   kernel (hypothesis 6): private memory     0 B, VGPR  326, SGPR   85
+   IR of the 3D kernel: 9939 lines, 83 loads, 159 stores, memcpy 0
+== blocks, BeamPlasticity: mfront status 0, 08:04:26
+   build status 0, 08:04:33
+   kernel (hypothesis 0): private memory     0 B, VGPR   48, SGPR   66
+   kernel (hypothesis 2): private memory     0 B, VGPR   60, SGPR   66
+   kernel (hypothesis 4): private memory     0 B, VGPR   60, SGPR   66
+   kernel (hypothesis 5): private memory     0 B, VGPR   60, SGPR   66
+   kernel (hypothesis 6): private memory     0 B, VGPR   90, SGPR   66
+   IR of the 3D kernel: 1103 lines, 55 loads, 55 stores, memcpy 0
+== blocks, Mono_UO2_SaintVenantKirchhoff: mfront status 0, 08:04:37
+   build status 0, 08:04:48
+   kernel (hypothesis 6): private memory  1216 B, VGPR  330, SGPR  106
+   kernel (hypothesis ?): private memory     0 B, VGPR   62, SGPR   36
+   kernel (hypothesis ?): private memory     0 B, VGPR   48, SGPR   36
+   kernel (hypothesis ?): private memory     0 B, VGPR   48, SGPR   36
+   kernel (hypothesis ?): private memory     0 B, VGPR   62, SGPR   36
+   kernel (hypothesis ?): private memory     0 B, VGPR  252, SGPR   36
+   kernel (hypothesis ?): private memory     0 B, VGPR  470, SGPR   36
+   kernel (hypothesis ?): private memory     0 B, VGPR  226, SGPR   36
+   kernel (hypothesis ?): private memory     0 B, VGPR  252, SGPR   36
+   IR of the 3D kernel: 7927 lines, 1493 loads, 474 stores, memcpy 0
+     alloca %"struct.tfel::material::Mono_UO2_SaintVenantKirchhoff"                ? bytes
+     alloca %"struct.tfel::material::Mono_UO2_SaintVenantKirchhoff"                ? bytes
+     alloca %"struct.tfel::material::Mono_UO2_SaintVenantKirchhoff"                1184 bytes
+     alloca %"struct.tfel::material::Mono_UO2_SaintVenantKirchhoff"                ? bytes
+     alloca double                                                                 ? bytes
+     alloca double                                                                 ? bytes
+     alloca double                                                                 8 bytes
+== blocks, Mono_UO2_CosH_Jaco3: mfront status 0, 08:04:53
+   build status 0, 08:05:06
+   kernel (hypothesis 6): private memory  6816 B, VGPR  512, SGPR  108
+   kernel (hypothesis ?): private memory     0 B, VGPR   62, SGPR   36
+   kernel (hypothesis ?): private memory     0 B, VGPR   48, SGPR   36
+   kernel (hypothesis ?): private memory     0 B, VGPR   48, SGPR   36
+   kernel (hypothesis ?): private memory     0 B, VGPR   62, SGPR   36
+   kernel (hypothesis ?): private memory     0 B, VGPR  252, SGPR   36
+   kernel (hypothesis ?): private memory     0 B, VGPR  470, SGPR   36
+   kernel (hypothesis ?): private memory     0 B, VGPR  226, SGPR   36
+   kernel (hypothesis ?): private memory     0 B, VGPR  252, SGPR   36
+   IR of the 3D kernel: 5146 lines, 458 loads, 466 stores, memcpy 6
+     alloca i32                                                                    ? bytes
+     alloca i32                                                                    4 bytes
+     alloca double                                                                 8 bytes
+     alloca %class.anon                                                            56 bytes
+     alloca i32                                                                    ? bytes
+     alloca i32                                                                    ? bytes
+     alloca double                                                                 ? bytes
+     alloca %class.anon                                                            ? bytes
+     alloca %"struct.tfel::math::stensor"                                          ? bytes
+     alloca %"struct.tfel::math::stensor"                                          48 bytes
+     alloca %struct.mfront_gb_BehaviourData                                        168 bytes
+     alloca i32                                                                    ? bytes
+     alloca i32                                                                    ? bytes
+     alloca double                                                                 ? bytes
+     alloca %class.anon                                                            ? bytes
+     alloca i32                                                                    ? bytes
+     alloca i32                                                                    ? bytes
+     alloca double                                                                 ? bytes
+     alloca %class.anon                                                            ? bytes
+     alloca %"struct.tfel::math::stensor"                                          ? bytes
+     alloca %"struct.tfel::math::stensor"                                          ? bytes
+     alloca %struct.mfront_gb_BehaviourData                                        ? bytes
+     alloca %"struct.tfel::math::tensor"                                           ? bytes
+     alloca %"struct.tfel::math::tensor"                                           72 bytes
+     alloca %struct.mfront_gb_BehaviourData                                        ? bytes
+     alloca %"struct.mfront::gb::ComputationOptions"                               32 bytes
+     alloca %"struct.mfront::gpb::PointView"                                       1352 bytes
+     alloca %struct.mfront_gb_BehaviourData                                        ? bytes
+     alloca %"struct.mfront::gpb::PointIntegrator"                                 ? bytes

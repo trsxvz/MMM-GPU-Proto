@@ -10015,3 +10015,166 @@ impact test of the gallery of Manta).
     registers: the kernel of the Charpy law is 2.8 to 3.2 times faster
     with 348 registers and 640 bytes than with 266 registers and 2872
     bytes.
+
+### 2026-12-02 (morning, continued), blocks of the tangent operator given by member functions: no private memory left in the kernels of the small strain behaviours
+
+- Why. After the view of a point (entry above), the kernel of the law of
+  the Charpy case kept 640 bytes of private memory per thread in 3D: the
+  behaviour object, whose member `dsig_ddeto` was a reference to its
+  member `Dt`. An experiment (generated header edited by hand) had given
+  3.1 and 2.2 ms per launch instead of 5.7 and 4.9.
+- Change (TFEL series, patch 0002: `BehaviourCodeGeneratorBase`,
+  `BehaviourDescription`, `BehaviourDSLCommon`, `DSLBase`): the blocks of
+  the tangent operator between variables which are not arrays are member
+  functions of the behaviour class (`TangentOperator& dsig_ddeto()`
+  returning `Dt` when the tangent operator has one block; a reference to a
+  value of `Dt` or a view built at each call when it has several), as the
+  blocks of arrays of variables already were functions of their indices.
+  No member holds an address of the object any more, and the constructors
+  initialise none. The code blocks do not change: the code block parser
+  adds `()` after the names of these blocks
+  (`CodeBlockParserOptions::member_functions_names`, given by
+  `BehaviourDescription::getTangentOperatorBlocksAccessorsNames` each time
+  a code block of a behaviour is read). The name is replaced by a call,
+  not by `this->Dt`, because the structure of the tangent operator may
+  still change after a code block is read.
+- Incompatibilities: code outside the code blocks (`@Members`,
+  `@Private`, `@Includes`) can no longer use a block as a variable; a block
+  which is a view (tangent operator with several blocks) can no longer be
+  bound to a non const reference (`auto& K = dsig_ddeto;`); an additional
+  block must be declared before the code blocks which use it. None is met
+  in the test-suite of TFEL, in mfem-mgis nor in the cases.
+- Kernels (3D, `hipcc` of ROCm 6.4.3, `gfx942`), private memory before the
+  view of a point, after it and now: law of the Charpy case 2872, 640, 0
+  bytes (326 registers); plasticity of the beam 2256, 640, 0 (90
+  registers); elastic law of the polycrystal 3664, 1216, 1216 (it has no
+  alias: its behaviour object is passed to a function which is not
+  inlined, the computation of the tangent operator); crystal plasticity of
+  the polycrystal 6816 in the three cases (integration not inlined).
+- Validation:
+  - test-suite of TFEL on the host of a node (`make check` of a build with
+    `enable-testing`: libraries, MFront, MTest with the generic interface;
+    `cases/charpy/adastra/tfel-suite.slurm`), before and after (jobs
+    6138057 and 6138058): 7932 tests passed in both, same list, same
+    checksums of the 188 result files written by the tests of the
+    behaviours;
+  - tests of the generic-parallel interfaces (hip-hipcc on a MI300A,
+    openmp-host-gcc; job 6138086): same lists and statuses as with the
+    TFEL of main and with the view of a point (the material properties
+    with hip-hipcc fail in the three, see the entry above); test of
+    mfem-mgis 4 out of 4 on the host and with the kernels on a MI300A, 17
+    tests of the case out of 17;
+  - histories of the Charpy case (wall time column left out): the ones of
+    the TFEL of main bit for bit, on r3 (1000 steps, GPUs and cores, both
+    layouts) and on the whole simulation of 163,933 steps on r2 (both
+    layouts); same printed results for r2 with 2000 steps and r3 on two
+    nodes;
+  - series: the twelve patches applied on `753cd76da` give `tfel/`.
+- Charpy case with everything (campaign directory
+  `charpy-2026-12-02-blocks`; ms per step, cores in AoS and SoA, GPUs in
+  AoS and SoA):
+  - r3 on one node (job 6138098): 276.9 and 433.7; 17.42 (17.38 to 17.46,
+    3 runs) and 13.58 (13.56 to 13.60): SoA 1.28 times faster than AoS on
+    the GPUs, 20.4 times faster than the cores in AoS (AoS: 15.9 times);
+  - r3 on two nodes (6138099): 147.6 and 205.5; 8.935 and 6.979 (1.28;
+    21.2 and 16.5 times);
+  - r2 on one node, 2000 steps (6138100): 36.48 and 48.61; 2.958 and 2.556
+    (1.16; 14.3 and 12.3 times);
+  - whole simulation on r2: 471.5 s in AoS (2.875 ms per step) and 412.7 s
+    in SoA (2.517; 1.14), against 721.5 and 656.9 s with the TFEL of main
+    and 536.0 and 461.3 s with the view of a point;
+  - kernels of one MI300A on r3 (ms per step, AoS and SoA): behaviour 3.17
+    and 2.21 (15.95 and 15.50 with the TFEL of main: 5.0 and 7.0 times
+    less), derivatives of the unknowns 3.63 and 2.05, gradients 2.20 and
+    1.24, update of the states 2.39 and 2.37, transpose of the element
+    restriction 1.85 and 2.02, inner forces 1.66 and 1.63; GPU busy 15.8
+    and 12.4 ms. The update of the states (three copies) is now the
+    largest kernel of a SoA step.
+- One run stopped progressing: the SoA run of the whole simulation in job
+  6138101, after 139,600 steps and 6 minutes (history identical up to
+  there, then no output for 14 minutes: killed at its time limit). Run
+  again alone on another node (job 6138249), it ended in 412.7 s with the
+  history of the other runs. The cause is not known (no message; the AoS
+  run of the same job on the same node ended): to watch for.
+- Beam (J2 plasticity in small strain; kernel 2256 -> 640 -> 0 bytes)
+  built from the current sources with the TFEL of main of 24/11 and with
+  the current one (`build.sh` with `FM_CASES=beam`), layouts and builds in
+  turn in the same allocation; integration of the behaviour by the fixed
+  point solver (derivatives, gradients, law kernel), ms per integration,
+  TFEL of main in AoS and SoA then current TFEL in AoS and SoA:
+  - r5 on one MI300A (job 6138110, `fp-accelerations.slurm`, two runs
+    each): fixed point on K0 with the acceleration of Cast3M 2.94 and
+    2.50, then 1.71 and 1.22; NewtonK0 4.08 and 3.48, then 2.41 and 1.59;
+  - r7 on 8 MI300A (jobs 6138167 and 6138313, one run each per job, the
+    builds in both orders): Cast3M 22.0 and 18.7, then 12.5 and 8.6;
+    NewtonK0 31.2 and 26.5, then 18.9 and 11.7;
+  - the integration is 1.7 to 1.8 times faster in AoS and 2.0 to 2.3
+    times in SoA, and SoA gains 1.4 to 1.6 on it instead of 1.2;
+  - an iteration of the fixed point of Cast3M on r7 takes 65 ms in SoA
+    with the current TFEL against 79 ms in AoS with the one of main (one
+    cycle of BoomerAMG takes 41 of them);
+  - NewtonK0: the linear solver takes 73 to 90 s of the 105 to 121 s on
+    r7, with 2672 to 3047 iterations depending on the run; its variations
+    hide the 0.6 to 0.7 s gained on the integration. The four runs with
+    the current TFEL took 3 to 11 s more than their neighbours with the
+    one of main (1 to 11 % more iterations of the linear solver); on r5
+    the two builds have the same mean number of iterations (2141 and
+    2132, from 1865 to 2758). Not explained by the change (the solutions
+    and the Newton iterations are the same); more runs would be needed to
+    tell a difference from chance.
+- Polycrystal of 2400 grains on 16 MI300A (`layout-ab.slurm` submitted by
+  `cases/charpy/adastra/polycrystal.sh`, executable and behaviours built
+  from the current sources with the current TFEL, `FM_CASES=polycrystal`),
+  layouts in turn, AoS and SoA:
+  - elastic part (job 6138355, 3 runs each): integration 2.86 and 2.18 s
+    (SoA 1.31 times faster; 4.23 and 3.87 s on 01/12, 1.09), total 44.9
+    and 43.8 s (50.4 and 49.2);
+  - crystal plasticity (job 6138354, 2 runs each): integration 17.57 and
+    16.99 s (19.56 and 19.50 on 01/12), total 104.9 and 103.3 s (110.8 and
+    111.0): same time in both layouts within the spread of the runs, the
+    kernel of this law keeping its private memory;
+  - the measurements of 01/12 used the TFEL deployed on 18/11 and the
+    executable of 01/12: the sources of mfem-mgis changed too.
+  - not measured: the same computations with the behaviours built with
+    the TFEL of main of 24/11 (its build job was still waiting in the
+    queue at the end of the night).
+- End-of-step update of mfem-mgis by exchange of the arrays instead of
+  copies (three copies per step, 2.4 of the 12 ms of kernels of a SoA step
+  of the Charpy case): not done. The update is the one of MGIS (`s1` copied
+  to `s0` for the gradients, the thermodynamic forces and the internal
+  state variables, through the field operations of mfem-mgis). After an
+  exchange, `s1` holds the state of the step before: the post-processings,
+  the restart, the revert and the code of the applications read `s1`
+  through the views of MGIS, which point to the arrays; the predictions
+  and the functions which only update a part of the state read it too.
+  Doing it safely means a lazy copy in `MaterialArrays` (the end-of-step
+  arrays marked as equal to the ones of the beginning of the step, copied
+  at the first read access and not at all when the integration writes them
+  entirely), for the host and device paths, the point by point and batch
+  integrations and the views already given to the callers: a change of the
+  data management of patches 0302 and 0303, with its own tests, not a
+  change of one night at the end of another one.
+- Node-hours: 5.2 on Adastra for this entry (allowance: about 8), 12.9
+  with the two entries above.
+- Traps:
+  - the computations of the polycrystal load the libraries of TFEL named
+    first in `LD_LIBRARY_PATH` (the run path of the executable is
+    `RUNPATH`, searched after the environment), and its scripts load the
+    environment of the deployed prototype: the library path of the
+    campaign is given to the computations by `gpu_environment` of
+    `measure-polycrystal-grains.sh` (`polycrystal.sh`);
+  - the first integration of the fixed point solver holds the assembly of
+    the elastic operator: the time per integration is the section
+    `FPS::integrate` without its `NS::getJacobian`;
+  - `mfront` loads the code generator from `libTFELMFront.so`: with the
+    library directory of another campaign first in `LD_LIBRARY_PATH`, the
+    `mfront` of the new TFEL generated the code of the old one (the
+    kernels of the other laws were first compiled that way and showed no
+    change);
+  - the test-suite of TFEL without the interface of a solver (7932 tests)
+    builds and runs in 3 minutes on a node; with `enable-castem` and the
+    local header of TFEL the tests of Cast3M are declared but its
+    interface is not built (`no interface named 'castem'`): not available
+    in this environment;
+  - a built-in safety check of the session refused a removal written with
+    a shell variable (`rm -f $F/dev/*`): literal paths are used since.

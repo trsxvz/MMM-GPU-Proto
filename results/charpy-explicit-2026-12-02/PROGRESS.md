@@ -33,6 +33,86 @@ mfem-mgis by exchange instead of copies, if clean and safe, otherwise why
 not; 3. measurements again (Charpy, beam, polycrystal) with everything;
 4. documents and commits ready to merge at each solid step.
 
+State at 08:25:
+
+- 1. (MFront generator: blocks of the tangent operator given by member
+  functions; commits `76cd4e20` and `53d8e75e`): **ready to merge**. The
+  branch is on top of main `0c93e013`; the twelve patches of
+  `patches/tfel/` applied on `753cd76da` give the tree `tfel/`.
+  Validation, all on Adastra (nothing of it runs on the laptop):
+  - test-suite of TFEL on the host, before and after (jobs 6138057 and
+    6138058): 7932 tests passed in both, same list, same checksums of the
+    188 result files of the tests of the behaviours;
+  - tests of the generic-parallel interfaces of TFEL with the TFEL built
+    from the series (job 6138086): behaviours passed with hip-hipcc on a
+    MI300A and with openmp-host-gcc, material properties passed with
+    openmp-host-gcc and failing with hip-hipcc (3 commands out of 18): the
+    same lists and statuses as with the TFEL of main (job 6137791) and
+    with the view of a point (job 6137792), this failure included (symbol
+    of the libstdc++ of gcc 14 not found at run time). The job itself ends
+    with "FAILURES" because of it, as 6137792 did;
+  - same job: test of the explicit dynamics of mfem-mgis 4 out of 4 on the
+    host and 4 out of 4 with the kernels on a MI300A, 17 tests of the case
+    out of 17;
+  - Charpy histories bit for bit the ones of the TFEL of main (wall time
+    column left out): r3 with 1000 steps, GPUs and cores, both layouts
+    (job 6138098), whole simulation of 163,933 steps on r2, both layouts
+    (jobs 6138101 and 6138249); same printed results for r2 with 2000
+    steps and r3 on two nodes;
+  - private memory of the kernels (3D): Charpy law 640 -> 0 bytes, beam
+    640 -> 0, elastic law of the polycrystal 1216 -> 1216, crystal
+    plasticity 6816 -> 6816.
+  Not validated: the interfaces of the solvers (none is available in this
+  environment), the other backends of the generic-parallel interface.
+- One run stopped progressing: the SoA run of the whole simulation on r2
+  in job 6138101, after 139,600 steps (history identical up to there, then
+  no output for 14 minutes, killed at its time limit). Run again alone on
+  another node (job 6138249), it ended with the history of the other
+  runs. Cause not known, not reproduced.
+- 3. measurements with everything (TFEL of the series), done:
+  - Charpy, ms per step (cores AoS and SoA; GPUs AoS and SoA): r3 on one
+    node 276.9 and 433.7; 17.42 (17.38 to 17.46, 3 runs) and 13.58 (13.56
+    to 13.60): SoA 1.28 times faster than AoS, 20.4 times faster than the
+    cores in AoS (AoS: 15.9). r3 on two nodes 147.6 and 205.5; 8.935 and
+    6.979 (1.28; 21.2 and 16.5). r2 with 2000 steps 36.48 and 48.61; 2.958
+    and 2.556 (1.16; 14.3 and 12.3). Whole simulation on r2: 471.5 s in
+    AoS, 412.7 s in SoA (1.14; 721.5 and 656.9 s with the TFEL of main).
+    Kernel of the behaviour on r3: 3.17 and 2.21 ms (15.95 and 15.50 with
+    the TFEL of main); the update of the states (2.4 ms) is now the largest
+    kernel of a SoA step;
+  - beam, built with the TFEL of main of 24/11 and with the current one,
+    same allocation, integration of the behaviour by the fixed point
+    solver in ms (main AoS and SoA, then current AoS and SoA): r5 on one
+    MI300A (job 6138110), fixed point of Cast3M 2.94 and 2.50, then 1.71
+    and 1.22; NewtonK0 4.08 and 3.48, then 2.41 and 1.59. r7 on 8 MI300A
+    (jobs 6138167 and 6138313), Cast3M 22.0 and 18.7, then 12.5 and 8.6;
+    NewtonK0 31.2 and 26.5, then 18.9 and 11.7. SoA gains 1.4 to 1.6 on
+    the integration instead of 1.2. An iteration of the fixed point of
+    Cast3M on r7: 79 ms (main, AoS) to 65 ms (current, SoA). With
+    NewtonK0 the variations of the linear solver from one run to the next
+    (73 to 90 s of 105 to 121 s on r7) hide the gain;
+  - polycrystal of 2400 grains on 16 MI300A, executable and behaviours
+    built from the current sources with the current TFEL
+    (`polycrystal.sh`): elastic part (job 6138355, 3 runs each),
+    integration 2.86 s in AoS and 2.18 s in SoA (1.31; 4.23 and 3.87 on
+    01/12), total 44.9 and 43.8 s; crystal plasticity (job 6138354, 2 runs
+    each), integration 17.57 and 16.99 s, total 104.9 and 103.3 s (same
+    time in both layouts within the spread of the runs; its kernel keeps
+    its private memory). The comparison with the behaviours built with the
+    TFEL of main in the same conditions is not done (build job 6138459
+    waiting in the queue, start estimated at 09:10).
+- 2. (update by exchange of the arrays) not done, on purpose: see the
+  journal (the end-of-step arrays would hold the state of the step before,
+  which post-processings, restart, revert and applications read through
+  the views of MGIS; a lazy copy in `MaterialArrays` is needed for all the
+  integration paths).
+- 4. journal, validation, results README (section "Blocks of the tangent
+  operator given by member functions", summary rewritten with the last
+  measurements), `results/charpy-explicit-2026-12-02/tfel-blocks/`:
+  written and committed with this state: **ready to merge** too.
+- Node-hours of this part: 5.2 (allowance: about 8); 12.9 since the start
+  of the night.
+
 State at 07:10:
 
 - 1. implemented in the TFEL series (patch 0002 for the generator, patch

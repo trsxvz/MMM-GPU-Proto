@@ -1,0 +1,22 @@
+2026-12-02 07:28:45 job 6138167: start, nodes a[1010,1013]
+2026-12-02 07:29:22 job 6138167: r4 warmup PointByPoint: status 0, wall 36.968114152 s, solve 18.090317 s, integrate 0.204525 s, 48.83704586 | iterations per step: 2 2 2 3 4 4 4 4 4 4 | total 33
+2026-12-02 07:32:03 job 6138167: r7 newtonk0-new PointByPoint: status 0, wall 160.476368671 s, solve 121.175885 s, integrate 3.552414 s, 1042.839728 | iterations per step: 2 2 3 4 4 4 4 4 4 4 | total 35
+2026-12-02 07:34:33 job 6138167: r7 newtonk0-main PointByPoint: status 0, wall 150.137103351 s, solve 110.632823 s, integrate 4.200821 s, 1042.839728 | iterations per step: 2 2 3 4 4 4 4 4 4 4 | total 35
+2026-12-02 07:37:05 job 6138167: r7 cast3m-new PointByPoint: status 0, wall 152.092996196 s, solve 113.205364 s, integrate 12.833436 s, 1042.840577 | iterations per step: 0 10 22 40 72 90 124 132 139 178 | total 807
+2026-12-02 07:39:45 job 6138167: r7 cast3m-main PointByPoint: status 0, wall 160.286890741 s, solve 120.819497 s, integrate 20.415634 s, 1042.837957 | iterations per step: 0 12 22 38 73 92 114 132 151 152 | total 786
+2026-12-02 07:42:26 job 6138167: r7 newtonk0-new ComponentByComponent: status 0, wall 160.393388175 s, solve 116.932367 s, integrate 3.370916 s, 1042.839728 | iterations per step: 2 2 3 4 4 4 4 4 4 4 | total 35
+2026-12-02 07:44:51 job 6138167: r7 newtonk0-main ComponentByComponent: status 0, wall 145.090452968 s, solve 105.519967 s, integrate 3.988678 s, 1042.839728 | iterations per step: 2 2 3 4 4 4 4 4 4 4 | total 35
+2026-12-02 07:47:21 job 6138167: r7 cast3m-new ComponentByComponent: status 0, wall 149.907032007 s, solve 111.106667 s, integrate 9.881565 s, 1042.839847 | iterations per step: 0 10 22 40 74 90 114 142 148 162 | total 802
+2026-12-02 07:49:58 job 6138167: r7 cast3m-main ComponentByComponent: status 0, wall 156.817840917 s, solve 117.463063 s, integrate 18.177950 s, 1042.840979 | iterations per step: 0 10 22 40 74 94 118 133 148 174 | total 813
+2026-12-02 07:49:58 job 6138167: end
+2026-12-02 07:54:25 job 6138313: start, nodes a[1075,1079]
+2026-12-02 07:54:58 job 6138313: r4 warmup PointByPoint: status 0, wall 32.896323953 s, solve 13.724271 s, integrate 0.110194 s, 48.83704586 | iterations per step: 2 2 2 3 4 3 4 4 4 4 | total 32
+2026-12-02 07:57:22 job 6138313: r7 newtonk0-main PointByPoint: status 0, wall 144.333480457 s, solve 106.020692 s, integrate 4.173616 s, 1042.839728 | iterations per step: 2 2 3 4 3 4 4 4 4 4 | total 34
+2026-12-02 07:59:47 job 6138313: r7 newtonk0-new PointByPoint: status 0, wall 144.673464326 s, solve 109.283668 s, integrate 3.448918 s, 1042.839728 | iterations per step: 2 2 3 4 4 4 4 4 4 4 | total 35
+2026-12-02 08:02:23 job 6138313: r7 cast3m-main PointByPoint: status 0, wall 155.561195520 s, solve 120.440669 s, integrate 20.779924 s, 1042.840869 | iterations per step: 0 10 22 40 66 90 118 138 142 180 | total 806
+2026-12-02 08:05:02 job 6138313: r7 cast3m-new PointByPoint: status 0, wall 159.613396892 s, solve 123.633687 s, integrate 14.128648 s, 1042.840742 | iterations per step: 0 10 24 40 78 97 128 166 194 174 | total 911
+2026-12-02 08:07:28 job 6138313: r7 newtonk0-main ComponentByComponent: status 0, wall 145.402481313 s, solve 109.806025 s, integrate 3.984348 s, 1042.839728 | iterations per step: 2 2 3 4 4 4 4 4 4 4 | total 35
+2026-12-02 08:09:56 job 6138313: r7 newtonk0-new ComponentByComponent: status 0, wall 148.100500238 s, solve 112.657867 s, integrate 3.289356 s, 1042.839728 | iterations per step: 2 2 3 4 4 4 4 4 4 4 | total 35
+2026-12-02 08:12:32 job 6138313: r7 cast3m-main ComponentByComponent: status 0, wall 155.653346600 s, solve 119.539842 s, integrate 18.997781 s, 1042.838187 | iterations per step: 0 12 24 40 76 98 116 162 171 158 | total 857
+2026-12-02 08:15:01 job 6138313: r7 cast3m-new ComponentByComponent: status 0, wall 149.597663235 s, solve 113.362429 s, integrate 9.956958 s, 1042.838672 | iterations per step: 0 10 24 38 72 90 124 132 170 157 | total 817
+2026-12-02 08:15:01 job 6138313: end

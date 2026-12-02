@@ -1481,6 +1481,71 @@ and on the GPU. On the CPU, `ctest -E
 use the GPU); on the GPU, `ctest -R cuda`, the tests that share
 an output file or the GPU being serialized by locks.
 
+Blocks of the tangent operator of the behaviours given by member functions
+(02/12/2026, TFEL series: patch 0002 for the code generator and the code
+block parser, patch 0012 for the documentation; results in
+`results/charpy-explicit-2026-12-02/` and in `charpy-2026-12-02-blocks` on
+the scratch of Adastra):
+
+- series: the twelve patches of `patches/tfel/` applied on `753cd76da` in
+  a clone of the official repository give the tree `tfel/` (same tree
+  hash as the series rebuilt in this clone, compared to `tfel/` by `diff
+  -r`);
+- test-suite of TFEL on the host of a node of Adastra (gcc 14; build with
+  `enable-testing`, then `make check`: tests of the libraries, of MFront
+  and of MTest, the behaviours being tested with the generic interface;
+  `cases/charpy/adastra/tfel-suite.slurm`), with the tree before the
+  change (job 6138057) and after (job 6138058): 7932 tests, 100 % passed
+  in both; same list of tests; the 188 result files written by the tests
+  of the behaviours (`*.res` of MTest) have the same checksums. No
+  interface of a solver is available in this environment (with the local
+  Cast3M header of TFEL, the tests of Cast3M are declared but its
+  interface is not built): the tests of the other interfaces were not run;
+- tests of the generic-parallel interfaces of TFEL (job 6138086, TFEL
+  built from the series): behaviours passed with hip-hipcc on a MI300A and
+  with openmp-host-gcc (7 commands each), material properties passed with
+  openmp-host-gcc (19 commands) and failing with hip-hipcc (3 commands out
+  of 18), `tdls` sub-tests skipped: the lists and statuses of the TFEL of
+  main (job 6137791) and of the view of a point (job 6137792), the failure
+  included (symbol of the libstdc++ of gcc 14 not found at run time by the
+  comparison program);
+- test of the explicit dynamics of mfem-mgis 4 out of 4 on the host and 4
+  out of 4 with the kernels on a MI300A, 17 tests of the Charpy case out of
+  17 (same job, everything built from this TFEL);
+- generated code: `TangentOperator& dsig_ddeto()` and its const overload
+  in the class generated for the law of the Charpy case, no initialiser of
+  a block left in its constructors; kernels (3D, `roc-obj -t gfx942` and
+  `llvm-readelf --notes`): law of the Charpy case 640 -> 0 bytes of private
+  memory (326 registers), plasticity of the beam 640 -> 0 (90 registers),
+  elastic law of the polycrystal 1216 -> 1216, crystal plasticity of the
+  polycrystal 6816 -> 6816;
+- same results on the MI300A, bit for bit, as with the TFEL of main of
+  24/11: histories (wall time column left out, `compare-hist.py`) of the
+  1000 steps of r3 of the Charpy case in both layouts, GPUs and cores
+  (jobs 6137314 and 6138098), and of the whole simulation of 163,933 steps
+  on r2 in both layouts (jobs 6137342, 6138101 and 6138249); results
+  printed by the runs of r2 with 2000 steps and of r3 on two nodes (10
+  digits, `compare-series.py`);
+- one run stopped progressing: the SoA run of the whole simulation in job
+  6138101, after 139,600 steps (same history up to there), killed at its
+  time limit; run again alone (job 6138249, another node), it ended with
+  the history of the other runs. Cause not known;
+- beam with the two TFEL: same solution with NewtonK0 on r5 on one MI300A
+  (job 6138110: norm 133.695848, 32 iterations in the 8 runs) and on r7 on
+  8 MI300A (jobs 6138167 and 6138313: norm 1042.839728; 34 or 35
+  iterations, hypre on the GPUs not being reproducible);
+- polycrystal of 2400 grains on 16 MI300A with the executable and the
+  behaviours built with this TFEL (jobs 6138354 and 6138355): the 4
+  computations with the crystal plasticity law and the 6 with its elastic
+  part end their 20 steps with the same axial stresses within 1e-5 in the
+  two layouts (72.3 MPa and 1.77 GPa, the values of 01/12);
+- not done: the end-of-step update of mfem-mgis by exchange of the arrays
+  (see the journal); the interfaces of the solvers (Cast3M, Aster, Abaqus, Ansys,
+  Cyrano...), whose generated code does not use the blocks; the other
+  backends of the generic-parallel interface; a behaviour whose code
+  outside the code blocks uses a block (none in the trees of the
+  prototype); float; the laptop.
+
 ## Single precision
 
 Each library is also built and tested in `float`, with the

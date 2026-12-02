@@ -1,0 +1,8 @@
+computation total behaviour(FPS) behaviour(PRED) jacobians jacobian(s) K0(s) linear(s) newton linear_iterations
+g2400c-new-aos-rep1-gpu 105.98 17.99 3.11 111 4.88 6.13 56.48 157 1887
+g2400c-new-aos-rep2-gpu 103.79 17.14 3.10 108 4.74 6.11 56.43 154 1885
+g2400c-new-soa-rep1-gpu 104.33 17.52 3.08 112 4.98 6.06 56.60 158 1894
+g2400c-new-soa-rep2-gpu 102.34 16.45 3.09 106 4.71 6.10 55.85 152 1879
+
+mean of 2 g2400c-new-aos-gpu 104.89 17.57 3.11 109.50 4.81 6.12 56.46 155.50 1886.00
+mean of 2 g2400c-new-soa-gpu 103.34 16.99 3.09 109.00 4.85 6.08 56.23 155.00 1886.50
