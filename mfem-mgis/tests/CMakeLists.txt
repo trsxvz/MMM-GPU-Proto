@@ -2027,6 +2027,31 @@ if(MFEM_USE_MPI)
                        PROPERTIES ENVIRONMENT OMP_NUM_THREADS=1)
 endif()
 
+# AbortTest executable: `mfem_mgis::abort` called while objects holding
+# memory on the device of MFEM exist; the static objects are not destroyed
+# (on the host, on the debug device of MFEM and on the GPU, where MFEM
+# would otherwise release this memory after the runtime of the GPU is shut
+# down)
+add_test_executable(AbortTest)
+add_test(NAME AbortTest COMMAND AbortTest)
+add_test(NAME AbortTest-debug COMMAND AbortTest --device debug)
+set(abort_tests AbortTest AbortTest-debug)
+if(((MFEM_USE_CUDA STREQUAL "YES") OR (MFEM_USE_HIP STREQUAL "YES")) AND
+   enable-gpu-tests)
+  if(MFEM_USE_CUDA STREQUAL "YES")
+    set(abort_test_device cuda)
+  else()
+    set(abort_test_device hip)
+  endif()
+  add_test(NAME AbortTest-gpu
+           COMMAND AbortTest --device ${abort_test_device})
+  set_tests_properties(AbortTest-gpu PROPERTIES RESOURCE_LOCK gpu)
+  list(APPEND abort_tests AbortTest-gpu)
+endif()
+set_tests_properties(${abort_tests} PROPERTIES
+  PASS_REGULAR_EXPRESSION "abort after the sum"
+  FAIL_REGULAR_EXPRESSION "static object destroyed;HIP error;CUDA error")
+
 # DirectSolverReuseAnalysisTest executable: analysis of the direct solvers
 # (MUMPS, cuDSS) reused for a new operator only if its pattern is the same
 # on all processes. A wrong reuse may block the solver: the tests have a

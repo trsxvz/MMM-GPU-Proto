@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include <limits>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -915,13 +916,27 @@ namespace mfem_mgis {
     // MPI_Abort does not flush the output streams
     mfem_mgis::getOutputStream().flush();
     mfem_mgis::getErrorStream().flush();
+    // The program is stopped without destroying its static objects. The
+    // objects of the computation are not destroyed, and may hold memory on a
+    // device: MFEM, whose device is destroyed with the static objects, would
+    // release this memory after the runtime of the GPU has been shut down
+    // (error of `hipFree` on an AMD GPU: the program was then stopped by a
+    // signal, with a core file, instead of returning the given status).
+    // `MPI_Abort` calls `exit` in some MPI libraries (MPICH): the function
+    // registered here, the first one called at exit, stops the program.
+    static int status = EXIT_FAILURE;
+    status = error;
+    std::cout.flush();
+    std::cerr.flush();
+    std::fflush(nullptr);
+    std::ignore = std::atexit([]() { std::_Exit(status); });
     if (!this->pendingExit) {
 #ifdef MFEM_USE_MPI
       MPI_Abort(MPI_COMM_WORLD, error);
       this->pendingExit = true;
 #endif /* MFEM_USE_MPI */
     }
-    std::exit(error);
+    std::_Exit(error);
   }  // end of abort
 
   Finalizer::~Finalizer() { this->finalize(); }

@@ -195,6 +195,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   of the failed time step
 - with Umpire, the processes of a node allocated the device memory of MFEM
   on the GPU 0, whatever their GPU (MFEM 4.10, mfem/mfem#5696)
+- `abort` stops the program without destroying its static objects: on a
+  GPU, MFEM released at the exit of the program the memory of the objects
+  of the computation which still existed, among which the one owned by
+  hypre, and the program ended by an error of the runtime of the GPU
+  (`hipFree`) and a signal instead of the given status
+- with Umpire, the processes of a node allocated the device memory of MFEM
+  on the GPU 0, whatever their GPU (MFEM 4.10, mfem/mfem#5696)
 
 ### Removed
 

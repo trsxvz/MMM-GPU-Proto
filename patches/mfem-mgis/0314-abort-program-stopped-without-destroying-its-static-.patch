@@ -1,0 +1,232 @@
+From e9f929f813211c324561f4db735e50e284fe3af1 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Wed, 2 Dec 2026 03:10:04 +0100
+Subject: [PATCH] abort: program stopped without destroying its static objects
+
+`mfem_mgis::abort` called `MPI_Abort`, then `std::exit`. The objects of a
+computation are not destroyed by an abort, and may hold memory on a GPU.
+The device of MFEM, kept by mfem-mgis until the end of the program, is
+destroyed with the static objects: its destructor releases all the device
+pointers registered in the memory manager of MFEM
+(`MemoryManager::Destroy`), among which the data of the vectors and of the
+matrices of hypre which still exist. MFEM does not own them: they are
+allocated by hypre in its pool, and wrapped with the memory type `DEVICE`,
+so that they are given to `hipFree`, which refuses them.
+
+On an MI300A, with cray-mpich, whose `MPI_Abort` calls `exit`, a
+computation stopped by `abort` on a GPU thus ended by
+
+  HIP error: (hipFree(dptr)) failed with error: invalid argument
+  ... in function: void *mfem::HipMemFree(void *)
+
+a signal and a core file, instead of the status given to `abort`. It was
+seen on the beam of the cases whose fixed point did not converge within
+its maximum number of iterations (accelerations CrossedSecant, IronsTuck
+and Alternate2Delta, jobs 6135990 and 6135991 of Adastra); the non linear
+solver and the acceleration do not matter: the same beam ends the same way
+with the acceleration of Cast3M limited to 4 iterations and with the Newton
+solver limited to one iteration (job 6136710).
+
+The program is now stopped without destroying its static objects: the
+output streams are flushed, then `std::_Exit` is called with the given
+status, by a function registered by `std::atexit`, the first one called at
+exit, for the MPI libraries whose `MPI_Abort` calls `exit`, or after
+`MPI_Abort` if it returns. The functions registered by `std::atexit` before
+the call of `abort` are thus not called.
+
+AbortTest: `abort` called while a vector of MFEM and a vector of hypre hold
+memory on the device; no static object is destroyed, on the host, on the
+debug device of MFEM and on a GPU (variant `AbortTest-gpu`). With OpenMPI,
+whose `MPI_Abort` stops the program itself, the test also passes without
+this change.
+
+On an MI300A (cray-mpich, jobs 6136601, 6136602, 6136709 and 6136710 of
+Adastra): the test ends with the status given to `abort` on the host and
+with `--device hip`, and the two computations of the beam above end with
+the status 1, without error of HIP. Without the function registered by
+`std::atexit`, the test fails there on the host and with `--device hip`
+(job 6136834: the static objects are destroyed).
+---
+ CHANGELOG.md                |  7 +++++
+ include/MFEMMGIS/Config.hxx |  6 ++++-
+ src/Config.cxx              | 17 +++++++++++-
+ tests/AbortTest.cxx         | 54 +++++++++++++++++++++++++++++++++++++
+ tests/CMakeLists.txt        | 25 +++++++++++++++++
+ 5 files changed, 107 insertions(+), 2 deletions(-)
+ create mode 100644 tests/AbortTest.cxx
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index af0862f..a9f5e28 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -195,6 +195,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+   of the failed time step
+ - with Umpire, the processes of a node allocated the device memory of MFEM
+   on the GPU 0, whatever their GPU (MFEM 4.10, mfem/mfem#5696)
++- `abort` stops the program without destroying its static objects: on a
++  GPU, MFEM released at the exit of the program the memory of the objects
++  of the computation which still existed, among which the one owned by
++  hypre, and the program ended by an error of the runtime of the GPU
++  (`hipFree`) and a signal instead of the given status
++- with Umpire, the processes of a node allocated the device memory of MFEM
++  on the GPU 0, whatever their GPU (MFEM 4.10, mfem/mfem#5696)
+ 
+ ### Removed
+ 
+diff --git a/include/MFEMMGIS/Config.hxx b/include/MFEMMGIS/Config.hxx
+index 036e2ed..709915b 100644
+--- a/include/MFEMMGIS/Config.hxx
++++ b/include/MFEMMGIS/Config.hxx
+@@ -333,7 +333,11 @@ namespace mfem_mgis {
+ 
+   /*!
+    * \brief function that must be called if one MPI process detects a fatal
+-   * error.
++   * error. The output streams are flushed, then the program is stopped
++   * without destroying its static objects nor calling the functions
++   * registered by `std::atexit`: the existing objects may hold memory on a
++   * device, which can't be released once the runtime of the device has been
++   * shut down.
+    * \param[in] error: exit status
+    */
+   MFEM_MGIS_EXPORT [[noreturn]] void abort(const int error = EXIT_FAILURE);
+diff --git a/src/Config.cxx b/src/Config.cxx
+index 66e260e..4b16c9b 100644
+--- a/src/Config.cxx
++++ b/src/Config.cxx
+@@ -9,6 +9,7 @@
+ #include <string>
+ #include <vector>
+ #include <limits>
++#include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
+ #include <memory>
+@@ -915,13 +916,27 @@ namespace mfem_mgis {
+     // MPI_Abort does not flush the output streams
+     mfem_mgis::getOutputStream().flush();
+     mfem_mgis::getErrorStream().flush();
++    // The program is stopped without destroying its static objects. The
++    // objects of the computation are not destroyed, and may hold memory on a
++    // device: MFEM, whose device is destroyed with the static objects, would
++    // release this memory after the runtime of the GPU has been shut down
++    // (error of `hipFree` on an AMD GPU: the program was then stopped by a
++    // signal, with a core file, instead of returning the given status).
++    // `MPI_Abort` calls `exit` in some MPI libraries (MPICH): the function
++    // registered here, the first one called at exit, stops the program.
++    static int status = EXIT_FAILURE;
++    status = error;
++    std::cout.flush();
++    std::cerr.flush();
++    std::fflush(nullptr);
++    std::ignore = std::atexit([]() { std::_Exit(status); });
+     if (!this->pendingExit) {
+ #ifdef MFEM_USE_MPI
+       MPI_Abort(MPI_COMM_WORLD, error);
+       this->pendingExit = true;
+ #endif /* MFEM_USE_MPI */
+     }
+-    std::exit(error);
++    std::_Exit(error);
+   }  // end of abort
+ 
+   Finalizer::~Finalizer() { this->finalize(); }
+diff --git a/tests/AbortTest.cxx b/tests/AbortTest.cxx
+new file mode 100644
+index 0000000..12687fc
+--- /dev/null
++++ b/tests/AbortTest.cxx
+@@ -0,0 +1,54 @@
++/*!
++ * \file   AbortTest.cxx
++ * \brief  Test of `mfem_mgis::abort`, called while objects holding memory on
++ * the device of MFEM still exist, as the objects of a computation whose
++ * resolution failed: a vector of MFEM and, in parallel builds, a vector of
++ * hypre. The program is stopped without destroying its static objects,
++ * the ones created before the initialization of mfem-mgis as well as the
++ * ones created after it: MFEM, whose device is destroyed with them,
++ * would release the memory of the existing objects after the runtime of the
++ * GPU has been shut down (error of `hipFree` on an AMD GPU, the program
++ * being then stopped by a signal).
++ * \date   02/12/2026
++ */
++
++#include <cstdio>
++#include <cstdlib>
++#include <iostream>
++#include "mfem/linalg/vector.hpp"
++#ifdef MFEM_USE_MPI
++#include "mfem/linalg/hypre.hpp"
++#endif /* MFEM_USE_MPI */
++#include "MFEMMGIS/Config.hxx"
++
++//! \brief object reporting its destruction
++struct ReportingObject {
++  ~ReportingObject() {
++    std::fputs("static object destroyed\n", stdout);
++    std::fflush(stdout);
++  }
++};
++
++//! \brief static object created before the initialization of mfem-mgis
++static ReportingObject first_static_object;
++
++int main(int argc, char** argv) {
++  mfem_mgis::initialize(argc, argv);
++  // static object created after the device of MFEM
++  static ReportingObject second_static_object;
++  constexpr auto n = 4096;
++  // objects which are not destroyed, whose values are on the device, if any
++  auto* const v = new mfem::Vector(n);
++  v->UseDevice(true);
++  *v = mfem_mgis::real{1};
++  auto sum = v->Sum();
++#ifdef MFEM_USE_MPI
++  HYPRE_BigInt partitioning[2] = {0, n};
++  auto* const hv = new mfem::HypreParVector(MPI_COMM_WORLD, n, partitioning);
++  hv->UseDevice(true);
++  *hv = mfem_mgis::real{1};
++  sum += hv->Sum();
++#endif /* MFEM_USE_MPI */
++  std::cout << "abort after the sum " << sum << std::endl;
++  mfem_mgis::abort(3);
++}  // end of main
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 34e8cfc..a2c258a 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -2027,6 +2027,31 @@ if(MFEM_USE_MPI)
+                        PROPERTIES ENVIRONMENT OMP_NUM_THREADS=1)
+ endif()
+ 
++# AbortTest executable: `mfem_mgis::abort` called while objects holding
++# memory on the device of MFEM exist; the static objects are not destroyed
++# (on the host, on the debug device of MFEM and on the GPU, where MFEM
++# would otherwise release this memory after the runtime of the GPU is shut
++# down)
++add_test_executable(AbortTest)
++add_test(NAME AbortTest COMMAND AbortTest)
++add_test(NAME AbortTest-debug COMMAND AbortTest --device debug)
++set(abort_tests AbortTest AbortTest-debug)
++if(((MFEM_USE_CUDA STREQUAL "YES") OR (MFEM_USE_HIP STREQUAL "YES")) AND
++   enable-gpu-tests)
++  if(MFEM_USE_CUDA STREQUAL "YES")
++    set(abort_test_device cuda)
++  else()
++    set(abort_test_device hip)
++  endif()
++  add_test(NAME AbortTest-gpu
++           COMMAND AbortTest --device ${abort_test_device})
++  set_tests_properties(AbortTest-gpu PROPERTIES RESOURCE_LOCK gpu)
++  list(APPEND abort_tests AbortTest-gpu)
++endif()
++set_tests_properties(${abort_tests} PROPERTIES
++  PASS_REGULAR_EXPRESSION "abort after the sum"
++  FAIL_REGULAR_EXPRESSION "static object destroyed;HIP error;CUDA error")
++
+ # DirectSolverReuseAnalysisTest executable: analysis of the direct solvers
+ # (MUMPS, cuDSS) reused for a new operator only if its pattern is the same
+ # on all processes. A wrong reuse may block the solver: the tests have a
+-- 
+2.34.1
+

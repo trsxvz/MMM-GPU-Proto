@@ -333,7 +333,11 @@ namespace mfem_mgis {
 
   /*!
    * \brief function that must be called if one MPI process detects a fatal
-   * error.
+   * error. The output streams are flushed, then the program is stopped
+   * without destroying its static objects nor calling the functions
+   * registered by `std::atexit`: the existing objects may hold memory on a
+   * device, which can't be released once the runtime of the device has been
+   * shut down.
    * \param[in] error: exit status
    */
   MFEM_MGIS_EXPORT [[noreturn]] void abort(const int error = EXIT_FAILURE);
