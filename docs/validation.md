@@ -1546,6 +1546,68 @@ the scratch of Adastra):
   outside the code blocks uses a block (none in the trees of the
   prototype); float; the laptop.
 
+Rolling test of Manta in explicit dynamics (02/12/2026, `cases/rolling`,
+`cases/common/NodalKernels`; results in
+`results/rolling-explicit-2026-12-02/`):
+
+- reference of Manta (`rolling_solution.ar` of its non regression test:
+  sums and largest values over the 81 nodes of the absolute values of each
+  component of the displacements after 321 steps, divided by 81): the six
+  values are obtained with relative differences of 2e-15 at most by the
+  case in sequential, with 2 and 4 processes, by batches and kernels on
+  the host in SoA and on 4 MI300A in AoS and in SoA (development job
+  6138538 on Adastra), and of 4e-15 at most by an independent
+  implementation in NumPy written from the equations (`reference.py`, on
+  the laptop). The test of Manta accepts 5 %; without the update of the
+  state of the behaviour the values differ by 0.7 to 23 %, with a factor
+  0.5 instead of 0.8 on the time step by 0.04 to 0.5 %;
+- the case against the NumPy script on other grids (outputs of the case on
+  a node, script on the laptop): 2e-15 after 200 steps on 16 x 4 x 4
+  hexahedra, 2e-11 at most over the whole simulations on 16 x 4 x 4, 24 x
+  6 x 6 and 32 x 8 x 8 (641 to 1282 steps);
+- balances checked by the program at the end of each run: energies
+  (kinetic energy between two steps plus work of the inner forces minus
+  work of the constraints: 1e-15 of the largest of them on the test of
+  Manta), momentum (its change is the impulse of the reactions of the
+  imposed accelerations and of the forces of the roll), and the criterion
+  of an unstable time step;
+- tests of the case on a node of Adastra (job 6138538): 15 out of 15
+  (kernels of the constraints and of the norms on nodes placed by hand, on
+  the host, on the debug device of MFEM and on a MI300A; test of Manta
+  within 1e-12 in sequential, in parallel, by kernels in AoS, in SoA and
+  with the nodal vectors ordered by node, with the generic-parallel library
+  on the host and on the MI300A in both layouts and orderings; billet
+  without roll; grid refined after its partition). The first version of
+  the test of the kernels read on the host a vector whose valid copy was
+  on the device: the debug device of MFEM stopped it, fixed. The two tests
+  running the NumPy script are not added on the nodes (no NumPy);
+- tests of the Charpy case after the move of its sums over the nodes to
+  `cases/common`: 17 out of 17 (same job);
+- mutations (job 6138808, `cases/charpy/adastra/mutations.py`): 13
+  mutations of the rolling case (imposed accelerations left as computed;
+  contact tested on the position of the end of the current step, or with
+  the velocity of the middle of the current step; reaction of the roll not
+  restricted to the free components; nodes moving away held; half of the
+  normal velocity removed; radius of the roll; rear face free; height of
+  the roll; impulse of the forces; sums of the constraints and largest
+  values not joined between the threads of a block on a GPU; momentum
+  summed without the mass) and the mutation of the sums of the Charpy case
+  moved to `cases/common`: 14 detected out of 14, by the test of Manta
+  within 1e-12 (7), by the balances of the momentum or of the energies in
+  this test (3), by the test of the kernels (1: the reaction on the free
+  components, which the test of Manta does not exercise), by the tests on
+  a MI300A (3, with the mutation of the Charpy case); the 17 tests of the
+  Charpy case and the 15 of the rolling case pass on the original sources
+  in this build;
+- same results in the two layouts on the MI300A on all the runs (values
+  printed with 10 and 17 digits; histories of the four whole simulations
+  on 8.4 M hexahedra, 20,497 steps, bit for bit: jobs 6138737 and
+  6138968);
+- not done: float; the other backends; friction (the test has none); a
+  grid for which the solution of the test converges (it changes with the
+  grid, see the journal); Manta itself was not run (its reference file is
+  the comparison).
+
 ## Single precision
 
 Each library is also built and tested in `float`, with the

@@ -36,7 +36,9 @@ Differences:
   each constrained node is corrected by the kernel (the three components of
   a node have the same mass: the projection is the same).
 - No reference result is given by the documentation of Manta (one picture
-  in its gallery): the validation is the one of the tests below.
+  in its gallery): the validation is the one of the tests below. The same
+  scheme and the same reading of the contact of Manta give the reference
+  of its rolling test with 15 digits (`../rolling`).
 
 ## Time step
 

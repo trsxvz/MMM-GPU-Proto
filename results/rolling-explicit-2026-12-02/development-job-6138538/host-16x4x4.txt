@@ -1,0 +1,6 @@
+elements 256 | dofs 1275 | smallest edge 0.00625 m | critical time step 3.903123749e-05 s | time step 3.122498999e-05 s
+steps 641 | time 0.02001521858 s | ||u|| 2.119652006 | roll force -1077703.329 N along y and -305150.4048 N along x on 47 nodes | push force 432407.2039 N
+kinetic energy 29464.45496 J | internal work 33360.07459 J | constraints work 38247.13352 J | balance 4.365574569e-11 J
+momentum along x 10631.91301 kg.m/s | impulse of the constraints 881.9130133 N.s | balance 1.47792889e-12 kg.m/s
+norms of Manta | ||Ux||1 0.10249126397249401 | ||Uy||1 0.0049388776223354622 | ||Uz||1 0.0022841834279329252 | ||Ux||inf 0.00026096801117833553 | ||Uy||inf 3.6272169534088537e-05 | ||Uz||inf 2.4114663183138403e-05
+time 1.777 s | first step 0.003 s | outputs 0.000 s | per step 2.7715 ms

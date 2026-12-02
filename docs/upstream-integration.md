@@ -303,7 +303,9 @@ The overall plan is in [plan-mfem-mgis.md](plan-mfem-mgis.md).
       `computeHRZLumpedMassMatrix`, `computeCriticalTimeStep`). New files
       only: the scheme integrates the behaviours and computes the residual
       through the problem, as the solvers do; the lumped mass uses the
-      geometry of the elements of the kernels (contribution 7).
+      geometry of the elements of the kernels (contribution 7). Validated
+      against a reference of Manta (non regression test of the rolling of
+      a billet, `cases/rolling`: 15 digits).
 
 Many commits of `gpu-proto` touch several contributions. For example, the
 move of the whole suite to the GPU carries fixes (contribution 1),

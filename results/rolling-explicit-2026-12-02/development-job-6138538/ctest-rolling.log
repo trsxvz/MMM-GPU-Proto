@@ -1,0 +1,35 @@
+Test project /var/tmp/charpy-dev-6138538/build/cases/rolling
+      Start  1: rolling-constraints-kernel
+ 1/15 Test  #1: rolling-constraints-kernel .................   Passed    6.01 sec
+      Start  2: rolling-constraints-kernel-debug
+ 2/15 Test  #2: rolling-constraints-kernel-debug ...........   Passed    0.21 sec
+      Start  3: rolling-constraints-kernel-gpu
+ 3/15 Test  #3: rolling-constraints-kernel-gpu .............   Passed    6.39 sec
+      Start  4: rolling-free-flight
+ 4/15 Test  #4: rolling-free-flight ........................   Passed    6.68 sec
+      Start  5: rolling-sequential
+ 5/15 Test  #5: rolling-sequential .........................   Passed    6.21 sec
+      Start  6: rolling-parallel
+ 6/15 Test  #6: rolling-parallel ...........................   Passed    6.74 sec
+      Start  7: rolling-kernels
+ 7/15 Test  #7: rolling-kernels ............................   Passed    6.69 sec
+      Start  8: rolling-kernels-soa
+ 8/15 Test  #8: rolling-kernels-soa ........................   Passed    6.68 sec
+      Start  9: rolling-kernels-byvdim
+ 9/15 Test  #9: rolling-kernels-byvdim .....................   Passed    6.66 sec
+      Start 10: rolling-refined
+10/15 Test #10: rolling-refined ............................   Passed    7.11 sec
+      Start 11: rolling-batch-openmp
+11/15 Test #11: rolling-batch-openmp .......................   Passed    6.72 sec
+      Start 12: rolling-gpu-PointByPoint-byNODES
+12/15 Test #12: rolling-gpu-PointByPoint-byNODES ...........   Passed    7.39 sec
+      Start 13: rolling-gpu-PointByPoint-byVDIM
+13/15 Test #13: rolling-gpu-PointByPoint-byVDIM ............   Passed    7.37 sec
+      Start 14: rolling-gpu-ComponentByComponent-byNODES
+14/15 Test #14: rolling-gpu-ComponentByComponent-byNODES ...   Passed    7.33 sec
+      Start 15: rolling-gpu-ComponentByComponent-byVDIM
+15/15 Test #15: rolling-gpu-ComponentByComponent-byVDIM ....   Passed    7.45 sec
+
+100% tests passed, 0 tests failed out of 15
+
+Total Test time (real) =  95.67 sec

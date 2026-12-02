@@ -1,0 +1,8 @@
+== grid 16 x 4 x 4 --steps 200: host-16x4x4-200-steps.txt against reference.py
+relative differences of the command with this script | -2.219e-16 | -6.431e-16 | 2.002e-15 | 3.487e-16 | -1.185e-15 | 1.720e-16
+== grid 16 x 4 x 4  : host-16x4x4.txt against reference.py
+relative differences of the command with this script | -5.237e-13 | -4.611e-12 | -2.931e-12 | -9.003e-13 | 2.550e-13 | -1.498e-11
+== grid 24 x 6 x 6  : host-24x6x6.txt against reference.py
+relative differences of the command with this script | -1.852e-14 | 3.041e-12 | -3.353e-12 | 7.027e-13 | 2.271e-11 | 8.234e-12
+== grid 32 x 8 x 8  : host-32x8x8.txt against reference.py
+relative differences of the command with this script | -3.189e-13 | -2.453e-12 | -5.671e-12 | -3.653e-13 | 3.078e-12 | -2.353e-12
