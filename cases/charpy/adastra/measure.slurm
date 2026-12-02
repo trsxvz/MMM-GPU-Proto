@@ -26,7 +26,9 @@
 # - FM_CFL: time step divided by its critical estimate (default: the one
 #   of the program, 0.9);
 # - FM_LAYOUTS: values of MFEM_MGIS_QUADRATURE_DATA_LAYOUT (default
-#   "PointByPoint ComponentByComponent");
+#   "PointByPoint ComponentByComponent"); FM_CPU_LAYOUTS: layouts of the
+#   computations on the cores, if they differ (for instance PointByPoint
+#   alone for a long computation);
 # - FM_ORDERINGS: orderings of the nodal vectors (default "byNODES");
 # - FM_GPU_REPS, FM_CPU_REPS: repetitions on all the GPUs (default 3) and on
 #   all the cores (default 1) of the nodes; a CPU computation of each
@@ -62,9 +64,10 @@
 # - FM_TIMEOUT: time limit of a computation in s (default 900).
 #
 # A short GPU computation is run first (the first computation of a job
-# sometimes hangs at its start). One line per computation is appended to
-# <results>/series.txt (see summary.py), the output of each computation is
-# kept in <results>/<name>.txt with its profiling table.
+# sometimes hangs at its start), unless FM_WARMUP=0. One line per
+# computation is appended to <results>/series.txt (see summary.py), the
+# output of each computation is kept in <results>/<name>.txt with its
+# profiling table.
 #SBATCH --job-name=fm-charpy-measure
 #SBATCH --constraint=MI300
 #SBATCH --exclusive
@@ -81,6 +84,7 @@ mkdir -p "$out"
 cd "$out" || exit 1
 r=${FM_REFINEMENT:-0}
 layouts=${FM_LAYOUTS:-PointByPoint ComponentByComponent}
+cpu_layouts=${FM_CPU_LAYOUTS:-$layouts}
 orderings=${FM_ORDERINGS:-byNODES}
 mesh=${FM_MESH:-$F/meshes/charpy-specimen.msh}
 mesh_options=${FM_MESH_OPTIONS:--m $mesh}
@@ -193,7 +197,7 @@ run() {
   log "$(tail -1 "$out/series.txt")"
 }
 # shellcheck disable=SC2086
-run warmup gpu PointByPoint byNODES -n 20
+[ "${FM_WARMUP:-1}" = 0 ] || run warmup gpu PointByPoint byNODES -n 20
 for i in $(seq "${FM_GPU_REPS:-3}"); do
   for ordering in $orderings; do
     for layout in $layouts; do
@@ -203,7 +207,7 @@ for i in $(seq "${FM_GPU_REPS:-3}"); do
     done
     if [ "$i" -ge "${FM_CPU_FIRST:-1}" ] &&
       [ "$i" -lt $((${FM_CPU_FIRST:-1} + ${FM_CPU_REPS:-1})) ]; then
-      for layout in $layouts; do
+      for layout in $cpu_layouts; do
         # shellcheck disable=SC2086
         run "r$r-cpu-$(short "$layout")-$ordering-rep$i" cpu "$layout" \
           "$ordering" $cpu_options
