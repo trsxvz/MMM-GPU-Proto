@@ -31,6 +31,50 @@ ms on the GPUs in AoS and in SoA (2 nodes, one job per layout); 2. rolling
 512 x 128 x 128, the whole test on the cores in AoS; 3. tables in the
 results READMEs, journal. About 4.5 node-hours.
 
+State at 12:30: the cluster is still unreachable (retries at 12:03, 12:16
+and 12:27, one every 10 minutes as asked, no authentication attempted).
+Found meanwhile in the outputs fetched at 11:43 and in the runs of the
+morning (nothing to merge yet; `whole.py` and the tables wait for the
+runs):
+
+- Rolling, two nodes, whole test on the 8 MI300A (job 6139955,
+  a[1010,1067]): AoS 215.6 s (10.50 ms per step), SoA 152.0 s (7.40 ms per
+  step), initialisation and end 13.7 s, balance of the energies 3e-15,
+  same histories bit for bit. **The AoS run is one of the slower runs**
+  (signature of phase 5 from its first steps: 10.51 ms over the first 1000
+  steps for 9.57 usually, difference between the processes in the residual
+  0.50 ms for 0.16 to 0.19, constraints 0.36 ms for 0.12): the ratio of the
+  layouts is 1.42 with it, 1.29 in the statistics. A second AoS run on two
+  nodes would cost 0.17 node-hour: **not submitted without your
+  approval**, the allowance being already exceeded (see 11:43).
+- The histories of the rolling test on 8 processes are not the ones on 4
+  processes (two nodes against one): the differences start at 1e-12 (order
+  of the sums over the processes) and grow to 1e-4 after 3500 steps, then
+  stay at 1e-3 to 2e-2 on the force of the roll and 5e-4 to 3e-3 on the
+  energies. AoS and SoA on the same partition stay the same bit for bit.
+  The test on this grid amplifies the round-off (contact nodes switching,
+  upper layer crushed): to be written in the README as a limit of the
+  comparison of the histories between cores (192 processes) and GPUs.
+- Charpy r3: **the time per step of the whole simulation is above the one
+  of the statistics of phase 5, for a reason which is not a slower run.**
+  The first 700 steps (striker not yet on the specimen) are cheaper than
+  the following ones, on the cores and on the GPUs, in both layouts
+  (histories every 50 steps of job 6138098, one node: GPUs AoS 17.13 ms
+  up to step 700 then 18.61 at step 1000, GPUs SoA 13.35 then 14.47, cores
+  AoS 260 then 325, cores SoA 421 then 485). The 1000 steps of the
+  statistics hold 700 cheap steps. The SoA whole simulation on two nodes
+  runs at 7.55 to 7.62 ms per step from step 2000 on (6.96 over its first
+  1000 steps, as in the statistics: 6.97 to 7.11 usually). The sentence of
+  the Charpy README "the measurements on a fixed number of steps from the
+  start stand for the whole simulation" is wrong by 6 to 9 % for r3 and
+  will be corrected in place. Cause not identified (the law has no
+  iteration; denormal numbers or the clocks of the processors under a
+  load of zeros are hypotheses, not checked).
+- Consequence for the AoS whole simulation (6140042): about 9.85 ms per
+  step expected instead of 9.06, loop of about 3230 s for a limit of 3460
+  s; a slower run of more than 7 % would be cut. Its partial history will
+  be kept and reported as such in that case.
+
 State at 12:05: **the cluster cannot be reached from the laptop since
 about 11:48** (`ssh adastra` hangs although the master connection is still
 listed as running; the laptop reaches the internet but has no route of a
