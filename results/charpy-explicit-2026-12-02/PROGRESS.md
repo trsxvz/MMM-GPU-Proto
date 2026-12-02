@@ -24,7 +24,7 @@ Times are the ones of Adastra (CET).
   sensitivity study; non-law point kernels reported separately; TFEL of the
   repository (20-24/11) as a lever (done, see below).
 
-## State (05:40): milestone ready to merge
+## State (05:40): milestone ready to merge, TFEL frame: first result
 
 **Ready to merge**: the branch is on top of main `fbbebf99` (no change of
 main since the rebase of 04:14), in three commits: patch 0317 of mfem-mgis
@@ -73,9 +73,22 @@ First change, in the header of the interface only (the view no longer
 holds the behaviour data, which become a separate local object, nor a
 reference to the batch data): private memory 2872 -> 640 bytes in 3D (the
 behaviour object), 1424 to 2024 -> 0 bytes for the other hypotheses; the
-copy of the function object is gone. Time being measured on a MI300A (job
-6137711), with the comparison of the results to the ones of the current
-library.
+copy of the function object is gone.
+
+**First measurement (05:38, job 6137711, r3 on one node, 1000 steps, same
+executable, law library built with the changed header)**:
+
+| 4 MI300A, ms per step | AoS | SoA | AoS / SoA |
+|---|---|---|---|
+| current TFEL (job 6137314) | 31.13 | 27.26 | 1.14 |
+| view without stored addresses (2 runs each) | 20.69 and 20.66 | 16.66 and 16.97 | 1.23 |
+
+The step is 1.5 (AoS) to 1.6 (SoA) times faster, the GPUs of the node 13.5
+(AoS) and 16.6 (SoA) times faster than its cores in AoS (279.9 ms).
+Comparison of the results with the current library and kernels: being
+done. Experiment being measured (job 6137732): the behaviour class without
+its reference member (generated header edited by hand): no private memory
+left in 3D (0 bytes, 326 registers).
 
 ### Measurements (TFEL of the repository, CFL 0.5, from t = 0, striker in contact)
 
