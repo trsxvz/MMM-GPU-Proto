@@ -1,0 +1,36 @@
+srun: Job step's --cpus-per-task value exceeds that of job (24 > 1). Job step may never run.
+elements 78704 | dofs 273888 | smallest edge 7.807185934e-05 m | critical time step 1.541795686e-08 s | time step 1.387616117e-08 s
+steps 72067 | time 0.001000013307 s | ||u|| nan | deflection nan m | striker force 0 N on 0 nodes | supports force 0 N on 0 nodes
+kinetic energy -nan J | internal work nan J | constraints work nan J | balance nan J
+momentum along y -nan kg.m/s | impulse of the contact forces -0.05514095578 N.s | balance 0 kg.m/s
+time 53.433 s | first step 0.089 s | outputs 0.047 s | per step 0.7396 ms
+the balance of the energies is not satisfied
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+ |-- start timetable -----------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                      |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                      |                  1 |          53.570621 |          53.626018 |          53.775980 |        100.000000% |          0.279644% |
+ | |--> Mesh::Constructor      |                  1 |           0.227083 |           0.233760 |           0.238039 |          0.442650% |          1.830524% |
+ |    |--> Mesh::LoadMesh      |                  1 |           0.144793 |           0.148547 |           0.151686 |          0.282069% |          2.113147% |
+ | |--> FED::Constructor       |                  1 |           0.003716 |           0.010916 |           0.015859 |          0.029492% |         45.281851% |
+ | |--> CDTI::advance          |              72067 |          50.665537 |          50.723490 |          50.856457 |         94.570952% |          0.262140% |
+ |    |--> CDTI::predict       |              72067 |           1.184371 |           1.244874 |           1.297878 |          2.413491% |          4.257757% |
+ |    |--> CDTI::setup         |              72067 |           0.663514 |           0.767615 |           0.967251 |          1.798668% |         26.007422% |
+ |       |--> NLEPIB::setup    |              72067 |           0.633702 |           0.735752 |           0.931313 |          1.731838% |         26.579795% |
+ |    |--> CDTI::integrate     |              72067 |          33.504420 |          33.515869 |          33.526703 |         62.345126% |          0.032323% |
+ |    |--> CDTI::residual      |              72067 |           7.919897 |           8.891666 |           9.597558 |         17.847295% |          7.938805% |
+ |    |--> CDTI::accelerations |              72067 |           1.130146 |           1.187684 |           1.212516 |          2.254754% |          2.090791% |
+ |    |--> CDTI::constraints   |              72067 |           3.042906 |           3.686006 |           4.662647 |          8.670501% |         26.495901% |
+ |    |--> CDTI::correct       |              72067 |           1.081655 |           1.173203 |           1.225176 |          2.278296% |          4.430026% |
+ | |--> NLEPIB::update         |              72067 |           2.461104 |           2.603982 |           2.665625 |          4.956906% |          2.367259% |
+ |-- end timetable -------------------------------------------------------------------------------------------------------------------------------------------|
+ copies of the arrays of the materials
+ host to device: 20 copies, 206.519 MB, 0.00723057 s
+ device to host: 0 copies, 0 MB, 0 s
+srun: error: a1031: tasks 0-3: Exited with exit code 1
+srun: Terminating StepId=6137299.1

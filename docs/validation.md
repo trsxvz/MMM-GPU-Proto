@@ -1329,6 +1329,97 @@ and in `fm-acc-2026-12-02` on the scratch of Adastra):
   on a GPU (refused by the settings of the comparison; compared on the
   host).
 
+Explicit dynamics of mfem-mgis and Charpy impact test of the gallery of
+Manta (02/12/2026, mfem-mgis patch 0317, `cases/charpy`; results in
+`results/charpy-explicit-2026-12-02/` and in `charpy-2026-12-02` on the
+scratch of Adastra):
+
+- no build on the laptop: all the tests ran on nodes of the MI300A
+  partition of Adastra (cray clang, cray-mpich; TFEL of the repository
+  built for the campaign, MGIS and mfem-mgis of the sources of main with
+  the patch), on the host, on the debug device of MFEM and on a MI300A,
+  jobs `fm-charpy-*`; made again with the final sources (job 6137521);
+- `CentralDifferenceTimeIntegratorTest` (sequential, on two processes, and
+  both on the debug device; with the kernels on the host and on a MI300A,
+  8 out of 8), elastic bar clamped at one end and thrown at the other
+  one, 8 elements per edge, time step equal to the critical one:
+  - lumped mass: sums of the masses of the nodes equal to the mass of the
+    cube for each component, masses of the corners and of the inner nodes,
+    same mass for the three components of a node; a material without mass
+    density is refused;
+  - critical time step: size of the elements divided by the wave speed; a
+    null speed is refused;
+  - at the critical time step the scheme propagates the wave exactly: the
+    displacements are the ones of the wave at each step (1e-11);
+  - energies: balance at each step (kinetic energy of the velocities at
+    the middle of the steps, work of the residual), work of the residual
+    equal to the elastic energy `u.r / 2`, null work of the constraints
+    without constraint;
+  - kinematic constraints: a face stopped by the function of the
+    application stays where it is, the function is called once per step
+    with the time of the beginning of the step and the time increment,
+    balance of the energies with the work of the reactions;
+  - the steps computed without the energies (other kernel of the
+    velocities) give the displacements of the steps computed with them;
+  - a lumped mass of another size is refused;
+- tests of the case (17, of which 14 with the mesh of Manta): contact
+  kernel on nodes placed by hand (below); free flight of the
+  specimen without contact (displacement, no strain, energies); 300 steps
+  of the example sequentially, on two processes, by kernels in the two
+  layouts and the two orderings of the nodal vectors, without the
+  energies, without update of the state, with the generic-parallel
+  library on the host and on a MI300A (two layouts, two orderings): same
+  deflection under the striker (1e-8 m for 5.6e-5 m; 10 digits in
+  practice), balances of the energies and of the momentum; 1000 steps
+  with the supports in contact;
+- whole simulations (1 ms): balance of the energies 1.7e-13 J for 68 J
+  after 22,766 steps (mesh of Manta) and 5e-13 J for 60 J after 163,933
+  steps (r2); impulse of the contact forces equal to the momentum of the
+  specimen to 1e-13 kg.m/s; AoS and SoA on the GPUs: same histories bit
+  for bit (mesh of Manta, its fine mesh, r1, r2; 7 quantities at 400 to
+  450 times); GPUs against cores 5e-11 (mesh of Manta) and 2e-12 (r1);
+  striker force 12 to 15 kN for a plastic limit load of 11.6 kN; mesh
+  convergence not reached (work of the inner forces 67.9, 63.6 and 60.3 J
+  on the mesh of Manta, r1 and r2);
+- time step: the factor 0.9 of Manta is stable on its mesh and unstable
+  on its mesh refined three times and on its fine mesh, which are stable
+  with 0.5; 0.9 against 0.5 on the mesh of Manta: deflection 1e-5, work of
+  the inner forces 1e-4;
+- mutations of the new code (`cases/charpy/adastra/mutations.py` and
+  `mutations.slurm`: each mutation is applied to a copy of the sources on a
+  node, the library, the test or the case are built again and the tests
+  of the mutation run, on the host or on a MI300A; jobs 6137334, 6137521,
+  6137592 and 6137649): 28 mutations (10 of the kernels of the scheme and
+  of the lumped mass, 6 of the integrator, 1 of the lumped mass matrix, 2
+  of the critical time step, 8 of the contact kernel and of its sums, 1 of
+  the impulses of the case), all detected: 18 by
+  `CentralDifferenceTimeIntegratorTest` and 10 by the tests of the case.
+  Three were first missed:
+  - the corrector of the velocities used without the energies was only
+    detected by a test of the case: `CentralDifferenceTimeIntegratorTest`
+    now computes the same steps with and without the energies;
+  - the sums of the case on a GPU with the threads of a block joined for
+    their first component only: null vertical momentum and null vertical
+    impulse, whose balance holds. The case now compares the sum of the
+    components of the momentum to the product of the lumped mass by the
+    velocities computed by MFEM;
+  - the axes of the rounded corners of the supports moved: the tests of
+    300 and 1000 steps do not reach these corners. `contact-test.cxx`
+    (tests `charpy-contact-kernel`, on the host, on the debug device and on
+    a MI300A) now runs the contact kernel on 15 nodes placed by hand
+    (striker which has moved, node moving away, node outside, planes and
+    rounded corners of the two supports, node which only reaches a
+    support at its predicted position, nodes left out of the lists),
+    repeated 1000 times for the sums of several blocks of threads, in the
+    two orderings, against accelerations and resultants computed by the
+    test;
+- not done: Manta was not run (its documentation gives no reference
+  value); the CI (nothing is pushed); a build on the laptop, with CUDA or
+  in float; the whole suite of mfem-mgis after the patch (the patch adds
+  files and changes no existing code: the job builds the library, the new
+  test and the case); the smallest edge of a mesh whose elements are not
+  cubes is only covered by the tests of the case (mutation t2).
+
 The examples of mfem-mgis-examples and the cases of mm-opera-hpc are validated
 in `cases/` (build `build/cases-post`, linked to an installation of
 mfem-mgis and to the builds of the examples and of mm-opera-hpc): each

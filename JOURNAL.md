@@ -9743,3 +9743,157 @@ impact test of the gallery of Manta).
     time share them unless `--bind-to none` is given;
   - MTest has the two defects of `Steffensen` and `Secant` (no issue
     opened).
+
+### 2026-12-02, explicit dynamics: the Charpy impact test of the gallery of Manta, AoS against SoA on the MI300A, GPUs against cores
+
+- Why. The layout of the data at the integration points weighs where the
+  behaviour and the point kernels make the time (entries above): a
+  computation without linear solver. Manta (finite element code of CEA,
+  one layout, AoS) has such an example in its gallery, the Charpy impact
+  test in explicit dynamics: computing the same problem with the prototype
+  measures what a layout chosen at run time gives on GPUs, on the example
+  of that code. Requirements: the same problem (geometry, parameters, law,
+  contact, scheme) with its differences stated, the generic parts in
+  mfem-mgis, GPUs against the cores of the same nodes.
+- mfem-mgis, patch 0317 (explicit dynamics):
+  - `CentralDifferenceTimeIntegrator`: a step is one integration of the
+    behaviours without tangent operator and one residual of the problem,
+    as the non linear solvers compute them (`setup`, `integrate`, `Mult`
+    of the problem: same kernels and same placement), and three kernels
+    over the unknowns (predictor `v += dt a / 2`, `u += dt v`;
+    accelerations `a = -r / m`; corrector `v += dt a / 2`). A function of
+    the application, called between the accelerations and the corrector,
+    applies kinematic constraints to the accelerations (the contact of the
+    case). The energies (kinetic energy, work of the residual, work of the
+    reactions of the constraints) come from five sums computed by the
+    corrector in one reduction. The application updates the state of the
+    problem after each step, as with the solvers.
+  - `computeHRZLumpedMassMatrix`: diagonal of the consistent mass matrix
+    scaled to the mass of each element (Hinton, Rock and Zienkiewicz), by a
+    kernel over the elements with the geometry of the batch kernels,
+    assembled by the transposes of the element restriction and of the
+    prolongation.
+  - `getSmallestEdgeLength` and `computeCriticalTimeStep` (smallest edge
+    of the mesh divided by a wave speed).
+  - Smallest design: no new problem class, no mass operator, no time
+    stepping loop; the integrator owns the velocities, the accelerations
+    and the lumped mass, and works on the unknowns of the problem.
+- `cases/charpy`: the example of Manta (`cases/charpy/README.md` compares
+  it line by line): its mesh made from its `charpy.geo` by gmsh
+  (`make-mesh.py`; the files of Manta, under AGPL, are not copied), finite
+  strain with the first Piola-Kirchhoff stress, plasticity with linear
+  hardening in the Green-Lagrange strain (MFront), HRZ mass on 8 Gauss
+  points, central differences, factor 0.9 on the estimate of Manta of the
+  critical time step, frictionless contact with the analytical striker and
+  supports as constraints on the velocities of the nodes, applied by a
+  kernel of the case. History of the forces, of the energies and of the
+  momentum; balances checked by the program.
+- Findings on the example of Manta: its `main.cpp` hard-codes the factor
+  0.9 (the 0.5 of its XML file is not read) and does not update the state
+  of the behaviour, which the copy of its documentation does; its geometry
+  is not symmetric (2 µm on one point of the notch); its factor 0.9, which
+  is 1.04 with the speed of the dilatational waves, holds on its mesh and
+  not on finer ones (its mesh refined uniformly and its own fine mesh
+  diverge in the case, and are stable with 0.5).
+- Validation (`docs/validation.md`,
+  [results/charpy-explicit-2026-12-02](results/charpy-explicit-2026-12-02/README.md)):
+  - test of mfem-mgis: elastic bar whose wave is propagated exactly at the
+    critical time step, lumped masses, critical time step, balance of the
+    energies, constraints, same steps with and without the energies;
+  - tests of the case (17): contact kernel on 15 nodes placed by hand
+    around the analytical surfaces, free flight, 300 steps in 12
+    configurations of placement, layout and ordering against one
+    reference (4 on a MI300A), 1000 steps with the supports;
+  - whole simulation of Manta (22,766 steps): balance of the energies
+    1.7e-13 J for 68 J, impulse of the contact forces equal to the momentum
+    to 1e-13; striker force 12 to 15 kN for a plastic limit load of 11.6
+    kN;
+  - AoS and SoA give the same histories bit for bit on the GPUs (up to
+    163,933 steps), GPUs against cores 5e-11;
+  - mesh convergence: the work of the inner forces goes from 67.9 J (mesh
+    of Manta) to 63.6 J (r1) and 60.3 J (r2): not converged at 1.1 M
+    hexahedra;
+  - mutations of the new code: 28, all detected (18 by the test of
+    mfem-mgis, 10 by the tests of the case), three of them after the tests
+    were completed (traps below);
+  - not done: Manta was not run; no build on the laptop (tests on the
+    nodes of Adastra: host backend, debug device, MI300A); single
+    precision; CUDA.
+- Measurements (4 MI300A and their 96 cores per node, same allocation, same
+  mesh, steps and time step; ms per step):
+
+  | one node, r3 (8.8 M hexahedra, 27 M unknowns), 1000 steps | ms per step | against the cores in AoS |
+  |---|---|---|
+  | 96 cores, AoS | 279.9 | 1 |
+  | 96 cores, SoA | 443.5 | 1.58 times slower |
+  | 4 MI300A, AoS | 31.13 (30.95 to 31.28) | 9.0 times faster |
+  | 4 MI300A, SoA | 27.26 (27.25 to 27.27) | 10.3 times faster |
+
+  - GPUs, SoA against AoS: 1.09 (r2, 1.1 M hexahedra) to 1.14 (r3) on a
+    step, 1.10 on a whole simulation (r2, 163,933 steps: 657 s against 722
+    s), 1.11 on two nodes; cores: SoA 1.3 to 1.7 times slower. No layout is
+    the best on both.
+  - GPUs against cores of the same nodes: 8.7 to 10.6 from 1 M hexahedra
+    per node, 4.2 to 4.5 at 137,000, none on the mesh of Manta (17,184
+    hexahedra for 4 GPUs); energy of a run of r3: 92 kJ (GPUs, SoA) against
+    480 kJ (cores, AoS).
+  - Kernels of one MI300A (17.3 M points, ms per step, AoS and SoA):
+    behaviour 15.95 and 15.50, derivatives of the unknowns 3.39 and 2.13,
+    gradients 2.38 and 1.20, update of the states 2.35 and 2.27, transpose
+    of the element restriction 1.84 and 1.88, inner forces 1.68 and 1.61,
+    nodal kernels and contact 0.5.
+  - Ordering of the nodal vectors (byNODES, byVDIM): no effect.
+- What limits SoA: the kernel of the behaviour is 60 % of a step and does
+  not see the layout. A law without plasticity nor state variable,
+  generated by the same interface, takes 12.5 ms on the same points (15.5
+  ms for the law of the example), in small strain as with the
+  Green-Lagrange measure, with 84 as with 242 registers: four fifths of
+  the kernel are the frame of the generic-parallel interface (copies of
+  the values of the point in the private memory of the thread, 2.2 to 2.9
+  kB, behaviour object built from pointers to them, copies back). 12.5 ms
+  at the rate of a copy on the device (3.4 TB/s) are 2.5 kB per thread,
+  the size of the frame: the private memory seems to cost what its size
+  costs to move, six times the global data of the point (reading, not
+  proven). The TFEL of the repository (24/11) already brought this kernel
+  from 24 to 15.5 ms against the TFEL deployed on Adastra (18/11). Tried without gain: a
+  kernel specialised for the integrations without tangent operator,
+  direct conversions of the stresses of the Green-Lagrange strategy,
+  `-O3`, inlining threshold of the AMD backend. Estimate: with a law
+  kernel bound by its global accesses, as the point kernels of mfem-mgis,
+  a step would take about 14 ms in SoA and 20 in AoS.
+- Node-hours: 4.9 on Adastra (26 jobs of one or two nodes, 1 to 51
+  minutes), for a budget of about 10.
+- Traps:
+  - a storage target of `/lus/work` stopped answering during the night:
+    `mfront` of the deployed TFEL blocked (not killable) on its libraries;
+    the campaign builds the TFEL of the repository on the local disk of
+    the nodes and keeps an archive of its installation on the scratch;
+  - the libraries of the behaviours need `libMFrontProfiling.so` at run
+    time: the first measurement job lost its computations with the generic
+    interface;
+  - the factor 0.9 of Manta diverges on refined meshes without any NaN for
+    hundreds of steps: the balance of the energies still holds (it is an
+    identity of the scheme), the kinetic energy of the velocities at the
+    middle of the steps becomes negative. The case now stops on it;
+  - r4 (70 M integration points per process) exceeds the 2^31 values of an
+    array of MFEM for an array of the material: mfem-mgis refuses it;
+  - on a GPU, the sections of the program do not give the time of the
+    kernels they launch (the next section waits for them): only the traces
+    of the kernels do;
+  - the tests of 300 steps never reach the supports (first contact after
+    450 steps): a test of 1000 steps was added. It does not reach their
+    rounded corners either (2.8 mm of deflection, 13,000 steps): the
+    mutation moving the axes of these corners was not detected, and a test
+    of the contact kernel on nodes placed by hand around the surfaces was
+    added;
+  - a balance between two sums computed by the same kernels checks
+    nothing when both are wrong in the same way: on a GPU, the sums of the
+    case joined for their first component only gave a null vertical
+    momentum and a null vertical impulse, and the balance of the momentum
+    held. The momentum is now also compared to a product computed by MFEM;
+  - the kernel of the velocities used without the energies (the default)
+    was only run by a test of the case: the test of mfem-mgis now computes
+    the same steps with and without the energies;
+  - mutations of the case take 4.5 minutes each (all the tests of the
+    case): the job of the 28 mutations lasts 51 minutes, for a limit of
+    one hour.

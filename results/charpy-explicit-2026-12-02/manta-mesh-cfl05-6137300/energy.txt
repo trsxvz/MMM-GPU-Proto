@@ -1,0 +1,6 @@
+JobID|JobName|NNodes|NTasks|Elapsed|ConsumedEnergyRaw|State
+6137300|fm-charpy-cfl|1||00:01:04||RUNNING
+6137300.batch|batch|1|1|00:01:04|0|RUNNING
+6137300.extern|extern|1|1|00:01:04|0|RUNNING
+6137300.0|bash|1|4|00:00:19|16749|COMPLETED
+6137300.1|bash|1|4|00:00:33|41265|COMPLETED
