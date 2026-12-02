@@ -1,0 +1,25 @@
+09:12:19
+build status 0, make: Leaving directory '/var/tmp/charpy-dev-6138538/build/cases/rolling'
+ctest rolling 0
+ 1/15 Test  #1: rolling-constraints-kernel .................   Passed    6.01 sec
+ 2/15 Test  #2: rolling-constraints-kernel-debug ...........   Passed    0.21 sec
+ 3/15 Test  #3: rolling-constraints-kernel-gpu .............   Passed    6.39 sec
+ 4/15 Test  #4: rolling-free-flight ........................   Passed    6.68 sec
+ 5/15 Test  #5: rolling-sequential .........................   Passed    6.21 sec
+ 6/15 Test  #6: rolling-parallel ...........................   Passed    6.74 sec
+ 7/15 Test  #7: rolling-kernels ............................   Passed    6.69 sec
+ 8/15 Test  #8: rolling-kernels-soa ........................   Passed    6.68 sec
+ 9/15 Test  #9: rolling-kernels-byvdim .....................   Passed    6.66 sec
+10/15 Test #10: rolling-refined ............................   Passed    7.11 sec
+11/15 Test #11: rolling-batch-openmp .......................   Passed    6.72 sec
+12/15 Test #12: rolling-gpu-PointByPoint-byNODES ...........   Passed    7.39 sec
+13/15 Test #13: rolling-gpu-PointByPoint-byVDIM ............   Passed    7.37 sec
+14/15 Test #14: rolling-gpu-ComponentByComponent-byNODES ...   Passed    7.33 sec
+15/15 Test #15: rolling-gpu-ComponentByComponent-byVDIM ....   Passed    7.45 sec
+100% tests passed, 0 tests failed out of 15
+09:14:07
+16 4 4 -n 200: status 0, kinetic energy 25149.29796 J | internal work 6693.601442 J | constraints work 7467.539014 J | balance 1.455191523e-11 J
+16 4 4: status 0, kinetic energy 29464.45496 J | internal work 33360.07459 J | constraints work 38247.13352 J | balance 4.365574569e-11 J
+24 6 6: status 0, kinetic energy 26687.02942 J | internal work 29316.4472 J | constraints work 31534.07586 J | balance -4.874891602e-10 J
+32 8 8: status 0, kinetic energy 26939.16577 J | internal work 26722.28163 J | constraints work 29286.44088 J | balance 4.729372449e-11 J
+09:15:12

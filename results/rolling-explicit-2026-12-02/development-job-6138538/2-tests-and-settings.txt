@@ -1,0 +1,72 @@
+09:04:00
+charpy make 0
+rolling make 0
+ctest rolling 8
+ 1/15 Test  #1: rolling-constraints-kernel .................   Passed    5.95 sec
+ 2/15 Test  #2: rolling-constraints-kernel-debug ...........Subprocess aborted***Exception:   0.11 sec
+ 3/15 Test  #3: rolling-constraints-kernel-gpu .............   Passed    6.58 sec
+ 4/15 Test  #4: rolling-free-flight ........................   Passed    6.60 sec
+ 5/15 Test  #5: rolling-sequential .........................   Passed    6.09 sec
+ 6/15 Test  #6: rolling-parallel ...........................   Passed    6.66 sec
+ 7/15 Test  #7: rolling-kernels ............................   Passed    6.60 sec
+ 8/15 Test  #8: rolling-kernels-soa ........................   Passed    6.63 sec
+ 9/15 Test  #9: rolling-kernels-byvdim .....................   Passed    6.66 sec
+10/15 Test #10: rolling-refined ............................   Passed    7.09 sec
+11/15 Test #11: rolling-batch-openmp .......................   Passed    6.67 sec
+12/15 Test #12: rolling-gpu-PointByPoint-byNODES ...........   Passed    7.37 sec
+13/15 Test #13: rolling-gpu-PointByPoint-byVDIM ............   Passed    7.32 sec
+14/15 Test #14: rolling-gpu-ComponentByComponent-byNODES ...   Passed    7.29 sec
+15/15 Test #15: rolling-gpu-ComponentByComponent-byVDIM ....   Passed    7.30 sec
+93% tests passed, 1 tests failed out of 15
+09:05:35
+ctest charpy 0
+ 1/17 Test  #1: charpy-contact-kernel .....................   Passed    6.17 sec
+ 2/17 Test  #2: charpy-contact-kernel-debug ...............   Passed    0.21 sec
+ 3/17 Test  #3: charpy-contact-kernel-gpu .................   Passed    6.49 sec
+ 4/17 Test  #4: charpy-free-flight ........................   Passed    7.95 sec
+ 5/17 Test  #5: charpy-sequential .........................   Passed   69.58 sec
+ 6/17 Test  #6: charpy-parallel ...........................   Passed   24.10 sec
+ 7/17 Test  #7: charpy-kernels ............................   Passed   12.64 sec
+ 8/17 Test  #8: charpy-kernels-soa ........................   Passed   18.05 sec
+ 9/17 Test  #9: charpy-kernels-byvdim .....................   Passed   12.56 sec
+10/17 Test #10: charpy-kernels-no-energies ................   Passed   12.67 sec
+11/17 Test #11: charpy-no-update ..........................   Passed   12.04 sec
+12/17 Test #12: charpy-supports ...........................   Passed   26.05 sec
+13/17 Test #13: charpy-batch-openmp .......................   Passed   13.48 sec
+14/17 Test #14: charpy-gpu-PointByPoint-byNODES ...........   Passed    7.53 sec
+15/17 Test #15: charpy-gpu-PointByPoint-byVDIM ............   Passed    7.66 sec
+16/17 Test #16: charpy-gpu-ComponentByComponent-byNODES ...   Passed    7.61 sec
+17/17 Test #17: charpy-gpu-ComponentByComponent-byVDIM ....   Passed    7.64 sec
+100% tests passed, 0 tests failed out of 17
+09:09:47
+== sequential
+steps 321 | time 0.02004644357 s | ||u|| 0.9265824224 | roll force -1307798.436 N along y and -298889.617 N along x on 13 nodes | push force 266179.7645 N
+kinetic energy 29735.46999 J | internal work 35092.49705 J | constraints work 40452.91715 J | balance -5.820766091e-11 J
+momentum along x 10680.81489 kg.m/s | impulse of the constraints 930.8148912 N.s | balance 1.47792889e-12 kg.m/s
+norms of Manta | ||Ux||1 0.10253982744167572 | ||Uy||1 0.0054044068955967986 | ||Uz||1 0.0028629502752530117 | ||Ux||inf 0.0013625331121608251 | ||Uy||inf 0.00018762565778530918 | ||Uz||inf 0.00011977675539307744
+relative differences with the test of Manta | -4.060e-16 | -9.629e-16 | 4.544e-16 | 6.366e-16 | -1.445e-16 | 1.131e-16
+== 4 processes
+steps 321 | time 0.02004644357 s | ||u|| 0.9265824224 | roll force -1307798.436 N along y and -298889.617 N along x on 13 nodes | push force 266179.7645 N
+kinetic energy 29735.46999 J | internal work 35092.49705 J | constraints work 40452.91715 J | balance -2.182787284e-11 J
+momentum along x 10680.81489 kg.m/s | impulse of the constraints 930.8148912 N.s | balance 3.97903932e-12 kg.m/s
+norms of Manta | ||Ux||1 0.10253982744167578 | ||Uy||1 0.0054044068955967969 | ||Uz||1 0.0028629502752530078 | ||Ux||inf 0.0013625331121608242 | ||Uy||inf 0.00018762565778530913 | ||Uz||inf 0.00011977675539307765
+relative differences with the test of Manta | 1.353e-16 | -1.284e-15 | -9.089e-16 | 0.000e+00 | -4.334e-16 | 1.924e-15
+== 2 processes, kernels on the host, SoA
+steps 321 | time 0.02004644357 s | ||u|| 0.9265824224 | roll force -1307798.436 N along y and -298889.617 N along x on 13 nodes | push force 266179.7645 N
+kinetic energy 29735.46999 J | internal work 35092.49705 J | constraints work 40452.91715 J | balance 2.182787284e-11 J
+momentum along x 10680.81489 kg.m/s | impulse of the constraints 930.8148912 N.s | balance 5.456968211e-12 kg.m/s
+norms of Manta | ||Ux||1 0.10253982744167577 | ||Uy||1 0.0054044068955967951 | ||Uz||1 0.0028629502752530061 | ||Ux||inf 0.0013625331121608234 | ||Uy||inf 0.00018762565778530926 | ||Uz||inf 0.0001197767553930772
+relative differences with the test of Manta | 0.000e+00 | -1.605e-15 | -1.515e-15 | -6.366e-16 | 2.889e-16 | -1.810e-15
+== 4 MI300A, PointByPoint
+steps 321 | time 0.02004644357 s | ||u|| 0.9265824224 | roll force -1307798.436 N along y and -298889.617 N along x on 13 nodes | push force 266179.7645 N
+kinetic energy 29735.46999 J | internal work 35092.49705 J | constraints work 40452.91715 J | balance 3.637978807e-11 J
+momentum along x 10680.81489 kg.m/s | impulse of the constraints 930.8148912 N.s | balance 5.456968211e-12 kg.m/s
+norms of Manta | ||Ux||1 0.10253982744167577 | ||Uy||1 0.0054044068955967951 | ||Uz||1 0.0028629502752530061 | ||Ux||inf 0.0013625331121608234 | ||Uy||inf 0.00018762565778530918 | ||Uz||inf 0.00011977675539307752
+relative differences with the test of Manta | 0.000e+00 | -1.605e-15 | -1.515e-15 | -6.366e-16 | -1.445e-16 | 7.920e-16
+== 4 MI300A, ComponentByComponent
+steps 321 | time 0.02004644357 s | ||u|| 0.9265824224 | roll force -1307798.436 N along y and -298889.617 N along x on 13 nodes | push force 266179.7645 N
+kinetic energy 29735.46999 J | internal work 35092.49705 J | constraints work 40452.91715 J | balance 3.637978807e-11 J
+momentum along x 10680.81489 kg.m/s | impulse of the constraints 930.8148912 N.s | balance 5.456968211e-12 kg.m/s
+norms of Manta | ||Ux||1 0.10253982744167577 | ||Uy||1 0.0054044068955967951 | ||Uz||1 0.0028629502752530061 | ||Ux||inf 0.0013625331121608234 | ||Uy||inf 0.00018762565778530918 | ||Uz||inf 0.00011977675539307752
+relative differences with the test of Manta | 0.000e+00 | -1.605e-15 | -1.515e-15 | -6.366e-16 | -1.445e-16 | 7.920e-16
+09:10:25

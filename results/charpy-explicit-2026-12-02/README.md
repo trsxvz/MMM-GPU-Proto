@@ -27,7 +27,10 @@ repository after the two changes of the morning of 02/12, see below):
 | 4 MI300A, SoA | 13.58 (13.56 to 13.60, 3 runs) | 20.4 times faster |
 
 These are the times of the prototype in each layout (AoS is the layout of
-Manta): Manta itself was not run.
+Manta): Manta itself was not run. Its example has no reference result; a
+test of Manta which has one, the rolling of a billet, is reproduced with
+15 digits by the same scheme and gives the same picture on the MI300A
+(`results/rolling-explicit-2026-12-02`).
 
 On the GPUs, SoA is 1.28 times faster than AoS (1.16 on the mesh refined
 twice, 1.28 on two nodes, 1.14 on a whole simulation of 164,000 steps on

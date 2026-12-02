@@ -1,0 +1,7 @@
+JobID|JobName|NNodes|NTasks|Elapsed|ConsumedEnergyRaw|State
+6138968|fm-charpy-roll-whole-b|1||00:12:11||RUNNING
+6138968.batch|batch|1|1|00:12:11|0|RUNNING
+6138968.extern|extern|1|1|00:12:11|0|RUNNING
+6138968.0|bash|1|4|00:00:30|27832|COMPLETED
+6138968.1|bash|1|4|00:05:06|836311|COMPLETED
+6138968.2|bash|1|4|00:06:21|1056486|COMPLETED

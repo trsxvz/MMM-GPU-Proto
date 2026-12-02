@@ -1,0 +1,56 @@
+== ComponentByComponent -nx 32 -ny 8 -nz 8
+elements 2048 | dofs 8019 | smallest edge 0.003125 m | critical time step 1.951561874e-05 s | time step 1.5612495e-05 s
+steps 1282 | time 0.02001521858 s | ||u|| 5.199506541 | roll force -1724805.654 N along y and -319090.5927 N along x on 188 nodes | push force 374387.7866 N
+kinetic energy 26939.16577 J | internal work 26722.28163 J | constraints work 29286.44088 J | balance 1.091393642e-11 J
+momentum along x 10190.43765 kg.m/s | impulse of the constraints 440.4376528 N.s | balance 8.412825991e-12 kg.m/s
+norms of Manta | ||Ux||1 0.10044856609522965 | ||Uy||1 0.0024079289401972297 | ||Uz||1 0.00098524792571366227 | ||Ux||inf 3.8847278483290826e-05 | ||Uy||inf 5.6906825997952797e-06 | ||Uz||inf 3.3247795524180021e-06
+time 0.606 s | first step 0.006 s | outputs 0.000 s | per step 0.4681 ms
+09:10:38
+== ComponentByComponent -nx 64 -ny 16 -nz 16
+elements 16384 | dofs 56355 | smallest edge 0.0015625 m | critical time step 9.757809372e-06 s | time step 7.806247498e-06 s
+steps 2563 | time 0.02000741234 s | ||u|| 13.77742634 | roll force -1858507.387 N along y and -326072.3793 N along x on 675 nodes | push force 322575.7521 N
+kinetic energy 25663.77923 J | internal work 24782.94296 J | constraints work 26063.34258 J | balance -2.546585165e-11 J
+momentum along x 9980.119841 kg.m/s | impulse of the constraints 230.1198411 N.s | balance 2.250999387e-11 kg.m/s
+norms of Manta | ||Ux||1 0.1004555918978938 | ||Uy||1 0.0016862387192046883 | ||Uz||1 0.00042051716475020314 | ||Ux||inf 5.5203148708385019e-06 | ||Uy||inf 8.0574454945984953e-07 | ||Uz||inf 1.9716076576248945e-07
+time 1.288 s | first step 0.010 s | outputs 0.000 s | per step 0.4989 ms
+09:10:48
+== ComponentByComponent -nx 64 -ny 16 -nz 16 -r 1
+elements 131072 | dofs 421443 | smallest edge 0.00078125 m | critical time step 4.878904686e-06 s | time step 3.903123749e-06 s
+steps 5125 | time 0.02000350921 s | ||u|| 37.43155619 | roll force -1706776.818 N along y and -351364.2178 N along x on 3184 nodes | push force 406861.3572 N
+kinetic energy 24473.23735 J | internal work 23355.12396 J | constraints work 23452.42595 J | balance 8.003553376e-11 J
+momentum along x 9754.38763 kg.m/s | impulse of the constraints 4.387629692 N.s | balance 1.125499693e-11 kg.m/s
+norms of Manta | ||Ux||1 0.099823620997611856 | ||Uy||1 0.0009090392764811798 | ||Uz||1 6.2353430393425805e-05 | ||Ux||inf 7.1709645477684889e-07 | ||Uy||inf 1.0738603955688491e-07 | ||Uz||inf 1.3930805351583684e-08
+time 3.650 s | first step 0.011 s | outputs 0.000 s | per step 0.7102 ms
+09:10:59
+== ComponentByComponent -nx 64 -ny 16 -nz 16 -r 2 -n 2000
+elements 1048576 | dofs 3257475 | smallest edge 0.000390625 m | critical time step 2.439452343e-06 s | time step 1.951561874e-06 s
+steps 2000 | time 0.003903123749 s | ||u|| 20.31545393 | roll force -377023.5196 N along y and -134270.8043 N along x on 2875 nodes | push force 110005.105 N
+kinetic energy 24321.63308 J | internal work 1395.259474 J | constraints work 1341.812189 J | balance 3.637978807e-11 J
+momentum along x 9735.287218 kg.m/s | impulse of the constraints -14.71278183 N.s | balance 4.547473509e-13 kg.m/s
+norms of Manta | ||Ux||1 0.019493971495542106 | ||Uy||1 2.9494729121746234e-05 | ||Uz||1 6.7527400897313246e-06 | ||Ux||inf 1.8326780939970228e-08 | ||Uy||inf 5.7907046951117941e-09 | ||Uz||inf 8.1736153931366756e-10
+time 4.960 s | first step 0.089 s | outputs 0.000 s | per step 2.4366 ms
+09:11:14
+== PointByPoint -nx 64 -ny 16 -nz 16 -r 2 -n 2000
+elements 1048576 | dofs 3257475 | smallest edge 0.000390625 m | critical time step 2.439452343e-06 s | time step 1.951561874e-06 s
+steps 2000 | time 0.003903123749 s | ||u|| 20.31545393 | roll force -377023.5196 N along y and -134270.8043 N along x on 2875 nodes | push force 110005.105 N
+kinetic energy 24321.63308 J | internal work 1395.259474 J | constraints work 1341.812189 J | balance 3.637978807e-11 J
+momentum along x 9735.287218 kg.m/s | impulse of the constraints -14.71278183 N.s | balance 4.547473509e-13 kg.m/s
+norms of Manta | ||Ux||1 0.019493971495542106 | ||Uy||1 2.9494729121746234e-05 | ||Uz||1 6.7527400897313246e-06 | ||Ux||inf 1.8326780939970228e-08 | ||Uy||inf 5.7907046951117941e-09 | ||Uz||inf 8.1736153931366756e-10
+time 5.601 s | first step 0.089 s | outputs 0.000 s | per step 2.7576 ms
+09:11:29
+== ComponentByComponent -nx 64 -ny 16 -nz 16 -r 3 -n 300
+elements 8388608 | dofs 25610499 | smallest edge 0.0001953125 m | critical time step 1.219726172e-06 s | time step 9.757809372e-07 s
+steps 300 | time 0.0002927342812 s | ||u|| 4.275958491 | roll force -49984.16784 N along y and -20323.87466 N along x on 1027 nodes | push force 1.548667802e-07 N
+kinetic energy 24357.53719 J | internal work 17.27603383 J | constraints work -0.1890543806 J | balance 1.091393642e-11 J
+momentum along x 9746.310829 kg.m/s | impulse of the constraints -3.689170715 N.s | balance 1.036060127e-12 kg.m/s
+norms of Manta | ||Ux||1 0.0014634614756910778 | ||Uy||1 5.6585623390408782e-07 | ||Uz||1 7.192386235846947e-08 | ||Ux||inf 1.8786191375127265e-10 | ||Uy||inf 7.0548707999549428e-11 | ||Uz||inf 5.5182490973057959e-11
+time 4.861 s | first step 0.763 s | outputs 0.000 s | per step 13.7037 ms
+09:11:52
+== PointByPoint -nx 64 -ny 16 -nz 16 -r 3 -n 300
+elements 8388608 | dofs 25610499 | smallest edge 0.0001953125 m | critical time step 1.219726172e-06 s | time step 9.757809372e-07 s
+steps 300 | time 0.0002927342812 s | ||u|| 4.275958491 | roll force -49984.16784 N along y and -20323.87466 N along x on 1027 nodes | push force 1.548667802e-07 N
+kinetic energy 24357.53719 J | internal work 17.27603383 J | constraints work -0.1890543806 J | balance 1.091393642e-11 J
+momentum along x 9746.310829 kg.m/s | impulse of the constraints -3.689170715 N.s | balance 1.036060127e-12 kg.m/s
+norms of Manta | ||Ux||1 0.0014634614756910778 | ||Uy||1 5.6585623390408782e-07 | ||Uz||1 7.192386235846947e-08 | ||Ux||inf 1.8786191375127265e-10 | ||Uy||inf 7.0548707999549428e-11 | ||Uz||inf 5.5182490973057959e-11
+time 6.036 s | first step 0.721 s | outputs 0.000 s | per step 17.7769 ms
+09:12:15

@@ -1,0 +1,22 @@
+09:01:46
+build status 0, rolling built 09:03:23
+09:03:23
+ille genden15 122668032 Dec  2 09:03 /lus/scratch/RES1/genden15/tchenaille/rolling-2026-12-02/dev-tre
+09:03:31
+elements 32 | dofs 243 | smallest edge 0.0125 m | critical time step 7.806247498e-05 s | time step 6.244997998e-05 s
+steps 321 | time 0.02004644357 s | ||u|| 0.9265824224 | roll force -1307798.436 N along y and -298889.617 N along x on 13 nodes | push force 266179.7645 N
+kinetic energy 29735.46999 J | internal work 35092.49705 J | constraints work 40452.91715 J | balance -5.820766091e-11 J
+momentum along x 10680.81489 kg.m/s | impulse of the constraints 930.8148912 N.s | balance 1.47792889e-12 kg.m/s
+norms of Manta | ||Ux||1 0.10253982744167572 | ||Uy||1 0.0054044068955967986 | ||Uz||1 0.0028629502752530117 | ||Ux||inf 0.0013625331121608251 | ||Uy||inf 0.00018762565778530918 | ||Uz||inf 0.00011977675539307744
+time 0.111 s | first step 0.001 s | outputs 0.000 s | per step 0.3437 ms
+relative differences with the test of Manta | -4.060e-16 | -9.629e-16 | 4.544e-16 | 6.366e-16 | -1.445e-16 | 1.131e-16
+elements 32 | dofs 243 | smallest edge 0.0125 m | critical time step 7.806247498e-05 s | time step 6.244997998e-05 s
+steps 321 | time 0.02004644357 s | ||u|| 0.9265824224 | roll force -1307798.436 N along y and -298889.617 N along x on 13 nodes | push force 266179.7645 N
+kinetic energy 29735.46999 J | internal work 35092.49705 J | constraints work 40452.91715 J | balance 1.455191523e-11 J
+momentum along x 10680.81489 kg.m/s | impulse of the constraints 930.8148912 N.s | balance 2.728484105e-12 kg.m/s
+norms of Manta | ||Ux||1 0.10253982744167577 | ||Uy||1 0.0054044068955967943 | ||Uz||1 0.0028629502752530087 | ||Ux||inf 0.0013625331121608249 | ||Uy||inf 0.00018762565778530899 | ||Uz||inf 0.00011977675539307761
+time 0.036 s | first step 0.000 s | outputs 0.000 s | per step 0.1100 ms
+relative differences with the test of Manta | 0.000e+00 | -1.765e-15 | -6.059e-16 | 4.774e-16 | -1.156e-15 | 1.584e-15
+norms of Manta | ||Ux||1 0.10253982744167578 | ||Uy||1 0.0054044068955967969 | ||Uz||1 0.0028629502752530078 | ||Ux||inf 0.0013625331121608242 | ||Uy||inf 0.00018762565778530913 | ||Uz||inf 0.00011977675539307765
+relative differences with the test of Manta | 1.353e-16 | -1.284e-15 | -9.089e-16 | 0.000e+00 | -4.334e-16 | 1.924e-15
+09:03:56
