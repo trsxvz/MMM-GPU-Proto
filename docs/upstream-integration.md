@@ -305,7 +305,20 @@ The overall plan is in [plan-mfem-mgis.md](plan-mfem-mgis.md).
       through the problem, as the solvers do; the lumped mass uses the
       geometry of the elements of the kernels (contribution 7). Validated
       against a reference of Manta (non regression test of the rolling of
-      a billet, `cases/rolling`: 15 digits).
+      a billet, `cases/rolling`: 15 digits);
+    - update of the states of a material by exchange of the arrays of its
+      two states (patch 0318: `Material::setStatesUpdatePolicy`,
+      `Material::exchangeMaterialStates`). The copy stays the default, so
+      that nothing changes for the existing programs: pointers on the
+      arrays of a state kept across the time steps (external state
+      variables given once with the `EXTERNAL_STORAGE` mode, as in ex8)
+      designate the other state after an exchange. The state at the end of
+      the time step, outdated by the exchange, is restored for the codes
+      which read it before the next integration (accessors of
+      `MaterialArrays`, synchronizations on the host, residual and tangent
+      operator of the problems). No change of MGIS. To be discussed with
+      the authors: whether the exchange could become the default once the
+      holders of pointers are identified.
 
 Many commits of `gpu-proto` touch several contributions. For example, the
 move of the whole suite to the GPU carries fixes (contribution 1),
