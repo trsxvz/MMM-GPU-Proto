@@ -190,6 +190,68 @@ namespace mfem_mgis {
      * `updateMaterialStates`)
      */
     void revertMaterialStates();
+    /*!
+     * \brief ways of making the state at the end of a time step the state
+     * at the beginning of the next one, for a behaviour integrator (see
+     * `BehaviourIntegratorBase::update`). The point-wise models are updated
+     * by copy.
+     */
+    enum struct StatesUpdatePolicy {
+      //! \brief the arrays are copied (see `updateMaterialStates`)
+      COPY,
+      //! \brief the arrays are exchanged (see `exchangeMaterialStates`)
+      EXCHANGE
+    };
+    /*!
+     * \brief sets the way the states of the material are updated by its
+     * behaviour integrator (see `getDefaultStatesUpdatePolicy` for the
+     * default, and `exchangeMaterialStates` for what an exchange requires
+     * from the codes which use the arrays of the material)
+     * \param[in] p: policy
+     */
+    void setStatesUpdatePolicy(const StatesUpdatePolicy p) noexcept;
+    //! \return the way the states of the material are updated
+    [[nodiscard]] StatesUpdatePolicy getStatesUpdatePolicy() const noexcept;
+    /*!
+     * \brief makes the state at the end of the time step the state at the
+     * beginning of the time step by exchanging the arrays of the two states
+     * (gradients, thermodynamic forces, internal state variables, energies)
+     * instead of copying them: no value is read nor written, on the host
+     * or on the device. The views of MGIS on these arrays (`s0`, `s1`) are
+     * exchanged with them. The material properties, the external state
+     * variables and the mass density are updated as by
+     * `updateMaterialStates` (see `mgis::behaviour::updateInputValues`),
+     * and the tangent operator blocks are kept.
+     *
+     * After the exchange, the arrays of the state at the end of the time
+     * step hold the former state at the beginning of the time step, until
+     * the behaviour is integrated again at all the integration points (see
+     * `MaterialArrays::discardStateAtEndOfTimeStep`). Meanwhile:
+     *
+     * - the accessors of the material and of its arrays (`getGradient`,
+     *   `getArrays().read`...) and the synchronizations on the host
+     *   (`synchronizeOnHost`, `synchronizeOnHostForReading`) give the state
+     *   at the beginning of the time step, as after an update by copy: the
+     *   first of them copies it (see
+     *   `MaterialArrays::restoreStateAtEndOfTimeStep`), as do the residual
+     *   and the tangent operator of the non linear evolution problems,
+     *   whose computations element by element read `s1` directly;
+     * - another direct access to `s1` which is not preceded by a
+     *   synchronization must be preceded by
+     *   `getArrays().restoreStateAtEndOfTimeStep()`;
+     * - a second call does nothing to the arrays: two exchanges without
+     *   integration in between would bring the former state back;
+     * - `revertMaterialStates` copies the state at the beginning of the
+     *   time step, as usual.
+     *
+     * The pointers and the views on the arrays of a state taken before the
+     * exchange designate the arrays of the other state afterwards: they must
+     * be taken again after each update. A material whose arrays are given
+     * once to another code, for instance to another material as material
+     * properties or external state variables with the `EXTERNAL_STORAGE`
+     * mode, must be updated by copy (see `setStatesUpdatePolicy`).
+     */
+    void exchangeMaterialStates();
     //! \return the arrays of the data at the integration points
     MaterialArrays &getArrays();
     //! \return the arrays of the data at the integration points
@@ -343,6 +405,8 @@ namespace mfem_mgis {
                                                                     false};
 
    private:
+    //! \brief way the states are updated by the behaviour integrator
+    StatesUpdatePolicy states_update_policy;
     /*!
      * \brief computes the values of an array of a state in the global frame
      * (see `computeGradientsInGlobalFrame`)
@@ -372,6 +436,16 @@ namespace mfem_mgis {
     const std::unique_ptr<const Behaviour> behaviour_ptr;
 
   };  // end of struct Material
+
+  /*!
+   * \return the default way of updating the states of the materials (see
+   * `Material::setStatesUpdatePolicy`): by copy, unless the
+   * `MFEM_MGIS_STATES_UPDATE_POLICY` environment variable is `Exchange`
+   * (`Copy` gives the default)
+   * \throws if the environment variable has another value
+   */
+  MFEM_MGIS_EXPORT [[nodiscard]] Material::StatesUpdatePolicy
+  getDefaultStatesUpdatePolicy();
 
   /*!
    * \return true if a behaviour is integrated by batches on the device

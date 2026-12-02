@@ -1,0 +1,1063 @@
+From 836a39655770f480dd3f2a0d9997280e6d6a116f Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Wed, 2 Dec 2026 18:14:58 +0100
+Subject: [PATCH] Update of the states of a material by exchange of their
+ arrays
+
+At the end of a time step, the update of a behaviour integrator copies the
+arrays of the state at the end of the time step (gradients, thermodynamic
+forces, internal state variables, energies) in the ones of the state at the
+beginning of the time step. In explicit dynamics, where a time step holds
+no resolution, these copies are a significant part of the step: 1.2 to 1.4
+ms out of 7.6 to 10 ms on 8 MI300A for 8.8 million hexahedra, the largest
+kernel of the step with the data stored component by component.
+
+`Material::exchangeMaterialStates` exchanges the arrays of the two states
+instead (`MaterialArrays::exchangeStates`: the `mfem::Vector` are swapped,
+with their copies on the host and on the device and their validity), and
+the views of MGIS (`s0`, `s1`) with them. No value is read nor written, on
+the host or on the device. The material properties, the external state
+variables and the mass density are updated as before; the tangent operator
+blocks are kept.
+
+After an exchange, the arrays of the state at the end of the time step
+hold the former state at the beginning of the time step. This state is
+marked outdated (`MaterialArrays::isStateAtEndOfTimeStepOutdated`):
+
+- the next integration of the behaviours which is not a prediction
+  computes it again at all the integration points
+  (`NonLinearEvolutionProblemImplementation::integrate` calls
+  `MultiMaterialNonLinearIntegrator::discardStatesAtEndOfTimeStep`);
+- a code which reads it before finds the state at the beginning of the time
+  step, as after a copy: the accessors of `MaterialArrays`, the
+  synchronizations on the host, the residual and the tangent operator of
+  the problems (whose computations element by element read `s1` directly)
+  first copy the state at the beginning of the time step in it
+  (`MaterialArrays::restoreStateAtEndOfTimeStep`), on the device if the
+  arrays are valid there. The library reads this state in the prediction
+  at the beginning of the time step and at the start of the fixed point
+  solver, and programs run their post-processings after the update;
+- a second exchange without integration in between does nothing: it would
+  bring the former state back, where a second copy changes nothing;
+- a revert copies the state at the beginning of the time step, as usual.
+
+The pointers and the views on the arrays of a state taken before an
+exchange designate the other state afterwards, and a program may keep
+such pointers: the example ex8 gives once the gradients of its mechanical
+material to its thermal material as external state variables with the
+`EXTERNAL_STORAGE` mode. The exchange is therefore a policy of the
+material, the copy staying the default: `Material::setStatesUpdatePolicy`
+(`COPY`, `EXCHANGE`), read by `BehaviourIntegratorBase::update`; the
+default policy is given by the environment variable
+`MFEM_MGIS_STATES_UPDATE_POLICY` (`Copy`, `Exchange`), which runs the
+tests with the exchange. The point-wise models, whose arrays are read by
+the other materials, are updated by copy.
+
+MaterialArraysTest checks the exchange at the level of the material
+(views of MGIS, validity of the copies, state at the end of the time step
+read through the arrays and through MGIS, second exchange, state
+discarded by an integration, revert and copy after an exchange) and the
+two policies on a problem (a view held across an update, two time steps
+giving the same states bit for bit).
+---
+ CHANGELOG.md                                  |  13 +
+ docs/source/user_guide/batch_computations.rst |  24 ++
+ docs/source/user_guide/explicit_dynamics.rst  |  14 +
+ include/MFEMMGIS/BehaviourIntegratorBase.hxx  |  10 +-
+ include/MFEMMGIS/Material.hxx                 |  74 +++++
+ include/MFEMMGIS/MaterialArrays.hxx           |  74 ++++-
+ .../MultiMaterialNonLinearIntegrator.hxx      |  17 ++
+ src/BehaviourIntegratorBase.cxx               |  11 +-
+ src/Material.cxx                              |  47 +++
+ src/MaterialArrays.cxx                        |  50 ++++
+ src/MultiMaterialNonLinearIntegrator.cxx      |  34 +++
+ ...onLinearEvolutionProblemImplementation.cxx |  42 +++
+ tests/MaterialArraysTest.cxx                  | 280 +++++++++++++++++-
+ 13 files changed, 682 insertions(+), 8 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 7471142..ce0405e 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -155,6 +155,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+   method of Hinton, Rock and Zienkiewicz by a kernel;
+   `computeCriticalTimeStep` and `getSmallestEdgeLength` estimate the
+   critical time step
++- update of the states of a material by exchange of the arrays of its two
++  states instead of their copy (`Material::setStatesUpdatePolicy`,
++  `Material::exchangeMaterialStates`; default policy given by the
++  environment variable `MFEM_MGIS_STATES_UPDATE_POLICY`, `Copy` or
++  `Exchange`): the update of a behaviour integrator then reads and writes
++  no value, on the host or on the device. The state at the end of the time
++  step, outdated by the exchange, is computed again by the next
++  integration of the behaviours; a code reading it before through the
++  accessors or after a synchronization on the host finds the state at the
++  beginning of the time step, as after a copy
++  (`MaterialArrays::restoreStateAtEndOfTimeStep`). The copy stays the
++  default: the pointers on the arrays of a state kept across the time
++  steps designate the other state after an exchange.
+ 
+ ### Changed
+ 
+diff --git a/docs/source/user_guide/batch_computations.rst b/docs/source/user_guide/batch_computations.rst
+index 0cdaa7a..ecc0d7f 100644
+--- a/docs/source/user_guide/batch_computations.rst
++++ b/docs/source/user_guide/batch_computations.rst
+@@ -1366,6 +1366,30 @@ Limitations
+   its method :code:`synchronizeOnHost`, or :code:`synchronizeOnHostForReading`
+   for a read-only access. The accessors of :code:`mfem-mgis`, such as
+   :code:`getInternalStateVariable`, make this call.
++- The update of a behaviour integrator at the end of a time step copies
++  the arrays of the state at the end of the time step in the ones of the
++  state at the beginning of the time step (gradients, thermodynamic
++  forces, internal state variables, energies), on the device for a
++  behaviour integrated there. With the policy
++  :code:`Material::StatesUpdatePolicy::EXCHANGE` (method
++  :code:`setStatesUpdatePolicy` of the material, or environment variable
++  :code:`MFEM_MGIS_STATES_UPDATE_POLICY=Exchange` for all the materials),
++  the arrays of the two states are exchanged instead, without reading nor
++  writing a value. The state at the end of the time step is then outdated
++  until the next integration of the behaviours, which computes it again;
++  a code which reads it before (prediction at the beginning of the time
++  step, post-processing run after the update) finds the state at the
++  beginning of the time step, as after a copy, provided that it reads the
++  arrays through the accessors of :code:`mfem-mgis` or after a
++  synchronization on the host: the first of these accesses makes the copy.
++  Two restrictions explain why the copy is the default policy: the
++  pointers and the views on the arrays of a state taken before an update
++  designate the other state after it, so that a material whose arrays are
++  given once to another one (:code:`EXTERNAL_STORAGE` mode, as the
++  deformation gradients of the example ex8) must keep the copy; and a
++  direct access to :code:`s1` between an update and the next integration
++  must be preceded by a synchronization, on the host too. The point-wise
++  models are always updated by copy.
+ - The positions of the entries of the stiffness matrices, which avoid
+   searching for the entries in the rows of the matrix, are not used with
+   the :code:`CUDA`, :code:`HIP` and :code:`debug` devices of :code:`MFEM`.
+diff --git a/docs/source/user_guide/explicit_dynamics.rst b/docs/source/user_guide/explicit_dynamics.rst
+index 5b2f97d..fc21baf 100644
+--- a/docs/source/user_guide/explicit_dynamics.rst
++++ b/docs/source/user_guide/explicit_dynamics.rst
+@@ -75,6 +75,20 @@ beginning of the next step:
+      problem.update(ctx) | or_die;
+    }
+ 
++By default, the update copies the arrays of the states of the materials
++(gradients, thermodynamic forces, internal state variables): three copies
++of all the integration points per time step, a significant part of a step
++which holds no resolution. A material whose arrays are not shared with
++another code can exchange the arrays of its two states instead (see
++:ref:`mfem_mgis_batch_computations`):
++
++.. code-block:: cpp
++
++   auto& m = problem.getMaterial(ctx, 1, 0) | or_die;
++   m.setStatesUpdatePolicy(Material::StatesUpdatePolicy::EXCHANGE);
++
++The results are the same, bit for bit.
++
+ The residual is null for the degrees of freedom handled by the Dirichlet
+ boundary conditions of the problem: their displacements are the imposed
+ ones, their velocities and accelerations remain null. The velocities and
+diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
+index a305da4..5acd73b 100644
+--- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
++++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
+@@ -45,9 +45,13 @@ namespace mfem_mgis {
+      */
+     void revert() override;
+     /*!
+-     * \brief update the state of the material; for a behaviour integrated on
+-     * the device (see `integratesBatchesOnDevice`), the arrays are copied
+-     * on the device, where they stay (see `copyStatesOnDevice`)
++     * \brief update the state of the material, as its policy states (see
++     * `Material::setStatesUpdatePolicy`): by copy (for a behaviour
++     * integrated on the device, see `integratesBatchesOnDevice`, the arrays
++     * are copied on the device, where they stay, see `copyStatesOnDevice`),
++     * or by exchange of the arrays of the two states (see
++     * `Material::exchangeMaterialStates`). The tangent operator blocks are
++     * kept: the prediction of the next time step may use them.
+      */
+     void update() override;
+     [[nodiscard]] bool hasMaterial() const noexcept override;
+diff --git a/include/MFEMMGIS/Material.hxx b/include/MFEMMGIS/Material.hxx
+index 282c8bb..f89c0fa 100644
+--- a/include/MFEMMGIS/Material.hxx
++++ b/include/MFEMMGIS/Material.hxx
+@@ -190,6 +190,68 @@ namespace mfem_mgis {
+      * `updateMaterialStates`)
+      */
+     void revertMaterialStates();
++    /*!
++     * \brief ways of making the state at the end of a time step the state
++     * at the beginning of the next one, for a behaviour integrator (see
++     * `BehaviourIntegratorBase::update`). The point-wise models are updated
++     * by copy.
++     */
++    enum struct StatesUpdatePolicy {
++      //! \brief the arrays are copied (see `updateMaterialStates`)
++      COPY,
++      //! \brief the arrays are exchanged (see `exchangeMaterialStates`)
++      EXCHANGE
++    };
++    /*!
++     * \brief sets the way the states of the material are updated by its
++     * behaviour integrator (see `getDefaultStatesUpdatePolicy` for the
++     * default, and `exchangeMaterialStates` for what an exchange requires
++     * from the codes which use the arrays of the material)
++     * \param[in] p: policy
++     */
++    void setStatesUpdatePolicy(const StatesUpdatePolicy p) noexcept;
++    //! \return the way the states of the material are updated
++    [[nodiscard]] StatesUpdatePolicy getStatesUpdatePolicy() const noexcept;
++    /*!
++     * \brief makes the state at the end of the time step the state at the
++     * beginning of the time step by exchanging the arrays of the two states
++     * (gradients, thermodynamic forces, internal state variables, energies)
++     * instead of copying them: no value is read nor written, on the host
++     * or on the device. The views of MGIS on these arrays (`s0`, `s1`) are
++     * exchanged with them. The material properties, the external state
++     * variables and the mass density are updated as by
++     * `updateMaterialStates` (see `mgis::behaviour::updateInputValues`),
++     * and the tangent operator blocks are kept.
++     *
++     * After the exchange, the arrays of the state at the end of the time
++     * step hold the former state at the beginning of the time step, until
++     * the behaviour is integrated again at all the integration points (see
++     * `MaterialArrays::discardStateAtEndOfTimeStep`). Meanwhile:
++     *
++     * - the accessors of the material and of its arrays (`getGradient`,
++     *   `getArrays().read`...) and the synchronizations on the host
++     *   (`synchronizeOnHost`, `synchronizeOnHostForReading`) give the state
++     *   at the beginning of the time step, as after an update by copy: the
++     *   first of them copies it (see
++     *   `MaterialArrays::restoreStateAtEndOfTimeStep`), as do the residual
++     *   and the tangent operator of the non linear evolution problems,
++     *   whose computations element by element read `s1` directly;
++     * - another direct access to `s1` which is not preceded by a
++     *   synchronization must be preceded by
++     *   `getArrays().restoreStateAtEndOfTimeStep()`;
++     * - a second call does nothing to the arrays: two exchanges without
++     *   integration in between would bring the former state back;
++     * - `revertMaterialStates` copies the state at the beginning of the
++     *   time step, as usual.
++     *
++     * The pointers and the views on the arrays of a state taken before the
++     * exchange designate the arrays of the other state afterwards: they must
++     * be taken again after each update. A material whose arrays are given
++     * once to another code, for instance to another material as material
++     * properties or external state variables with the `EXTERNAL_STORAGE`
++     * mode, must be updated by copy (see `setStatesUpdatePolicy`).
++     */
++    void exchangeMaterialStates();
+     //! \return the arrays of the data at the integration points
+     MaterialArrays &getArrays();
+     //! \return the arrays of the data at the integration points
+@@ -343,6 +405,8 @@ namespace mfem_mgis {
+                                                                     false};
+ 
+    private:
++    //! \brief way the states are updated by the behaviour integrator
++    StatesUpdatePolicy states_update_policy;
+     /*!
+      * \brief computes the values of an array of a state in the global frame
+      * (see `computeGradientsInGlobalFrame`)
+@@ -373,6 +437,16 @@ namespace mfem_mgis {
+ 
+   };  // end of struct Material
+ 
++  /*!
++   * \return the default way of updating the states of the materials (see
++   * `Material::setStatesUpdatePolicy`): by copy, unless the
++   * `MFEM_MGIS_STATES_UPDATE_POLICY` environment variable is `Exchange`
++   * (`Copy` gives the default)
++   * \throws if the environment variable has another value
++   */
++  MFEM_MGIS_EXPORT [[nodiscard]] Material::StatesUpdatePolicy
++  getDefaultStatesUpdatePolicy();
++
+   /*!
+    * \return true if a behaviour is integrated by batches on the device
+    * enabled in MFEM (see `Material::makeDeviceView`): a device is enabled,
+diff --git a/include/MFEMMGIS/MaterialArrays.hxx b/include/MFEMMGIS/MaterialArrays.hxx
+index 0e87898..51c2cc6 100644
+--- a/include/MFEMMGIS/MaterialArrays.hxx
++++ b/include/MFEMMGIS/MaterialArrays.hxx
+@@ -78,6 +78,19 @@ namespace mfem_mgis {
+    * copy on the host being the only one. With the `debug` device of MFEM,
+    * the copies are made between the memory of the host and a separate
+    * memory, which detects the violations of these rules.
++   *
++   * Exchange of the states: at the end of a time step, the arrays of the
++   * two states can be exchanged instead of copying the state at the end of
++   * the time step in the state at the beginning of the time step (see
++   * `exchangeStates`, used by `Material::exchangeMaterialStates`). The
++   * arrays of the state at the end of the time step then hold the former
++   * state at the beginning of the time step: this state is outdated until
++   * the behaviour is integrated again at all the integration points (see
++   * `discardStateAtEndOfTimeStep`). A code which reads it before, through
++   * the accessors of this class or after a synchronization on the host,
++   * finds the state at the beginning of the time step, as after a copy:
++   * the first of these accesses makes the copy (see
++   * `restoreStateAtEndOfTimeStep`).
+    */
+   struct MFEM_MGIS_EXPORT MaterialArrays {
+     //! \brief arrays of a state of the material
+@@ -107,6 +120,32 @@ namespace mfem_mgis {
+      * the device invalid (see `synchronizeOnHost`).
+      */
+     mgis::behaviour::MaterialDataManagerInitializer getInitializer();
++    /*!
++     * \return true if the state at the end of the time step is outdated:
++     * the states were exchanged (see `exchangeStates`), and this state was
++     * neither restored nor computed again since
++     */
++    [[nodiscard]] bool isStateAtEndOfTimeStepOutdated() const noexcept;
++    /*!
++     * \brief copies the state at the beginning of the time step in the
++     * state at the end of the time step if this one is outdated (see
++     * `exchangeStates`), on the device if the arrays are valid there, on
++     * the host otherwise: the two states are then the ones an update by
++     * copy gives.
++     *
++     * The accessors of the arrays of the state at the end of the time step
++     * and the synchronizations on the host make this call: it is only
++     * required before a direct access to this state which is not preceded
++     * by a synchronization.
++     */
++    void restoreStateAtEndOfTimeStep() const;
++    /*!
++     * \brief states that all the values of the state at the end of the time
++     * step are about to be computed again (integration of the behaviour at
++     * all the integration points, revert): if this state is outdated (see
++     * `exchangeStates`), it is no more restored by its next access.
++     */
++    void discardStateAtEndOfTimeStep() noexcept;
+     /*!
+      * \brief makes the copies of the arrays on the host valid (copying them
+      * from the device if needed) and invalidates the copies on the device,
+@@ -211,11 +250,42 @@ namespace mfem_mgis {
+     //! \brief layouts of the arrays and their padding
+     const mgis::behaviour::MaterialDataManagerLayout array_layout;
+ 
++   protected:
++    /*!
++     * \brief exchanges the arrays of the two states: the arrays of the
++     * state at the end of the time step become the ones of the state at the
++     * beginning of the time step, and conversely, without copy (the copies
++     * of an array on the host and on the device, and their validity, follow
++     * it). The state at the end of the time step is then outdated (see
++     * `isStateAtEndOfTimeStepOutdated`).
++     *
++     * Nothing is exchanged if this state is already outdated: a second
++     * exchange without integration in between would bring the former state
++     * back, where a second update by copy changes nothing.
++     *
++     * \return true if the arrays were exchanged: the pointers to their
++     * values taken before (views of MGIS, see `getInitializer`) then
++     * designate the arrays of the other state, and must be exchanged too
++     * (see `Material::exchangeMaterialStates`).
++     */
++    [[nodiscard]] bool exchangeStates() noexcept;
++
+    private:
+     //! \return an array of a state
+     mfem::Vector& getMutableArray(const StateArray, const TimeStepStage);
+-    //! \brief arrays of the two states, indexed by `StateArray`
+-    std::array<std::array<mfem::Vector, 2u>, 5u> state_arrays;
++    /*!
++     * \brief arrays of the two states, indexed by `StateArray`. They are
++     * mutable for `restoreStateAtEndOfTimeStep`, called by the read-only
++     * accessors: restoring an outdated state does not change the states
++     * seen through this class.
++     */
++    mutable std::array<std::array<mfem::Vector, 2u>, 5u> state_arrays;
++    /*!
++     * \brief true if the arrays of the state at the end of the time step
++     * hold the former state at the beginning of the time step (see
++     * `exchangeStates`)
++     */
++    mutable bool state_at_end_of_time_step_outdated = false;
+     //! \brief blocks of the tangent operator
+     mfem::Vector tangent_operator_blocks;
+     //! \brief copy constructor (disabled)
+diff --git a/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx b/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
+index e749347..13e21db 100644
+--- a/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
++++ b/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
+@@ -545,6 +545,23 @@ namespace mfem_mgis {
+      * updated on the host.
+      */
+     void update();
++    /*!
++     * \brief states that the states of the materials at the end of the time
++     * step are about to be computed again at all the integration points, by
++     * an integration of the behaviours which is not a prediction: the ones
++     * left outdated by an update by exchange are not restored first (see
++     * `Material::exchangeMaterialStates`,
++     * `MaterialArrays::discardStateAtEndOfTimeStep`)
++     */
++    void discardStatesAtEndOfTimeStep() noexcept;
++    /*!
++     * \brief restores the states of the materials at the end of the time
++     * step left outdated by an update by exchange (see
++     * `MaterialArrays::restoreStateAtEndOfTimeStep`), before a computation
++     * which reads them directly (residual and tangent operator computed
++     * element by element)
++     */
++    void restoreStatesAtEndOfTimeStep() const;
+     /*!
+      * \brief makes the copies of the arrays of the materials on the host
+      * valid before an access on the host (see `Material::synchronizeOnHost`)
+diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
+index a4c9434..e9a608d 100644
+--- a/src/BehaviourIntegratorBase.cxx
++++ b/src/BehaviourIntegratorBase.cxx
+@@ -1133,6 +1133,11 @@ namespace mfem_mgis {
+   void BehaviourIntegratorBase::copyStatesOnDevice(const bool u) {
+     using StateArrayKind = mfem_mgis::MaterialArrays::StateArray;
+     auto& arrays = this->getArrays();
++    if (!u) {
++      // the state at the end of the time step is overwritten by a revert:
++      // it is not restored first if the states were exchanged
++      arrays.discardStateAtEndOfTimeStep();
++    }
+     // view of the arrays on the host, whose views of the states and of the
+     // tangent operator blocks are replaced by views of the copies on the
+     // device; the material properties and the external state variables are
+@@ -1333,7 +1338,11 @@ namespace mfem_mgis {
+   }  // end of revert
+ 
+   void BehaviourIntegratorBase::update() {
+-    if (this->integratesBatchesOnDevice()) {
++    if (this->getStatesUpdatePolicy() == StatesUpdatePolicy::EXCHANGE) {
++      // no copy, on the host or on the device (the arrays stay where they
++      // are)
++      this->exchangeMaterialStates();
++    } else if (this->integratesBatchesOnDevice()) {
+       this->copyStatesOnDevice(true);
+     } else {
+       this->updateMaterialStates({.zero_tangent_operator_blocks = false});
+diff --git a/src/Material.cxx b/src/Material.cxx
+index 450c3af..93ffe70 100644
+--- a/src/Material.cxx
++++ b/src/Material.cxx
+@@ -10,6 +10,8 @@
+ #include <tuple>
+ #include <string>
+ #include <cstddef>
++#include <cstdlib>
++#include <string_view>
+ #include <utility>
+ #include <variant>
+ #include <algorithm>
+@@ -40,6 +42,19 @@ namespace mfem_mgis {
+         "unset rotation matrix");
+   }  // end of raiseInvalidGetRotationMatrixCall
+ 
++  Material::StatesUpdatePolicy getDefaultStatesUpdatePolicy() {
++    const auto *const n = "MFEM_MGIS_STATES_UPDATE_POLICY";
++    const auto *const e = std::getenv(n);
++    if ((e == nullptr) || (std::string_view{e} == "Copy")) {
++      return Material::StatesUpdatePolicy::COPY;
++    }
++    if (std::string_view{e} == "Exchange") {
++      return Material::StatesUpdatePolicy::EXCHANGE;
++    }
++    raise("invalid value '" + std::string{e} + "' for environment variable '" +
++          std::string{n} + "' (expected 'Copy' or 'Exchange')");
++  }  // end of getDefaultStatesUpdatePolicy
++
+   [[nodiscard]] static const Behaviour &Material_dereferenceBehaviour(
+       std::unique_ptr<const Behaviour> &b_ptr) {
+     if (isInvalid(b_ptr)) {
+@@ -63,6 +78,7 @@ namespace mfem_mgis {
+                                      mgis::behaviour::Behaviour::ORTHOTROPIC
+                                  ? &raiseUnsetRotationMatrix
+                                  : &raiseInvalidGetRotationMatrixCall),
++        states_update_policy(getDefaultStatesUpdatePolicy()),
+         behaviour_ptr(std::move(b_ptr)) {
+     this->allocateArrayOfTangentOperatorBlocks();
+   }  // end of Material::Material
+@@ -76,11 +92,42 @@ namespace mfem_mgis {
+   }  // end of updateMaterialStates
+ 
+   void Material::revertMaterialStates() {
++    // the state at the end of the time step is overwritten: it is not
++    // restored first if the states were exchanged
++    this->discardStateAtEndOfTimeStep();
+     this->synchronizeOnHost();
+     auto ops = mgis::HostFieldOperations{};
+     mgis::behaviour::revert(*this, ops);
+   }  // end of revertMaterialStates
+ 
++  void Material::setStatesUpdatePolicy(const StatesUpdatePolicy p) noexcept {
++    this->states_update_policy = p;
++  }  // end of setStatesUpdatePolicy
++
++  Material::StatesUpdatePolicy Material::getStatesUpdatePolicy()
++      const noexcept {
++    return this->states_update_policy;
++  }  // end of getStatesUpdatePolicy
++
++  void Material::exchangeMaterialStates() {
++    if (this->exchangeStates()) {
++      // the views of MGIS follow the arrays
++      std::swap(this->s0.gradients, this->s1.gradients);
++      std::swap(this->s0.thermodynamic_forces, this->s1.thermodynamic_forces);
++      std::swap(this->s0.internal_state_variables,
++                this->s1.internal_state_variables);
++      std::swap(this->s0.stored_energies, this->s1.stored_energies);
++      std::swap(this->s0.dissipated_energies, this->s1.dissipated_energies);
++    }
++    // material properties, external state variables and mass density,
++    // stored on the host
++    auto ctx = Context{};
++    auto ops = mgis::HostFieldOperations{};
++    if (!mgis::behaviour::updateInputValues(ctx, this->s0, this->s1, ops)) {
++      raise("Material::exchangeMaterialStates: " + ctx.getErrorMessage());
++    }
++  }  // end of exchangeMaterialStates
++
+   MaterialArrays &Material::getArrays() {
+     return *this;
+   }  // end of getArrays
+diff --git a/src/MaterialArrays.cxx b/src/MaterialArrays.cxx
+index b488bcf..7771b4a 100644
+--- a/src/MaterialArrays.cxx
++++ b/src/MaterialArrays.cxx
+@@ -236,7 +236,48 @@ namespace mfem_mgis {
+     return i;
+   }  // end of getInitializer
+ 
++  bool MaterialArrays::exchangeStates() noexcept {
++    if (this->state_at_end_of_time_step_outdated) {
++      return false;
++    }
++    for (auto& arrays : this->state_arrays) {
++      arrays[0].Swap(arrays[1]);
++    }
++    this->state_at_end_of_time_step_outdated = true;
++    return true;
++  }  // end of exchangeStates
++
++  bool MaterialArrays::isStateAtEndOfTimeStepOutdated() const noexcept {
++    return this->state_at_end_of_time_step_outdated;
++  }  // end of isStateAtEndOfTimeStepOutdated
++
++  void MaterialArrays::restoreStateAtEndOfTimeStep() const {
++    if (!this->state_at_end_of_time_step_outdated) {
++      return;
++    }
++    for (auto& arrays : this->state_arrays) {
++      const auto& bts_values = arrays[0];
++      auto& ets_values = arrays[1];
++      if (bts_values.Size() == 0) {
++        continue;
++      }
++      if (bts_values.GetMemory().DeviceIsValid()) {
++        // copy on the device, where the array stays
++        ets_values = bts_values;
++      } else {
++        std::copy_n(bts_values.HostRead(), bts_values.Size(),
++                    ets_values.HostWrite());
++      }
++    }
++    this->state_at_end_of_time_step_outdated = false;
++  }  // end of restoreStateAtEndOfTimeStep
++
++  void MaterialArrays::discardStateAtEndOfTimeStep() noexcept {
++    this->state_at_end_of_time_step_outdated = false;
++  }  // end of discardStateAtEndOfTimeStep
++
+   void MaterialArrays::synchronizeOnHost() {
++    this->restoreStateAtEndOfTimeStep();
+     for (auto& arrays : this->state_arrays) {
+       for (auto& v : arrays) {
+         static_cast<void>(getHostView(v));
+@@ -246,6 +287,7 @@ namespace mfem_mgis {
+   }  // end of synchronizeOnHost
+ 
+   void MaterialArrays::synchronizeOnHostForReading() const {
++    this->restoreStateAtEndOfTimeStep();
+     auto read = [](const mfem::Vector& v) {
+       if (v.Size() != 0) {
+         static_cast<void>(
+@@ -283,11 +325,19 @@ namespace mfem_mgis {
+ 
+   const mfem::Vector& MaterialArrays::getArray(const StateArray a,
+                                                const TimeStepStage s) const {
++    // an outdated state at the end of the time step is restored by its
++    // first access
++    if (s == TimeStepStage::END_OF_TIME_STEP) {
++      this->restoreStateAtEndOfTimeStep();
++    }
+     return this->state_arrays[getArrayIndex(a)][getStateIndex(s)];
+   }  // end of getArray
+ 
+   mfem::Vector& MaterialArrays::getMutableArray(const StateArray a,
+                                                 const TimeStepStage s) {
++    if (s == TimeStepStage::END_OF_TIME_STEP) {
++      this->restoreStateAtEndOfTimeStep();
++    }
+     return this->state_arrays[getArrayIndex(a)][getStateIndex(s)];
+   }  // end of getMutableArray
+ 
+diff --git a/src/MultiMaterialNonLinearIntegrator.cxx b/src/MultiMaterialNonLinearIntegrator.cxx
+index 962e61c..2dec83c 100644
+--- a/src/MultiMaterialNonLinearIntegrator.cxx
++++ b/src/MultiMaterialNonLinearIntegrator.cxx
+@@ -1331,6 +1331,40 @@ namespace mfem_mgis {
+     return true;
+   }  // end of setup
+ 
++  void MultiMaterialNonLinearIntegrator::
++      discardStatesAtEndOfTimeStep() noexcept {
++    auto ctx = Context{};
++    for (auto& bis : this->behaviour_integrators) {
++      for (auto& bi : bis) {
++        if (!bi->hasMaterial()) {
++          continue;
++        }
++        auto om = bi->getMaterial(ctx);
++        if (!isInvalid(om)) {
++          om->getArrays().discardStateAtEndOfTimeStep();
++        }
++      }
++    }
++  }  // end of discardStatesAtEndOfTimeStep
++
++  void MultiMaterialNonLinearIntegrator::restoreStatesAtEndOfTimeStep()
++      const {
++    auto ctx = Context{};
++    for (const auto& bis : this->behaviour_integrators) {
++      for (const auto& bi : bis) {
++        if (!bi->hasMaterial()) {
++          continue;
++        }
++        const auto om =
++            static_cast<const AbstractBehaviourIntegrator&>(*bi).getMaterial(
++                ctx);
++        if (!isInvalid(om)) {
++          om->getArrays().restoreStateAtEndOfTimeStep();
++        }
++      }
++    }
++  }  // end of restoreStatesAtEndOfTimeStep
++
+   void MultiMaterialNonLinearIntegrator::synchronizeOnHost() {
+     auto ctx = Context{};
+     for (auto& bis : this->behaviour_integrators) {
+diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
+index 44508a7..107d657 100644
+--- a/src/NonLinearEvolutionProblemImplementation.cxx
++++ b/src/NonLinearEvolutionProblemImplementation.cxx
+@@ -1187,6 +1187,12 @@ namespace mfem_mgis {
+ 
+   void NonLinearEvolutionProblemImplementation<true>::Mult(
+       const mfem::Vector& u, mfem::Vector& r) const {
++    // the residual is computed from the states at the end of the time
++    // step, read directly by the computations element by element: the
++    // ones left outdated by an update by exchange are restored first
++    if (this->mgis_integrator != nullptr) {
++      this->mgis_integrator->restoreStatesAtEndOfTimeStep();
++    }
+     const auto kernels =
+         (this->inner_forces_kernels) && (this->mgis_integrator != nullptr);
+     if ((!kernels) && (this->residual_boundary_conditions.empty())) {
+@@ -1300,6 +1306,11 @@ namespace mfem_mgis {
+ 
+   mfem::Operator& NonLinearEvolutionProblemImplementation<true>::GetGradient(
+       const mfem::Vector& u) const {
++    // as for the residual, the states left outdated by an update by
++    // exchange are restored before the computations element by element
++    if (this->mgis_integrator != nullptr) {
++      this->mgis_integrator->restoreStatesAtEndOfTimeStep();
++    }
+     if (this->appliesTangentOperatorWithoutAssembly()) {
+       checkMatrixFreeTangentOperatorSupport(*this, this->mgis_integrator);
+       return this->getMatrixFreeTangentOperator(
+@@ -1493,6 +1504,16 @@ namespace mfem_mgis {
+     if (this->mgis_integrator == nullptr) {
+       return true;
+     }
++    // an integration which is not a prediction computes the states at the
++    // end of the time step again at all the integration points: the ones
++    // left outdated by an update by exchange are not restored first (see
++    // `Material::exchangeMaterialStates`). A prediction reads them: they
++    // are restored by its accesses.
++    if ((it != IntegrationType::PREDICTION_TANGENT_OPERATOR) &&
++        (it != IntegrationType::PREDICTION_SECANT_OPERATOR) &&
++        (it != IntegrationType::PREDICTION_ELASTIC_OPERATOR)) {
++      this->mgis_integrator->discardStatesAtEndOfTimeStep();
++    }
+     // the behaviours are integrated on the host, unless they are all
+     // integrated on the device from gradients computed by kernels (or
+     // without gradients, for a prediction)
+@@ -1652,6 +1673,12 @@ namespace mfem_mgis {
+ 
+   void NonLinearEvolutionProblemImplementation<false>::Mult(
+       const mfem::Vector& u, mfem::Vector& r) const {
++    // the residual is computed from the states at the end of the time
++    // step, read directly by the computations element by element: the
++    // ones left outdated by an update by exchange are restored first
++    if (this->mgis_integrator != nullptr) {
++      this->mgis_integrator->restoreStatesAtEndOfTimeStep();
++    }
+     const auto kernels =
+         (this->inner_forces_kernels) && (this->mgis_integrator != nullptr);
+     if ((!kernels) && (this->residual_boundary_conditions.empty())) {
+@@ -1733,6 +1760,11 @@ namespace mfem_mgis {
+ 
+   mfem::Operator& NonLinearEvolutionProblemImplementation<false>::GetGradient(
+       const mfem::Vector& u) const {
++    // as for the residual, the states left outdated by an update by
++    // exchange are restored before the computations element by element
++    if (this->mgis_integrator != nullptr) {
++      this->mgis_integrator->restoreStatesAtEndOfTimeStep();
++    }
+     if (this->appliesTangentOperatorWithoutAssembly()) {
+       checkMatrixFreeTangentOperatorSupport(*this, this->mgis_integrator);
+       return this->getMatrixFreeTangentOperator(
+@@ -1924,6 +1956,16 @@ namespace mfem_mgis {
+     if (this->mgis_integrator == nullptr) {
+       return true;
+     }
++    // an integration which is not a prediction computes the states at the
++    // end of the time step again at all the integration points: the ones
++    // left outdated by an update by exchange are not restored first (see
++    // `Material::exchangeMaterialStates`). A prediction reads them: they
++    // are restored by its accesses.
++    if ((it != IntegrationType::PREDICTION_TANGENT_OPERATOR) &&
++        (it != IntegrationType::PREDICTION_SECANT_OPERATOR) &&
++        (it != IntegrationType::PREDICTION_ELASTIC_OPERATOR)) {
++      this->mgis_integrator->discardStatesAtEndOfTimeStep();
++    }
+     // the behaviours are integrated on the host, unless they are all
+     // integrated on the device from gradients computed by kernels (or
+     // without gradients, for a prediction)
+diff --git a/tests/MaterialArraysTest.cxx b/tests/MaterialArraysTest.cxx
+index 9889abe..13c97d1 100644
+--- a/tests/MaterialArraysTest.cxx
++++ b/tests/MaterialArraysTest.cxx
+@@ -7,7 +7,8 @@
+  * the device selected by the `--device` option at each access of
+  * mfem-mgis on the host, arrays of the elements of a partial quadrature
+  * space, point-wise model integrated on the host or by batches on the
+- * device (model generated by the `generic-parallel` interface).
++ * device (model generated by the `generic-parallel` interface), update of
++ * the states by exchange of their arrays.
+  *
+  * With the `debug` device of MFEM, an access on the host to an array whose
+  * copy on the host is not valid stops the program (protected memory): each
+@@ -375,6 +376,169 @@ static void testMaterial(
+   }
+ }  // end of testMaterial
+ 
++/*!
++ * \brief update of the states of a material by exchange of their arrays
++ * (`Material::exchangeMaterialStates`): the state at the beginning of the
++ * time step is the former state at the end of the time step without copy
++ * nor synchronization, the views of MGIS follow the arrays, the state at
++ * the end of the time step read afterwards through the arrays or through
++ * MGIS is the one an update by copy gives, a second exchange does nothing,
++ * an integration discards the outdated state, and a revert or an update by
++ * copy following the exchange give the states they give after a copy.
++ */
++static void testStatesExchange(mfem_mgis::Context& ctx,
++                               const mfem_mgis::PartialQuadratureSpace& qspace,
++                               const char* const library,
++                               const char* const behaviour,
++                               const mgis::FieldLayout layout) {
++  using namespace mfem_mgis;
++  auto b = mfem_mgis::load(ctx, library, behaviour, Hypothesis::TRIDIMENSIONAL);
++  if (isInvalid(b)) {
++    std::cerr << ctx.getErrorMessage() << '\n';
++    ++failures;
++    return;
++  }
++  auto m = Material(qspace, std::move(b), layout);
++  auto& a = m.getArrays();
++  const auto name =
++      std::string{behaviour} +
++      (layout == mgis::FieldLayout::POINT_BY_POINT
++           ? " (point by point)"
++           : " (component by component)") +
++      ", exchange of the states";
++  check(m.getStatesUpdatePolicy() == getDefaultStatesUpdatePolicy(),
++        name + ": default policy");
++  check(!a.isStateAtEndOfTimeStepOutdated(), name + ": outdated at creation");
++  // values of an array of a state: the ones written by the call `k` of
++  // `writeAllOnTheDevice` in the array of the state `s`
++  const auto holds = [&a](const StateArray sa, const TimeStepStage st,
++                          const int k, const TimeStepStage s) {
++    const auto& v = a.getArray(sa, st);
++    return checkWrittenValues(v.HostRead(), 1, v.Size(),
++                              getFirstValue(k, sa, s));
++  };
++  const auto views = [&m] {
++    return std::array<const real*, 10>{
++        m.s0.gradients.data(),
++        m.s0.thermodynamic_forces.data(),
++        m.s0.internal_state_variables.data(),
++        m.s0.stored_energies.data(),
++        m.s0.dissipated_energies.data(),
++        m.s1.gradients.data(),
++        m.s1.thermodynamic_forces.data(),
++        m.s1.internal_state_variables.data(),
++        m.s1.stored_energies.data(),
++        m.s1.dissipated_energies.data()};
++  };
++  const auto exchanged = [](const std::array<const real*, 10>& v) {
++    auto r = v;
++    std::rotate(r.begin(), r.begin() + 5, r.end());
++    return r;
++  };
++  const auto initial_views = views();
++  // exchange: no copy, no synchronization
++  writeAllOnTheDevice(a, 11);
++  m.exchangeMaterialStates();
++  check(a.isStateAtEndOfTimeStepOutdated(), name + ": not outdated");
++  check(views() == exchanged(initial_views),
++        name + ": views of MGIS not exchanged");
++  if (mfem::Device::IsEnabled()) {
++    const auto& v = a.getArray(StateArray::THERMODYNAMIC_FORCES, bts);
++    check(v.GetMemory().DeviceIsValid() && !v.GetMemory().HostIsValid(),
++          name + ": the exchange copied or synchronized an array");
++  }
++  for (const auto sa : state_arrays) {
++    check(holds(sa, bts, 11, ets), name + ": state at the beginning, array " +
++                                       std::to_string(static_cast<int>(sa)));
++  }
++  check(a.isStateAtEndOfTimeStepOutdated(),
++        name + ": restored by an access to the state at the beginning");
++  // tangent operator blocks kept
++  {
++    const auto& K = a.getTangentOperatorBlocks();
++    check(checkWrittenValues(K.HostRead(), 1, K.Size(), 11 + 6000),
++          name + ": tangent operator blocks not kept");
++  }
++  // a second exchange without integration does nothing
++  m.exchangeMaterialStates();
++  check(views() == exchanged(initial_views),
++        name + ": views of MGIS exchanged twice");
++  for (const auto sa : state_arrays) {
++    check(holds(sa, bts, 11, ets), name + ": second exchange, array " +
++                                       std::to_string(static_cast<int>(sa)));
++  }
++  // state at the end read through MGIS after a synchronization: the state
++  // at the beginning, as after a copy
++  a.synchronizeOnHostForReading();
++  check(!a.isStateAtEndOfTimeStepOutdated(),
++        name + ": not restored by the synchronization");
++  check(checkWrittenValues(
++            m.s1.thermodynamic_forces.data(), 1,
++            static_cast<size_type>(m.s1.thermodynamic_forces.size()),
++            getFirstValue(11, StateArray::THERMODYNAMIC_FORCES, ets)),
++        name + ": state at the end seen by MGIS");
++  for (const auto sa : state_arrays) {
++    check(holds(sa, ets, 11, ets) && holds(sa, bts, 11, ets),
++          name + ": restored state, array " +
++              std::to_string(static_cast<int>(sa)));
++  }
++  // state at the end read through the arrays (kernels, post-processings)
++  writeAllOnTheDevice(a, 12);
++  m.exchangeMaterialStates();
++  for (const auto sa : state_arrays) {
++    const auto& v = a.getArray(sa, ets);
++    if (v.Size() == 0) {
++      continue;
++    }
++    const auto* const d = a.read(sa, ets);
++    auto first = mfem::Vector(1);
++    first.UseDevice(true);
++    auto* const f = first.Write();
++    mfem::forall(1, [=] MFEM_HOST_DEVICE(int) { f[0] = d[0]; });
++    check(first.HostRead()[0] == getFirstValue(12, sa, ets),
++          name + ": state at the end read by a kernel, array " +
++              std::to_string(static_cast<int>(sa)));
++  }
++  check(!a.isStateAtEndOfTimeStepOutdated(),
++        name + ": not restored by a read");
++  // an integration computes the state at the end again: the outdated state
++  // (the former state at the beginning) is not restored
++  writeAllOnTheDevice(a, 13);
++  m.exchangeMaterialStates();
++  a.discardStateAtEndOfTimeStep();
++  check(!a.isStateAtEndOfTimeStepOutdated(), name + ": not discarded");
++  for (const auto sa : state_arrays) {
++    check(holds(sa, ets, 13, bts) && holds(sa, bts, 13, ets),
++          name + ": discarded state, array " +
++              std::to_string(static_cast<int>(sa)));
++  }
++  // after an integration, the states are exchanged again
++  m.exchangeMaterialStates();
++  check(views() == initial_views, name + ": views of MGIS after two updates");
++  for (const auto sa : state_arrays) {
++    check(holds(sa, bts, 13, bts), name + ": second update, array " +
++                                       std::to_string(static_cast<int>(sa)));
++  }
++  // revert after an exchange: both states are the updated one
++  writeAllOnTheDevice(a, 14);
++  m.exchangeMaterialStates();
++  m.revertMaterialStates();
++  check(!a.isStateAtEndOfTimeStepOutdated(), name + ": outdated after revert");
++  for (const auto sa : state_arrays) {
++    check(holds(sa, ets, 14, ets) && holds(sa, bts, 14, ets),
++          name + ": revert, array " + std::to_string(static_cast<int>(sa)));
++  }
++  // update by copy after an exchange
++  writeAllOnTheDevice(a, 15);
++  m.exchangeMaterialStates();
++  m.updateMaterialStates();
++  for (const auto sa : state_arrays) {
++    check(holds(sa, ets, 15, ets) && holds(sa, bts, 15, ets),
++          name + ": copy after an exchange, array " +
++              std::to_string(static_cast<int>(sa)));
++  }
++}  // end of testStatesExchange
++
+ /*!
+  * \brief a material without integration point (as on a process which owns
+  * no element of the material)
+@@ -635,15 +799,125 @@ static void testHostAccesses(mfem_mgis::Context& ctx,
+             first(5, bts)),
+         "revert: values of the device not seen");
+   // update: the values at the end of the time step written on the device
+-  // are copied at the beginning of the time step
++  // are the ones of the beginning of the time step (copied on the host, or
++  // exchanged where they are: the arrays are then synchronized by the
++  // reader)
+   writeAllOnTheDevice(a, 6);
+   check(problem.update(ctx), "update");
++  m.synchronizeOnHostForReading();
+   check(checkWrittenValues(
+             mgis::behaviour::getInternalStateVariablesView(std::as_const(m.s0)),
+             first(6, ets)),
+         "update: values of the device not seen");
+ }  // end of testHostAccesses
+ 
++/*!
++ * \brief update of the states of a behaviour integrator according to its
++ * policy (`Material::setStatesUpdatePolicy`). A view taken once on an
++ * array of a state, as the one given to another material by an external
++ * state variable with the `EXTERNAL_STORAGE` mode, designates the same
++ * state after an update by copy; after an update by exchange it designates
++ * the other state, which is why such a material must be updated by copy.
++ * Two time steps (integration, update) give the same states with both
++ * policies, bit for bit.
++ */
++static void testStatesUpdatePolicies(mfem_mgis::Context& ctx,
++                                     const char* const mesh,
++                                     const char* const library) {
++  using namespace mfem_mgis;
++  using Policy = Material::StatesUpdatePolicy;
++  auto or_die = ctx.getFatalFailureHandler();
++  // internal state variables at the end of the second time step, and
++  // thermodynamic forces at its beginning
++  auto results = std::array<std::array<std::vector<real>, 2>, 2>{};
++  for (const auto policy : {Policy::COPY, Policy::EXCHANGE}) {
++    const auto name = std::string{policy == Policy::COPY ? "copy" : "exchange"};
++    auto problem = construct<NonLinearEvolutionProblem>(
++                       ctx, Parameters{{"MeshFileName", mesh},
++                                       {"FiniteElementFamily", "H1"},
++                                       {"FiniteElementOrder", 1},
++                                       {"UnknownsSize", 3},
++                                       {"NumberOfUniformRefinements", 1},
++                                       {"Hypothesis", "Tridimensional"},
++                                       {"Parallel", false}}) |
++                   or_die;
++    problem.addBehaviourIntegrator(ctx, "Mechanics", 1, library,
++                                   "IsotropicLinearHardeningPlasticity") |
++        or_die;
++    auto& m = problem.getMaterial(ctx, 1, 0) | or_die;
++    for (auto* s : {&m.s0, &m.s1}) {
++      mgis::behaviour::setExternalStateVariable(ctx, *s, "Temperature",
++                                                293.15) |
++          or_die;
++    }
++    m.setStatesUpdatePolicy(policy);
++    check(m.getStatesUpdatePolicy() == policy, name + ": policy not set");
++    // view taken once, as the ones given to another material
++    const auto held = m.s1.internal_state_variables;
++    auto u = mfem::Vector(problem.getUnknowns(ets).Size());
++    const auto integrate = [&problem, &u, &name](const real factor) {
++      // displacements which strain the material beyond its yield strength
++      auto* const v = u.HostWrite();
++      for (int i = 0; i != u.Size(); ++i) {
++        v[i] = factor * (1 + (i % 7)) * 1e-3;
++      }
++      check(problem.integrate(
++                u, IntegrationType::INTEGRATION_NO_TANGENT_OPERATOR, 1),
++            name + ": integration");
++    };
++    integrate(1);
++    check(problem.update(ctx), name + ": update");
++    check(m.getArrays().isStateAtEndOfTimeStepOutdated() ==
++              (policy == Policy::EXCHANGE),
++          name + ": state at the end after the update");
++    if (policy == Policy::COPY) {
++      check(held.data() == m.s1.internal_state_variables.data(),
++            name + ": the held view does not designate the state at the end");
++    } else {
++      check(held.data() == m.s0.internal_state_variables.data(),
++            name + ": the held view does not designate the other state");
++    }
++    // a second update without integration changes nothing
++    check(problem.update(ctx), name + ": second update");
++    // thermodynamic forces at the beginning of the second time step (read
++    // through their array: the state at the end of the time step stays
++    // outdated after an exchange), then second time step
++    {
++      const auto& f = m.getArrays().getArray(
++          StateArray::THERMODYNAMIC_FORCES, bts);
++      results[policy == Policy::COPY ? 0 : 1][1].assign(
++          f.HostRead(), f.HostRead() + f.Size());
++    }
++    check(m.getArrays().isStateAtEndOfTimeStepOutdated() ==
++              (policy == Policy::EXCHANGE),
++          name + ": state at the end before the second integration");
++    integrate(2);
++    check(!m.getArrays().isStateAtEndOfTimeStepOutdated(),
++          name + ": state at the end after the integration");
++    m.synchronizeOnHostForReading();
++    results[policy == Policy::COPY ? 0 : 1][0].assign(
++        m.s1.internal_state_variables.begin(),
++        m.s1.internal_state_variables.end());
++    if (policy == Policy::COPY) {
++      // the held view sees the state computed by the second integration
++      check(std::equal(held.begin(), held.end(),
++                       m.s1.internal_state_variables.begin()),
++            name + ": the held view does not see the new state");
++    }
++    auto plastic = false;
++    const auto p = mgis::behaviour::getInternalStateVariableView(
++        m.s1, "EquivalentPlasticStrain");
++    for (size_type i = 0; i != p.getNumberOfPoints(); ++i) {
++      plastic = plastic || (p(i, 0) > 0);
++    }
++    check(plastic, name + ": no plastic strain");
++  }
++  check(!results[0][0].empty() && (results[0][0] == results[1][0]),
++        "internal state variables: copy and exchange differ");
++  check(!results[0][1].empty() && (results[0][1] == results[1][1]),
++        "thermodynamic forces: copy and exchange differ");
++}  // end of testStatesUpdatePolicies
++
+ /*!
+  * \return true if the values in the global frame computed by the material
+  * are the ones computed point by point with the functions of the behaviour
+@@ -1024,8 +1298,10 @@ int main(int argc, char** argv) {
+     for (const auto l : {mgis::FieldLayout::POINT_BY_POINT,
+                          mgis::FieldLayout::COMPONENT_BY_COMPONENT}) {
+       testMaterial(ctx, qspace, library, b, l);
++      testStatesExchange(ctx, qspace, library, b, l);
+     }
+   }
++  testStatesUpdatePolicies(ctx, mesh, library);
+   testEmptyMaterial(ctx, library);
+   testAxialDeformationGradient(ctx, mesh_2d, library);
+   testRotation(ctx, qspace, library);
+-- 
+2.34.1
+

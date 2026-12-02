@@ -10,6 +10,8 @@
 #include <tuple>
 #include <string>
 #include <cstddef>
+#include <cstdlib>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <algorithm>
@@ -40,6 +42,19 @@ namespace mfem_mgis {
         "unset rotation matrix");
   }  // end of raiseInvalidGetRotationMatrixCall
 
+  Material::StatesUpdatePolicy getDefaultStatesUpdatePolicy() {
+    const auto *const n = "MFEM_MGIS_STATES_UPDATE_POLICY";
+    const auto *const e = std::getenv(n);
+    if ((e == nullptr) || (std::string_view{e} == "Copy")) {
+      return Material::StatesUpdatePolicy::COPY;
+    }
+    if (std::string_view{e} == "Exchange") {
+      return Material::StatesUpdatePolicy::EXCHANGE;
+    }
+    raise("invalid value '" + std::string{e} + "' for environment variable '" +
+          std::string{n} + "' (expected 'Copy' or 'Exchange')");
+  }  // end of getDefaultStatesUpdatePolicy
+
   [[nodiscard]] static const Behaviour &Material_dereferenceBehaviour(
       std::unique_ptr<const Behaviour> &b_ptr) {
     if (isInvalid(b_ptr)) {
@@ -63,6 +78,7 @@ namespace mfem_mgis {
                                      mgis::behaviour::Behaviour::ORTHOTROPIC
                                  ? &raiseUnsetRotationMatrix
                                  : &raiseInvalidGetRotationMatrixCall),
+        states_update_policy(getDefaultStatesUpdatePolicy()),
         behaviour_ptr(std::move(b_ptr)) {
     this->allocateArrayOfTangentOperatorBlocks();
   }  // end of Material::Material
@@ -76,10 +92,41 @@ namespace mfem_mgis {
   }  // end of updateMaterialStates
 
   void Material::revertMaterialStates() {
+    // the state at the end of the time step is overwritten: it is not
+    // restored first if the states were exchanged
+    this->discardStateAtEndOfTimeStep();
     this->synchronizeOnHost();
     auto ops = mgis::HostFieldOperations{};
     mgis::behaviour::revert(*this, ops);
   }  // end of revertMaterialStates
+
+  void Material::setStatesUpdatePolicy(const StatesUpdatePolicy p) noexcept {
+    this->states_update_policy = p;
+  }  // end of setStatesUpdatePolicy
+
+  Material::StatesUpdatePolicy Material::getStatesUpdatePolicy()
+      const noexcept {
+    return this->states_update_policy;
+  }  // end of getStatesUpdatePolicy
+
+  void Material::exchangeMaterialStates() {
+    if (this->exchangeStates()) {
+      // the views of MGIS follow the arrays
+      std::swap(this->s0.gradients, this->s1.gradients);
+      std::swap(this->s0.thermodynamic_forces, this->s1.thermodynamic_forces);
+      std::swap(this->s0.internal_state_variables,
+                this->s1.internal_state_variables);
+      std::swap(this->s0.stored_energies, this->s1.stored_energies);
+      std::swap(this->s0.dissipated_energies, this->s1.dissipated_energies);
+    }
+    // material properties, external state variables and mass density,
+    // stored on the host
+    auto ctx = Context{};
+    auto ops = mgis::HostFieldOperations{};
+    if (!mgis::behaviour::updateInputValues(ctx, this->s0, this->s1, ops)) {
+      raise("Material::exchangeMaterialStates: " + ctx.getErrorMessage());
+    }
+  }  // end of exchangeMaterialStates
 
   MaterialArrays &Material::getArrays() {
     return *this;

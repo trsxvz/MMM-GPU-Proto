@@ -45,9 +45,13 @@ namespace mfem_mgis {
      */
     void revert() override;
     /*!
-     * \brief update the state of the material; for a behaviour integrated on
-     * the device (see `integratesBatchesOnDevice`), the arrays are copied
-     * on the device, where they stay (see `copyStatesOnDevice`)
+     * \brief update the state of the material, as its policy states (see
+     * `Material::setStatesUpdatePolicy`): by copy (for a behaviour
+     * integrated on the device, see `integratesBatchesOnDevice`, the arrays
+     * are copied on the device, where they stay, see `copyStatesOnDevice`),
+     * or by exchange of the arrays of the two states (see
+     * `Material::exchangeMaterialStates`). The tangent operator blocks are
+     * kept: the prediction of the next time step may use them.
      */
     void update() override;
     [[nodiscard]] bool hasMaterial() const noexcept override;

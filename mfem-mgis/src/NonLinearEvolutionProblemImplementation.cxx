@@ -1187,6 +1187,12 @@ namespace mfem_mgis {
 
   void NonLinearEvolutionProblemImplementation<true>::Mult(
       const mfem::Vector& u, mfem::Vector& r) const {
+    // the residual is computed from the states at the end of the time
+    // step, read directly by the computations element by element: the
+    // ones left outdated by an update by exchange are restored first
+    if (this->mgis_integrator != nullptr) {
+      this->mgis_integrator->restoreStatesAtEndOfTimeStep();
+    }
     const auto kernels =
         (this->inner_forces_kernels) && (this->mgis_integrator != nullptr);
     if ((!kernels) && (this->residual_boundary_conditions.empty())) {
@@ -1300,6 +1306,11 @@ namespace mfem_mgis {
 
   mfem::Operator& NonLinearEvolutionProblemImplementation<true>::GetGradient(
       const mfem::Vector& u) const {
+    // as for the residual, the states left outdated by an update by
+    // exchange are restored before the computations element by element
+    if (this->mgis_integrator != nullptr) {
+      this->mgis_integrator->restoreStatesAtEndOfTimeStep();
+    }
     if (this->appliesTangentOperatorWithoutAssembly()) {
       checkMatrixFreeTangentOperatorSupport(*this, this->mgis_integrator);
       return this->getMatrixFreeTangentOperator(
@@ -1493,6 +1504,16 @@ namespace mfem_mgis {
     if (this->mgis_integrator == nullptr) {
       return true;
     }
+    // an integration which is not a prediction computes the states at the
+    // end of the time step again at all the integration points: the ones
+    // left outdated by an update by exchange are not restored first (see
+    // `Material::exchangeMaterialStates`). A prediction reads them: they
+    // are restored by its accesses.
+    if ((it != IntegrationType::PREDICTION_TANGENT_OPERATOR) &&
+        (it != IntegrationType::PREDICTION_SECANT_OPERATOR) &&
+        (it != IntegrationType::PREDICTION_ELASTIC_OPERATOR)) {
+      this->mgis_integrator->discardStatesAtEndOfTimeStep();
+    }
     // the behaviours are integrated on the host, unless they are all
     // integrated on the device from gradients computed by kernels (or
     // without gradients, for a prediction)
@@ -1652,6 +1673,12 @@ namespace mfem_mgis {
 
   void NonLinearEvolutionProblemImplementation<false>::Mult(
       const mfem::Vector& u, mfem::Vector& r) const {
+    // the residual is computed from the states at the end of the time
+    // step, read directly by the computations element by element: the
+    // ones left outdated by an update by exchange are restored first
+    if (this->mgis_integrator != nullptr) {
+      this->mgis_integrator->restoreStatesAtEndOfTimeStep();
+    }
     const auto kernels =
         (this->inner_forces_kernels) && (this->mgis_integrator != nullptr);
     if ((!kernels) && (this->residual_boundary_conditions.empty())) {
@@ -1733,6 +1760,11 @@ namespace mfem_mgis {
 
   mfem::Operator& NonLinearEvolutionProblemImplementation<false>::GetGradient(
       const mfem::Vector& u) const {
+    // as for the residual, the states left outdated by an update by
+    // exchange are restored before the computations element by element
+    if (this->mgis_integrator != nullptr) {
+      this->mgis_integrator->restoreStatesAtEndOfTimeStep();
+    }
     if (this->appliesTangentOperatorWithoutAssembly()) {
       checkMatrixFreeTangentOperatorSupport(*this, this->mgis_integrator);
       return this->getMatrixFreeTangentOperator(
@@ -1923,6 +1955,16 @@ namespace mfem_mgis {
       const std::optional<real> odt) {
     if (this->mgis_integrator == nullptr) {
       return true;
+    }
+    // an integration which is not a prediction computes the states at the
+    // end of the time step again at all the integration points: the ones
+    // left outdated by an update by exchange are not restored first (see
+    // `Material::exchangeMaterialStates`). A prediction reads them: they
+    // are restored by its accesses.
+    if ((it != IntegrationType::PREDICTION_TANGENT_OPERATOR) &&
+        (it != IntegrationType::PREDICTION_SECANT_OPERATOR) &&
+        (it != IntegrationType::PREDICTION_ELASTIC_OPERATOR)) {
+      this->mgis_integrator->discardStatesAtEndOfTimeStep();
     }
     // the behaviours are integrated on the host, unless they are all
     // integrated on the device from gradients computed by kernels (or

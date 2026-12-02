@@ -78,6 +78,19 @@ namespace mfem_mgis {
    * copy on the host being the only one. With the `debug` device of MFEM,
    * the copies are made between the memory of the host and a separate
    * memory, which detects the violations of these rules.
+   *
+   * Exchange of the states: at the end of a time step, the arrays of the
+   * two states can be exchanged instead of copying the state at the end of
+   * the time step in the state at the beginning of the time step (see
+   * `exchangeStates`, used by `Material::exchangeMaterialStates`). The
+   * arrays of the state at the end of the time step then hold the former
+   * state at the beginning of the time step: this state is outdated until
+   * the behaviour is integrated again at all the integration points (see
+   * `discardStateAtEndOfTimeStep`). A code which reads it before, through
+   * the accessors of this class or after a synchronization on the host,
+   * finds the state at the beginning of the time step, as after a copy:
+   * the first of these accesses makes the copy (see
+   * `restoreStateAtEndOfTimeStep`).
    */
   struct MFEM_MGIS_EXPORT MaterialArrays {
     //! \brief arrays of a state of the material
@@ -107,6 +120,32 @@ namespace mfem_mgis {
      * the device invalid (see `synchronizeOnHost`).
      */
     mgis::behaviour::MaterialDataManagerInitializer getInitializer();
+    /*!
+     * \return true if the state at the end of the time step is outdated:
+     * the states were exchanged (see `exchangeStates`), and this state was
+     * neither restored nor computed again since
+     */
+    [[nodiscard]] bool isStateAtEndOfTimeStepOutdated() const noexcept;
+    /*!
+     * \brief copies the state at the beginning of the time step in the
+     * state at the end of the time step if this one is outdated (see
+     * `exchangeStates`), on the device if the arrays are valid there, on
+     * the host otherwise: the two states are then the ones an update by
+     * copy gives.
+     *
+     * The accessors of the arrays of the state at the end of the time step
+     * and the synchronizations on the host make this call: it is only
+     * required before a direct access to this state which is not preceded
+     * by a synchronization.
+     */
+    void restoreStateAtEndOfTimeStep() const;
+    /*!
+     * \brief states that all the values of the state at the end of the time
+     * step are about to be computed again (integration of the behaviour at
+     * all the integration points, revert): if this state is outdated (see
+     * `exchangeStates`), it is no more restored by its next access.
+     */
+    void discardStateAtEndOfTimeStep() noexcept;
     /*!
      * \brief makes the copies of the arrays on the host valid (copying them
      * from the device if needed) and invalidates the copies on the device,
@@ -211,11 +250,42 @@ namespace mfem_mgis {
     //! \brief layouts of the arrays and their padding
     const mgis::behaviour::MaterialDataManagerLayout array_layout;
 
+   protected:
+    /*!
+     * \brief exchanges the arrays of the two states: the arrays of the
+     * state at the end of the time step become the ones of the state at the
+     * beginning of the time step, and conversely, without copy (the copies
+     * of an array on the host and on the device, and their validity, follow
+     * it). The state at the end of the time step is then outdated (see
+     * `isStateAtEndOfTimeStepOutdated`).
+     *
+     * Nothing is exchanged if this state is already outdated: a second
+     * exchange without integration in between would bring the former state
+     * back, where a second update by copy changes nothing.
+     *
+     * \return true if the arrays were exchanged: the pointers to their
+     * values taken before (views of MGIS, see `getInitializer`) then
+     * designate the arrays of the other state, and must be exchanged too
+     * (see `Material::exchangeMaterialStates`).
+     */
+    [[nodiscard]] bool exchangeStates() noexcept;
+
    private:
     //! \return an array of a state
     mfem::Vector& getMutableArray(const StateArray, const TimeStepStage);
-    //! \brief arrays of the two states, indexed by `StateArray`
-    std::array<std::array<mfem::Vector, 2u>, 5u> state_arrays;
+    /*!
+     * \brief arrays of the two states, indexed by `StateArray`. They are
+     * mutable for `restoreStateAtEndOfTimeStep`, called by the read-only
+     * accessors: restoring an outdated state does not change the states
+     * seen through this class.
+     */
+    mutable std::array<std::array<mfem::Vector, 2u>, 5u> state_arrays;
+    /*!
+     * \brief true if the arrays of the state at the end of the time step
+     * hold the former state at the beginning of the time step (see
+     * `exchangeStates`)
+     */
+    mutable bool state_at_end_of_time_step_outdated = false;
     //! \brief blocks of the tangent operator
     mfem::Vector tangent_operator_blocks;
     //! \brief copy constructor (disabled)

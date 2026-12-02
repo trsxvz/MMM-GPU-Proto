@@ -75,6 +75,20 @@ beginning of the next step:
      problem.update(ctx) | or_die;
    }
 
+By default, the update copies the arrays of the states of the materials
+(gradients, thermodynamic forces, internal state variables): three copies
+of all the integration points per time step, a significant part of a step
+which holds no resolution. A material whose arrays are not shared with
+another code can exchange the arrays of its two states instead (see
+:ref:`mfem_mgis_batch_computations`):
+
+.. code-block:: cpp
+
+   auto& m = problem.getMaterial(ctx, 1, 0) | or_die;
+   m.setStatesUpdatePolicy(Material::StatesUpdatePolicy::EXCHANGE);
+
+The results are the same, bit for bit.
+
 The residual is null for the degrees of freedom handled by the Dirichlet
 boundary conditions of the problem: their displacements are the imposed
 ones, their velocities and accelerations remain null. The velocities and

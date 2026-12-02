@@ -1366,6 +1366,30 @@ Limitations
   its method :code:`synchronizeOnHost`, or :code:`synchronizeOnHostForReading`
   for a read-only access. The accessors of :code:`mfem-mgis`, such as
   :code:`getInternalStateVariable`, make this call.
+- The update of a behaviour integrator at the end of a time step copies
+  the arrays of the state at the end of the time step in the ones of the
+  state at the beginning of the time step (gradients, thermodynamic
+  forces, internal state variables, energies), on the device for a
+  behaviour integrated there. With the policy
+  :code:`Material::StatesUpdatePolicy::EXCHANGE` (method
+  :code:`setStatesUpdatePolicy` of the material, or environment variable
+  :code:`MFEM_MGIS_STATES_UPDATE_POLICY=Exchange` for all the materials),
+  the arrays of the two states are exchanged instead, without reading nor
+  writing a value. The state at the end of the time step is then outdated
+  until the next integration of the behaviours, which computes it again;
+  a code which reads it before (prediction at the beginning of the time
+  step, post-processing run after the update) finds the state at the
+  beginning of the time step, as after a copy, provided that it reads the
+  arrays through the accessors of :code:`mfem-mgis` or after a
+  synchronization on the host: the first of these accesses makes the copy.
+  Two restrictions explain why the copy is the default policy: the
+  pointers and the views on the arrays of a state taken before an update
+  designate the other state after it, so that a material whose arrays are
+  given once to another one (:code:`EXTERNAL_STORAGE` mode, as the
+  deformation gradients of the example ex8) must keep the copy; and a
+  direct access to :code:`s1` between an update and the next integration
+  must be preceded by a synchronization, on the host too. The point-wise
+  models are always updated by copy.
 - The positions of the entries of the stiffness matrices, which avoid
   searching for the entries in the rows of the matrix, are not used with
   the :code:`CUDA`, :code:`HIP` and :code:`debug` devices of :code:`MFEM`.

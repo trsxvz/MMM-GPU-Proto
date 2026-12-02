@@ -546,6 +546,23 @@ namespace mfem_mgis {
      */
     void update();
     /*!
+     * \brief states that the states of the materials at the end of the time
+     * step are about to be computed again at all the integration points, by
+     * an integration of the behaviours which is not a prediction: the ones
+     * left outdated by an update by exchange are not restored first (see
+     * `Material::exchangeMaterialStates`,
+     * `MaterialArrays::discardStateAtEndOfTimeStep`)
+     */
+    void discardStatesAtEndOfTimeStep() noexcept;
+    /*!
+     * \brief restores the states of the materials at the end of the time
+     * step left outdated by an update by exchange (see
+     * `MaterialArrays::restoreStateAtEndOfTimeStep`), before a computation
+     * which reads them directly (residual and tangent operator computed
+     * element by element)
+     */
+    void restoreStatesAtEndOfTimeStep() const;
+    /*!
      * \brief makes the copies of the arrays of the materials on the host
      * valid before an access on the host (see `Material::synchronizeOnHost`)
      */

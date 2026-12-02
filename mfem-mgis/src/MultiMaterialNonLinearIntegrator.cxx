@@ -1331,6 +1331,40 @@ namespace mfem_mgis {
     return true;
   }  // end of setup
 
+  void MultiMaterialNonLinearIntegrator::
+      discardStatesAtEndOfTimeStep() noexcept {
+    auto ctx = Context{};
+    for (auto& bis : this->behaviour_integrators) {
+      for (auto& bi : bis) {
+        if (!bi->hasMaterial()) {
+          continue;
+        }
+        auto om = bi->getMaterial(ctx);
+        if (!isInvalid(om)) {
+          om->getArrays().discardStateAtEndOfTimeStep();
+        }
+      }
+    }
+  }  // end of discardStatesAtEndOfTimeStep
+
+  void MultiMaterialNonLinearIntegrator::restoreStatesAtEndOfTimeStep()
+      const {
+    auto ctx = Context{};
+    for (const auto& bis : this->behaviour_integrators) {
+      for (const auto& bi : bis) {
+        if (!bi->hasMaterial()) {
+          continue;
+        }
+        const auto om =
+            static_cast<const AbstractBehaviourIntegrator&>(*bi).getMaterial(
+                ctx);
+        if (!isInvalid(om)) {
+          om->getArrays().restoreStateAtEndOfTimeStep();
+        }
+      }
+    }
+  }  // end of restoreStatesAtEndOfTimeStep
+
   void MultiMaterialNonLinearIntegrator::synchronizeOnHost() {
     auto ctx = Context{};
     for (auto& bis : this->behaviour_integrators) {
