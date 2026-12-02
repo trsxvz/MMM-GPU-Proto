@@ -24,6 +24,90 @@ Times are the ones of Adastra (CET).
   sensitivity study; non-law point kernels reported separately; TFEL of the
   repository (20-24/11) as a lever (done, see below).
 
+## Phases 8 and 9 (coordinator, 16:50 to 17:20; main is `d53cc2ee`)
+
+Requested: 8. update of the states of the materials by an exchange of the
+arrays of the two states instead of their copies (audit first, simplest
+correct design, bitwise validation, tests, mutation), then measurements
+"with exchange" on two nodes (statistics, cores, kernel traces, whole
+simulations; ordering of the unknowns byVDIM against byNODES added at
+17:20), CSV files of the phases of a step and of the kernels; 9. inverse
+jacobians and weights of the points laid out as the arrays of the
+materials. Budget: about 5 + 0.5 + 1 node-hours.
+
+State at 17:30 (nothing to merge yet for the exchange; the CSV files of
+the current code are committed: `results/explicit-statistics-2026-12-02/
+step-phases-2-nodes.csv`, `gpu-kernels.csv`, `make-csv.sh`,
+`cases/charpy/adastra/step-csv.py`):
+
+- Audit (readers and holders of the two states, every file of mfem-mgis,
+  of the cases, of the examples and of mm-opera-hpc). What it found:
+  1. the library reads the state at the end of the time step between an
+     update and the next integration in two places: the prediction at the
+     beginning of the time step (`BEGINNING_OF_TIME_STEP_PREDICTION`:
+     inner forces from the thermodynamic forces at the end of the last
+     step) and the default start of the fixed point solver (prediction
+     integration, which reads the gradients of `s1`); user codes do it
+     too (`ex2` runs its post-processings after the update);
+  2. pointers kept across the steps exist: `ex8` gives once, as external
+     state variables with `EXTERNAL_STORAGE`, the gradients of `s0` and
+     `s1` of the mechanical material to the thermal one, and the internal
+     state variables of a point-wise model to the mechanical one. The
+     library itself rebuilds its views at each setup or call (evaluators,
+     post-processings, device views), except `StateManager` (used by one
+     test);
+  3. every integration of the behaviours goes through
+     `NonLinearEvolutionProblemImplementation::integrate`, and every
+     access of the library to the arrays goes through `MaterialArrays`
+     (accessors, synchronizations on the host): two places are enough to
+     hook the exchange;
+  4. MGIS needs no change: its views of the arrays are public spans.
+- Design chosen (in mfem-mgis only, patch 0318 to come):
+  - `Material::exchangeMaterialStates`: the `mfem::Vector` of the two
+    states are swapped (with their copies on the host and on the device
+    and their validity), the spans of MGIS with them, the material
+    properties and external state variables updated as before, the
+    tangent operator blocks kept. No value read or written, on both
+    paths (host and device).
+  - The state at the end of the time step is then marked outdated. The
+    next integration which is not a prediction clears the mark (it
+    computes this state again at all the points); any other access
+    (accessors of `MaterialArrays`, synchronizations on the host,
+    predictions) first copies the state at the beginning of the time
+    step in it: readers see what a copy would have given (point 1).
+  - A second update without integration does nothing (the mark is still
+    set): no silent swap back. Revert after update copies as usual.
+  - Pointers kept across steps (point 2) cannot be detected: the exchange
+    is therefore a policy of the material
+    (`Material::setStatesUpdatePolicy`, `COPY` by default, `EXCHANGE`),
+    with the `MFEM_MGIS_STATES_UPDATE_POLICY` environment variable for the
+    default (to run the whole test-suite with the exchange). A material
+    whose arrays are given once to another code keeps the copy: nothing
+    changes for the existing codes. The two cases ask for the exchange
+    (`--exchange-states`, default; `--no-exchange-states` for the copy).
+    The point-wise models keep the copy.
+  - Not chosen: an exchange on the device only with fixed host pointers
+    (transparent for the holders, but nothing for the cores, and a swap
+    of the contents at each host access on odd steps); a change of the
+    contract for everybody (breaks `ex8` silently).
+- Written: the change (9 files of mfem-mgis), tests in
+  `MaterialArraysTest` (semantics of the exchange at the level of the
+  material: views, validity, readers, second exchange, discard, revert,
+  copy after exchange; two policies on a problem, with a held view and
+  the bitwise comparison of two steps), the option of the two cases and
+  their tests with copies. Development job 6143120 submitted (17:24,
+  queued): build, tests of the arrays and of the explicit integrator with
+  both policies on the host, with kernels and on a MI300A.
+- Next: whole test-suite of mfem-mgis with the exchange forced, tests of
+  the cases, bitwise comparison of the histories (cores and GPUs, AoS and
+  SoA, byNODES and byVDIM), mutations; then hand-back, measurements.
+- Budget, to be decided at the hand-back: the measurements as listed
+  (statistics of both cases in two allocations, cores, traces, whole
+  Charpy in both layouts, whole rolling on the GPUs and on the 192 cores)
+  come to about 6.5 node-hours with the development job, for 5 allowed
+  (the two whole Charpy runs alone are 2.8, the rolling test on the cores
+  1.4).
+
 ## Phase 7 (coordinator, 16:27; main is `81a365b4`, same as this branch)
 
 Requested: the whole rolling test (512 x 128 x 128, 20,497 steps) on the 8
