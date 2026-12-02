@@ -63,7 +63,12 @@
 #   options giving the mesh to the program, for all the computations, the
 #   first short one included (default "-m <mesh>"; for instance "-nx 64 -ny
 #   16 -nz 16" for the grid of cases/rolling);
-# - FM_TIMEOUT: time limit of a computation in s (default 900).
+# - FM_TIMEOUT: time limit of a computation in s (default 900);
+# - FM_WATCHDOG: if set, a computation whose history (FM_OPTIONS with -op)
+#   has not been written for this number of seconds is stopped (a few GPU
+#   computations of the Charpy case stopped progressing: the nodes are
+#   freed instead of waiting for the time limit). The history is written by
+#   blocks of about 25 lines.
 #
 # A short GPU computation is run first (the first computation of a job
 # sometimes hangs at its start), unless FM_WARMUP=0. One line per
@@ -175,9 +180,33 @@ run() {
     timeout "${FM_TIMEOUT:-900}" mpirun -n "$np" "${placement[@]}" \
     $launcher "$executable" $mesh_options -r "$r" -l "$library" \
     -ord "$ordering" -o "$out/$name.hist" --profiling $extra "$@" \
-    < /dev/null > "$out/$name.txt" 2>&1
+    < /dev/null > "$out/$name.txt" 2>&1 &
+  local pid=$! watchdog= last age
+  if [ -n "${FM_WATCHDOG:-}" ]; then
+    (while sleep 30; do
+      last=${t0%.*}
+      [ ! -s "$out/$name.hist" ] || last=$(stat -c %Y "$out/$name.hist")
+      age=$(($(date +%s) - last))
+      if [ "$age" -gt "$FM_WATCHDOG" ]; then
+        echo "watchdog: history not written for $age s, computation stopped" \
+          > "$out/$name.watchdog"
+        kill "$pid" 2> /dev/null
+        break
+      fi
+    done) &
+    watchdog=$!
+  fi
+  wait "$pid"
   status=$?
   t1=$(date +%s.%N)
+  if [ -n "$watchdog" ]; then
+    kill "$watchdog" 2> /dev/null
+    wait "$watchdog" 2> /dev/null
+    if [ -f "$out/$name.watchdog" ]; then
+      cat "$out/$name.watchdog" >> "$out/$name.txt"
+      rm -f "$out/$name.watchdog"
+    fi
+  fi
   if [ -n "$sampler" ]; then
     kill "$sampler" 2> /dev/null
     wait "$sampler" 2> /dev/null
