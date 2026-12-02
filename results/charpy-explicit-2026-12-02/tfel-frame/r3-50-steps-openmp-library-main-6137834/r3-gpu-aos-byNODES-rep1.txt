@@ -1,0 +1,34 @@
+srun: Job step's --cpus-per-task value exceeds that of job (24 > 1). Job step may never run.
+elements 8798208 | dofs 27000675 | smallest edge 3.088899291e-05 m | critical time step 6.10008733e-09 s | time step 3.050043665e-09 s
+steps 50 | time 1.525021832e-07 s | ||u|| 0 | deflection 0 m | striker force 0 N on 0 nodes | supports force 0 N on 0 nodes
+kinetic energy 0 J | internal work 0 J | constraints work 0 J | balance 0 J
+momentum along y 0 kg.m/s | impulse of the contact forces 0 N.s | balance 0 kg.m/s
+time 2.333 s | first step 0.864 s | outputs 0.000 s | per step 29.9773 ms
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+ |-- start timetable ----------------------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                                 |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                                 |                  1 |           4.658031 |           4.674434 |           4.713270 |        100.000000% |          0.830805% |
+ | |--> Mesh::Constructor                 |                  1 |           1.901885 |           1.928201 |           1.951336 |         41.400908% |          1.199828% |
+ |    |--> Mesh::LoadMesh                 |                  1 |           0.030129 |           0.030544 |           0.031178 |          0.661500% |          2.076002% |
+ |    |--> Mesh::Run_ParUniformRefinement |                  3 |           1.854956 |           1.879692 |           1.904246 |         40.401799% |          1.306266% |
+ | |--> FED::Constructor                  |                  1 |           0.379902 |           0.399759 |           0.423114 |          8.977076% |          5.842298% |
+ | |--> CDTI::advance                     |                 50 |           2.210690 |           2.213014 |           2.216766 |         47.032450% |          0.169569% |
+ |    |--> CDTI::predict                  |                 50 |           0.006447 |           0.006670 |           0.007059 |          0.149763% |          5.835787% |
+ |    |--> CDTI::setup                    |                 50 |           0.001500 |           0.004071 |           0.007625 |          0.161781% |         87.308938% |
+ |       |--> NLEPIB::setup               |                 50 |           0.001467 |           0.004039 |           0.007595 |          0.161138% |         88.054142% |
+ |    |--> CDTI::integrate                |                 50 |           1.971864 |           1.971873 |           1.971887 |         41.836930% |          0.000727% |
+ |    |--> CDTI::residual                 |                 50 |           0.197023 |           0.210953 |           0.219205 |          4.650813% |          3.911836% |
+ |    |--> CDTI::accelerations            |                 50 |           0.002749 |           0.002881 |           0.003063 |          0.064997% |          6.318531% |
+ |    |--> CDTI::constraints              |                 50 |           0.003080 |           0.011515 |           0.025574 |          0.542587% |        122.084053% |
+ |    |--> CDTI::correct                  |                 50 |           0.004603 |           0.004804 |           0.005193 |          0.110181% |          8.100392% |
+ | |--> NLEPIB::update                    |                 50 |           0.115833 |           0.119579 |           0.122053 |          2.589566% |          2.069438% |
+ |-- end timetable ------------------------------------------------------------------------------------------------------------------------------------------------------|
+ copies of the arrays of the materials
+ host to device: 20 copies, 23086.5 MB, 0.443891 s
+ device to host: 0 copies, 0 MB, 0 s

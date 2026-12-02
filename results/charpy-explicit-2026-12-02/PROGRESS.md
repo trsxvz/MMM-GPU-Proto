@@ -24,6 +24,32 @@ Times are the ones of Adastra (CET).
   sensitivity study; non-law point kernels reported separately; TFEL of the
   repository (20-24/11) as a lever (done, see below).
 
+## State (06:45): lighter frame of the law kernel ready to merge
+
+**Ready to merge** (three commits on top of main `72c01a0d`, which already
+holds the milestone of 05:40): TFEL series with the view of a point
+without stored addresses (patches 0004 and 0012; the twelve patches give
+the `tfel/` tree), jobs building and testing a campaign directory, results
+(`README.md`, section "Lighter frame of the law kernel"; `tfel-frame/`),
+journal, `docs/validation.md`, `docs/tfel.md`, README.
+
+- Tests (jobs 6137791 and 6137792): generic-parallel interfaces of TFEL
+  with hip-hipcc on a MI300A and openmp-host-gcc, same results before and
+  after the change (behaviours: success with both; material properties:
+  success with openmp-host-gcc, failure with hip-hipcc before and after,
+  a symbol of the libstdc++ of gcc 14 missing at run time in these jobs);
+  test of mfem-mgis 4 out of 4 on the host and 4 out of 4 on a MI300A, 17
+  tests of the case out of 17, everything built from the changed TFEL.
+- Same results bit for bit on the MI300A (1000 steps of r3 and whole
+  simulation on r2, both layouts).
+- Not done: the other backends which share the header (no toolchain here:
+  CUDA, Kokkos, RAJA, SYCL, OpenACC, OpenMP offload, Arcane, Parallel
+  STL), the whole test-suite of TFEL, the laptop; the reference member of
+  the behaviour object (measured experiment only, see below and
+  `docs/tfel.md`).
+- 7.7 node-hours used in all (4.9 for the milestone, 2.8 for the frame),
+  for a budget of about 10.
+
 ## State (05:40): milestone ready to merge, TFEL frame: first result
 
 **Ready to merge**: the branch is on top of main `fbbebf99` (no change of
@@ -85,10 +111,66 @@ executable, law library built with the changed header)**:
 
 The step is 1.5 (AoS) to 1.6 (SoA) times faster, the GPUs of the node 13.5
 (AoS) and 16.6 (SoA) times faster than its cores in AoS (279.9 ms).
-Comparison of the results with the current library and kernels: being
-done. Experiment being measured (job 6137732): the behaviour class without
-its reference member (generated header edited by hand): no private memory
-left in 3D (0 bytes, 326 registers).
+Same histories bit for bit as with the current library, in both layouts.
+
+Experiment (job 6137732): the behaviour class without its reference
+member (header generated for this law edited by hand; the law does not
+use this member): no private memory left in 3D (0 bytes, 326 registers),
+same histories bit for bit.
+
+| r3, one node, 4 MI300A | private memory of the law kernel | law kernel, AoS and SoA (ms) | step, AoS and SoA (ms) | AoS / SoA | SoA against the cores in AoS |
+|---|---|---|---|---|---|
+| current TFEL | 2872 B | 15.95 and 15.50 | 31.13 and 27.26 | 1.14 | 10.3 |
+| view without stored addresses | 640 B | 5.74 and 4.86 | 20.68 and 16.82 | 1.23 | 16.6 |
+| and behaviour without its reference member (experiment) | 0 B | 3.06 and 2.20 | 17.60 and 13.74 | 1.28 | 20.4 |
+
+**Measurements with the TFEL of the lighter frame (06:25)**, everything
+built again from it, GPUs and cores of the same nodes in the same
+allocation (jobs 6137793 to 6137796), ms per step:
+
+| mesh, nodes, steps | cores AoS | cores SoA | GPUs AoS | GPUs SoA | GPUs: AoS / SoA | GPUs SoA against cores AoS | GPUs AoS against cores AoS |
+|---|---|---|---|---|---|---|---|
+| r2, 1 node, 2000 steps | 37.58 | 49.31 | 3.108 (3.082 to 3.133) | 2.800 (2.766 to 2.834) | 1.110 | 13.4 | 12.1 |
+| r3, 1 node, 1000 steps | 283.2 | 432.3 | 20.29 (20.14 to 20.44) | 16.36 (16.23 to 16.60) | 1.240 | 17.3 | 14.0 |
+| r3, 2 nodes, 1000 steps | 149.2 | 202.1 | 10.47 (10.40 to 10.53) | 9.04 (8.59 to 9.42) | 1.159 | 16.5 | 14.2 |
+
+Whole simulation on r2 (163,933 steps, 4 MI300A): 536.0 s (AoS) and 461.3
+s (SoA), for 721.5 and 656.9 s with the TFEL of main; same histories bit
+for bit, in both layouts. Kernel of the behaviour on one MI300A: 5.50 ms
+(AoS) and 4.69 ms (SoA) per step, for 15.95 and 15.50. The cores do not
+change. Tables, kernels and files: `README.md` (section "Lighter frame of
+the law kernel") and `tfel-frame/`.
+
+Tests: see the state of 06:45 above.
+
+State at 06:05: the TFEL series holds the first change (patches 0004 and
+0012 generated again from a clone of the official repository with the
+twelve patches applied; the twelve patches of the repository give the
+`tfel/` tree, checked by tree hashes); the build of everything from this
+TFEL is done (job 6137792, `charpy-2026-12-02-frame` on the scratch) and
+its tests are running (generic-parallel interfaces of TFEL with hip-hipcc
+on a MI300A and openmp-host-gcc, test of mfem-mgis, 17 tests of the case),
+with the same tests of TFEL before the change in another job (6137791);
+the measurements are queued (jobs 6137793 to 6137796: r3 on one and two
+nodes, r2 with 2000 steps, GPUs AoS and SoA and cores; whole simulation on
+r2). Other kernels, compiled on the login node (private memory in 3D,
+before and after): plasticity of the beam 2256 -> 640 bytes, elastic law
+of the polycrystal 3664 -> 1216, crystal plasticity of the polycrystal
+6816 -> 6816 (its integration is not inlined in the kernel: its objects
+are passed by address).
+
+Decision (05:55): the first change goes into the TFEL series (header of
+the interface only: all behaviours, all backends; being validated by the
+tests of the generic-parallel interfaces of TFEL with the hip-hipcc and
+openmp-host-gcc configurations, before and after, and by the tests of
+mfem-mgis and of the case: job 6137762), then the Charpy measurements
+are made again with this TFEL (jobs 6137765 to 6137768: r3 on one and two
+nodes, r2, GPUs and cores, whole simulation on r2). The second one stays a
+measured experiment tonight: removing the reference member for all the
+behaviours changes the classes generated by MFront (names of the blocks
+of the tangent operator given by member functions or local references
+instead of members holding addresses), which needs the whole test-suite
+of TFEL; the options are written in `docs/tfel.md`.
 
 ### Measurements (TFEL of the repository, CFL 0.5, from t = 0, striker in contact)
 
@@ -273,8 +355,16 @@ GPU-aware MPI 29.4 and 26.3, without the energies 29.6 and 26.3: no effect.
 
 ## Next steps
 
-1. TFEL: measure the first change, then the reference member of the
-   behaviour object if it still bounds the kernel; tests of the
-   generic-parallel interface of TFEL; patch in the TFEL series.
-2. Charpy measurements again with the new TFEL (GPUs AoS and SoA, cores,
-   r2 and r3, one and two nodes).
+Done for the night. Ideas, by decreasing expected gain:
+
+1. the reference member of the behaviour object (blocks of the tangent
+   operator given by member functions in the classes generated by MFront):
+   17.6 and 13.7 ms per step on r3 in the experiment, instead of 20.3 and
+   16.4;
+2. the laws whose integration is not inlined in the kernel (crystal
+   plasticity of the polycrystal: 6.8 kB of private memory unchanged);
+3. the update of the states of mfem-mgis (three copies of arrays per step,
+   2.4 ms of the 14.5 ms of kernels of a SoA step): exchange of the arrays
+   instead of copies;
+4. the polycrystal and the beam with the new TFEL (their law kernels were
+   measured with the frame of 2.3 to 3.7 kB).
