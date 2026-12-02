@@ -1,13 +1,15 @@
 #!/bin/bash
-# Mutations of the explicit dynamics of mfem-mgis and of the kernels of the
-# Charpy impact test (scripts/mutations.py, each of which changes one place
-# of the sources; FM_MUTATIONS selects them, all by default). Separate
+# Mutations of the explicit dynamics of mfem-mgis, of the kernels of the
+# Charpy impact test and of the rolling case (scripts/mutations.py, each of
+# which changes one place of the sources; FM_MUTATIONS selects them, all by
+# default; the mutations of the rolling case need FM_CASES=rolling). Separate
 # build on the local disk of the node (build.sh): the executables of the
 # measurements are not replaced. For each mutation, the library, the test
 # of mfem-mgis or the case are built again and the tests of the mutation
 # are run, on the host for the mutations `host` and on a MI300A for the
-# mutations `gpu`. The job fails if the tests of the original sources fail,
-# if a mutation is not applied or if a mutation is not detected.
+# mutations `gpu`. The job fails if the tests of the original sources fail
+# (the ones of the kinds of the selected mutations are run first), if a
+# mutation is not applied or if a mutation is not detected.
 #
 # usage: sbatch -A <account> scripts/mutations.slurm
 # from the directory F of the campaign (see measure.slurm).
@@ -52,7 +54,8 @@ tar xzf "$L/src/overlay.tgz" -C "$B/original"
 # usage: restore: the sources of the build are the original ones again
 restore() {
   local f
-  (cd "$B/original" && find mfem-mgis/src cases/charpy -name '*.cxx') |
+  (cd "$B/original" && find mfem-mgis/src cases/charpy cases/rolling \
+    cases/common -name '*.cxx' -o -name '*.hxx') |
     while read -r f; do
       cmp -s "$B/original/$f" "$B/src/$f" || cp "$B/original/$f" "$B/src/$f"
     done
@@ -71,16 +74,24 @@ run_tests() {
       >> "$file" 2>&1
   else
     bash "$S/build.sh" "$B" mfem-mgis >> "$file" 2>&1 || return 2
-    (cd "$B/build/cases/charpy" && ctest -R "$regex" --output-on-failure) \
+    (cd "$B/build/cases/$kind" && ctest -R "$regex" --output-on-failure) \
       >> "$file" 2>&1
   fi
 }
 failed=0
+mutations=${FM_MUTATIONS:-$(python3 -I "$M" list | cut -d' ' -f1)}
+# kinds of the tests of the selected mutations
+kinds=$(for m in $mutations; do python3 -I "$M" tests "$m"; done |
+  cut -d' ' -f1 | sort -u | tr '\n' ' ')
 # tests of the original sources
 for check in "unit ^CentralDifferenceTimeIntegratorTest host" \
   "unit ^CentralDifferenceTimeIntegratorTest gpu-kernels" \
-  "charpy ^charpy- host"; do
+  "charpy ^charpy- host" "rolling ^rolling- host"; do
   read -r kind regex mode <<< "$check"
+  case " $kinds " in
+    *" $kind "*) ;;
+    *) continue ;;
+  esac
   if run_tests "$kind" "$regex" "$mode" "$out/original-$kind-$mode.log"; then
     log "original sources, $kind ($mode): $(grep -E 'tests passed' "$out/original-$kind-$mode.log" | tail -1)"
   else
@@ -91,7 +102,7 @@ done
 [ $failed = 0 ] || exit 1
 detected=0
 total=0
-for m in ${FM_MUTATIONS:-$(python3 -I "$M" list | cut -d' ' -f1)}; do
+for m in $mutations; do
   total=$((total + 1))
   where=$(python3 -I "$M" list | awk -v m="$m" '$1 == m {print $2}')
   read -r kind regex <<< "$(python3 -I "$M" tests "$m")"
@@ -104,7 +115,7 @@ for m in ${FM_MUTATIONS:-$(python3 -I "$M" list | cut -d' ' -f1)}; do
   mode=host
   if [ "$where" = gpu ]; then
     mode=gpu-kernels
-    [ "$kind" = unit ] || regex='^charpy-gpu-PointByPoint-byNODES'
+    [ "$kind" = unit ] || regex="^$kind-gpu-PointByPoint-byNODES"
   fi
   run_tests "$kind" "$regex" "$mode" "$out/$m.log"
   status=$?

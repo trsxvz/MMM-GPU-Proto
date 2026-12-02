@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mutations of the explicit dynamics of mfem-mgis (lumped mass matrix,
-critical time step, central difference scheme) and of the kernels of the
-Charpy impact test.
+critical time step, central difference scheme), of the kernels of the
+Charpy impact test and of the rolling case.
 
 usage: mutations.py list
        mutations.py apply <mutation> <sources>
@@ -10,9 +10,9 @@ usage: mutations.py list
 `apply` modifies one place of the sources (directory holding mfem-mgis/ and
 cases/): the text replaced must be found exactly once, otherwise nothing is
 written and the command fails. `tests` prints where the mutation must be
-detected: `unit` (CentralDifferenceTimeIntegratorTest of mfem-mgis) or
-`charpy` (tests of the case), followed by the regular expression of the
-tests of ctest. `list` prints the mutations with where their code runs:
+detected: `unit` (CentralDifferenceTimeIntegratorTest of mfem-mgis),
+`charpy` or `rolling` (tests of the case of this name), followed by the
+regular expression of the tests of ctest. `list` prints the mutations with where their code runs:
 `host` (also detected without GPU) or `gpu` (code only run by the kernels
 on a GPU).
 
@@ -25,10 +25,19 @@ MASS = "mfem-mgis/src/LumpedMassMatrix.cxx"
 TIME_STEP = "mfem-mgis/src/CriticalTimeStep.cxx"
 CONTACT = "cases/charpy/kernels.cxx"
 CASE = "cases/charpy/charpy.cxx"
+NODAL_SUMS = "cases/common/NodalKernels.hxx"
+NODAL_KERNELS = "cases/common/NodalKernels.cxx"
+ROLLING_KERNELS = "cases/rolling/kernels.cxx"
+ROLLING_CASE = "cases/rolling/rolling.cxx"
 UNIT = "unit ^CentralDifferenceTimeIntegratorTest"
 CHARPY = "charpy ^charpy-"
 SUPPORTS = "charpy ^charpy-supports"
 CONTACT_KERNEL = "charpy ^charpy-contact-kernel"
+# the test of Manta in sequential (its reference within 1e-12, balances of
+# the energies and of the momentum), the kernels on nodes placed by hand
+ROLLING = "rolling ^rolling-sequential$"
+ROLLING_KERNEL = "rolling ^rolling-constraints-kernel"
+ROLLING_GPU = "rolling ^rolling-gpu-"
 
 # name: (where, description, file, old, new, tests)
 MUTATIONS = {
@@ -180,11 +189,11 @@ MUTATIONS = {
            SUPPORTS),
     "c8": ("gpu", "sums of the case (contact forces, momentum): threads of a "
            "block joined for the first component only",
-           CONTACT,
-           "        for (int c = 0; c != 4; ++c) {\n"
-           "          a.values[c] += b.values[c];",
-           "        for (int c = 0; c != 1; ++c) {\n"
-           "          a.values[c] += b.values[c];",
+           NODAL_SUMS,
+           "      for (int c = 0; c != 4; ++c) {\n"
+           "        a.values[c] += b.values[c];",
+           "      for (int c = 0; c != 1; ++c) {\n"
+           "        a.values[c] += b.values[c];",
            CHARPY),
     "m1": ("host", "case: impulse of the forces of the end of the step "
            "only",
@@ -197,6 +206,90 @@ MUTATIONS = {
            "            auto a = charpy::ContactArguments{};",
            "            auto a = charpy::ContactArguments{};",
            CHARPY),
+    "r1": ("host", "rolling: imposed accelerations left as computed",
+           ROLLING_KERNELS,
+           "              a.a[j] = 0;\n",
+           "",
+           ROLLING),
+    "r2": ("host", "rolling: contact tested on the position at the end of "
+           "the current step",
+           ROLLING_KERNELS,
+           "            x[c] = a.coordinates[j] + a.u[j] + a.dt * v[c];",
+           "            x[c] = a.coordinates[j] + a.u[j];",
+           ROLLING),
+    "r3": ("host", "rolling: contact tested and solved with the velocity at "
+           "the middle of the current step",
+           ROLLING_KERNELS,
+           "            v[c] = a.v[j] + a.dt * a.a[j];",
+           "            v[c] = a.v[j];",
+           ROLLING),
+    "r4": ("host", "rolling: reaction of the roll scaled by the whole "
+           "normal for the nodes some accelerations of which are imposed",
+           ROLLING_KERNELS,
+           "            if ((f & (1 << c)) == 0) {\n"
+           "              nn += n[c] * n[c];\n"
+           "            }",
+           "            nn += n[c] * n[c];",
+           ROLLING_KERNEL),
+    "r5": ("host", "rolling: nodes moving away from the roll held too",
+           ROLLING_KERNELS,
+           "          if (!(dv < 0)) {\n"
+           "            return;\n"
+           "          }\n",
+           "",
+           ROLLING),
+    "r6": ("host", "rolling: half of the normal velocity removed",
+           ROLLING_KERNELS,
+           "          const auto scale = dv / (a.dt * nn);",
+           "          const auto scale = dv / (2 * a.dt * nn);",
+           ROLLING),
+    "r7": ("host", "rolling: roll of twice the radius",
+           ROLLING_KERNELS,
+           "          if (!(d < a.roll.radius)) {",
+           "          if (!(d < 2 * a.roll.radius)) {",
+           ROLLING),
+    "r8": ("gpu", "rolling: sums of the constraints of the threads of a "
+           "block joined for the first one only",
+           ROLLING_KERNELS,
+           "        for (int c = 0; c != 7; ++c) {\n"
+           "          a.values[c] += b.values[c];",
+           "        for (int c = 0; c != 1; ++c) {\n"
+           "          a.values[c] += b.values[c];",
+           ROLLING_GPU),
+    "r9": ("gpu", "rolling: largest values of the threads of a block not "
+           "joined",
+           ROLLING_KERNELS,
+           "          if (b.maxima[c] > a.maxima[c]) {",
+           "          if (false) {",
+           ROLLING_GPU),
+    "r10": ("host", "rolling: rear face free",
+            ROLLING_CASE,
+            "      if (std::abs(xn[j] + b.lx) < tolerance) {\n"
+            "        f |= imposed_x;\n"
+            "      }\n",
+            "",
+            ROLLING),
+    "r11": ("host", "rolling: roll lowered by the reduction twice",
+            ROLLING_CASE,
+            "  roll.y = billet.ly + roll.radius - reduction;",
+            "  roll.y = billet.ly + roll.radius - 2 * reduction;",
+            ROLLING),
+    "r12": ("host", "rolling: impulse of the forces of the end of the step "
+            "only",
+            ROLLING_CASE,
+            "          for (int c = 0; c != 3; ++c) {\n"
+            "            impulse[c] +=\n"
+            "                s.dt / 2 * (forces.values[c] + "
+            "forces.values[3 + c]);\n"
+            "          }\n"
+            "          auto a = rolling::ConstraintsArguments{};",
+            "          auto a = rolling::ConstraintsArguments{};",
+            ROLLING),
+    "r13": ("host", "momentum of the cases summed without the mass",
+            NODAL_KERNELS,
+            "            s.values[c] += static_cast<double>(m[j]) * v[j];",
+            "            s.values[c] += v[j];",
+            ROLLING),
 }
 
 
