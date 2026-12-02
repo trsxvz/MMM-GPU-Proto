@@ -1210,6 +1210,125 @@ results in `fm/2026-12-01-rotations` on the scratch of Adastra and in
   suite of mfem-mgis on a MI300A (the job runs the tests of the changed
   code and of its users).
 
+Fixed point solver of mfem-mgis: accelerations audited and completed,
+robustness options, limited-memory BFGS method, `abort` on a GPU
+(02/12/2026, mfem-mgis patches 0314 to 0316, mm-opera-hpc patch 0056, beam
+of `cases/`; results in `results/fixed-point-accelerations-2026-12-02/`
+and in `fm-acc-2026-12-02` on the scratch of Adastra):
+
+- on the laptop (gcc 11, OpenMPI, without GPU; a build of `main` and a
+  build of the sources after the patches), tests of the changed code: 10
+  out of 10 (`FixedPointSolverTest` and its three variants by kernels,
+  `AccelerationAlgorithmsTest`, `LimitedMemoryBFGSTest` and `AbortTest`,
+  each on the host and on the debug device of MFEM); the tests of the
+  fixed point solver, of the accelerations and of `abort` also pass in the
+  state of each patch (6 out of 6 after 0314, 8 out of 8 after 0315);
+- whole suites on the laptop after the patches: mfem-mgis 277 tests out
+  of 277 (`ctest -E "cuda|hip|gpu|GPU"`), mm-opera-hpc 27 out of 27, beam
+  of `cases/` 16 out of 16;
+- same results with the default options, to the last bit (norms of the
+  residuals of all the iterations and unknowns written in hexadecimal by a
+  program linked to each build, plastic cube of `FixedPointSolverTest`):
+  without acceleration and with thirteen accelerations (`Anderson`,
+  `UAnderson`, `FAnderson`, `Cast3M`, `Secant`, `CrossedSecant`,
+  `AlternateSecant`, `IronsTuck`, `CrossedDelta2`, `Crossed2Delta`,
+  `Crossed2Deltabis`, `AlternateDelta2`, `Alternate2Delta`), on the host
+  and on the debug device of MFEM. `Steffensen` differs, as expected: it
+  did not converge in 400 iterations before, and converges in 46 and 88
+  iterations. Made again with the final sources;
+- same outputs of the beam before and after (2 processes, refinement 2, 3
+  steps, residuals of all the iterations, norm of the solution and numbers
+  of iterations): Newton, NewtonK0, modified Newton and the fixed point
+  without acceleration and with each of the accelerations listed by the
+  beam of `main`, the elastic operator being solved by the linear solver of
+  the problem or by one cycle of BoomerAMG assembled once (30
+  computations; three of them stop at 3000 iterations before and after,
+  with the same iterations);
+- new tests:
+  - `AccelerationAlgorithmsTest`: each algorithm gives the fixed point of a
+    scalar affine map at its first accelerated iteration; on a coupled non
+    linear map of six unknowns, `AlternateSecant`, `Alternate2Delta`,
+    `Secant` and `Cast3M` give the estimates of `Anderson` with the
+    corresponding options within 1e-9, `UAnderson` and `FAnderson` to the
+    last bit; estimates of `CrossedSecant`, `IronsTuck`, `CrossedDelta2`
+    and `AlternateDelta2` against their formulas; Steffensen on independent
+    components (fixed point residual below 1e-12 after 11 iterations);
+    estimates of `Secant` unchanged when the residuals are multiplied by
+    2^-100; options of `Anderson` (depth, trigger, period, damping, removal
+    of differences by their angles and by the condition number) against
+    the least squares problem solved by the test on the expected
+    differences; an algorithm initialized again gives the estimates of a
+    new one; refusals;
+  - `FixedPointSolverTest`: relaxation (71 iterations with a factor of 1.3,
+    237 with 0.5, 103 without); with an acceleration declared by the test,
+    which moves the estimate too far every third iteration and records its
+    calls: iterations of the plain fixed point to the last bit with the
+    safeguard, restart on an increase of the residual, periodic restart,
+    failure after four consecutive increases of the residual; criterion on
+    the correction (29 iterations against 9 with a criterion on the
+    residual of 1e-3, solution within 1e-7); default values of the options
+    given explicitly; LBFGS method (42 iterations against 103; sizes of the
+    history, periodic restart, pairs stored at each iteration, no pair
+    stored: iterations of the fixed point to the last bit, line search,
+    direction refused by the line search);
+  - `LimitedMemoryBFGSTest`: two-loop recursion against the BFGS updates of
+    dense matrices within 1e-11, for histories of 10, 3 and 1 pairs; secant
+    equation; threshold of the curvature;
+  - `AbortTest`: no static object destroyed by `abort`;
+  - beam: 8 tests of the fixed point (accelerations by their names,
+    options `-acco` and `-fpo`, LBFGS, refusals of an unknown acceleration
+    and of an unknown option); polycrystal: `FixedPoint` with the crystal
+    plasticity law and with its elastic part, `LBFGS`, refusal of an
+    acceleration without `FixedPoint`;
+- mutations of the new code (`scratch`, not kept): 58 mutations (formulas,
+  sequences and triggers of the accelerations, relaxation, options of
+  Anderson's method, robustness options of the solver, two-loop recursion
+  and pairs of the LBFGS method, its use by the solver, `abort`), each
+  applied to a copy of the sources and run through
+  `AccelerationAlgorithmsTest`, `LimitedMemoryBFGSTest`,
+  `FixedPointSolverTest` and `AbortTest`: 56 detected on the laptop, four
+  of them after the tests were completed (removal by the angles of
+  differences of different norms and with a lower limit, trigger and
+  period of Anderson's method together, residual given to the resolution
+  made again by the LBFGS method). The two mutations of `abort` are not
+  detected on the laptop, where `MPI_Abort` of OpenMPI stops the program
+  itself: without the function registered by `std::atexit`, `AbortTest`
+  fails on a MI300A, on the host and with `--device hip` (job 6136834, the
+  two static objects are destroyed); `std::exit` instead of `std::_Exit`
+  at the end of `abort` changes nothing as long as this function is
+  registered;
+- on one MI300A of Adastra (0.80 node-hour, jobs `fm-acc-*`, scripts and
+  lists of the computations in `cases/beam/adastra`):
+  - `AccelerationAlgorithmsTest`, `LimitedMemoryBFGSTest` and `AbortTest`
+    on the host and with `--device hip` (jobs 6136601 and 6136709);
+  - `abort`: the beam of `main` 70363d5f whose second step does not
+    converge (acceleration of Cast3M limited to 4 iterations, Newton
+    limited to one) ends by the error of `hipFree` and a signal; after the
+    patch 0314, with the status 1, without error (jobs 6136602 and
+    6136710);
+  - same outputs before and after with the settings which give the same
+    results at each run (ordered assembly, hypre on the host; beam r4, 4
+    steps, one cycle of BoomerAMG: residuals of all the iterations, norm of
+    the solution, numbers of iterations): `Cast3M` (beam of `main`, beam
+    built before the LBFGS method, final one twice), `Anderson` of depth 4
+    and `AlternateSecant` (beam of `main`, final one); `LBFGS` twice (job
+    6136744);
+  - beam r5 (839,619 unknowns) with each new option (safeguard, restarts,
+    detection of the divergence, criterion on the correction, relaxation,
+    filtering and damping of Anderson's method, LBFGS method with its
+    options): 25 computations, of which 20 converge to the solution of
+    NewtonK0 (norms 133.69561 to 133.69585 against 133.695848) and 5 stop
+    at 3000 iterations with the status 1 (jobs 6136602 and 6136710);
+- not done: the CI (nothing is pushed); a build with CUDA (the laptop has
+  no GPU: `AbortTest-gpu` is declared); `FixedPointSolverTestP`, the
+  variant of `FixedPointSolverTest` on two processes, which requires MUMPS
+  (absent from the laptop): the new options run on two processes in the
+  tests of the beam and of the polycrystal only; a build in float;
+  `FixedPointSolverTest` and the whole suite of mfem-mgis on a MI300A (the
+  job builds the tests which need no behaviour); NewtonK0 before and after
+  on a GPU (refused by the settings of the comparison; compared on the
+  host).
+
 The examples of mfem-mgis-examples and the cases of mm-opera-hpc are validated
 in `cases/` (build `build/cases-post`, linked to an installation of
 mfem-mgis and to the builds of the examples and of mm-opera-hpc): each

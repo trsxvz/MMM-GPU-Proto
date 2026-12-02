@@ -1,0 +1,47 @@
+=== lbfgs/runs/abort-old-cast3m-6136710.txt (last lines)
+Fixed point iteration  1 : ||r|| = 1.19226e+06, ||r||/||r_0|| = 0.000365291
+Fixed point iteration  2 : ||r|| = 802743, ||r||/||r_0|| = 0.000245949
+Fixed point iteration  3 : ||r|| = 592953, ||r||/||r_0|| = 0.000181672
+Fixed point iteration  4 : ||r|| = 396891, ||r||/||r_0|| = 0.000121602
+step 2: not converged (solve: the non linear solver did not converge)
+MPICH ERROR [Rank 0] [job id 6136710.10] [Wed Dec  2 02:42:49 2026] [a1051] - Abort(1) (rank 0 in comm 0): application called MPI_Abort(MPI_COMM_WORLD, 1) - process 0
+HIP error: (hipFree(dptr)) failed with error:
+ --> invalid argument [code: 1]
+ ... in function: void *mfem::HipMemFree(void *)
+ ... in file: general/hip.cpp:86
+srun: error: a1051: task 0: Aborted
+srun: Terminating StepId=6136710.10
+=== lbfgs/runs/abort-old-newton-6136710.txt (last lines)
+Convergence order undefined
+Newton iteration  0 : ||r|| = 2.02929e+06, ||r||/||r_0|| = 0.000621745
+Newton iteration  0 : 89 iterations of the linear solver
+Newton iteration  1 : ||r|| = 170753, ||r||/||r_0|| = 5.23163e-05
+step 2: not converged (solve: the non linear solver did not converge)
+MPICH ERROR [Rank 0] [job id 6136710.11] [Wed Dec  2 02:42:56 2026] [a1051] - Abort(1) (rank 0 in comm 0): application called MPI_Abort(MPI_COMM_WORLD, 1) - process 0
+HIP error: (hipFree(dptr)) failed with error:
+ --> invalid argument [code: 1]
+ ... in function: void *mfem::HipMemFree(void *)
+ ... in file: general/hip.cpp:86
+srun: error: a1051: task 0: Aborted
+srun: Terminating StepId=6136710.11
+=== runs/abort-new-cast3m-6136602.txt (last lines)
+Fixed point iteration  0 : ||r|| = 0.883113, ||r||/||r_0|| = 2.70573e-10
+Fixed point iteration  0 : ||r|| = 2.02929e+06, ||r||/||r_0|| = 0.000621745
+Fixed point iteration  1 : ||r|| = 1.19008e+06, ||r||/||r_0|| = 0.000364623
+Fixed point iteration  2 : ||r|| = 798870, ||r||/||r_0|| = 0.000244762
+Fixed point iteration  3 : ||r|| = 587509, ||r||/||r_0|| = 0.000180004
+Fixed point iteration  4 : ||r|| = 388853, ||r||/||r_0|| = 0.000119139
+step 2: not converged (solve: the non linear solver did not converge)
+MPICH ERROR [Rank 0] [job id 6136602.3] [Wed Dec  2 02:32:18 2026] [a1086] - Abort(1) (rank 0 in comm 0): application called MPI_Abort(MPI_COMM_WORLD, 1) - process 0
+srun: error: a1086: task 0: Exited with exit code 1
+srun: Terminating StepId=6136602.3
+=== lbfgs/runs/abort-new-newton-6136710.txt (last lines)
+Newton iteration  0 : ||r|| = 0.782165, ||r||/||r_0|| = 2.39644e-10
+Convergence order undefined
+Newton iteration  0 : ||r|| = 2.02929e+06, ||r||/||r_0|| = 0.000621745
+Newton iteration  0 : 88 iterations of the linear solver
+Newton iteration  1 : ||r|| = 170753, ||r||/||r_0|| = 5.23163e-05
+step 2: not converged (solve: the non linear solver did not converge)
+MPICH ERROR [Rank 0] [job id 6136710.12] [Wed Dec  2 02:43:05 2026] [a1051] - Abort(1) (rank 0 in comm 0): application called MPI_Abort(MPI_COMM_WORLD, 1) - process 0
+srun: error: a1051: task 0: Exited with exit code 1
+srun: Terminating StepId=6136710.12

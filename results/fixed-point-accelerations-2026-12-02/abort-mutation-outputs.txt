@@ -1,0 +1,14 @@
+== test-AbortTest-cpu.txt (job 6136834, mfem_mgis::abort without the function registered by std::atexit)
+abort after the sum 8192
+static object destroyed
+MPICH ERROR [Rank 0] [job id 6136834.0] [Wed Dec  2 03:00:24 2026] [a1026] - Abort(3) (rank 0 in comm 0): application called MPI_Abort(MPI_COMM_WORLD, 3) - process 0
+static object destroyed
+srun: error: a1026: task 0: Exited with exit code 3
+srun: Terminating StepId=6136834.0
+== test-AbortTest-hip.txt (job 6136834, mfem_mgis::abort without the function registered by std::atexit)
+abort after the sum 8192
+MPICH ERROR [Rank 0] [job id 6136834.1] [Wed Dec  2 03:00:31 2026] [a1026] - Abort(3) (rank 0 in comm 0): application called MPI_Abort(MPI_COMM_WORLD, 3) - process 0
+static object destroyed
+static object destroyed
+srun: error: a1026: task 0: Exited with exit code 3
+srun: Terminating StepId=6136834.1

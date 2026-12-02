@@ -1,0 +1,12 @@
+# job 6136601 (fm-acc-build), sources of the work before the LBFGS method
+test AccelerationAlgorithmsTest, device cpu: status 0, 0 checks failed, last line: success
+test AccelerationAlgorithmsTest, device hip: status 0, 0 checks failed, last line: success
+test AbortTest, device cpu: status 3, 0 checks failed, last line: srun: Terminating StepId=6136601.2
+test AbortTest, device hip: status 3, 0 checks failed, last line: srun: Terminating StepId=6136601.3
+# job 6136709 (fm-acc-build2), sources of the library of the patches
+test LimitedMemoryBFGSTest, device cpu: status 0, 0 checks failed, last line: success
+test LimitedMemoryBFGSTest, device hip: status 0, 0 checks failed, last line: success
+test AccelerationAlgorithmsTest, device cpu: status 0, 0 checks failed, last line: success
+test AccelerationAlgorithmsTest, device hip: status 0, 0 checks failed, last line: success
+test AbortTest, device cpu: status 3, 0 checks failed, last line: srun: Terminating StepId=6136709.4
+test AbortTest, device hip: status 3, 0 checks failed, last line: srun: Terminating StepId=6136709.5

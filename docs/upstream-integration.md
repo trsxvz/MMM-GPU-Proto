@@ -265,7 +265,12 @@ The overall plan is in [plan-mfem-mgis.md](plan-mfem-mgis.md).
    micromorphic damage, FBar, regularisation of Faltus et al.
 9. **Fixed point solver** (`FixedPoint`): accelerations of MTest, NewtonK0
    method (factorised elastic operator, adapted tolerance, line search of
-   contribution 2), elastic prediction, iterative solvers of the factory.
+   contribution 2), elastic prediction, iterative solvers of the factory;
+   relaxation, options of Anderson's method, robustness options (restart
+   and safeguard of the accelerations, detection of the divergence,
+   criterion on the correction) and limited-memory BFGS method (patches
+   0315 and 0316); `abort` stopping the program without destroying its
+   static objects (patch 0314, independent of the solver).
 10. **Post-processings by kernels** (variable
     `MFEM_MGIS_POST_PROCESSINGS_COMPUTATION`): integrals, L2 projections,
     values at the nodes; integrals over groups of integration points on a

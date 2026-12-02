@@ -1,0 +1,32 @@
+2026-12-02 02:27:38 job 6136602: start on a1086: common options -r 5 -n 10 -mi 3000 -nls fixed-point -fpm elastic -k0 -ls pcg-amg
+2026-12-02 02:27:38 job 6136602: common options -r 4 -n 4 -ls pcg-amg
+2026-12-02 02:29:40 job 6136602: abort-old-cast3m: status 124, 121.1 s, solve - s, no summary (0 iterations)
+2026-12-02 02:31:42 job 6136602: abort-old-newton: status 124, 121.9 s, solve - s, no summary (0 iterations)
+2026-12-02 02:32:18 job 6136602: abort-new-cast3m: status 1, 36.7 s, solve - s, no summary (6 iterations)
+2026-12-02 02:32:26 job 6136602: abort-new-newton: status 1, 7.6 s, solve - s, no summary (0 iterations)
+2026-12-02 02:32:26 job 6136602: common options -r 4 -n 4 -mi 3000 -nls fixed-point -k0 -ls pcg-amg -els amg -vl 0 --hypre-on-host
+2026-12-02 02:32:32 job 6136602: det-old-cast3m: status 134, 6.3 s, solve - s, no summary (0 iterations)
+2026-12-02 02:32:40 job 6136602: det-new-cast3m: status 134, 7.5 s, solve - s, no summary (0 iterations)
+2026-12-02 02:32:46 job 6136602: det-new2-cast3m: status 134, 5.8 s, solve - s, no summary (0 iterations)
+2026-12-02 02:32:52 job 6136602: det-old-anderson4: status 134, 6.2 s, solve - s, no summary (0 iterations)
+2026-12-02 02:32:58 job 6136602: det-new-anderson4: status 134, 5.7 s, solve - s, no summary (0 iterations)
+2026-12-02 02:33:03 job 6136602: det-old-newtonk0: status 134, 5.7 s, solve - s, no summary (0 iterations)
+2026-12-02 02:33:09 job 6136602: det-new-newtonk0: status 134, 5.7 s, solve - s, no summary (0 iterations)
+2026-12-02 02:33:09 job 6136602: common options -r 5 -n 10 -mi 3000 -nls fixed-point -fpm elastic -k0 -ls pcg-amg
+2026-12-02 02:33:31 job 6136602: r5-amg1-cast3m: status 0, 21.8 s, solve 12.170887 s, 133.6958099 | 0 0 22 44 112 156 162 174 174 189 | total 1033
+2026-12-02 02:33:53 job 6136602: r5-amg1-cast3m-safeguard: status 0, 21.6 s, solve 12.313642 s, 133.6958294 | 0 0 20 46 134 154 184 168 186 232 | total 1124
+2026-12-02 02:34:50 job 6136602: r5-amg1-anderson4-safeguard: status 0, 57.7 s, solve 48.151957 s, 133.6958537 | 0 0 35 82 659 823 613 765 1003 834 | total 4814
+2026-12-02 02:35:31 job 6136602: r5-amg1-anderson4-angles: status 0, 41.0 s, solve 31.586385 s, 133.6958494 | 0 0 41 51 431 809 811 695 533 504 | total 3875
+2026-12-02 02:36:49 job 6136602: r5-amg1-anderson4-damping: status 0, 77.7 s, solve 68.432510 s, 133.6958486 | 0 0 126 216 857 1853 1391 1222 1742 1726 | total 9133
+2026-12-02 02:37:23 job 6136602: r5-amg1-anderson4-restart-factor: status 1, 34.0 s, solve - s, no summary (4960 iterations)
+2026-12-02 02:38:01 job 6136602: r5-amg1-anderson4-restart-period: status 1, 37.8 s, solve - s, no summary (3716 iterations)
+2026-12-02 02:38:35 job 6136602: r5-amg1-alternate2delta-safeguard: status 0, 33.6 s, solve 24.185326 s, 133.6958452 | 0 0 34 72 157 290 494 227 401 520 | total 2195
+2026-12-02 02:39:52 job 6136602: r5-amg1-crossedsecant-safeguard: status 1, 77.1 s, solve - s, no summary (10788 iterations)
+2026-12-02 02:40:24 job 6136602: r5-amg1-crossedsecant-divergence: status 1, 32.1 s, solve - s, no summary (3029 iterations)
+2026-12-02 02:40:46 job 6136602: r5-amg2-cast3m-safeguard: status 0, 21.5 s, solve 12.055870 s, 133.6958416 | 0 0 16 30 80 86 96 132 132 144 | total 716
+2026-12-02 02:41:31 job 6136602: r5-exact-anderson4-correction: status 0, 45.5 s, solve 35.951722 s, 133.6958483 | 1 1 6 11 14 15 14 16 18 20 | total 116
+2026-12-02 02:42:24 job 6136602: r5-amg1-relaxation: status 1, 52.5 s, solve - s, no summary (6032 iterations)
+2026-12-02 02:42:44 job 6136602: r5-amg1-cast3m-aggressive: status 0, 20.1 s, solve 11.059145 s, 133.695844 | 0 0 31 58 108 146 160 176 180 190 | total 1049
+2026-12-02 02:43:06 job 6136602: r5-amg1-cast3m-chebyshev: status 0, 22.0 s, solve 12.697369 s, 133.6956076 | 0 0 9 26 56 106 161 121 137 148 | total 764
+2026-12-02 02:43:25 job 6136602: r5-amg1-cast3m-aggressive-chebyshev: status 0, 19.2 s, solve 10.141339 s, 133.6958157 | 0 0 16 32 56 70 84 100 106 110 | total 574
+2026-12-02 02:43:25 job 6136602: end

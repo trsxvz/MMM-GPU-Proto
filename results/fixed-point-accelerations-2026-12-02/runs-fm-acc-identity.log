@@ -1,0 +1,15 @@
+2026-12-02 02:37:36 job 6136744: start on a1027: common options -r 5 -n 10 -mi 3000 -nls fixed-point -fpm elastic -k0 -ls pcg-amg
+2026-12-02 02:37:36 job 6136744: common options -r 4 -n 4 -mi 3000 -nls fixed-point -k0 -ls pcg-amg -els amg -vl 0 --execution mixed --linear-solvers-execution cpu
+2026-12-02 02:38:34 job 6136744: cast3m-main: status 0, 58.2 s, solve 43.802616 s, 48.83776521 | 0 44 70 102 | total 216
+2026-12-02 02:39:26 job 6136744: cast3m-accelerations: status 0, 51.5 s, solve 44.082408 s, 48.83776521 | 0 44 70 102 | total 216
+2026-12-02 02:40:17 job 6136744: cast3m-final: status 0, 51.4 s, solve 44.044577 s, 48.83776521 | 0 44 70 102 | total 216
+2026-12-02 02:41:10 job 6136744: cast3m-final-2: status 0, 52.8 s, solve 45.432134 s, 48.83776521 | 0 44 70 102 | total 216
+2026-12-02 02:42:06 job 6136744: anderson4-main: status 0, 56.0 s, solve 48.684469 s, 48.83775649 | 0 95 85 89 | total 269
+2026-12-02 02:43:02 job 6136744: anderson4-final: status 0, 55.5 s, solve 48.203019 s, 48.83775649 | 0 95 85 89 | total 269
+2026-12-02 02:44:00 job 6136744: alternatesecant-main: status 0, 58.5 s, solve 51.367646 s, 48.83770665 | 0 56 95 128 | total 279
+2026-12-02 02:44:59 job 6136744: alternatesecant-final: status 0, 58.5 s, solve 51.172174 s, 48.83770665 | 0 56 95 128 | total 279
+2026-12-02 02:45:06 job 6136744: newtonk0-main: status 134, 6.6 s, solve - s, no summary (0 iterations)
+2026-12-02 02:45:12 job 6136744: newtonk0-final: status 134, 6.4 s, solve - s, no summary (0 iterations)
+2026-12-02 02:46:06 job 6136744: lbfgs-final: status 0, 53.6 s, solve 46.887027 s, 48.83775153 | 0 51 80 87 | total 218
+2026-12-02 02:46:57 job 6136744: lbfgs-final-2: status 0, 51.4 s, solve 44.272179 s, 48.83775153 | 0 51 80 87 | total 218
+2026-12-02 02:46:57 job 6136744: end

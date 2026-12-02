@@ -9445,3 +9445,301 @@ gains 1 to 3 % (part of the 3.4 % measured comes from the run order). The
 layout of the data at the integration points weighs where the behaviour
 and the point kernels make the time: explicit dynamics (next: the Charpy
 impact test of the gallery of Manta).
+
+### 2026-12-02, fixed point on the elastic operator: accelerations audited and completed, robustness options, limited-memory BFGS, `abort` on a GPU
+
+- Why. The fixed point on the elastic operator K0 (the strategy of Cast3M:
+  K0 assembled once, the behaviours integrated without tangent operator,
+  an acceleration) is the candidate against NewtonK0 on the GPUs. On the
+  beam r5 on one MI300A (entry above), its accelerations take from 130
+  iterations (K0 solved to 1e-8) to several thousands (one cycle of
+  BoomerAMG), or do not converge, and the list of the accelerations of the
+  beam was written by hand. The solver shall offer the methods and the
+  robustness devices of the literature it comes from (Ramière and Helfer,
+  2015; Cast3M; Anderson's method), selectable by options, the default
+  behaviour staying the same.
+- Audit of the fourteen accelerations of mfem-mgis against MTest
+  (`tfel/mtest/`) and the classification of Ramière and Helfer (user guide
+  of mfem-mgis, `nonlinear_algorithms.rst`, section "Acceleration
+  algorithms", which now gives the formula of each one):
+  - the formulas, the sequences used (images `G(X_n)` and fixed point
+    residuals `G(X_n) - X_n` of the estimates retained, accelerated or
+    not), the triggers and the periods are the ones of MTest:
+    `CrossedSecant`, `AlternateSecant`, `IronsTuck` (secant alternating
+    with a plain iteration, for which the crossed and alternate formulas
+    coincide), `CrossedDelta2`, `AlternateDelta2`, `Crossed2Delta`,
+    `Crossed2Deltabis`, `Alternate2Delta`, `Secant` (alternate secant on
+    the residuals of the problem), `Cast3M`, `UAnderson`, `FAnderson`;
+  - relations checked by a test: `AlternateSecant` and `Alternate2Delta`
+    are `Anderson` with a depth of 1 and 2 (the "2-δ alternate" method of
+    the paper is Anderson's method with two differences); `Secant` is
+    `Anderson` of depth 1 on the residuals of the problem; `Cast3M` is
+    `Anderson` of depth 2 on the residuals of the problem every two
+    iterations from the fourth one, unless its last residuals are almost
+    colinear (it then combines the images of the two estimates which
+    precede the last one);
+  - defect 1, `Steffensen` (also in MTest): Aitken's formula was applied to
+    the images of the last three iterations, the second of which is the
+    image of an accelerated estimate from the second acceleration. The
+    formula is then not Aitken's: on four independent non linear
+    components, the convergence was linear (fixed point residual of 4e-3
+    after 11 iterations, 1e-16 with the triple of an estimate, its image
+    and the image of its image). On the plastic cube, which did not
+    converge in 400 iterations (entry of 10/10: "Steffensen diverges on
+    this coupled problem"), it now converges, more slowly than the plain
+    iterations (46 and 88 iterations against 45 and 58). The method treats
+    the components independently and still diverges on the beam (r3 on the
+    host: residual multiplied by 3 to 10 at each acceleration), unless the
+    safeguard below rejects its estimates (116 iterations, 118 without
+    acceleration): corrected, not made useful on coupled problems;
+  - defect 2, `Secant` (also in MTest): the square of the norm of the
+    difference of the residuals was compared to the threshold of this
+    norm (100 ε times the criterion on the residual). The acceleration was
+    silently disabled for the problems whose residuals are small in their
+    units (criterion below about 1e-14). Squared threshold, as the other
+    algorithms;
+  - noted, not changed: the default depth of `UAnderson` and `FAnderson`
+    (4 differences) is the `MethodOrder` 5 of MTest, whose default is 4 (a
+    number of stored iterations); MTest solves the least squares problem by
+    a Gram-Schmidt process on the covariance matrix which drops the
+    degenerate vectors, mfem-mgis by regularized normal equations (the
+    filters below now remove the differences).
+- Added to the accelerations (factory `AccelerationAlgorithmFactory`,
+  patch 0315 of mfem-mgis):
+  - `Relaxation`: relaxation with a fixed factor, `(1 - ω) X + ω G(X)`
+    (option `Factor`, in ]0, 2[, 1 by default);
+  - `Anderson`, `UAnderson`, `FAnderson`: `Trigger` (first accelerated
+    iteration, 2), `Damping` (mixing factor β, 1), `MinimumAngleSine`
+    (differences of residuals removed when their angle with the more recent
+    ones is too small: filtering of Pollock and Rebholz) and
+    `MaximumConditionNumber` (oldest differences removed until the
+    condition number is low enough, as Walker and Ni), both computed from
+    the scalar products already stored, without operation on the vectors;
+  - `execute` returns whether the estimate was modified, and its iteration
+    number is counted from the last initialization: the solver discards the
+    history of any algorithm by initializing it again.
+- Added to the solver (options of `FixedPoint`, all null by default, same
+  patch):
+  - `AccelerationRestartPeriod`, `AccelerationRestartFactor`: history
+    discarded every N iterations, or when the residual of an accelerated
+    estimate exceeds a factor times the previous one;
+  - `AccelerationSafeguardFactor`: accelerated estimate rejected when its
+    residual is not lower than a factor times the previous one, or when the
+    behaviours can't be integrated; plain step, history discarded;
+  - `MaximumNumberOfResidualIncreases`: failure of the resolution after
+    this number of consecutive increases of the residual, as Cast3M, so
+    that the time step reduction of the caller applies (the polycrystal
+    divides its time step);
+  - `CorrectionRelativeTolerance`, `CorrectionAbsoluteTolerance`:
+    criterion on the correction (the fixed point residual), relative to
+    the first correction of the resolution, in addition to the residual;
+  - entries `Acceleration` (`Applied`, `Rejected`, `Restarted`) and
+    `CorrectionNorm` of the information on the iterations.
+- Choices:
+  - the restarts and the safeguard are in the solver, not in each
+    algorithm: they need the residual of the estimates, which the solver
+    computes anyway, and apply to all the algorithms through the existing
+    interface (`initialize` discards a history);
+  - the safeguard compares the residual of the accelerated estimate to the
+    one of the previous estimate, not to the one of the plain step:
+    computing the latter at each iteration would double the integrations of
+    the behaviours, the main cost on a GPU. An accepted estimate costs
+    nothing, a rejected one an integration and a residual;
+  - the filters work on the matrix of the scalar products (a few rows on
+    the host): no QR factorization of vectors on the GPU. The condition
+    number they resolve is bounded (1e6 in double), as the regularization
+    already bounded it;
+  - the damping is refused with the residuals of the problem (`Forces`):
+    it applies to the fixed point residuals, which this variant does not
+    store;
+  - the criterion on the correction costs one linear solve per resolution
+    (the correction of the last estimate is computed, not applied: applying
+    it would require another integration of the behaviours).
+- Not added, and why:
+  - crossed methods with three differences or more: MTest stops at two, the
+    paper finds the crossed methods irregular, and the alternate ones are
+    `Anderson` with any depth;
+  - a comparison with the residual of the plain step in the safeguard
+    (cost above); an adaptive damping; a line search for the accelerated
+    fixed point (its corrections are not descent directions of the norm of
+    the residual);
+  - the "convergence forcée" of Cast3M (sub-stepping): it is the time step
+    reduction of the callers, which the detection of the divergence now
+    triggers earlier;
+  - the reuse of factorizations of Shamanskii (thermal module of Cast3M):
+    it concerns a tangent operator; the method `ModifiedNewton` keeps the
+    one of the first iteration of each resolution.
+- `abort` on a GPU (patch 0314). The runs of the beam which did not
+  converge in 3000 iterations ended by "HIP error: (hipFree(dptr)) failed
+  with error: invalid argument" and a core file (accelerations
+  `CrossedSecant`, `IronsTuck`, `Alternate2Delta`, jobs 6135990 and
+  6135991). The accelerations are not involved:
+  every failing log has the line "step N: not converged" before the error,
+  and the beam of `main` ends the same way with the acceleration of Cast3M
+  limited to 4 iterations and with the Newton solver limited to one
+  iteration (job 6136710).
+  Cause: `mfem_mgis::abort` calls `MPI_Abort`, which calls `exit` with
+  cray-mpich; the device of MFEM, destroyed with the static objects,
+  releases all the device pointers registered in its memory manager, among
+  which the data of the hypre objects of the computation, which still
+  exist, are allocated by hypre in its pool and wrapped with the memory
+  type `DEVICE`: they are given to `hipFree`. The program is now stopped
+  without destroying its static objects (`std::_Exit`, also from a function
+  registered by `std::atexit` when `MPI_Abort` calls `exit`), with the
+  status given to `abort`. On the MI300A, the two computations above end
+  with the status 1 and without error, and `AbortTest` ends with the status
+  given to `abort` on the host and with `--device hip`.
+- Limited-memory BFGS method (patch 0316, asked during the work): method
+  `LBFGS` of the `FixedPoint` solver, whose initial approximation of the
+  inverse is the linear solver of K0.
+  - A method of `FixedPoint` rather than another solver: it shares the
+    computation and the update of K0, its linear solver (kept setup), the
+    integration without tangent operator, the criteria, the failures and
+    the prediction solver; only the correction changes (two-loop
+    recursion around one resolution by the linear solver of K0). An
+    acceleration of the factory could give the same estimates for a linear
+    solver of K0 which is a fixed linear operator (the images of the
+    differences of residuals are differences of corrections), but not for
+    a conjugate gradient, and without the line search.
+  - `LimitedMemoryBFGS`: pairs stored if `y . s > ε ||y|| ||s||`
+    (`LBFGSCurvatureThreshold`, 1e-8), at most `LBFGSHistorySize` pairs
+    (10), periodic restart (`LBFGSRestartPeriod`), unit step or the line
+    search of NewtonK0 (`LineSearch`). When no step is accepted along its
+    direction, the pairs are discarded and the search is made again along
+    the direction of the linear solver of K0.
+  - It assumes a symmetric tangent operator (associated plasticity,
+    hyperelasticity); the line search is on the norm of the residual, as
+    the one of NewtonK0, not on the energy as Matthies and Strang do.
+- Exposed:
+  - beam (`cases/beam/beam.cxx`): `-acc <name>` is given to the factory of
+    mfem-mgis (`none`, `anderson`, `cast3m` and `-ad` as before),
+    `-acco Name=value,...` are the options of the acceleration,
+    `-fpo Name=value,...` the other options of the fixed point solver, and
+    `-fpm lbfgs` the new method; the unknown names are refused by
+    mfem-mgis;
+  - polycrystal (mm-opera-hpc, patch 0056): `--non-linear-solver
+    FixedPoint` and `LBFGS` (K0 by integration, assembled once, one cycle
+    of BoomerAMG or of AmgX), `--acceleration`,
+    `--acceleration-parameters`, `--fixed-point-parameters`. A resolution
+    which fails divides the time step, as with the other solvers.
+- Same results?
+  - Yes with the default options, where a computation gives the same
+    results at each run. On the laptop, on the host and on the debug
+    device of MFEM: norms of the residuals of all the iterations and
+    unknowns of the plastic cube to the last bit, without acceleration and
+    with thirteen accelerations; same outputs of the beam on two processes
+    for 30 computations (Newton, NewtonK0, modified Newton, fixed point
+    with each acceleration, K0 solved by the linear solver of the problem
+    or by one cycle of BoomerAMG). On one MI300A with the ordered assembly
+    and hypre on the host: same outputs (residuals of all the iterations,
+    norm of the solution, iterations) for `Cast3M`, `Anderson` of depth 4
+    and `AlternateSecant` between the beam of `main` 70363d5f and the
+    final one.
+  - On a GPU with the atomic assembly and hypre on the GPU, two identical
+    computations differ: `Cast3M` with one cycle takes 1033 iterations and
+    12.2 s, 1018 and 11.7 s before.
+  - Changed: `Steffensen` (defect 1); `Secant` when the criterion on the
+    residual is below about 1e-14 (defect 2); a program stopped by `abort`
+    no longer calls the functions registered by `std::atexit` nor destroys
+    its static objects (same status).
+- Validation (`docs/validation.md`):
+  - laptop (gcc 11, OpenMPI, no GPU), after the patches: 277 tests of
+    mfem-mgis out of 277 (the tests of the GPUs excluded), 27 tests of
+    mm-opera-hpc out of 27, 16 tests of the beam out of 16 (8 new ones);
+    the tests of the changed code also pass in the state of each patch (6
+    out of 6 after 0314, 8 out of 8 after 0315);
+  - mutations of the new code: 58, of which 56 detected on the laptop
+    (four after the tests were completed); the two mutations of `abort`
+    are not detected with OpenMPI: the first one makes `AbortTest` fail on
+    a MI300A (job 6136834), the second one changes nothing as long as the
+    function registered by `std::atexit` is;
+  - one MI300A: `AccelerationAlgorithmsTest`, `LimitedMemoryBFGSTest` and
+    `AbortTest` on the host and with `--device hip`, the beam r5 with each
+    new option, the same outputs before and after (above);
+  - not done: the CI, a build with CUDA or in float, `FixedPointSolverTest`
+    on a MI300A (the job only builds the tests which need no behaviour)
+    and on two processes (`FixedPointSolverTestP` requires MUMPS, absent
+    from the laptop): the new options run in parallel in the tests of the
+    beam and of the polycrystal only.
+- Measurements (`results/fixed-point-accelerations-2026-12-02/README.md`):
+  - plastic cube (host): 103 iterations without acceleration, 37 with
+    `Anderson`, 42 with `LBFGS`, 56 with `Cast3M`, 71 with a relaxation of
+    1.3; `Steffensen`, `CrossedDelta2` and `Crossed2Deltabis` are slower
+    than the plain iterations (134 to 204);
+  - beam r3 on the host (2 processes, 15,795 unknowns, 5 steps, the same
+    numbers at each run), each acceleration with and without the
+    safeguard:
+    - K0 solved to 1e-10: 118 iterations without acceleration, 49 to 55
+      with the methods of Anderson, `CrossedSecant`, `IronsTuck` and
+      `LBFGS`, 64 with `Cast3M`; the safeguard rejects nothing for them and
+      repairs the crossed methods with two differences (`Crossed2Deltabis`
+      50 instead of 302, `Crossed2Delta` 57 instead of 88);
+    - one cycle of BoomerAMG: 2890 iterations without acceleration, 149
+      with `Anderson` and 8 differences, 173 and 178 with `UAnderson` and
+      `FAnderson`, 184 with `LBFGS` and 20 pairs (232 with 10), 222 with
+      `Anderson`, 225 with `Cast3M`; `CrossedSecant`, `Crossed2Deltabis`
+      and `Steffensen` do not converge;
+    - the safeguard with a factor of 1 makes these three converge (844 to
+      1587 iterations) and lengthens the methods whose residuals are not
+      monotone (800 to 830 iterations for `Anderson`, `UAnderson`,
+      `AlternateSecant`, `IronsTuck` and `Alternate2Delta`); it rejects
+      two estimates of `Cast3M` (same total) and none of `Secant`;
+    - the detection of the divergence (five increases) stops
+      `CrossedSecant` after 172 iterations instead of 3000;
+  - beam r5 on one MI300A, one computation each (the numbers of iterations
+    of two identical computations differ by up to 30 %), one cycle of
+    BoomerAMG per iteration:
+    - `Cast3M`: 1033 iterations and 12.2 s; the safeguard never rejects one
+      of its estimates;
+    - `Anderson` of depth 4: 3875 iterations with the filtering by the
+      angles (31.6 s), 4814 with the safeguard, 9133 with a damping of 0.5,
+      no convergence in 3000 iterations with the restarts. None of the
+      options makes it competitive when K0 is approximated by one cycle;
+    - `Alternate2Delta` converges with the safeguard (2195 iterations,
+      24.2 s, 1014 estimates rejected) and did not without it;
+      `CrossedSecant` does not converge with the safeguard either, and the
+      detection of the divergence (ten increases) does not stop it: its
+      residual stagnates, increasing and decreasing in turn;
+    - settings of the cycle with `Cast3M`: aggressive coarsening on one
+      level 1049 iterations and 11.1 s, Chebyshev smoother 764 and 12.7 s,
+      both 574 and 10.1 s; NewtonK0 in the same series: 8.6 s;
+    - `LBFGS`: 1511 iterations and 16.0 s with one cycle (1196 and 14.1 s
+      with 20 pairs, 824 and 13.6 s with the Chebyshev smoother), 131 and
+      12.3 s with a conjugate gradient to 1e-2 on K0 (143 and 14.1 s for
+      `Cast3M`), 120 and 33.9 s to 1e-8 (130 and 34.0 s for `Cast3M`); the
+      line search does not pay with one cycle (2247 iterations, 59.7 s);
+  - with an accurate inverse of K0 the LBFGS method takes slightly fewer
+    iterations than the acceleration of Cast3M; with one cycle it takes
+    more. NewtonK0 remains the fastest on this beam (8.6 s), the best
+    fixed point of the series being at 10.1 s (`Cast3M`, one cycle with
+    aggressive coarsening and the Chebyshev smoother, one computation).
+- Node-hours: 0.80 on Adastra (six jobs of one node, 3 to 16 minutes), for
+  a budget of 1.5.
+- Traps:
+  - `MPI_Abort` of OpenMPI stops the program itself, the one of cray-mpich
+    calls `exit`: `AbortTest` only fails without the change with the second
+    one (checked on a MI300A by removing the function registered by
+    `std::atexit`), so that it checks nothing more on the laptop;
+  - the safeguard with a factor of 1 slows Anderson's method, whose
+    residuals are not monotone (beam r3 on the host with one cycle: 222
+    iterations without it, 807 with it): it is a device for the methods
+    which diverge, not a default;
+  - the detection of the divergence counts consecutive increases, as
+    Cast3M: a residual which stagnates, increasing and decreasing in turn,
+    is not detected (`CrossedSecant` on the beam r5 with a limit of ten;
+    on the beam r3 on the host, a limit of five stops it after 172
+    iterations instead of 3000);
+  - the options parser of MFEM refuses an option given twice: the lists of
+    computations of `cases/beam/adastra` change the common options by
+    lines `common`;
+  - `--hypre-on-host` contradicts `--execution gpu`: the computations
+    which give the same results at each run on a GPU use `--execution
+    mixed --linear-solvers-execution cpu`, which refuses the conjugate
+    gradient of MFEM of NewtonK0 (not compared on the GPU);
+  - the first computations of a job may not start within two minutes: they
+    were made again at the end of another job;
+  - on the laptop, `mpirun -n 2` of OpenMPI binds its two processes to the
+    same two cores whatever else runs: computations launched at the same
+    time share them unless `--bind-to none` is given;
+  - MTest has the two defects of `Steffensen` and `Secant` (no issue
+    opened).

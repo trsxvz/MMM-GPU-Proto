@@ -328,11 +328,16 @@ replace those of the table:
   through the `MFEM_MGIS_POST_PROCESSINGS_COMPUTATION` variable;
 - discretization: `IntegrationRuleOrder`;
 - `FixedPoint` solver: `Method` (`ElasticOperator`, `ModifiedNewton`,
-  `NewtonK0`), `ElasticOperatorUpdate` (`EachResolution`, `Once`),
+  `NewtonK0`, `LBFGS`), `ElasticOperatorUpdate` (`EachResolution`, `Once`),
   `ElasticOperatorComputation`, `ElasticOperatorLinearSolver`,
   `PredictionLinearSolver`, `TangentLinearSolver`, `Acceleration` (with
-  the options of each acceleration, for example `Depth` and `Period`) and
-  `AdaptiveLinearSolverTolerance`, also an option of `Newton`;
+  the options of each acceleration, for example `Depth` and `Period`),
+  robustness of the accelerations (`AccelerationRestartPeriod`,
+  `AccelerationRestartFactor`, `AccelerationSafeguardFactor`),
+  `MaximumNumberOfResidualIncreases`, `CorrectionRelativeTolerance` and
+  `CorrectionAbsoluteTolerance`, options of the `LBFGS` method
+  (`LBFGSHistorySize`, `LBFGSCurvatureThreshold`, `LBFGSRestartPeriod`)
+  and `AdaptiveLinearSolverTolerance`, also an option of `Newton`;
 - preconditioners: `OperatorJacobiSmoother`,
   `OperatorChebyshevSmoother`, `AssembledOperator`;
 - application: `--device`, `--execution` and the placement options
