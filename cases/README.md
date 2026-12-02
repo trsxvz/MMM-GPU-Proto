@@ -42,6 +42,17 @@ these directories on the development machine, translated into English on
   `gmres-jacobi` (GMRES of MFEM and Jacobi, also matrix free), `mumps`,
   `umfpack`. Same options and same summary as the beam, plus `-dT`
   (imposed temperature rise) and `-alst` (adaptive tolerance).
+- `charpy/`: Charpy impact test in explicit dynamics, the example of the
+  gallery of Manta (notched specimen in finite strain plasticity, struck by
+  an analytical cylinder and lying on analytical supports), integrated by
+  the central difference scheme of mfem-mgis with a lumped mass matrix: no
+  linear solver, the time of a step is the one of the kernels of the
+  integration points, of the elements and of the nodes. The mesh is made
+  from the geometry of Manta by `charpy/make-mesh.py` (the files of Manta
+  are not copied here; without mesh, the tests are not added). Main
+  options: `-r`, `-n` or `-te`, `-cfl`, `-ord` (ordering of the nodal
+  vectors), `-op` (history), `--execution`, `--profiling`. See
+  `charpy/README.md`; jobs of Adastra in `charpy/adastra/`.
 
 - `polycrystal/`: behaviours of the polycrystal of mm-opera-hpc generated
   by the `generic-parallel` interface (openmp, stlpar, cuda); the

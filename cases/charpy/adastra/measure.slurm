@@ -1,0 +1,163 @@
+#!/bin/bash
+# Charpy impact test in explicit dynamics on the MI300A partition of
+# Adastra: layouts of the data at the integration points (AoS, SoA) and
+# orderings of the nodal vectors, on the GPUs and on the cores of the same
+# nodes, in the same allocation. The computations are run one after the
+# other, the layouts in turn at each repetition: two jobs do not get the
+# same nodes, and the order of the computations of a job adds noise.
+#
+# usage: sbatch -A <account> --nodes=<n> --time=<t> \
+#          --export=ALL,FM_TAG=<tag>[,FM_...] scripts/measure.slurm
+# from the directory F of the campaign (see common.sh), whose `scripts`
+# directory holds a copy of cases/charpy/adastra and of the scripts
+# trace-ranks.sh and kernels.py of cases/polycrystal/adastra-fm.
+#
+# Variables:
+# - FM_TAG (required): name of the series; results in
+#   F/runs/<tag>-<job>;
+# - FM_REFINEMENT: uniform refinements of the mesh (default 0);
+# - FM_STEPS: number of time steps (default 200); FM_END_TIME: end of the
+#   computation in s, instead of a number of steps;
+# - FM_CFL: time step divided by its critical estimate (default: the one
+#   of the program, 0.9);
+# - FM_LAYOUTS: values of MFEM_MGIS_QUADRATURE_DATA_LAYOUT (default
+#   "PointByPoint ComponentByComponent");
+# - FM_ORDERINGS: orderings of the nodal vectors (default "byNODES");
+# - FM_GPU_REPS, FM_CPU_REPS: repetitions on all the GPUs (default 3) and on
+#   all the cores (default 1) of the nodes; a CPU computation of each
+#   layout follows the GPU computations of a repetition;
+# - FM_OPTIONS: options added to the ones of the program, for all the
+#   computations (for instance "-no-eb", or "-op 100" for the history);
+#   FM_GPU_OPTIONS, FM_CPU_OPTIONS: for the GPU or the CPU computations only
+#   (for instance --gpu-aware-mpi);
+# - FM_EXECUTABLE, FM_BEHAVIOURS: executable and directory of the libraries
+#   of the behaviour (default F/bin/charpy and F/behaviours), for instance
+#   the copies kept for a series of jobs while the sources change;
+# - FM_CPU_LIBRARY, FM_GPU_LIBRARY: libraries of the behaviour of the CPU
+#   computations (default: the generic interface, libBehaviour.so) and of
+#   the GPU computations (libGenericParallelBehaviour-hip.so);
+# - FM_TRACE=1: after the repetitions, one GPU computation per layout whose
+#   process 0 runs under rocprofv3 (kernel trace), summed by kernels.py in
+#   <results>/kernels-<layout>.txt; the traces are removed;
+# - FM_MESH: mesh (default F/meshes/charpy-specimen.msh);
+# - FM_TIMEOUT: time limit of a computation in s (default 900).
+#
+# A short GPU computation is run first (the first computation of a job
+# sometimes hangs at its start). One line per computation is appended to
+# <results>/series.txt (see summary.py), the output of each computation is
+# kept in <results>/<name>.txt with its profiling table.
+#SBATCH --job-name=fm-charpy-measure
+#SBATCH --constraint=MI300
+#SBATCH --exclusive
+#SBATCH --ntasks-per-node=96
+#SBATCH --cpus-per-task=1
+#SBATCH --gpus-per-node=4
+#SBATCH --hint=nomultithread
+#SBATCH --output=%x-%j.out
+source "$SLURM_SUBMIT_DIR/scripts/common.sh"
+tag=${FM_TAG:?}
+nodes=$SLURM_JOB_NUM_NODES
+out=$F/runs/$tag-$SLURM_JOB_ID
+mkdir -p "$out"
+cd "$out" || exit 1
+r=${FM_REFINEMENT:-0}
+layouts=${FM_LAYOUTS:-PointByPoint ComponentByComponent}
+orderings=${FM_ORDERINGS:-byNODES}
+mesh=${FM_MESH:-$F/meshes/charpy-specimen.msh}
+duration="-n ${FM_STEPS:-200}"
+[ -z "${FM_END_TIME:-}" ] || duration="-te $FM_END_TIME"
+options="$duration ${FM_CFL:+-cfl $FM_CFL} ${FM_OPTIONS:-}"
+executable=${FM_EXECUTABLE:-$F/bin/charpy}
+behaviours=${FM_BEHAVIOURS:-$F/behaviours}
+cpu_library=${FM_CPU_LIBRARY:-$behaviours/libBehaviour.so}
+gpu_library=${FM_GPU_LIBRARY:-$behaviours/libGenericParallelBehaviour-hip.so}
+log "start, nodes $SLURM_JOB_NODELIST, refinement $r, options $options," \
+  "layouts $layouts, orderings $orderings, GPU x${FM_GPU_REPS:-3}" \
+  "(${FM_GPU_OPTIONS:-}, $gpu_library), CPU x${FM_CPU_REPS:-1}" \
+  "(${FM_CPU_OPTIONS:-}, $cpu_library), executable $executable" \
+  "$(sha256sum "$executable" | cut -c1-12)"
+failed=0
+# short name of a layout
+short() {
+  case $1 in
+    PointByPoint) echo aos ;;
+    ComponentByComponent) echo soa ;;
+    *) echo "$1" ;;
+  esac
+}
+# usage: run name mode layout ordering [options]
+# one computation on all the GPUs (mode gpu) or on all the cores (mode cpu)
+# of the nodes; RUN_LAUNCHER is placed before the executable
+run() {
+  local name=$1 mode=$2 layout=$3 ordering=$4 np threads library extra
+  shift 4
+  if [ "$mode" = gpu ]; then
+    np=$((nodes * 4)) threads=24 library=$gpu_library
+    extra="--execution gpu ${FM_GPU_OPTIONS:-}"
+    placement=(--map-by slot:PE=24)
+  else
+    np=$((nodes * 96)) threads=1 library=$cpu_library
+    extra="--execution cpu ${FM_CPU_OPTIONS:-}"
+    placement=()
+  fi
+  local t0 t1 status
+  t0=$(date +%s.%N)
+  # shellcheck disable=SC2086
+  env MFEM_MGIS_QUADRATURE_DATA_LAYOUT="$layout" OMP_NUM_THREADS=$threads \
+    timeout "${FM_TIMEOUT:-900}" mpirun -n "$np" "${placement[@]}" \
+    ${RUN_LAUNCHER:-} "$executable" -m "$mesh" -r "$r" -l "$library" \
+    -ord "$ordering" -o "$out/$name.hist" --profiling $extra "$@" \
+    < /dev/null > "$out/$name.txt" 2>&1
+  status=$?
+  t1=$(date +%s.%N)
+  [ $status = 0 ] || failed=1
+  # name mode layout ordering processes status wall, then the values
+  # written by the program
+  echo "$name $mode $(short "$layout") $ordering $np $status" \
+    "$(echo "$t1 - $t0" | bc)" \
+    "$(python3 -I "$SLURM_SUBMIT_DIR/scripts/summary.py" --line "$out/$name.txt")" \
+    >> "$out/series.txt"
+  log "$(tail -1 "$out/series.txt")"
+}
+# shellcheck disable=SC2086
+run warmup gpu PointByPoint byNODES -n 20
+for i in $(seq "${FM_GPU_REPS:-3}"); do
+  for ordering in $orderings; do
+    for layout in $layouts; do
+      # shellcheck disable=SC2086
+      run "r$r-gpu-$(short "$layout")-$ordering-rep$i" gpu "$layout" \
+        "$ordering" $options
+    done
+    if [ "$i" -le "${FM_CPU_REPS:-1}" ]; then
+      for layout in $layouts; do
+        # shellcheck disable=SC2086
+        run "r$r-cpu-$(short "$layout")-$ordering-rep$i" cpu "$layout" \
+          "$ordering" $options
+      done
+    fi
+  done
+done
+if [ "${FM_TRACE:-0}" = 1 ]; then
+  export FM_TRACE_RANKS=0
+  export FM_TRACE_OPTIONS="--kernel-trace --output-format csv"
+  for layout in $layouts; do
+    name=r$r-gpu-$(short "$layout")-trace
+    export FM_TRACE_DIR=$FM_LOCAL/charpy-trace-$SLURM_JOB_ID-$(short "$layout")
+    # shellcheck disable=SC2086
+    RUN_LAUNCHER=$SLURM_SUBMIT_DIR/scripts/trace-ranks.sh \
+      run "$name" gpu "$layout" "${orderings%% *}" $options
+    python3 -I "$SLURM_SUBMIT_DIR/scripts/kernels.py" "$FM_TRACE_DIR" \
+      "${FM_STEPS:-200}" 40 150 > "$out/kernels-$(short "$layout").txt" 2>&1
+    rm -rf "$FM_TRACE_DIR"
+  done
+fi
+sacct -j "$SLURM_JOB_ID" -P \
+  --format=JobID,JobName%30,NNodes,NTasks,Elapsed,ConsumedEnergyRaw,State \
+  > "$out/energy.txt" 2>&1
+python3 -I "$SLURM_SUBMIT_DIR/scripts/summary.py" "$out" > "$out/summary.txt" 2>&1
+if [ $failed = 0 ]; then
+  log "end"
+else
+  log "end, FAILURES"
+  exit 1
+fi
