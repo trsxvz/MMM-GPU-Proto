@@ -289,7 +289,8 @@ The overall plan is in [plan-mfem-mgis.md](plan-mfem-mgis.md).
 12. **Float precision** (see [plan-precision.md](plan-precision.md)): real
     type given by MFEM, configuration (refusal of an MGIS of another type
     and of AmgX in float), parameters stored as `double`, MPI types,
-    tolerances of the tests adapted to float, Anderson regularisation
+    tolerances of the tests adapted to float (those of the patches 0315 to
+    0317 by the patch 0319), Anderson regularisation
     raised to 10 ε, and, in float, stiffness kernels of the GPU compiled
     without contraction into fused multiply-adds. It follows the precision
     contributions of TFEL and MGIS.
@@ -344,8 +345,8 @@ be rebuilt from the final state, by pieces of files.
 
 ## mfem-mgis-examples and mm-opera-hpc
 
-The changes of the examples (39 patches since `9300394`) and of
-mm-opera-hpc (52 patches since `4a4f87c`) follow the contributions of
+The changes of the examples (40 patches since `9300394`) and of
+mm-opera-hpc (57 patches since `4a4f87c`) follow the contributions of
 mfem-mgis that they use. They will be proposed after them, by topic:
 
 - options of mfem-mgis and of the behaviour in each example and each case
