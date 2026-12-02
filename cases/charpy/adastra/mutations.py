@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Mutations of the explicit dynamics of mfem-mgis (lumped mass matrix,
-critical time step, central difference scheme), of the kernels of the
+critical time step, central difference scheme), of the update of the
+states of the materials by exchange of their arrays, of the kernels of the
 Charpy impact test and of the rolling case.
 
 usage: mutations.py list
@@ -10,9 +11,9 @@ usage: mutations.py list
 `apply` modifies one place of the sources (directory holding mfem-mgis/ and
 cases/): the text replaced must be found exactly once, otherwise nothing is
 written and the command fails. `tests` prints where the mutation must be
-detected: `unit` (CentralDifferenceTimeIntegratorTest of mfem-mgis),
-`charpy` or `rolling` (tests of the case of this name), followed by the
-regular expression of the tests of ctest. `list` prints the mutations with where their code runs:
+detected: `unit` (tests of mfem-mgis: CentralDifferenceTimeIntegratorTest,
+MaterialArraysTest), `charpy` or `rolling` (tests of the case of this
+name), followed by the regular expression of the tests of ctest. `list` prints the mutations with where their code runs:
 `host` (also detected without GPU) or `gpu` (code only run by the kernels
 on a GPU).
 
@@ -38,6 +39,12 @@ CONTACT_KERNEL = "charpy ^charpy-contact-kernel"
 ROLLING = "rolling ^rolling-sequential$"
 ROLLING_KERNEL = "rolling ^rolling-constraints-kernel"
 ROLLING_GPU = "rolling ^rolling-gpu-"
+ARRAYS = "mfem-mgis/src/MaterialArrays.cxx"
+MATERIAL = "mfem-mgis/src/Material.cxx"
+BEHAVIOUR_INTEGRATOR = "mfem-mgis/src/BehaviourIntegratorBase.cxx"
+# semantics of the exchange of the states, on the host and on the debug
+# device of MFEM
+EXCHANGE = "unit ^MaterialArraysTest"
 
 # name: (where, description, file, old, new, tests)
 MUTATIONS = {
@@ -290,6 +297,71 @@ MUTATIONS = {
             "            s.values[c] += static_cast<double>(m[j]) * v[j];",
             "            s.values[c] += v[j];",
             ROLLING),
+    "x1": ("host", "exchange of the states: views of MGIS exchanged when "
+           "the arrays are not",
+           MATERIAL,
+           "    if (this->exchangeStates()) {",
+           "    if (!this->exchangeStates()) {",
+           EXCHANGE),
+    "x2": ("host", "exchange of the states: gradients of MGIS not exchanged",
+           MATERIAL,
+           "      std::swap(this->s0.gradients, this->s1.gradients);\n",
+           "",
+           EXCHANGE),
+    "x3": ("host", "exchange of the states: a second exchange without "
+           "integration brings the former state back",
+           ARRAYS,
+           "    if (this->state_at_end_of_time_step_outdated) {\n"
+           "      return false;",
+           "    if (false) {\n"
+           "      return false;",
+           EXCHANGE),
+    "x4": ("host", "exchange of the states: state at the end of the time "
+           "step not marked outdated",
+           ARRAYS,
+           "    this->state_at_end_of_time_step_outdated = true;",
+           "    this->state_at_end_of_time_step_outdated = false;",
+           EXCHANGE),
+    "x5": ("host", "exchange of the states: outdated state not restored by "
+           "the read-only accessors of the arrays",
+           ARRAYS,
+           "    if (s == TimeStepStage::END_OF_TIME_STEP) {\n"
+           "      this->restoreStateAtEndOfTimeStep();\n"
+           "    }\n"
+           "    return this->state_arrays[getArrayIndex(a)]"
+           "[getStateIndex(s)];\n"
+           "  }  // end of getArray",
+           "    return this->state_arrays[getArrayIndex(a)]"
+           "[getStateIndex(s)];\n"
+           "  }  // end of getArray",
+           EXCHANGE),
+    "x6": ("host", "exchange of the states: outdated state not restored by "
+           "the synchronization on the host for reading",
+           ARRAYS,
+           "  void MaterialArrays::synchronizeOnHostForReading() const {\n"
+           "    this->restoreStateAtEndOfTimeStep();\n",
+           "  void MaterialArrays::synchronizeOnHostForReading() const {\n",
+           EXCHANGE),
+    "x7": ("host", "exchange of the states: restoration without copy on the "
+           "host",
+           ARRAYS,
+           "        std::copy_n(bts_values.HostRead(), bts_values.Size(),\n"
+           "                    ets_values.HostWrite());",
+           "        static_cast<void>(ets_values.HostWrite());",
+           "unit ^MaterialArraysTest$"),
+    "x8": ("host", "exchange of the states: restoration without copy on the "
+           "device (detected with the debug device of MFEM)",
+           ARRAYS,
+           "        ets_values = bts_values;",
+           "        static_cast<void>(ets_values.Write());",
+           "unit ^MaterialArraysTest-debug"),
+    "x9": ("host", "update of a behaviour integrator: policy of exchange "
+           "ignored",
+           BEHAVIOUR_INTEGRATOR,
+           "    if (this->getStatesUpdatePolicy() == "
+           "StatesUpdatePolicy::EXCHANGE) {",
+           "    if (false) {",
+           EXCHANGE),
 }
 
 

@@ -67,8 +67,8 @@ run_tests() {
   mapfile -t settings < <(test_settings "$mode")
   if [ "$kind" = unit ]; then
     cmake --build "$B/build/mfem-mgis" \
-      --target CentralDifferenceTimeIntegratorTest BehaviourTest -j 48 \
-      >> "$file" 2>&1 || return 2
+      --target CentralDifferenceTimeIntegratorTest MaterialArraysTest \
+      BehaviourTest -j 48 >> "$file" 2>&1 || return 2
     (cd "$B/build/mfem-mgis" &&
       env "${settings[@]}" ctest -R "$regex" --output-on-failure) \
       >> "$file" 2>&1
@@ -84,7 +84,7 @@ mutations=${FM_MUTATIONS:-$(python3 -I "$M" list | cut -d' ' -f1)}
 kinds=$(for m in $mutations; do python3 -I "$M" tests "$m"; done |
   cut -d' ' -f1 | sort -u | tr '\n' ' ')
 # tests of the original sources
-for check in "unit ^CentralDifferenceTimeIntegratorTest host" \
+for check in "unit ^CentralDifferenceTimeIntegratorTest|^MaterialArraysTest host" \
   "unit ^CentralDifferenceTimeIntegratorTest gpu-kernels" \
   "charpy ^charpy- host" "rolling ^rolling- host"; do
   read -r kind regex mode <<< "$check"

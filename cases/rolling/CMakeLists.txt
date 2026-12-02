@@ -61,6 +61,11 @@ set_tests_properties(rolling-kernels-soa PROPERTIES ENVIRONMENT
   "MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent")
 add_test(NAME rolling-kernels-byvdim
   COMMAND mpirun -n 2 ${_run} --execution cpu -ord byVDIM)
+# update of the states of the behaviour by copy (their arrays are exchanged
+# by default): same results
+add_test(NAME rolling-sequential-copies COMMAND ${_run} -no-p -no-xs)
+add_test(NAME rolling-kernels-copies
+  COMMAND mpirun -n 2 ${_run} --execution cpu -no-xs)
 # a finer grid refined once after its partition (16 x 4 x 4 hexahedra, then
 # 32 x 8 x 8), 200 steps: balances only
 add_test(NAME rolling-refined
@@ -99,6 +104,13 @@ foreach(_backend ${rolling-behaviours_BACKENDS})
         # each process on the GPU reserves a memory pool: the tests on the
         # GPU are not run at the same time
         set_tests_properties(${_test} PROPERTIES
+          ENVIRONMENT "MFEM_MGIS_QUADRATURE_DATA_LAYOUT=${_layout}"
+          RESOURCE_LOCK gpu)
+        # update of the states by copy
+        add_test(NAME ${_test}-copies
+          COMMAND mpirun -n 2 ${_run} --execution gpu -l "${_library}"
+                  -ord ${_ordering} -no-xs)
+        set_tests_properties(${_test}-copies PROPERTIES
           ENVIRONMENT "MFEM_MGIS_QUADRATURE_DATA_LAYOUT=${_layout}"
           RESOURCE_LOCK gpu)
       endforeach()
