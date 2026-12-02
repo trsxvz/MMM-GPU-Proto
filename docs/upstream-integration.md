@@ -297,7 +297,13 @@ The overall plan is in [plan-mfem-mgis.md](plan-mfem-mgis.md).
     - Kokkos initialised by mfem-mgis (option `enable-kokkos`), for the
       behaviours compiled with the Kokkos backend;
     - AmgX solvers, which use the C interface of AmgX directly: after the
-      merge of the fix proposed to AmgX and of its spack recipe.
+      merge of the fix proposed to AmgX and of its spack recipe;
+    - explicit dynamics (patch 0317): central difference scheme with a
+      lumped mass matrix (`CentralDifferenceTimeIntegrator`,
+      `computeHRZLumpedMassMatrix`, `computeCriticalTimeStep`). New files
+      only: the scheme integrates the behaviours and computes the residual
+      through the problem, as the solvers do; the lumped mass uses the
+      geometry of the elements of the kernels (contribution 7).
 
 Many commits of `gpu-proto` touch several contributions. For example, the
 move of the whole suite to the GPU carries fixes (contribution 1),

@@ -1,0 +1,32 @@
+GPU 4 (rank00000-a1092): 33070 kernels, busy 28.4 s of 40.5 s (70 %), median duration 31 us, median size 1083392 work-items, 14032 kernels below 65536 work-items, 33 kernels per Newton iteration
+
+kernels taking the most time (all GPUs): count, time (s), mean work-items
+    1000     15.95     17334272  void mfront::generic_parallel::gpu::internals::apply<mfront_gpb_Statistics, mfront::gpb::PointIntegrator<tfel::material::IsotropicLinearHardeningPlast
+    1000      3.39     17334272  void mfem::HipKernel1D<mfem_mgis::batch::internals::launchUnknownsDerivativesKernel(mfem_mgis::batch::internals::UnknownsDerivativesKernelArguments co
+    1000      2.38     17334272  void mfem::HipKernel1D<mfem_mgis::batch::internals::launchGradientsKernel<(mfem_mgis::batch::GradientsKind)2>(mfem_mgis::batch::internals::GradientsKe
+    3000      2.35    144452267  void mfem::HipKernel1D<mfem_mgis::batch::copyFieldView(bool, mgis::FieldView<double> const&, mgis::FieldView<double const> const&)::{lambda(int)#1}>(i
+    1000      1.84      2225920  void mfem::HipKernel1D<mfem::ElementRestriction::TAddMultTranspose<true>(mfem::Vector const&, mfem::Vector&) const::{lambda(int)#1}>(int, mfem::Elemen
+    1000      1.68      1083392  void mfem::HipKernel2D<mfem_mgis::batch::internals::launchInnerForcesKernel<(mfem_mgis::batch::GradientsKind)2>(mfem_mgis::batch::internals::InnerForc
+    1000      0.23     17334272  void mfem::HipKernel1D<mfem::ElementRestriction::Mult(mfem::Vector const&, mfem::Vector&) const::{lambda(int)#1}>(int, mfem::ElementRestriction::Mult(
+    3005      0.17     21760632  void mfem::HipKernel1D<mfem::Vector::operator=(double)::{lambda(int)#1}>(int, mfem::Vector::operator=(double)::{lambda(int)#1})
+    1000      0.08      6677248  void mfem::HipKernel1D<mfem_mgis::internals::launchCentralDifferencePredictorKernel(double*, double*, double const*, double, int, bool)::{lambda(int)#
+   11017      0.08        11062  __amd_rocclr_copyBuffer
+    1000      0.07       233472  void mfem::HipKernel2D<mfem::internal::reduction_kernel<mfem_mgis::internals::launchCentralDifferenceCorrectorKernel(double*, double const*, double co
+    1000      0.05      6677248  void mfem::HipKernel1D<mfem::Vector::operator+=(mfem::Vector const&)::{lambda(int)#1}>(int, mfem::Vector::operator+=(mfem::Vector const&)::{lambda(int
+    1000      0.04      6677248  void mfem::HipKernel1D<mfem_mgis::internals::launchCentralDifferenceAccelerationsKernel(double*, double const*, double const*, int, bool)::{lambda(int
+    2001      0.04      3360762  void mfem::HipKernel1D<mfem::internal::ExtractSubArray<double>(mfem::Array<int> const&, mfem::Array<double> const&, mfem::Array<double>&)::{lambda(int
+    1000      0.04      6677248  void mfem::HipKernel1D<mfem::internal::SetSubArray<double>(mfem::Array<int> const&, mfem::Array<double> const&, mfem::Array<double>&)::{lambda(int)#1}
+    2000      0.02        12800  void mfem::HipKernel2D<mfem::internal::reduction_kernel<charpy::applyContact(charpy::ContactArguments const&, mfem::Array<charpy::Sums>&, bool)::{lamb
+       2      0.01     17334272  void mfem::HipKernel1D<mfem_mgis::batch::internals::launchJacobiansKernel(mfem_mgis::batch::internals::JacobiansKernelArguments const&, bool)::{lambda
+    1001      0.01        40960  void mfem::HipKernel1D<mfem::internal::BooleanAddMult<double>(mfem::Array<int> const&, mfem::Array<int> const&, mfem::Array<int> const&, mfem::Array<d
+       1      0.00      2166784  void mfem::HipKernel1D<mfem_mgis::internals::launchHRZLumpedMassKernel(mfem_mgis::internals::HRZLumpedMassKernelArguments const&, bool)::{lambda(int)#
+       1      0.00      2225920  void mfem::HipKernel1D<mfem::ElementRestriction::TAddMultTranspose<false>(mfem::Vector const&, mfem::Vector&) const::{lambda(int)#1}>(int, mfem::Eleme
+      22      0.00       233472  void mfem::HipKernel2D<mfem::internal::reduction_kernel<charpy::computeMomentum(double const*, double const*, charpy::NodalLayout const&, int, mfem::A
+       1      0.00     13354240  void rocsparse::csrmvn_general_kernel<256u, 2u, int, int, double, double, double, double>(bool, int, double, int const*, int const*, int const*, doubl
+       1      0.00       233472  void mfem::HipKernel2D<mfem::internal::reduction_kernel<mfem::Vector::operator*(mfem::Vector const&) const::{lambda()#1}::operator()() const::{lambda(
+       2      0.00      6677248  void mfem::HipKernel1D<mfem::SparseMatrix::BooleanMult(mfem::Array<int> const&, mfem::Array<int>&) const::{lambda(int)#1}>(int, mfem::SparseMatrix::Bo
+       2      0.00       417536  void rocprim::detail::block_reduce_kernel<false, true, 1u, rocprim::detail::wrapped_reduce_config<rocprim::default_config, long>, long, thrust::hip_ro
+       8      0.00          256  __amd_rocclr_fillBufferAligned
+       2      0.00          256  void rocprim::detail::block_reduce_kernel<true, false, 2u, rocprim::detail::wrapped_reduce_config<rocprim::default_config, long>, long, long*, long*, 
+       2      0.00        40960  void mfem::HipKernel1D<mfem::internal::ExtractSubArray<int>(mfem::Array<int> const&, mfem::Array<int> const&, mfem::Array<int>&)::{lambda(int)#1}>(int
+       2      0.00            1  init_kernel()
