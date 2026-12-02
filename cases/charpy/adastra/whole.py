@@ -16,16 +16,29 @@ For each computation of the directories (lines of series.txt), prints
 - the balance of the energies written by the program, relative to the
   largest of the kinetic energy, of the internal work and of the work of
   the constraints;
-- the time per step over each tenth of the run, from the wall time of the
-  lines of the history (smallest and largest of the ten values);
+- the time per step up to the first line of the history at or after step
+  1000 (first step left out when its time is known: the measurements on a
+  fixed number of steps are made on these steps), then over each tenth of
+  the run, from the wall time of the lines of the history (smallest and
+  largest of the ten values);
 - the sections of the time step as sections.py (integration, residual,
   update: mean over the processes, and largest difference between the
   processes for the residual), to recognise a run in which a process is
   late.
 
-Then the histories of the computations of the same case which ran the
-same steps are compared line by line, the wall time left out.
+A computation which did not reach its end (time limit, job cancelled;
+it may have no line in series.txt) is listed with what its history holds:
+last step written, wall time of the loop at this step, time per step along
+the run.
+
+Then the histories which hold the same steps are compared line by line,
+the wall time left out; if one of them is shorter (computation cut), its
+lines are compared with the first lines of the other one. For histories
+which differ (other number of processes: the sums over the processes are
+made in another order), the largest difference of a column is given,
+relative to the largest value of this column.
 """
+import glob
 import os
 import re
 import sys
@@ -65,16 +78,40 @@ def read_output(path):
 
 
 def history(path):
-    """lines of a history: (fields without the wall time, wall time)"""
+    """lines of a history: (fields without the wall time, wall time); a
+    last line cut while it was written is left out"""
     rows = []
     if not os.path.exists(path):
         return rows
+    columns = 0
     for line in open(path, errors="replace"):
         if line.startswith("#"):
+            columns = len(line.split()) - 1
             continue
         f = line.split()
-        rows.append((f[:-1], float(f[-1])))
+        if len(f) == columns and line.endswith("\n"):
+            rows.append((f[:-1], float(f[-1])))
     return rows
+
+
+def along(rows, first):
+    """time per step (ms) up to the first line at or after step 1000, and
+    smallest and largest times per step over the tenths of the lines"""
+    if len(rows) < 2:
+        return "-", "-"
+    steps = [int(r[0][0]) for r in rows]
+    k = next((i for i, n in enumerate(steps) if n >= 1000), len(rows) - 1)
+    start = (f"{1e3 * (rows[k][1] - first) / (steps[k] - 1):.3f}"
+             if first is not None else
+             f"{1e3 * rows[k][1] / steps[k]:.3f} with the first step")
+    if len(rows) <= 10:
+        return start, "-"
+    t = []
+    for k in range(10):
+        a = (len(rows) - 1) * k // 10
+        b = (len(rows) - 1) * (k + 1) // 10
+        t.append(1e3 * (rows[b][1] - rows[a][1]) / (steps[b] - steps[a]))
+    return start, f"{min(t):.3f} to {max(t):.3f}"
 
 
 def main():
@@ -82,40 +119,46 @@ def main():
         sys.exit(__doc__)
     print("| computation | processes | steps | wall (s) | loop (s) | "
           "initialisation and end (s) | ms per step | after the loop (s) | "
-          "balance of the energies (relative) | ms per step over the "
-          "tenths of the run: smallest to largest | integrate, residual, "
-          "update (ms per step) | residual: difference between the "
-          "processes (ms per step) |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
+          "balance of the energies (relative) | ms per step up to step "
+          "1000 | ms per step over the tenths of the run: smallest to "
+          "largest | integrate, residual, update (ms per step) | residual: "
+          "difference between the processes (ms per step) |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     histories = []
     for d in sys.argv[1:]:
         job = os.path.basename(os.path.normpath(d))
-        for line in open(os.path.join(d, "series.txt")):
-            fields = line.split()
-            if len(fields) < 8 or fields[0] == "warmup":
+        lines = [line.split() for line in open(os.path.join(d, "series.txt"))]
+        names = [f[0] for f in lines if f]
+        # computations without a line: cut with their job
+        for h in sorted(glob.glob(os.path.join(d, "*.hist"))):
+            name = os.path.basename(h)[:-5]
+            f = name.split("-")
+            if name not in names and len(f) > 2:
+                lines.append([name, f[1], f[2], "-", "-", "cut", "nan", "-"])
+        for fields in lines:
+            if len(fields) < 7 or fields[0] == "warmup":
                 continue
             name, mode, layout, _, np, status, wall = fields[:7]
             out = os.path.join(d, name + ".txt")
             if not os.path.exists(out):
                 continue
             v = read_output(out)
-            if "loop" not in v:
-                print(f"| {job}/{name} | {np} | status {status}: not "
-                      "finished | | | | | | | | | |")
-                continue
             rows = history(os.path.join(d, name + ".hist"))
-            tenths = "-"
-            if len(rows) > 10:
-                steps = [int(r[0][0]) for r in rows]
-                t = []
-                for k in range(10):
-                    a = (len(rows) - 1) * k // 10
-                    b = (len(rows) - 1) * (k + 1) // 10
-                    t.append(1e3 * (rows[b][1] - rows[a][1]) /
-                             (steps[b] - steps[a]))
-                tenths = f"{min(t):.3f} to {max(t):.3f}"
+            if rows:
                 histories.append((job, name, mode, layout,
                                   [r[0] for r in rows]))
+            if "loop" not in v:
+                start, tenths = along(rows, None)
+                last = (f"not finished (status {status}): history up to "
+                        f"step {rows[-1][0][0]}" if rows else
+                        f"not finished (status {status}), no history")
+                loop = f"{rows[-1][1]:.1f} at this step" if rows else "-"
+                wall = "-" if wall == "nan" else f"{float(wall):.1f}"
+                print(f"| {job}/{name} ({mode}, {layout}) | {np} | {last} | "
+                      f"{wall} | {loop} | - | - | - | - | "
+                      f"{start} | {tenths} | - | - |")
+                continue
+            start, tenths = along(rows, v["first"])
             s = v["sections"]
             n = v["steps"]
             cells = "-"
@@ -134,19 +177,33 @@ def main():
                   f"{float(wall):.1f} | {v['loop']:.1f} | "
                   f"{float(wall) - v['loop'] - v['after']:.1f} | "
                   f"{v['per_step']:.4f} | {v['after']:.3f} | {balance} | "
-                  f"{tenths} | {cells} | {spread} |")
+                  f"{start} | {tenths} | {cells} | {spread} |")
     print()
     for i, a in enumerate(histories):
         for b in histories[i + 1:]:
-            if len(a[4]) != len(b[4]) or a[4][-1][0] != b[4][-1][0]:
+            n = min(len(a[4]), len(b[4]))
+            if n == 0 or a[4][n - 1][0] != b[4][n - 1][0]:
                 continue
-            same = a[4] == b[4]
             first = next((k for k, (x, y) in enumerate(zip(a[4], b[4]))
                           if x != y), None)
+            lines = (f"{n} lines" if len(a[4]) == len(b[4]) else
+                     f"first {n} lines, up to step {a[4][n - 1][0]}, the "
+                     f"histories holding {len(a[4])} and {len(b[4])} lines")
+            result = "the same, bit for bit"
+            if first is not None:
+                x = [[float(v) for v in r] for r in a[4][:n]]
+                y = [[float(v) for v in r] for r in b[4][:n]]
+                largest = 0.
+                for c in range(len(x[0])):
+                    scale = max(abs(r[c]) for r in x + y)
+                    if scale > 0:
+                        largest = max(largest, max(
+                            abs(p[c] - q[c]) for p, q in zip(x, y)) / scale)
+                result = (f"different from line {first + 1} on, largest "
+                          f"difference of a column {largest:.1e} of its "
+                          "largest value")
             print(f"- histories of {a[0]}/{a[1]} and {b[0]}/{b[1]} "
-                  f"({len(a[4])} lines, wall time left out): "
-                  + ("the same, bit for bit" if same else
-                     f"different from line {first + 1} on"))
+                  f"({lines}, wall time left out): {result}")
 
 
 if __name__ == "__main__":
