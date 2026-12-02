@@ -1,8 +1,9 @@
 #!/bin/bash
 # Test-suite of the TFEL of a campaign directory (F/src/tfel.tgz) on the
 # host of a node of the MI300A partition: TFEL is built with its tests
-# (`enable-testing`, Cast3M interface with the local header of TFEL), then
-# `make check` builds the tests and runs them (ctest). Used to compare two
+# (`enable-testing`; no interface of a solver: the tests of the behaviours
+# are the ones of the generic interface, run by MTest), then `make check`
+# builds the tests and runs them (ctest). Used to compare two
 # versions of TFEL: two jobs, one campaign directory each, then
 #   diff F1/logs/tfel-suite-tests.txt F2/logs/tfel-suite-tests.txt
 #   diff F1/logs/tfel-suite-results.md5 F2/logs/tfel-suite-results.md5
@@ -30,11 +31,10 @@ trap 'exit 143' TERM
 mkdir -p "$B/src" "$F/logs"
 log "start, campaign $F, tfel $(sha256sum "$F/src/tfel.tgz" | cut -c1-12)"
 tar xzf "$F/src/tfel.tgz" -C "$B/src"
-# options of build.sh, with the tests and the Cast3M interface
+# options of build.sh, with the tests
 if ! cmake -S "$B/src/tfel" -B "$B/build" -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="$B/install" -Denable-website=OFF \
   -Denable-python=OFF -Denable-python-bindings=OFF -Denable-fortran=OFF \
-  -Denable-castem=ON -Dlocal-castem-header=ON \
   -Dgeneric-parallel-configurations="openmp-host-gcc" \
   -DCMAKE_C_COMPILER="$PROTO_CC" -DCMAKE_CXX_COMPILER="$PROTO_CXX" \
   -Denable-testing=ON > "$F/logs/tfel-suite-cmake.log" 2>&1; then

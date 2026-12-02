@@ -33,6 +33,37 @@ mfem-mgis by exchange instead of copies, if clean and safe, otherwise why
 not; 3. measurements again (Charpy, beam, polycrystal) with everything;
 4. documents and commits ready to merge at each solid step.
 
+State at 07:10:
+
+- 1. implemented in the TFEL series (patch 0002 for the generator, patch
+  0012 for the documentation; the twelve patches give the `tfel/` tree)
+  and committed. Results so far:
+  - test-suite of TFEL on the host (`make check`, 7932 tests: libraries,
+    MFront, MTest with the generic interface; no interface of a solver is
+    available here, Cast3M included), before and after (jobs 6138057 and
+    6138058, `cases/charpy/adastra/tfel-suite.slurm`): 100 % passed in
+    both, same list of tests, and the 188 result files written by the
+    tests of the behaviours (`*.res` of MTest) have the same checksums;
+  - kernels: Charpy law 640 -> 0 bytes of private memory in 3D (326
+    registers), plasticity of the beam 640 -> 0 (90 registers); elastic law
+    of the polycrystal 1216 unchanged (its behaviour object is passed to
+    a function which is not inlined), crystal plasticity 6816 unchanged;
+  - Charpy, everything built from this TFEL: 17 tests of the case out of
+    17; r3 on 4 MI300A (development job 6138016, 2 runs each): 17.14 and
+    17.10 ms per step in AoS, 13.46 and 13.47 in SoA (20.29 and 16.36
+    before; SoA 1.27 times faster; 16.5 and 21 times faster than the 96
+    cores in AoS); same histories as with the TFEL of main, bit for bit,
+    in both layouts;
+  - running: tests of the generic-parallel interfaces on a MI300A and on
+    the host with this TFEL (job 6138086). Not yet "ready to merge".
+- 2. not started; first analysis: the copies are the update of MGIS
+  (`s1` copied to `s0` for the gradients, the thermodynamic forces and the
+  internal state variables); exchanging the arrays leaves in `s1` the state
+  of the step before, which the post-processings, the restart, the revert
+  and the code of the user read through the views of MGIS: a lazy copy
+  would have to be added to the accesses of `MaterialArrays`, for all the
+  integration paths. To be decided after the measurements.
+
 State at 06:55:
 
 - 1. being built and tested (development job 6138016, campaign directory
