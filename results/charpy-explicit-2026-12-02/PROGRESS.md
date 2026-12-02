@@ -35,6 +35,57 @@ simulations; ordering of the unknowns byVDIM against byNODES added at
 jacobians and weights of the points laid out as the arrays of the
 materials. Budget: about 5 + 0.5 + 1 node-hours.
 
+State at 18:20: **the exchange is written, committed (patch 0318 of
+mfem-mgis, cases, scripts) and validated on the paths of the two cases;
+the whole test-suite of mfem-mgis with the exchange forced is waiting for
+a node** (second development job 6143514, start announced at 19:15: the
+queue is busier). Mergeable as it is if you want it early (the copy stays
+the default of the library: nothing changes for the other codes); I will
+hand back when the suite has run.
+
+- First development job (6143120, a1093, 47 min 33 s: 0.79 node-hour):
+  - `MaterialArraysTest` (new checks of the exchange) passes on the host
+    and on the debug device of MFEM; `CentralDifferenceTimeIntegratorTest`
+    passes with both policies on the host, with the kernels and on a
+    MI300A. One hole found by this test with the exchange forced and
+    fixed: the residual computed element by element (`Mult` called after
+    an update without integration) read `s1` directly; the residual and
+    the tangent operator of the problems now restore the outdated state
+    first.
+  - Tests of the cases: 23 out of 23 (Charpy, 6 new with copies) and 21
+    out of 21 (rolling, 6 new).
+  - Histories bit for bit, 300 and 400 steps, 4 processes: executables
+    before the exchange, new ones with copies, new ones with exchange:
+    **the same in the 16 configurations** (2 cases x cores and 4 MI300A x
+    AoS and SoA x byNODES and byVDIM).
+  - byVDIM against byNODES: not the same bit for bit; differences of
+    round-off (at most 9e-15 of the largest value of a column of the
+    histories; the sums over the degrees of freedom are made in another
+    order). To be stated with the measurements of the orderings.
+  - Mutations of the exchange: 9 out of 9 detected by `MaterialArraysTest`
+    (views of MGIS not exchanged, second exchange swapping back, state not
+    marked outdated, not restored by the accessors or by the
+    synchronization, restoration without copy on the host and on the
+    device, policy ignored).
+  - Whole suite with the exchange forced: 135 tests passed out of the 142
+    run before the limit, the 7 others being timeouts of parallel tests
+    started 24 at a time (each process creates a context on a GPU); it
+    runs again 6 at a time in the second job.
+- Measurements "with exchange" submitted at 18:16 from a frozen copy of
+  the validated build (`exchange-A-2026-12-02`): whole Charpy r3 in AoS
+  (6143520) and in SoA (6143521), whole rolling test on the GPUs, AoS,
+  SoA, SoA, AoS (6143522), statistics of the two cases with the two
+  orderings of the unknowns, the cores and the kernel traces (6143523,
+  6143524). Starts announced between 18:38 and 19:15.
+- Phase 9 (inverse jacobians in the layout of the materials): inventory of
+  the readers done; the jacobians are per integration rule over all the
+  elements of the mesh (shared by the materials), `detJ` is a scalar per
+  point (no layout) and the weights are separate: the change concerns
+  `invJ`. Development starts now, in its own campaign directory.
+- New instructions noted (17:35): tables A (exchange) and B (exchange and
+  jacobians) on two nodes, statistics and whole simulations, about 10
+  node-hours for phases 8 and 9 together. Used so far: 0.8.
+
 State at 17:30 (nothing to merge yet for the exchange; the CSV files of
 the current code are committed: `results/explicit-statistics-2026-12-02/
 step-phases-2-nodes.csv`, `gpu-kernels.csv`, `make-csv.sh`,
