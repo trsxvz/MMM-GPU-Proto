@@ -470,11 +470,11 @@ mutation m8-weights-without-the-determinants staged_tests "$stiffness_kernels" \
 mutation m9-vector-of-the-modification-not-loaded staged_tests "$stiffness_kernels" \
   '        loadPointsValues(points + Data::modification_c, Data::size,
                          a.modification_c + o * ps, ps, cs, n, gs);' ''
-mutation m10-inverses-of-the-jacobians-read-point-by-point staged_tests "$stiffness_kernels" \
-  '        a.inverse_jacobians + q0 + nq * Data::inverse_jacobian_size * e, 1,
-        static_cast<long long>(nq), n,' \
-  '        a.inverse_jacobians + q0 + nq * Data::inverse_jacobian_size * e,
-        static_cast<long long>(Data::inverse_jacobian_size), 1, n,'
+mutation m10-inverses-of-the-jacobians-read-with-exchanged-strides staged_tests "$stiffness_kernels" \
+  '        a.inverse_jacobians_point_stride, a.inverse_jacobians_component_stride,
+        n, static_cast<int>(Data::inverse_jacobian_size));' \
+  '        a.inverse_jacobians_component_stride, a.inverse_jacobians_point_stride,
+        n, static_cast<int>(Data::inverse_jacobian_size));'
 mutation m11-derivatives-with-respect-to-the-unknowns-not-loaded staged_thermal_tests "$utilities" \
   '    } else if constexpr (hasUnknownsBlock<K>()) {
       return gs * gs + gs;' \

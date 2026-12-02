@@ -39,6 +39,13 @@ CONTACT_KERNEL = "charpy ^charpy-contact-kernel"
 ROLLING = "rolling ^rolling-sequential$"
 ROLLING_KERNEL = "rolling ^rolling-constraints-kernel"
 ROLLING_GPU = "rolling ^rolling-gpu-"
+GEOMETRY = "mfem-mgis/src/Batch/ElementsGeometry.cxx"
+GEOMETRY_KERNEL = "mfem-mgis/src/Batch/ElementsGeometryKernels.cxx"
+GRADIENTS_KERNELS = "mfem-mgis/src/Batch/GradientsKernels.cxx"
+INNER_FORCES_KERNELS = "mfem-mgis/src/Batch/InnerForcesKernels.cxx"
+# inverses of the jacobians compared to the transformations of MFEM in the
+# two layouts
+JACOBIANS = "unit ^ElementsGeometryTest"
 ARRAYS = "mfem-mgis/src/MaterialArrays.cxx"
 MATERIAL = "mfem-mgis/src/Material.cxx"
 BEHAVIOUR_INTEGRATOR = "mfem-mgis/src/BehaviourIntegratorBase.cxx"
@@ -355,6 +362,33 @@ MUTATIONS = {
            "        ets_values = bts_values;",
            "        static_cast<void>(ets_values.Write());",
            "unit ^MaterialArraysTest-debug"),
+    "j1": ("host", "inverses of the jacobians: layout not kept with the "
+           "values",
+           GEOMETRY,
+           "    jacobians->layout = l;\n",
+           "",
+           JACOBIANS),
+    "j2": ("host", "inverses of the jacobians: components written "
+           "contiguously in all the layouts",
+           GEOMETRY_KERNEL,
+           "        iJp[static_cast<long long>(k) *\n"
+           "            a.inverse_jacobians_component_stride] = iJ[k];",
+           "        iJp[static_cast<long long>(k)] = iJ[k];",
+           JACOBIANS),
+    "j3": ("host", "gradients: stride between the points of the inverses of "
+           "the jacobians ignored (point by point layout)",
+           GRADIENTS_KERNELS,
+           "          iJ, a.inverse_jacobians + p * "
+           "a.inverse_jacobians_point_stride,",
+           "          iJ, a.inverse_jacobians + p,",
+           "charpy ^charpy-kernels$"),
+    "j4": ("host", "inner forces: stride between the components of the "
+           "inverses of the jacobians ignored (component by component "
+           "layout)",
+           INNER_FORCES_KERNELS,
+           "                  a.inverse_jacobians_component_stride);",
+           "                  1);",
+           "charpy ^charpy-kernels-soa$"),
     "x9": ("host", "update of a behaviour integrator: policy of exchange "
            "ignored",
            BEHAVIOUR_INTEGRATOR,
