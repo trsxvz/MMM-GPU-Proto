@@ -117,24 +117,24 @@ per step than these steps: 6.47 ms for 6.19 in SoA, 8.51 for 8.21 in AoS).
   AoS / SoA does not rise**: 506 to 520 s (AoS) and 314 to 372 s (SoA) of
   3315 and 2508 s for the Charpy case, 29 s and 18 s of 214 and 165 s for
   the rolling test, 288 s of 2748 s on the cores; AoS / SoA is
-  1.27 to 1.31 for 1.32 (Charpy) and 1.26 for 1.30 (rolling). Two reasons
-  seen in the sections of the steps (`step-phases-2-nodes-all.csv`). The
+  1.27 to 1.31 for 1.32 (Charpy) and 1.26 for 1.30 (rolling). The
   initialisation (13 to 15 s) weighs more in shorter runs (ratios of the
-  loops of the rolling test: 1.30 and 1.28 for 1.33). And **the section of
-  the integration costs more in SoA with the exchange than with the
-  copies**: 3.77 ms per step for 3.64 over the whole Charpy simulation,
-  3.80 for 3.55 over the whole rolling test, the same in A and in B on
-  different nodes (3.771 and 3.773; 3.795 and 3.795), when it costs a
-  little less in AoS (5.70 and 5.73 for 5.83; 5.67 and 5.69 for 5.73). So
-  SoA gets 0.9 to 1.1 ms per step of the 1.2 ms of its copies over a whole
-  simulation, and AoS 1.4 to 1.6 of its 1.3 to 1.4. This section is made
-  of kernels, of their launches and of the wait for them (0.001 to 0.004
-  ms between the processes), and no kernel was added to it: not
-  explained. It is not measured within one
-  allocation: the runs with the copies are the ones of the campaigns
-  before, on other nodes; the two cases can run with the copies again
-  (`--no-exchange-states`), which would settle it with kernel traces on
-  the same nodes (not done: node-hours).
+  loops of the rolling test: 1.30 and 1.28 for 1.33), and these whole runs
+  with the copies and with the exchange were made on different nodes,
+  hours apart. In them the section of the integration costs more in SoA
+  with the exchange than with the copies (3.77 ms per step for 3.64 over
+  the whole Charpy simulation, 3.80 for 3.55 over the whole rolling test,
+  the same in A and in B) and a little less in AoS (5.70 and 5.73 for
+  5.83; 5.67 and 5.69 for 5.73). **Measured again with the same
+  executables on the same nodes** (see "Exchange against the copies on the
+  same nodes"): per step each layout gets back what its copies cost and
+  the ratio rises from 1.29 to 1.32 in both cases; the higher cost of the
+  integration in SoA is real for the rolling case (3 to 4 %: the kernels
+  of the behaviour and of the gradients are slower when the copy kernels
+  are gone), absent for the Charpy case over its first 1000 steps, and a
+  part of it is given back by the rest of the step. The ratios of the
+  whole simulations which do not rise are within what the pairs of nodes
+  give with the same code.
 - The whole runs of a layout differ by 3 % from one pair of nodes to the
   other with the same code (AoS, A, steps 1000 to 49,000 of three runs:
   8.54, 8.58 and 8.81 ms; `windows-whole-charpy.md`). The SoA run of A is
@@ -207,6 +207,123 @@ read the inverses, in the behaviour and in the gradients, as before.
 Only the inverses follow the layout: the determinants and the weights of
 the points are one value per point, stored in the same way in both
 layouts.
+
+## Exchange against the copies on the same nodes
+
+The comparisons above of the exchange with the copies are made across
+campaigns, on different nodes. Here the executables of B run with the
+exchange and with the copies (`--no-exchange-states`) in turn on the same
+two nodes (`variants.slurm`): 1000 steps, 3 rounds, both layouts, both
+cases (jobs 6145511, Charpy, a[1064,1111], and 6145512, rolling,
+a[1021,1102]), then 5000 steps of the rolling case, one run (job 6145806,
+a[1002,1020]), each time with one traced run per policy and per layout
+(process 0: kernels, memory copies, allocations), and once more with the
+GPUs sampled (job 6145961). Made to explain the
+section of the integration of the whole simulations (see "What the two
+changes give"). Files: `policies-*.md`, `sections-policies.md`,
+`windows-policies-*.md`, `kernel-launches-policies-*.md`.
+
+Time per step in ms (means of the runs; "integration" is the section of
+the profile, with the interval of the ratio by bootstrap at 95 %):
+
+| | Charpy, AoS | Charpy, SoA | rolling, AoS | rolling, SoA | rolling, 5000 steps, AoS | SoA |
+|---|---|---|---|---|---|---|
+| copies | 9.060 | 7.014 | 9.486 | 7.356 | 9.575 | 7.439 |
+| exchange | 7.710 | 5.84 (see below) | 8.107 | 6.151 | 8.253 | 6.264 |
+| gain of the exchange | 1.35 | 1.17 | 1.38 | 1.21 | 1.32 | 1.18 |
+| section of the update with the copies | 1.20 | 1.14 | 1.35 | 1.24 | 1.34 | 1.23 |
+| AoS / SoA: copies, then exchange | 1.29, then 1.32 | | 1.29, then 1.32 | | 1.29, then 1.32 | |
+| integration: copies | 5.712 | 3.763 | 5.812 | 3.904 | 5.592 | 3.621 |
+| integration: exchange | 5.597 | 3.757 | 5.830 | 4.033 | 5.649 | 3.771 |
+| integration: exchange / copies | 0.980 (0.974 to 0.988) | 0.998 (0.995 to 1.002) | 1.003 (0.999 to 1.007) | 1.033 (1.028 to 1.039) | 1.010 (one run) | 1.042 (one run) |
+
+Charpy in SoA with the exchange: 5.835 and 5.848 (traced run) for the two
+runs without a late process; the two others have one (6.064, and 6.349,
+which is left out: slower run).
+
+What this test shows:
+
+1. **Per step, on the same nodes, the exchange gives what was expected.**
+   Each layout gets back about what its copies cost (SoA 1.17 to 1.21 ms
+   for 1.14 to 1.24; AoS 1.32 to 1.38 for 1.20 to 1.35), and AoS / SoA
+   rises from 1.29 to 1.32 in both cases, over 1000 steps and over 5000.
+   The ratios of the whole simulations, which do not rise, compare runs
+   made on different nodes: their differences (0.02 to 0.05) are within
+   what the pairs of nodes give with the same code.
+2. **The higher cost of the integration in SoA is real for the rolling
+   case**: 3.3 % with the exchange over 1000 steps (+ 0.13 ms; four runs
+   per policy with the traced ones, 3.898 to 3.912 ms against 3.998 to
+   4.057) and 4.2 % over 5000 steps (+ 0.15 ms; + 0.25 ms was seen on the
+   whole tests across allocations). The rest of the step gives a part of
+   it back (residual - 0.08 ms, setup - 0.05 ms). For the Charpy case in
+   SoA there is none over its first 1000 steps (0.998); in AoS the
+   integration costs 2 % less with the exchange for the Charpy case and
+   0.3 to 1 % more for the rolling case.
+3. **Along the run the gain of the exchange erodes a little** (rolling,
+   5000 steps, `windows-policies-rolling-5000.md`): 1.25 ms in SoA over
+   the steps 250 to 1000, 1.12 to 1.19 ms afterwards; 1.37 ms, then 1.29
+   to 1.35 ms in AoS. The whole rolling tests show the same within each
+   run: with the exchange the steps after the first 2000 cost 0.08 to
+   0.14 ms more than the steps 500 to 1000 in SoA (0.04 to 0.12 in AoS),
+   and 0.01 ms at most with the copies in SoA in the runs of the
+   afternoon. On the same nodes the cost with the copies rises too after
+   the step 1000 (0.08 to 0.13 ms in SoA), less than with the exchange
+   (0.14 to 0.22 ms).
+4. **Kernels** (traces of process 0; `kernel-launches-policies-*.md`): in
+   SoA, with the exchange, the kernel of the behaviour and the one of the
+   gradients are slower from the first steps on, and the others are not:
+
+   | rolling, SoA, ms per launch | 1000 steps: copies | exchange | 5000 steps: copies | exchange |
+   |---|---|---|---|---|
+   | behaviour | 1.300 | 1.378 (+ 6 %) | 1.318 | 1.440 (+ 9 %) |
+   | gradients | 0.668 | 0.691 (+ 3 %) | 0.682 | 0.728 (+ 7 %) |
+   | derivatives of the unknowns | 0.899 | 0.908 | 0.907 | 0.933 (+ 3 %) |
+   | inner forces | 0.818 | 0.832 | 0.843 | 0.849 |
+   | restriction transposed | 0.941 | 0.917 | 0.999 | 0.973 |
+   | copies of the update (three kernels) | 1.215 | none | 1.263 | none |
+
+   In AoS the same kernels do not move over 5000 steps (behaviour 1.652
+   for 1.642, gradients 0.926 for 0.950). For the Charpy case over 1000
+   steps: behaviour + 4 % and gradients + 6 % in SoA with - 4 % on the
+   derivatives of the unknowns (sum of the three + 1.5 %, section
+   unchanged); - 6 %, - 8 % and + 5 % in AoS (sum - 2 %).
+5. **What it is not** (candidates checked):
+   - not a transfer: the memory copies are the same in both policies
+     (1111 from the host to the device and 1002 back per 1000 steps of the
+     rolling case, 0.09 s in all), and no kernel is added;
+   - not the allocations: same allocations in both policies, each array of
+     the data of the points starting on a 2 MiB boundary;
+   - not a difference between the two sets of arrays, which exchange their
+     roles at each step: the launches of odd and of even rank of each
+     kernel have the same mean duration within 0.5 %;
+   - not noise between allocations for the rolling case in SoA (same
+     nodes, intervals apart);
+   - not the clocks of the GPUs: sampled every 2 s on the first node during
+     runs of 5000 steps of the rolling case (job 6145961, a[1011,1045],
+     `gpu-state-policies-rolling-5000.md`), sclk is not lower with the
+     exchange (means of 1.61 to 1.68 GHz per GPU against 1.53 to 1.59 with
+     the copies), for the same temperatures (65 to 67 °C) and 476 to 484 W
+     per GPU against 478 to 500 W. The two runs of this job with the
+     exchange are slower runs (late process: 9.17 and 6.99 ms per step):
+     its times per step are not used.
+6. **What remains**: the kernels which slow down are the two which read
+   and write the arrays of the states, in the layout where each component
+   is a stream of its own, and they do the same work bit for bit on
+   arrays which are equivalent. With the copies, three kernels have just
+   gone through these arrays at the end of the step before (1.2 ms of
+   memory traffic). A state of the memory system of the device kept warm
+   for these arrays by the copy kernels (address translation, caches)
+   would give this picture; the tools used here do not measure it, and
+   it is not established.
+
+In short: the exchange removes the copies (1.1 to 1.35 ms per step on the
+GPUs) and, on the same nodes, each layout gets this time back and AoS /
+SoA rises from 1.29 to 1.32; the ratios of the whole simulations which do
+not rise are differences between pairs of nodes. In SoA the two kernels
+which read and write the arrays of the states run 3 to 9 % slower in the
+rolling case once the copy kernels are gone (0.13 to 0.15 ms per step, a
+tenth of the gain): measured, and explained neither by transfers, nor by
+the allocations, the roles of the arrays or the clocks.
 
 ## What changed
 
@@ -553,10 +670,16 @@ complete runs bit for bit up to their last line.
   `windows-*.md`: time per step over windows of steps (`windows.py`);
   `whole-simulations-*.md`: whole simulations and comparison of their
   histories (`whole.py`).
+- Exchange against the copies on the same nodes: `policies-<case>.md`
+  (`variants.py`, the copies being the reference), `sections-policies.md`,
+  `windows-policies-*.md`, `kernel-launches-policies-*.md` (durations of
+  the kernels launch by launch and along the run,
+  `kernel-launches.py`).
 - `step-phases-2-nodes.csv`, `gpu-kernels.csv`: phases of a time step and
   kernels of one MI300A, one line per configuration (columns as in
   `results/explicit-statistics-2026-12-02`: `code` is `exchange` for A,
-  `jacobians` for B); `step-phases-2-nodes-all.csv`,
+  `jacobians` for B, `jacobians-copies` for the executables of B run with
+  the copies); `step-phases-2-nodes-all.csv`,
   `gpu-kernels-all.csv`: the same after the lines of the campaign before
   (`copies`; its kernel traces are on one node), for charts of the three
   states of the code.
@@ -568,8 +691,14 @@ complete runs bit for bit up to their last line.
   whole simulations, outputs and histories. `xb-<case>-n2-exchange-*` and
   `xb-<case>-n2-jacobians-*`: the runs of A and of B of the jobs of
   `variants.slurm`, the run of the round k being named `rep<k>`.
+  `xc-*`, `xd-*`, `xe-*`: the same for the jobs comparing the two update
+  policies. The tables of their kernel traces (rocprofv3, 9 to 45 MB
+  each) are not in the repository: they are in the directories
+  `runs/x[cd]-*-round*/trace-<layout>/` of the campaign
+  `jacobians-B-2026-12-02` on Adastra.
 - `validation/`: files named in "Validation".
-- `jobs-A.log`, `jobs-B.log`: journals of the jobs of the two campaigns.
+- `jobs-A.log`, `jobs-B.log`: journals of the jobs of the two campaigns;
+  `jobs-C.log`: the ones of the jobs comparing the two update policies.
 
 ## Jobs and node-hours
 
@@ -594,9 +723,14 @@ complete runs bit for bit up to their last line.
 | 6144345 | jdev (the 7 remaining tests on a MI300A) | a1026 | done | 0:07:02 | 0.12 |
 | 6144367 | xa-charpy-aos (A, whole, AoS, third attempt) | a[1032,1099] | done | 0:47:14 | 1.57 |
 | 6144376 | xb-charpy-soa (B, whole, SoA, third attempt) | a[1002,1026] | done | 0:36:15 | 1.21 |
+| 6145511 | xc-charpy (exchange against copies, 1000 steps, 3 rounds, traces) | a[1064,1111] | done | 0:07:17 | 0.24 |
+| 6145512 | xc-rolling (the same) | a[1021,1102] | done | 0:07:16 | 0.24 |
+| 6145806 | xc-rolling-long (the same, 5000 steps, one round, traces) | a[1002,1020] | done | 0:08:20 | 0.28 |
+| 6145961 | xc-rolling-clocks (the same, GPUs sampled, no trace) | a[1011,1045] | done | 0:04:30 | 0.15 |
 
 17.9 node-hours for the two phases, for 12 allowed: 4.6 were lost in the
 four runs which stopped progressing (13.3 without them), and 0.5 went to
 tests run again on a MI300A (job reaching its time limit, tests sharing
 the MI300A). Two jobs submitted without history were cancelled before
-they started (6143523, 6143524).
+they started (6143523, 6143524). The four jobs comparing the two update
+policies on the same nodes add 0.9 node-hour.

@@ -35,6 +35,32 @@ simulations; ordering of the unknowns byVDIM against byNODES added at
 jacobians and weights of the points laid out as the arrays of the
 materials. Budget: about 5 + 0.5 + 1 node-hours.
 
+State at 22:55 (follow-ups of the coordinator, 21:45; main is
+`0159ab36`): **done, ready to merge**.
+
+1. Exchange against the copies with the same executables on the same
+   nodes (jobs 6145511, 6145512, 6145806, 6145961; README of
+   `results/explicit-exchange-2026-12-02`, "Exchange against the copies on
+   the same nodes"). Conclusion: per step each layout gets back what its
+   copies cost and AoS / SoA rises from 1.29 to 1.32 in both cases (1000
+   and 5000 steps); the ratios of the whole simulations which did not
+   rise are differences between pairs of nodes. A part is real: for the
+   rolling case in SoA the integration costs 3 to 4 % more with the
+   exchange (the kernels of the behaviour and of the gradients are 6 to 9
+   % and 3 to 7 % slower without the copy kernels), a tenth of the gain;
+   none for the Charpy case in SoA over 1000 steps. Excluded by the
+   traces: transfers, allocations and alignment, roles of the two sets of
+   arrays. Neither the clocks of the GPUs (sampled:
+   not lower with the exchange). Not established: what the copy kernels
+   leave warm in the memory system of the device for these arrays.
+2. Headline numbers: the repository README, `docs/overview.md` and the
+   overview of the site did not quote the explicit dynamics cases at all;
+   they now give the numbers with the exchange (set A, which the layout
+   of the inverses of the jacobians does not change), and the results of
+   the morning and of the afternoon (copies) point to the new ones.
+   Commit `af243ac8`.
+- Node-hours of these follow-ups: 0.9 (four jobs of 4 to 8 minutes on two nodes).
+
 State at 21:30: **phases 8 and 9 done, ready to merge** (branch on main
 `6947c7b5`; commits: patch 0320 of mfem-mgis, scripts of the cases,
 README/site/documentation with 320 patches, results). Everything is in
