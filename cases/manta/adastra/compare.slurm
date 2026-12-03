@@ -52,8 +52,10 @@
 #   a name followed by -perf (manta-perf, cores-same-perf): the same
 #   computation with the processes FM_PERF_RANKS (default 0,1) sampled by
 #   Linux perf (perf record, options FM_PERF_OPTIONS, default `-F 99
-#   --call-graph dwarf,4096`, started FM_PERF_DELAY ms after the process,
-#   default 0), through trace-ranks.sh of cases/polycrystal/adastra-fm,
+#   --call-graph dwarf,4096`, started FM_PERF_DELAY ms after the process
+#   for Manta, FM_PERF_DELAY_PROTOTYPE for the prototype, default 0: after
+#   the start-up, which the profile should not hold), through
+#   trace-ranks.sh of cases/polycrystal/adastra-fm,
 #   copied in scripts/adastra; the reports of perf-report.sh (self time by
 #   shared object and by function, time with the callees, callers of the
 #   main functions) are written in <name>.perf-rank<rank>.txt, the data
@@ -368,9 +370,6 @@ one() {
       perf)
         perf_dir=$FM_LOCAL/perf-$SLURM_JOB_ID-$name
         launcher=$S/adastra/trace-ranks.sh
-        export FM_TRACE_TOOL=perf FM_TRACE_DIR=$perf_dir
-        export FM_TRACE_RANKS=${FM_PERF_RANKS:-0,1}
-        export FM_TRACE_OPTIONS="${FM_PERF_OPTIONS:--F 99 --call-graph dwarf,4096} -D ${FM_PERF_DELAY:-0}"
         ;;
       build)
         # -gpu-build
@@ -383,6 +382,13 @@ one() {
     run=${run%-*}
   done
   [ -z "$petsc_options" ] || manta_options=(--petsc-options "$petsc_options")
+  if [ -n "$launcher" ]; then
+    local delay=${FM_PERF_DELAY_PROTOTYPE:-0}
+    [ "${run#manta}" = "$run" ] || delay=${FM_PERF_DELAY:-0}
+    export FM_TRACE_TOOL=perf FM_TRACE_DIR=$perf_dir
+    export FM_TRACE_RANKS=${FM_PERF_RANKS:-0,1}
+    export FM_TRACE_OPTIONS="${FM_PERF_OPTIONS:--F 99 --call-graph dwarf,4096} -D $delay"
+  fi
   case $run in
     manta)
       if [ "$case" = charpy ]; then
