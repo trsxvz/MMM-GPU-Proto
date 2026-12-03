@@ -250,6 +250,20 @@ batch integration of the behaviour on the cores (generic-parallel
 interface); the GPU computations of the prototype use it, as in its
 tables.
 
+Since the evening of 03/12/2026 the prototype runs on the cores with its
+executables built without the runtime of the GPUs (`cpu/` of its campaign,
+`cases/charpy/adastra/build-cpu.slurm`): the executables built for the
+GPUs start the runtime of HIP in each process, one to two minutes with 96
+processes per node; `compare.slurm` takes them when they exist (the
+suffix `-gpu-build` runs the other ones). They give the results of the
+executables for the GPUs to round-off (gcc for the kernels of mfem-mgis and
+for MFEM instead of the clang of ROCm), not to the bit. `compare.slurm` can
+also sample processes of Manta or of the prototype by Linux perf (`-perf`,
+`adastra/perf-report.sh`, `adastra/perf-phases.py`: share of the phases
+of a step of Manta from the call stacks) and run Manta with its system of
+multipliers preconditioned by its diagonal instead of factorised by MUMPS
+(`-jacobi`).
+
 The other settings are the same for the two codes: same meshes (the mesh of
 gmsh for the geometry of Manta, refined uniformly; the grid of the rolling
 test), same time step factor, same number of steps, state of the behaviour

@@ -11,8 +11,33 @@ scripts: `cases/manta` (no file of Manta is in this repository).
 
 ## Headline numbers
 
-Time per step (ms), two nodes (192 cores, 8 MI300A), same mesh, time step
-and steps for the three, each line in one allocation.
+The prototype now runs on the cores with an executable built without the
+runtime of the GPUs (`cpu/` of the campaign, machine profile
+`adastra-mi300-cpu`, `cases/charpy/adastra/build-cpu.slurm`; see "The
+executable without the runtime of the GPUs" below): same results as the
+executable built for the GPUs to round-off (not to the bit), per step as
+fast or faster, start-up of 5 to 17 s instead of 30 to 150 s.
+
+Time per step (ms) and start-up (s: whole launch less the loop over the
+steps), two nodes (192 cores, 8 MI300A), same mesh, time step and steps
+for all, evening of 03/12/2026:
+
+| two nodes | Manta, cores | prototype, same cores, AoS, same behaviour library, executable without GPU runtime | the same, executable built for the GPUs | prototype, GPUs, SoA | Manta / prototype on the cores | Manta / GPUs |
+|---|---|---|---|---|---|---|
+| Charpy impact test, 8.8 M hexahedra, first 1000 steps | **816.4** (job 6155678; 818.5 in job 6153720); start-up 336 s | **113.4** (job 6156950); start-up **16.5 s** | 129.4 (same allocation as the column before; 121.4 in the allocation of Manta of job 6153720); start-up 152 s (first launch of the job), 73 s | **5.88** (job 6155678); start-up 25 s | **7.2** | **139** |
+| the same, steps before the impact (50 to 600) | 784.9 | 113.2 | 119.7* | 5.67* | 6.9 | 138 |
+| the same, steps after the impact (700 to 1000) | 872.2 | 127.6 | 133.5* | 6.08* | 6.8 | 143 |
+| rolling, 8.4 M hexahedra, first 15 steps | **60,910** (job 6153502); start-up 12.5 s | **185.2** (same 128 processes, job 6156951; 121.0 with 192); start-up **11.3 s** | 187.2 (same allocation); start-up 103 s | **6.16** (job 6155672); start-up 16 s | **329** | **9,900** |
+| the same, without the factorisations of the constraints of Manta | 980 | 185.2 | | | 5.3 | |
+
+\* GPU build: job 6155678, other allocation than the column before; GPUs:
+job 6153229. The executable without GPU runtime and Manta ran in different
+allocations (Manta 6155678, the prototype 6156950); the prototype on the
+cores varies by 13 % between allocations (121 to 148 ms with the same
+executable on two nodes, see below).
+
+The first measurements of the day, with the executable built for the GPUs
+for all the computations on the cores:
 
 | two nodes | Manta, cores | prototype, same cores, AoS, same behaviour library | prototype, GPUs, SoA | Manta / prototype on the cores | Manta / GPUs |
 |---|---|---|---|---|---|
@@ -32,11 +57,12 @@ and steps for the three, each line in one allocation.
   digits printed.
 - **Per step, the prototype on the same cores, in the layout of Manta and
   with the very same behaviour library, is 6 to 7 times faster than Manta**
-  where the constraints do not dominate (Charpy impact test: 6.7 on the
-  first 1000 steps, 6.5 before the impact), **and the GPUs in SoA 134
-  times.** The behaviour is not what separates the two codes: they call it
-  the same number of times (one call per integration point and per step),
-  and Manta spends 13 % of its step in it.
+  where the constraints do not dominate (Charpy impact test: 6.7 to 7.2 on
+  the first 1000 steps, 6.5 to 6.9 before the impact), **and the GPUs in
+  SoA 134 to 139 times.** The behaviour is not what separates the two
+  codes: they call it the same number of times (one call per integration
+  point and per step), and Manta spends 13 % of its step in it. Where the
+  rest goes: see "Where the step of Manta goes, and why".
 - **The rolling test of Manta is dominated by its treatment of the
   constraints**: 59.6 s of the 60.6 s of a step are the analysis and the
   factorisation by MUMPS of the system of the Lagrange multipliers (the
@@ -263,18 +289,95 @@ prototype on the same processes — the ratio of the Charpy impact test.
 The prototype applies the same conditions in its kernel of the nodes
 (0.75 ms per step on two nodes).
 
+## The executable without the runtime of the GPUs
+
+The executables of the campaign of the tables (`jacobians-B-2026-12-02`)
+are built for the GPUs: each process of a computation on the cores starts
+the runtime of HIP (see "Start-up of the launches"). The user chose a
+second set of executables for the cores, next to the first one, the GPU
+build unchanged:
+
+- **Build** (`cases/charpy/adastra/build-cpu.slurm`, machine profile
+  `deps/machines/adastra-mi300-cpu`): hypre 3.2.0 and MFEM 4.10 with the
+  options of the profile `adastra-mi300` without HIP nor Umpire (MFEM in
+  C++20 at `-O3` as the GPU one), then MGIS, mfem-mgis and the two cases
+  from the same sources as the executables of the campaign, with the same
+  compilers (GCC 14.2.1, cray-mpich 9.0.1 through the Cray wrappers, the
+  modules of the GPUs unloaded: no GTL, no `libamdhip64` in the
+  executables), on login8 (Zen 4, as the cores of the MI300A: same
+  `-march=native`), in 4 minutes; 398 files in `cpu/` (hypre and MFEM 356,
+  installation included). Its computations are started without the GPU
+  support of cray-mpich (`MPICH_GPU_SUPPORT_ENABLED=0`). Tests of the two
+  cases (charpy 14, rolling 12) and CentralDifferenceTimeIntegratorTest
+  passed (MPI programs with one process on the login node).
+- **Flags.** The C++ sources of mfem-mgis and of the cases are compiled by
+  gcc with the flags of their projects in both builds. The difference is
+  where the GPU build compiles with the clang of ROCm: MFEM (hipcc, `-O3`,
+  host code without `-march`) and the sources of mfem-mgis and of the cases
+  which contain kernels (HIP, `-O3`, host code without `-march`); here they
+  are compiled by gcc, MFEM through `CC` (`-O3 -march=znver4`) and the
+  kernels with the flags of mfem-mgis. A first build compiled these
+  kernels at the `-O2` of mfem-mgis: on the cores it was 14 to 18 % slower
+  per step than the GPU build (mesh of Manta, 48 and 96 processes: 1.03 ms
+  for 0.91, 0.56 for 0.48, the inner forces 6.9 s for 4.0 over the run; two
+  nodes, 8.8 M hexahedra: 147.9 ms), because gcc does not unroll nor
+  vectorise their loops over the points and the nodes at `-O2` (on one
+  core: inner forces 2.5 times slower than at `-O3`). mfem-mgis patch 0322
+  compiles these sources at `-O3` when there is no device, as their host
+  code is in a build with a device; the measurements of the tables use
+  this build.
+- **Per step** (same allocation, executable without GPU runtime against
+  executable for the GPUs): 113.4 ms against 129.4 (Charpy, two nodes, job
+  6156950), 185.2 against 187.2 (rolling, 128 processes, job 6156951),
+  0.83 and 0.90 against 0.91 and 0.84 ms (mesh of Manta, 48 processes, two
+  rounds, job 6156952), 0.458 against 0.518 (96 processes): as fast or
+  faster.
+- **Results.** Not the same to the bit: the histories differ from their
+  first line on the mesh of Manta (22,766 steps: deflection within 4e-13 of
+  its largest value, forces within 5e-10, the order of the differences
+  between 48 and 96 processes), and on the mesh of 8.8 M hexahedra from
+  the step 700 (after the impact; same to the bit up to the step 650). The
+  cause is the compilers of these two parts: gcc contracts additions and
+  multiplications into fused multiply-adds with `-march=native`, the clang
+  of ROCm compiles the host code without `-march` (no fused multiply-add).
+  Each executable is reproducible to the bit from one run to the next (two
+  rounds, two jobs). The same results to the bit would require the CPU
+  build to compile MFEM and the kernels with the clang of ROCm for the
+  host, which was not done.
+
 ## Start-up of the launches
 
 The tables above are times of the loop over the steps. The whole launches
 (from the command to its end; `launch - loop` in the tables of this
 directory) add:
 
-| start and end of the program (s) | Manta | prototype, cores, first launch of the job | prototype, cores, next launches | prototype, GPUs |
-|---|---|---|---|---|
-| mesh of Manta, 17,184 hexahedra, 48 processes | 3.7 | 76 | 30 | 9.8 |
-| 1.1 M hexahedra, 96 processes (one node) | 43 | 135 to 141 | 62 to 65 | 11 to 12 |
-| 8.8 M hexahedra, 192 processes (two nodes) | 339 | 146 and 153 | 72.5 | 16 |
-| rolling 8.39 M hexahedra, 128 processes | 12.5 | 105 | 152 (192 processes) | 15.8 |
+| start and end of the program (s) | Manta | prototype, cores, executable without GPU runtime | prototype, cores, executable built for the GPUs, first launch of the job | the same, next launches | prototype, GPUs |
+|---|---|---|---|---|---|
+| mesh of Manta, 17,184 hexahedra, 48 processes (one node) | 3.6 to 3.9 | **5.6 and 4.6** (job 6156952) | 76 (job 6152916), 74.7 (job 6156952) | 30, 31.5 | 9.8 to 10.4 |
+| the same, 96 processes | | **7.2 and 7.3** (jobs 6154845, 6156952) | | 61.1, 63.5 | |
+| 1.1 M hexahedra, 96 processes (one node) | 43 | | 135 to 141 | 62 to 65 | 11 to 12 |
+| 8.8 M hexahedra, 192 processes (two nodes) | 336 to 339 | **14.3 to 16.6** (5 launches, jobs 6155678, 6156950) | 146, 153, 152 | 72.5, 73.0 | 16 to 25 |
+| rolling 8.39 M hexahedra, 128 processes (two nodes) | 12.5 | **9.8 to 13.2** (4 launches, jobs 6155672, 6156951) | 105, 100.5, 102.5 | 46.5 | 15.8 to 16.2 |
+| the same, 192 processes | | **13.5 and 13.8** | | 72.2 (152 in job 6153502) | |
+| polycrystal of mm-opera-hpc, 400 grains, 96 processes (one node), time of the first line of the program (one step: whole launch) | | **9.3, then 6.6** (40.9 and 36.3) | 140.1 (173.9) | 65.0 (98.6) | |
+
+With the executable without the runtime of the GPUs, the start-up of the
+prototype on the cores is **5 to 17 s** (5 s on one node for the mesh of
+Manta, 14 to 17 s on two nodes for the mesh of 8.8 M hexahedra, refined
+three times by MFEM and partitioned on 192 processes), for 30 to 150 s with
+the executable built for the GPUs; the first launch of a job is no longer
+slower than the next ones (it was 2 to 2.5 times slower). The polycrystal
+of mm-opera-hpc behaves the same way (job 6156953, `startup-cpu.slurm` of
+`cases/polycrystal/adastra-fm`: its first line, written once MPI and the
+options are set up, comes after 6.6 to 9.3 s instead of 65 to 140 s; the
+computation of the step itself takes the same time, 26 to 30 s between
+the first and the last line, with both executables). One measurement does not fit: in job 6154845, the first
+launches with 48 processes of both executables took 75 s (75.5 and 75.0,
+after Manta's computation of 8 minutes); the same launches in job 6156952
+took 5.6 and 74.7 s (then 4.6 and 31.5): not explained, not reproduced.
+
+What follows describes the start-up of the executable built for the GPUs
+(the cause, measured before the executable without GPU runtime existed):
 
 - Manta: reading of the mesh file by one process and its distribution
   (43 s for 1.1 M hexahedra, 339 s for 8.8 M); 4 to 12 s otherwise.
@@ -309,12 +412,10 @@ directory) add:
   GPU which does not exist (58 and 59 s); `HIP_USE_RUNTIME_UNBUNDLER=1`
   (the other reader of the runtime) ends in a segmentation fault with
   ROCm 6.4.3.
-- Not done here: what removes this cost is a matter of build (an
-  executable without the runtime of the GPUs for the computations on the
-  cores; or the GPU code of each library linked in one bundle, 3 instead
-  of 240). For a comparison of whole simulations, the loop and the
-  start-up are therefore given apart, and the launches of the prototype
-  which are not the first of their job are the ones to read.
+- What removes this cost is a matter of build: the executable without the
+  runtime of the GPUs (above), now used for the computations on the cores.
+  Linking the GPU code of each library in one bundle (3 instead of 240) was
+  not tried.
 
 ## Where the step of Manta goes, and why
 
@@ -556,7 +657,15 @@ were not read: the memory explanation of the behaviour rests on its IPC.
 - **Its constraints are solved by a direct solver at each step**, with a
   sequential analysis: 9 to 16 % of the step of the Charpy impact test
   after the impact, 92 to 96 % of the step of its rolling test at these
-  sizes.
+  sizes. The contact sets are disabled and enabled at each step, which
+  rebuilds the solver and analyses the system again even when it does not
+  change (the Dirichlet conditions of the rolling test), and the system of
+  the multipliers of the Charpy contact, diagonal, is factorised: with its
+  diagonal as preconditioner (`-fieldsplit_l_pc_type jacobi`) the step on
+  its mesh is 9.09 ms instead of 20.21, with the same results.
+- **Its update of the states copies them field by field** through the
+  generic assignment of its fields (`MFrontBehaviorBase::update`): 15.8 %
+  of its Charpy step on two nodes, more than the behaviour (12.7 %).
 - **Its grid generator needs a number of processes which cuts the grid in
   equal bricks.**
 - **Its timers do not cover these programs**: no Caliper annotation on
@@ -583,6 +692,15 @@ were not read: the memory explanation of the behaviour rests on its IPC.
   impact test are measured on one node (mesh refined twice), not on the
   mesh refined three times.
 - The whole simulations of Manta on the refined meshes are not run.
+- The prototype with the executable without the runtime of the GPUs (the
+  numbers of the headline) was not run in the allocation of Manta: Manta
+  (job 6155678) and the prototype (job 6156950) ran 50 minutes apart on
+  other nodes; the executable built for the GPUs was run in both (121.4 and
+  129.4 ms, 123.5 in windows).
+- The phases of the step of Manta come from two processes out of 192
+  (perf: sampled cycles and instructions; process 0 records the behaviour
+  as an anonymous mapping); the waiting in `MPI_Allreduce` is not split
+  between the imbalance of the partition and the noise of the processes.
 
 ## Jobs
 
@@ -606,6 +724,20 @@ Manta and the comparison, 0.4 for the start-up of the prototype):
 | 6153502 | a[1032,1105] | 35 min 32 | rolling, two nodes, 15 steps, log of PETSc |
 | 6153741, 6154018, 6154112, 6154204 | 1 | 8, 4.5, 5.5, 3 min | start-up of the prototype |
 
+Evening of 03/12/2026 (executable without the runtime of the GPUs, phases
+of the step of Manta), 2.4 node-hours; the executables were built on the
+login node (login8), not in jobs:
+
+| job | nodes | duration | content |
+|---|---|---|---|
+| 6154845 | a1084 | 16 min 30 | mesh of Manta, whole Charpy simulation, 48 processes: Manta, Manta with Jacobi on its multipliers, the prototype with both executables (first build without GPU runtime, `-O2` kernels), on the GPUs; 96 processes with both executables |
+| 6155678 | a[1033,1093] | 31 min 8 | Charpy, 8.8 M hexahedra, two nodes, 1000 steps: Manta sampled by perf on two processes, the prototype on the cores (`-O2` kernels; and sampled by perf), on the GPUs, windows of both executables |
+| 6155672 | a[1025,1084] | 4 min 54 | rolling, two nodes, 15 steps: both executables (`-O2` kernels), 128 and 192 processes, windows, GPUs |
+| 6156950 | a[1088,1090] | 9 min 9 | Charpy, two nodes, both executables (`-O3` kernels, patch 0322), windows |
+| 6156951 | a[1091-1092] | 2 min 34 | rolling, two nodes, the same |
+| 6156952 | a1091 | 4 min 55 | mesh of Manta, 48 processes (two rounds) and 96 processes, both executables |
+| 6156953 | a1092 | 5 min 56 | start-up of the polycrystal of mm-opera-hpc, both executables, 96 processes |
+
 ## Files
 
 - `runs/`: results of the jobs (`series.txt`: one line per computation;
@@ -615,6 +747,10 @@ Manta and the comparison, 0.4 for the start-up of the prototype):
   `diagnostics-charpy-r2.md`, `diagnostics-rolling-64.md`: one node, with
   the time spent in the behaviour and the log of PETSc; `probe-*.md`;
   `validation-update.md`, `validation-no-update.md`.
+- `runs/cpuonly-*`, `runs/cpuo3-*`: the jobs of the evening (series,
+  histories; perf reports and phases of Manta: `*.perf-rank*.txt`,
+  `*.phases-rank*.txt`); `runs/startup-polycrystal-6156953`: start-up of
+  the polycrystal (outputs with the time of each line).
 - `startup/`: start-up of the launches of the prototype (`startup.txt`:
   name, processes, status, whole launch, time of the first line of the
   program, loop, time after its last line; outputs with the time of each
