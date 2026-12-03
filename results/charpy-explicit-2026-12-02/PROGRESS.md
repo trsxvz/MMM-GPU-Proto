@@ -94,13 +94,28 @@ released without dependency once the builds were ready.
   `$W/layout-fairness-2026-12-03`; variants base, deriv (AoS only), scratch
   (AoS only), fused, 5 rounds, traces in the last round.
 
+Coordinator, 19:50 (QoS normal): not possible. The account has no QoS
+`normal` (its QoS: big, bonus, debug, hpda, interactive, long, small,
+special), a QoS can't be asked for ("You are not allowed to ask for a
+qos": it is chosen from the time limit), `scontrol update qos=normal` is
+refused, and `sbatch --test-only` of the same job with 1 h 30 gives a
+start on 05/12 at 04:40. The jobs stay in `debug` (estimated start
+23:37). Meanwhile: analysis scripts (settings-variants.py,
+same-histories.py, perf-report.sh with the counts of cycles and
+instructions by function, whose ratio separates a function slowed down
+by its memory accesses), and the 2-node Charpy job resubmitted (6155678)
+with perf sampling cycles and instructions together on two processes of
+Manta and of the prototype (IPC of the behaviour in each code); the
+rolling job resubmitted (6155672) with histories of both builds for the
+bit for bit comparison.
+
 Jobs (queued):
 
 | job | nodes | what |
 |---|---|---|
 | 6154845 | 1 | A+B: Manta's mesh, whole Charpy, 48 procs: Manta, Manta -jacobi, CPU-only, GPU build, GPU; 96 procs both builds |
-| 6154846 | 2 | A+B: Charpy 8.8 M, 1000 steps: Manta with perf on ranks 0-1, CPU-only, GPU; windows with both builds |
-| 6154847 | 2 | A: rolling 512x128x128, 15 steps, 128 and 192 procs, both builds (Manta not rerun: its step is the MUMPS analysis, job 6153502) |
+| 6155678 | 2 | A+B: Charpy 8.8 M, 1000 steps: Manta with perf (cycles and instructions) on ranks 0-1, CPU-only, GPU; prototype with perf; windows with both builds |
+| 6155672 | 2 | A: rolling 512x128x128, 15 steps, 128 and 192 procs, both builds, windows of both builds (Manta not rerun: its step is the MUMPS analysis, job 6153502) |
 | 6155582 | 1 | C: tests of the build of patch 0321 on a node (unit host/kernels/hip, charpy, rolling, mutations g1-g3) |
 | 6154848, 6154849 | 2 | C: Charpy and rolling, 4 variants x 5 rounds, traces |
 
