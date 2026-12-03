@@ -10834,3 +10834,54 @@ impact test of the gallery of Manta).
   more than the next ones, which read as a slower behaviour library.
 - Node-hours: 4.4 (4.0 for Manta and the comparison, 0.4 for the start-up
   of the prototype).
+
+### 2026-12-03 (night), is the GPU AoS / SoA ratio fair? Internal arrays of the kernels against the layout of the materials
+
+- Request: the ratio 1.32 of the explicit dynamics cases on two nodes
+  compared more than the layout of the data of the materials: the
+  derivatives of the unknowns over the points of the mesh (written by a
+  kernel, read back by the kernel of the gradients) and the inverses of the
+  jacobians followed the same setting, and in AoS the kernel of the
+  derivatives writes point by point (2.13 ms against 0.84 ms in a trace of
+  the evening); Manta has no such array. Test, with the same results:
+  internal arrays component by component whatever the materials, and a
+  fused kernel without the intermediate array. Results in
+  `results/layout-fairness-2026-12-03`.
+- mfem-mgis patch 0321: parameter `MeshPointsDataLayout`
+  (`UnknownsDerivatives`, `InverseJacobians`; `Automatic`, the layout of the
+  gradients of the materials, by default) and `GradientsKernels`
+  (`TwoKernels` by default, `Fused`), with their environment variables.
+  The kernel of the gradients is a template on the fused path, whose
+  derivatives are computed with the operations of the kernel of the
+  derivatives in the same order. GradientsKernelsTest computes the
+  gradients again in four settings from NaN and compares them bit for bit
+  (84 computations the same to the bit on the host, the debug device and
+  a MI300A); mutations g1-g3 detected.
+- Defect found by the test: the kernels of the centers of the F-bar
+  formulation and of the regularization of Faltus et al. read the stored
+  derivatives at the centers of the elements, which the first fused mode
+  did not store; the derivatives of these additional rules are now always
+  stored, and the two kernels refuse non stored ones.
+- Measurements, two nodes, 5 rounds of 4 variants, in turn on the same
+  nodes: AoS / SoA per step is 1.32 (Charpy) and 1.31 (rolling) as in the
+  tables, 1.10 and 1.08 with the derivatives component by component, 1.08
+  with the inverses of the jacobians too (they weigh 1 to 1.5 %), 1.11 and
+  1.11 with the fused kernel in both layouts. About 70 % of the gap came
+  from the array of the derivatives of the prototype; what can be claimed
+  for the layout of the data of the materials is 1.08 to 1.11 per step
+  (kernel of the gradients writing F, +0.2 to 0.3 ms, and kernel of the
+  behaviour, +0.3 ms). The fused kernel is faster in both layouts (5 % in
+  AoS, 7 to 8 % in SoA). The 72 histories of the measurements are the same
+  to the bit.
+- Traps: (1) a held job keeps the copy of its batch script made at its
+  submission: the variants jobs, submitted before the parsing of the
+  settings of the variants was added to variants.slurm and held while the
+  build moved to the login node, gave the settings to the program as
+  options (all variants but `base` failed after 8 s); (2) a build for the
+  GPUs can't run on a login node (the runtime of HIP and Umpire need a
+  GPU): its tests are kept by keep-tests.py and run on a node by
+  gpu-tests.sh; a test which reads a file not named on its command line
+  (the default library of the cases, `src/libBehaviour.so`) needs it kept
+  too (`--also`).
+- Node-hours: 1.8 (two jobs of 14 min on two nodes, the failed first
+  attempt 0.8, the tests 0.3).
