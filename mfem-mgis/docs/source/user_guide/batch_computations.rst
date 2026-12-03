@@ -35,9 +35,9 @@ Selecting the computations
 Parameters and environment variables
 ------------------------------------
 
-The computations are selected by five parameters of the nonlinear
-evolution problem, and the layout of the data at the integration points by
-a sixth one, given to its constructor with the parameters of the
+The computations are selected by six parameters of the nonlinear
+evolution problem, and the layouts of the data at the integration points by
+two others, given to its constructor with the parameters of the
 finite element discretization (see :ref:`mfem_mgis_batch_computations_example`).
 The default value of each parameter can be changed by an environment
 variable, for instance to run an existing executable, or a whole test
@@ -71,21 +71,31 @@ suite, with the batch path:
      - :code:`Atomic`, :code:`Ordered`
      - :code:`Atomic`
      - :code:`MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY`
+   * - :code:`GradientsKernels`
+     - :code:`TwoKernels`, :code:`Fused`
+     - :code:`TwoKernels`
+     - :code:`MFEM_MGIS_GRADIENTS_KERNELS`
    * - :code:`QuadratureDataLayout`
      - :code:`PointByPoint`, :code:`ComponentByComponent`,
        :code:`Automatic`, or the layout of each array (see below)
      - :code:`Automatic`
      - :code:`MFEM_MGIS_QUADRATURE_DATA_LAYOUT`,
        :code:`MFEM_MGIS_QUADRATURE_DATA_PADDING`
+   * - :code:`MeshPointsDataLayout`
+     - :code:`PointByPoint`, :code:`ComponentByComponent`,
+       :code:`Automatic`, or the layout of each array (see below)
+     - :code:`Automatic`
+     - :code:`MFEM_MGIS_UNKNOWNS_DERIVATIVES_LAYOUT`,
+       :code:`MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT`
 
 A parameter given to the problem takes precedence over the environment
 variable, which only replaces the default value. The default values given
 in this table are the ones without the option :code:`--execution`, which
 gives other default values and makes the environment variables (except
 :code:`MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY`,
-:code:`MFEM_MGIS_QUADRATURE_DATA_LAYOUT`, and the value
-:code:`MatrixFree` of :code:`MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION`)
-ignored (see :ref:`mfem_mgis_batch_computations_execution`). The environment variables
+:code:`MFEM_MGIS_GRADIENTS_KERNELS`, the ones of the layouts, and the
+value :code:`MatrixFree` of
+:code:`MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION`) ignored (see :ref:`mfem_mgis_batch_computations_execution`). The environment variables
 are read when the problem is built. An invalid value is reported with the
 name of the parameter, or of the environment variable, which gave it.
 
@@ -192,7 +202,25 @@ its arrays, and the derivatives of the unknowns and the inverses of the
 jacobians of the element transformations at the points of all the
 elements in the layout of the gradients given to the problem
 (:code:`Automatic`: :code:`ComponentByComponent` when the kernels compute
-on a GPU). The kernels of the finite elements (gradients, inner forces,
+on a GPU), unless the parameter :code:`MeshPointsDataLayout` gives their
+layouts: a string for both, or the layout of each, as in
+
+.. code-block:: c++
+
+   {"MeshPointsDataLayout",
+    Parameters{{"UnknownsDerivatives", "ComponentByComponent"},
+               {"InverseJacobians", "Automatic"}}}
+
+These two arrays are internal to the kernels: their layouts change neither
+the layouts of the materials nor the results, and the derivatives of the
+unknowns, written by a kernel at each computation of the gradients and read
+back by the kernels of the gradients of the materials, are not stored at
+all with :code:`GradientsKernels` set to :code:`Fused`: the kernel of the
+gradients of each material then computes them at its points from the
+values of the unknowns element by element, with the same operations in the
+same order (the derivatives at the centers of the elements of the F-bar
+formulation and of the regularization of Faltus et al., which their
+kernels read, are still stored). The kernels of the finite elements (gradients, inner forces,
 tangent operator applied without assembly, Faltus correction) use one
 thread per point on a GPU, the contributions of the points to the nodes of
 an element being summed in their order: the results do not depend on the

@@ -1202,11 +1202,16 @@ ones:
 +-------------------------------------+-------------------------------------------------------------+
 | TangentOperatorAssembly             | Atomic (default) or Ordered [string]                        |
 +-------------------------------------+-------------------------------------------------------------+
+| GradientsKernels                    | TwoKernels (default) or Fused [string]                      |
++-------------------------------------+-------------------------------------------------------------+
 | QuadratureDataLayout                | Automatic (default), PointByPoint, ComponentByComponent     |
 |                                     | [string], or layouts of the arrays [Parameters]             |
 +-------------------------------------+-------------------------------------------------------------+
+| MeshPointsDataLayout                | Automatic (default), PointByPoint, ComponentByComponent     |
+|                                     | [string], or layouts of the arrays [Parameters]             |
++-------------------------------------+-------------------------------------------------------------+
 
-The last six parameters and their default values are described in
+The last eight parameters and their default values are described in
 :ref:`mfem_mgis_batch_computations`.
 
 PeriodicNonLinearEvolutionProblem

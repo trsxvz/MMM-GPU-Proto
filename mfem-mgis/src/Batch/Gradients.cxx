@@ -172,7 +172,8 @@ namespace mfem_mgis::batch {
                                   const mfem::Vector& u,
                                   const mfem::IntegrationRule& ir,
                                   const bool values,
-                                  const mgis::FieldLayout l) noexcept {
+                                  const mgis::FieldLayout l,
+                                  const bool store) noexcept {
     try {
       const auto& mesh = *(fes.GetMesh());
       if (mesh.GetNumGeometries(mesh.Dimension()) > 1) {
@@ -186,8 +187,14 @@ namespace mfem_mgis::batch {
       d.nq = ir.GetNPoints();
       d.ne = fes.GetNE();
       d.layout = l;
-      const auto size = std::int64_t{d.vdim} * std::int64_t{d.dim} *
-                        std::int64_t{d.nq} * std::int64_t{d.ne};
+      d.stored = store;
+      d.maps = nullptr;
+      d.nd = 0;
+      // without storage, the kernels of the gradients compute the
+      // derivatives at their points: no array is kept
+      const auto size = store ? std::int64_t{d.vdim} * std::int64_t{d.dim} *
+                                    std::int64_t{d.nq} * std::int64_t{d.ne}
+                              : std::int64_t{0};
       if (!resizeArray(ctx, d.values, size)) {
         return false;
       }
@@ -219,6 +226,8 @@ namespace mfem_mgis::batch {
             "computeUnknownsDerivatives: the values of the shape functions "
             "cached by the finite element do not match the integration rule");
       }
+      d.maps = &maps;
+      d.nd = fe->GetDof();
       const auto use_device = mfem::Device::IsEnabled();
       auto a = internals::UnknownsDerivativesKernelArguments{};
       a.number_of_elements = d.ne;
@@ -237,12 +246,19 @@ namespace mfem_mgis::batch {
         return ctx.registerErrorMessage(
             "computeUnknownsDerivatives: too many points for the kernel");
       }
+      if ((!store) && (!values)) {
+        // the values of the unknowns element by element are the only data
+        // of the kernels of the gradients
+        return true;
+      }
       a.element_values = d.element_values.Read(use_device);
       a.shape_functions_gradients = maps.G.Read(use_device);
-      a.derivatives = d.values.Write(use_device);
+      if (store) {
+        a.derivatives = d.values.Write(use_device);
+        std::tie(a.derivatives_point_stride, a.derivatives_component_stride) =
+            getDerivativesStrides(d);
+      }
       const auto np = std::int64_t{d.nq} * std::int64_t{d.ne};
-      std::tie(a.derivatives_point_stride, a.derivatives_component_stride) =
-          getDerivativesStrides(d);
       if (values) {
         a.shape_functions = maps.B.Read(use_device);
         a.point_values = d.point_values.Write(use_device);
@@ -398,10 +414,25 @@ namespace mfem_mgis::batch {
     a.gradients_size = static_cast<int>(getGradientsSize(k));
     a.elements = elements.Read(use_device);
     a.offsets = offsets.Read(use_device);
-    a.derivatives = d.values.Read(use_device);
+    if (d.stored) {
+      a.derivatives = d.values.Read(use_device);
+      std::tie(a.derivatives_point_stride, a.derivatives_component_stride) =
+          getDerivativesStrides(d);
+    } else {
+      // derivatives computed by the kernel of the gradients
+      if ((d.maps == nullptr) ||
+          (std::int64_t{d.element_values.Size()} !=
+           std::int64_t{d.nd} * d.vdim * d.ne)) {
+        return ctx.registerErrorMessage(
+            name +
+            ": the values of the unknowns element by element are not "
+            "computed");
+      }
+      a.element_values = d.element_values.Read(use_device);
+      a.shape_functions_gradients = d.maps->G.Read(use_device);
+      a.nd = d.nd;
+    }
     const auto dnp = std::int64_t{d.nq} * std::int64_t{d.ne};
-    std::tie(a.derivatives_point_stride, a.derivatives_component_stride) =
-        getDerivativesStrides(d);
     if (gradientsRequireUnknownsValues(k)) {
       if (!d.has_point_values) {
         return ctx.registerErrorMessage(

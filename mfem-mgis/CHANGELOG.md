@@ -46,6 +46,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   this layout over the points of all the elements, as the derivatives of
   the unknowns (`batch::computeElementsGeometry` takes the layout,
   `batch::getInverseJacobiansStrides` gives the strides).
+- `MeshPointsDataLayout` parameter of the non linear evolution problems
+  (default given by the environment variables
+  `MFEM_MGIS_UNKNOWNS_DERIVATIVES_LAYOUT` and
+  `MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT`): layouts of the derivatives of the
+  unknowns and of the inverses of the jacobians over the points of all the
+  elements, by default the layout of the gradients of the materials, with
+  the same results (`MeshPointsDataLayoutSpecification`,
+  `MultiMaterialNonLinearIntegrator::setMeshPointsDataLayout`).
+- `GradientsKernels` parameter of the non linear evolution problems
+  (default given by the environment variable `MFEM_MGIS_GRADIENTS_KERNELS`):
+  `Fused` computes the derivatives of the unknowns in the kernels of the
+  gradients of the materials, without storing them (except at the centers
+  of the elements of the F-bar formulation and of the regularization of
+  Faltus et al., read by their kernels), with the same results
+  (`batch::UnknownsDerivatives::stored`, last argument of
+  `batch::computeUnknownsDerivatives`,
+  `MultiMaterialNonLinearIntegrator::setFusedGradientsKernels`).
 - CMake function `mfem_mgis_add_behaviours_library` (module
   `MFEMMGISBehaviours.cmake`): behaviour libraries for the CPU (generic
   interface) and for the GPU of MFEM (generic-parallel interface), chosen at

@@ -167,6 +167,12 @@ namespace mfem_mgis::batch {
           ": invalid derivatives of the unknowns at the center of the "
           "elements");
     }
+    if ((d0 != nullptr) && (!d0->stored)) {
+      return ctx.registerErrorMessage(
+          std::string{name} +
+          ": the derivatives of the unknowns at the center of the elements "
+          "are not stored");
+    }
     const auto* const r = qs.getUniformIntegrationRule();
     if (r == nullptr) {
       return ctx.registerErrorMessage(

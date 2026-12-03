@@ -77,11 +77,54 @@ namespace mfem_mgis::batch::internals {
   }  // end of computeGradientsAtPoint
 
   /*!
+   * \brief computes the derivatives of the unknowns with respect to the
+   * reference coordinates at a point of an element, from the values of the
+   * unknowns of the element and from the gradients of the shape functions:
+   * the operations of `launchUnknownsDerivativesKernel`, in the same order
+   * \tparam N: dimension of the space
+   * \tparam V: number of components of the unknowns
+   * \param[out] dr: derivatives, `dr[c + V * r]` being the derivative of the
+   * `c`-th component with respect to the `r`-th reference coordinate
+   * \param[in] ue: values of the unknowns of the element, `ue[node + nd *
+   * c]`
+   * \param[in] G: gradients of the shape functions, `G[q + nq * (r + N *
+   * node)]`
+   * \param[in] q: point of the element
+   * \param[in] nq: number of points per element
+   * \param[in] nd: number of degrees of freedom per element and per
+   * component
+   */
+  template <int N, int V>
+  MFEM_HOST_DEVICE inline void computeUnknownsDerivativesAtPoint(
+      real* const dr,
+      const real* const ue,
+      const real* const G,
+      const std::size_t q,
+      const std::size_t nq,
+      const std::size_t nd) {
+    constexpr auto dim = static_cast<std::size_t>(N);
+    constexpr auto vdim = static_cast<std::size_t>(V);
+    for (std::size_t r = 0; r != dim; ++r) {
+      const auto* const Gr = G + q + nq * r;
+      for (std::size_t c = 0; c != vdim; ++c) {
+        auto v = real{0};
+        for (std::size_t node = 0; node != nd; ++node) {
+          v += Gr[nq * dim * node] * ue[node + nd * c];
+        }
+        dr[c + vdim * r] = v;
+      }
+    }
+  }  // end of computeUnknownsDerivativesAtPoint
+
+  /*!
    * \brief launches the kernel computing the gradients of all the points of
    * a material (see `launchGradientsKernel`)
    * \tparam K: kind of the gradients
+   * \tparam ComputeDerivatives: if true, the kernel computes the derivatives
+   * of the unknowns at its points from the values of the unknowns element by
+   * element, otherwise it reads them
    */
-  template <GradientsKind K>
+  template <GradientsKind K, bool ComputeDerivatives>
   static void launchGradientsKernel(const GradientsKernelArguments& a,
                                     const bool use_device) {
     const auto n = a.number_of_elements * a.nq;
@@ -98,10 +141,17 @@ namespace mfem_mgis::batch::internals {
       const auto p = static_cast<long long>(sq + nq * e);
       // derivatives with respect to the reference coordinates
       real dr[V * N];
-      for (int j = 0; j != V * N; ++j) {
-        dr[j] = a.derivatives[p * a.derivatives_point_stride +
-                              static_cast<long long>(j) *
-                                  a.derivatives_component_stride];
+      if constexpr (ComputeDerivatives) {
+        const auto nd = static_cast<std::size_t>(a.nd);
+        computeUnknownsDerivativesAtPoint<N, V>(
+            dr, a.element_values + nd * static_cast<std::size_t>(V) * e,
+            a.shape_functions_gradients, sq, nq, nd);
+      } else {
+        for (int j = 0; j != V * N; ++j) {
+          dr[j] = a.derivatives[p * a.derivatives_point_stride +
+                                static_cast<long long>(j) *
+                                    a.derivatives_component_stride];
+        }
       }
       // physical derivatives: du_i/dx_j = sum_r du_i/dxi_r (J^-1)_{rj}
       real iJ[N * N];
@@ -151,16 +201,18 @@ namespace mfem_mgis::batch::internals {
       const auto* const ue = a.element_values + nd * vdim * e;
       // point of the mesh
       const auto p = static_cast<long long>(q + nq * e);
-      for (std::size_t r = 0; r != dim; ++r) {
-        const auto* const G = a.shape_functions_gradients + q + nq * r;
-        for (std::size_t c = 0; c != vdim; ++c) {
-          auto v = real{0};
-          for (std::size_t node = 0; node != nd; ++node) {
-            v += G[nq * dim * node] * ue[node + nd * c];
+      if (a.derivatives != nullptr) {
+        for (std::size_t r = 0; r != dim; ++r) {
+          const auto* const G = a.shape_functions_gradients + q + nq * r;
+          for (std::size_t c = 0; c != vdim; ++c) {
+            auto v = real{0};
+            for (std::size_t node = 0; node != nd; ++node) {
+              v += G[nq * dim * node] * ue[node + nd * c];
+            }
+            const auto j = static_cast<long long>(c + vdim * r);
+            a.derivatives[p * a.derivatives_point_stride +
+                          j * a.derivatives_component_stride] = v;
           }
-          const auto j = static_cast<long long>(c + vdim * r);
-          a.derivatives[p * a.derivatives_point_stride +
-                        j * a.derivatives_component_stride] = v;
         }
       }
       if (a.point_values != nullptr) {
@@ -198,44 +250,64 @@ namespace mfem_mgis::batch::internals {
     });
   }  // end of launchUnknownsValuesKernel
 
+  /*!
+   * \brief launches the kernel computing the gradients of all the points of
+   * a material, the derivatives of the unknowns being read or computed (see
+   * `launchGradientsKernel`)
+   * \tparam K: kind of the gradients
+   */
+  template <GradientsKind K>
+  static void launchGradientsKernelOfKind(const GradientsKernelArguments& a,
+                                          const bool use_device) {
+    if (a.derivatives != nullptr) {
+      launchGradientsKernel<K, false>(a, use_device);
+    } else {
+      launchGradientsKernel<K, true>(a, use_device);
+    }
+  }  // end of launchGradientsKernelOfKind
+
   void launchGradientsKernel(const GradientsKind k,
                              const GradientsKernelArguments& a,
                              const bool use_device) {
     switch (k) {
       case GradientsKind::SMALL_STRAIN_3D:
-        launchGradientsKernel<GradientsKind::SMALL_STRAIN_3D>(a, use_device);
+        launchGradientsKernelOfKind<GradientsKind::SMALL_STRAIN_3D>(
+            a, use_device);
         break;
       case GradientsKind::SMALL_STRAIN_2D:
-        launchGradientsKernel<GradientsKind::SMALL_STRAIN_2D>(a, use_device);
+        launchGradientsKernelOfKind<GradientsKind::SMALL_STRAIN_2D>(
+            a, use_device);
         break;
       case GradientsKind::DEFORMATION_GRADIENT_3D:
-        launchGradientsKernel<GradientsKind::DEFORMATION_GRADIENT_3D>(
+        launchGradientsKernelOfKind<GradientsKind::DEFORMATION_GRADIENT_3D>(
             a, use_device);
         break;
       case GradientsKind::DEFORMATION_GRADIENT_2D:
-        launchGradientsKernel<GradientsKind::DEFORMATION_GRADIENT_2D>(
+        launchGradientsKernelOfKind<GradientsKind::DEFORMATION_GRADIENT_2D>(
             a, use_device);
         break;
       case GradientsKind::TEMPERATURE_GRADIENT_3D:
-        launchGradientsKernel<GradientsKind::TEMPERATURE_GRADIENT_3D>(
+        launchGradientsKernelOfKind<GradientsKind::TEMPERATURE_GRADIENT_3D>(
             a, use_device);
         break;
       case GradientsKind::TEMPERATURE_GRADIENT_2D:
-        launchGradientsKernel<GradientsKind::TEMPERATURE_GRADIENT_2D>(
+        launchGradientsKernelOfKind<GradientsKind::TEMPERATURE_GRADIENT_2D>(
             a, use_device);
         break;
       case GradientsKind::TEMPERATURE_3D:
-        launchGradientsKernel<GradientsKind::TEMPERATURE_3D>(a, use_device);
+        launchGradientsKernelOfKind<GradientsKind::TEMPERATURE_3D>(
+            a, use_device);
         break;
       case GradientsKind::TEMPERATURE_2D:
-        launchGradientsKernel<GradientsKind::TEMPERATURE_2D>(a, use_device);
+        launchGradientsKernelOfKind<GradientsKind::TEMPERATURE_2D>(
+            a, use_device);
         break;
       case GradientsKind::MICROMORPHIC_DAMAGE_3D:
-        launchGradientsKernel<GradientsKind::MICROMORPHIC_DAMAGE_3D>(
+        launchGradientsKernelOfKind<GradientsKind::MICROMORPHIC_DAMAGE_3D>(
             a, use_device);
         break;
       case GradientsKind::MICROMORPHIC_DAMAGE_2D:
-        launchGradientsKernel<GradientsKind::MICROMORPHIC_DAMAGE_2D>(
+        launchGradientsKernelOfKind<GradientsKind::MICROMORPHIC_DAMAGE_2D>(
             a, use_device);
         break;
     }

@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <string>
 #include <tuple>
+#include <vector>
 #include <utility>
 #include "mfem/general/device.hpp"
 #include "MGIS/Raise.hxx"
@@ -194,6 +195,58 @@ namespace mfem_mgis {
     }
     return *os;
   }  // end of getQuadratureDataLayoutSpecification
+
+  MeshPointsDataLayoutSpecification getMeshPointsDataLayoutSpecification(
+      attributes::MayThrow, const Parameters& params) {
+    // names of the arrays in the parameter and environment variables giving
+    // their default layouts
+    constexpr auto arrays = std::array<std::pair<const char*, const char*>, 2>{
+        {{"UnknownsDerivatives", "MFEM_MGIS_UNKNOWNS_DERIVATIVES_LAYOUT"},
+         {"InverseJacobians", "MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT"}}};
+    auto s = MeshPointsDataLayoutSpecification{};
+    const auto layouts = std::array<std::optional<mgis::FieldLayout>*, 2>{
+        &s.unknowns_derivatives, &s.inverse_jacobians};
+    auto ctx = Context{};
+    // usage: convert(value, origin, layout)
+    const auto convert = [&ctx](const std::string& v, const std::string& o,
+                                std::optional<mgis::FieldLayout>& l) {
+      const auto ol = convertToQuadratureDataLayout(ctx, v, o);
+      if (isInvalid(ol)) {
+        raise(ctx.getErrorMessage());
+      }
+      l = *ol;
+    };
+    for (std::size_t i = 0; i != arrays.size(); ++i) {
+      if (const auto* const e = std::getenv(arrays[i].second); e != nullptr) {
+        convert(e,
+                "environment variable '" + std::string{arrays[i].second} + "'",
+                *(layouts[i]));
+      }
+    }
+    const auto* const n = mesh_points_data_layout_parameter;
+    if (!contains(params, n)) {
+      return s;
+    }
+    const auto origin = "parameter '" + std::string{n} + "'";
+    const auto parameter = get(throwing, params, n);
+    if (is<std::string>(parameter)) {
+      for (auto* const l : layouts) {
+        convert(get<std::string>(throwing, parameter), origin, *l);
+      }
+      return s;
+    }
+    const auto& p = get<Parameters>(throwing, parameter);
+    checkParameters(throwing, p,
+                    std::vector<std::string>{arrays[0].first, arrays[1].first});
+    for (std::size_t i = 0; i != arrays.size(); ++i) {
+      if (contains(p, arrays[i].first)) {
+        convert(get<std::string>(throwing, p, arrays[i].first),
+                origin + " (array '" + std::string{arrays[i].first} + "')",
+                *(layouts[i]));
+      }
+    }
+    return s;
+  }  // end of getMeshPointsDataLayoutSpecification
 
   mgis::behaviour::MaterialDataManagerLayout resolveQuadratureDataLayout(
       const QuadratureDataLayoutSpecification& s, const Behaviour& b) noexcept {

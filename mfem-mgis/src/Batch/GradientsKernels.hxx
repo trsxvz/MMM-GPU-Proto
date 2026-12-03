@@ -21,9 +21,27 @@ namespace mfem_mgis::batch::internals {
     const int* offsets = nullptr;
     /*!
      * \brief derivatives of the unknowns with respect to the reference
-     * coordinates (see `UnknownsDerivatives`)
+     * coordinates (see `UnknownsDerivatives`), null if the kernel computes
+     * them from `element_values` and `shape_functions_gradients`
      */
     const real* derivatives = nullptr;
+    /*!
+     * \brief values of the unknowns element by element (see
+     * `UnknownsDerivativesKernelArguments::element_values`), used if
+     * `derivatives` is null
+     */
+    const real* element_values = nullptr;
+    /*!
+     * \brief gradients of the shape functions on the reference element (see
+     * `UnknownsDerivativesKernelArguments::shape_functions_gradients`), used
+     * if `derivatives` is null
+     */
+    const real* shape_functions_gradients = nullptr;
+    /*!
+     * \brief number of degrees of freedom per element and per component,
+     * used if `derivatives` is null
+     */
+    int nd = 0;
     /*!
      * \brief values of the unknowns at the points of all the elements
      * (layout of `UnknownsDerivatives::point_values`), required if the
@@ -95,7 +113,10 @@ namespace mfem_mgis::batch::internals {
      * if the values at the points are computed
      */
     const real* shape_functions = nullptr;
-    //! \brief derivatives (layout of `UnknownsDerivatives::values`)
+    /*!
+     * \brief derivatives (layout of `UnknownsDerivatives::values`), not
+     * computed if null
+     */
     real* derivatives = nullptr;
     /*!
      * \brief values at the points (layout of
@@ -180,7 +201,11 @@ namespace mfem_mgis::batch::internals {
 
   /*!
    * \brief launches the kernel computing the gradients of all the points of
-   * a material
+   * a material. If the derivatives of the unknowns are not given
+   * (`GradientsKernelArguments::derivatives` is null), the kernel computes
+   * them at each point from the values of the unknowns element by element,
+   * with the operations of `launchUnknownsDerivativesKernel` in the same
+   * order: the gradients are the same bit for bit.
    * \param[in] k: kind of the gradients
    * \param[in] a: arguments
    * \param[in] use_device: if true, the kernel runs on the device (if a device
