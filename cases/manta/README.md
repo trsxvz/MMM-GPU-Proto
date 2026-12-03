@@ -38,7 +38,7 @@ installation (`<PACKAGE>_INSTALL_PATH`). The scripts use it:
 | `timed-behaviour.cxx` | library which stands for the one of the behaviours and measures the time spent in the behaviour, for Manta and for the prototype (see below) |
 | `compare-histories.py` | histories of the Charpy impact test of the two codes |
 | `refine-mesh.py` | uniform refinements of the mesh of the Charpy specimen (each hexahedron cut in 8, new nodes at the middles: the refinement of MFEM), in the format of gmsh that Manta reads |
-| `adastra/` | jobs of the MI300A partition of Adastra: build (`build.slurm`), Manta and the prototype in the same allocation (`compare.slurm`) |
+| `adastra/` | jobs of the MI300A partition of Adastra: build (`build.slurm`), Manta and the prototype in the same allocation (`compare.slurm`), tables of their results (`tables.py`) |
 
 Third parties (versions pinned by Manta at this commit):
 

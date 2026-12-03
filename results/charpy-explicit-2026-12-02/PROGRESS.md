@@ -118,11 +118,52 @@ Done for it (15:20 to 15:40):
   impact, 650 after (the contact adds 150 ms, 113 ms on the mesh of
   Manta: it grows slowly with the mesh).
 
-Next: validation (histories of Manta and of the prototype, with and
-without the update of the state), then the timings on 2 nodes (Charpy
-refined 3 times, rolling 512 x 128 x 128, 1000 steps, rounds alternating
-Manta, the prototype on the cores with the same library, with its own, and
-on the GPUs), results in `results/manta-cpu-2026-12-03`.
+State (03/12, 17:30): validation and timings done, results and tables in
+`results/manta-cpu-2026-12-03` (README: headline, validation, times per
+step with and without contact, where the step of Manta goes, start-up,
+findings on Manta, limits, jobs). 4.4 node-hours (4.0 for Manta and the
+comparison, 0.4 for the start-up of the prototype).
+
+- Validation (mesh of Manta, 22,766 steps, with the update): Manta and the
+  prototype (cores with either library, GPUs) agree to ten digits
+  (deflection -5.073625463 mm for the four; largest differences along the
+  run 4e-12 to 6e-10). Without the update the three computations separate
+  after 3,650 steps (the two of the prototype from each other too): not a
+  reference.
+- Charpy, two nodes, 8.8 M hexahedra, 1000 steps, same allocation: Manta
+  818.5 ms per step, prototype on the same cores with the library of
+  Manta 121.4, GPUs in SoA 6.09 (6.7 and 134). Before and after the
+  impact: 790 and 870 for Manta, 122 and 138 for the prototype on the
+  cores (other allocation), 5.67 and 6.08 on the GPUs.
+- Rolling, two nodes, 8.39 M hexahedra, 128 processes, 15 steps: Manta
+  60.9 s per step, of which 59.6 s of analysis and factorisation of its
+  constraints by MUMPS; prototype 174.8 ms on the same processes (120.6
+  with 192), GPUs 6.85 ms. Without the constraints solve the step of
+  Manta is 0.98 s (5.6).
+- Behaviour (same library, timed in the same way): one call per point and
+  per step for both, 300 ns per call in Manta and 120 ns in the prototype
+  (one node).
+- Three deviations from the request, all due to Manta: its library
+  modified for the mesh refined three times (32-bit byte displacements in
+  the distribution of the mesh), 128 processes for its rolling test (grid
+  generator), 15 steps for it.
+- Coordinator, 16:30 and 16:35: start-up of the prototype (30 to 150 s on
+  the cores, 9 to 16 s on the GPUs, 4 to 43 s for Manta except the mesh
+  of 8.8 M hexahedra read by one process: 339 s). Profiled
+  (`cases/charpy/adastra/startup.slurm`, call stacks): it is the
+  initialisation of the runtime of HIP in each process (about 240
+  bundles of GPU code extracted through the compiler library of ROCm),
+  started by the GPU layer of cray-mpich or by Umpire in hypre; not the
+  mesh nor the set up of the case (less than 1 s). Launch settings do not
+  avoid it (three tried, see the README). NOT FIXED: what removes it is a
+  build without the runtime of the GPUs for the computations on the
+  cores, or the GPU code of each library linked in one bundle; neither is
+  done. Start-up is reported apart in the tables.
+
+Open points for the coordinator: the fix of the start-up (which of the two
+builds); whether the numbers of Manta go to the README of the repository
+and to the site; a second computation of Manta on two nodes if a spread
+is wanted (0.6 node-hour each for the Charpy case).
 
 ## Phases 8 and 9 (coordinator, 16:50 to 17:20; main is `d53cc2ee`)
 

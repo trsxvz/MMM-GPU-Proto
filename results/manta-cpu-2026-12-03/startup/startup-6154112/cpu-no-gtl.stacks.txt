@@ -1,0 +1,148 @@
+== 17:10:08 process 603206
+#0  0x000014ed33ea58d0 in __memmove_avx512_unaligned_erms () from /lib64/libc.so.6
+#1  0x000014ecc831306a in amd_comgr_set_data () from /opt/rocm-6.4.3/lib/libamd_comgr.so.3
+#2  0x000014ed3494c832 in hip::CodeObject::extractCodeObjectFromFatBinaryUsingComgr(void const*, unsigned long, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > 
+#3  0x000014ed349a28d6 in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(void const*, std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#4  0x000014ed349a31de in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(std::vector<hip::Device*, std::allocator<hip::Device*> > const&, bool&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#5  0x000014ed349a5605 in hip::FatBinaryInfo::ExtractFatBinary(std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#6  0x000014ed3494b3fd in hip::StatCO::digestFatBinary(void const*, hip::FatBinaryInfo*&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#7  0x000014ed34b5e120 in hip::PlatformState::init() () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#8  0x000014ed349526f8 in hip::init(bool*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#9  0x000014ed33da4548 in __pthread_once_slow () from /lib64/libc.so.6
+#10 0x000014ed34974442 in hip::hipDeviceGetAttribute(int*, hipDeviceAttribute_t, int) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#11 0x000014ed365e8cde in umpire::resource::MemoryResourceRegistry::MemoryResourceRegistry() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#12 0x000014ed365eac22 in umpire::resource::MemoryResourceRegistry::getInstance() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#13 0x000014ed3659a2a0 in umpire::ResourceManager::initialize() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#14 0x000014ed3659abe7 in umpire::ResourceManager::ResourceManager() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#15 0x000014ed3659af4f in umpire::ResourceManager::getInstance() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#16 0x000014ed366a9f49 in umpire_resourcemanager_get_instance () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#17 0x000014ed3ab7b93c in hypre_UmpireInit () from /lus/work/RES1/genden15/tchenaille/mmm/install/hypre/lib/libHYPRE.so.302
+#18 0x000014ed3ab73830 in HYPRE_Initialize () from /lus/work/RES1/genden15/tchenaille/mmm/install/hypre/lib/libHYPRE.so.302
+#19 0x000014ed3ccb0a62 in mfem::Hypre::Init() () from /lus/scratch/RES1/genden15/tchenaille/perfimpl-rot/final/install/mfem/lib/libmfem.so.4.10
+#20 0x0000000000445247 in mfem_mgis::initialize(int&, char**&) ()
+#21 0x00000000004342bc in main ()
+== 17:10:11 process 603301
+#0  0x000014788debf90b in unlink () from /lib64/libc.so.6
+#1  0x000014788de1ae5d in remove () from /lib64/libc.so.6
+#2  0x0000147823d12950 in llvm::sys::fs::remove(llvm::Twine const&, bool) [clone .localalias] () from /opt/rocm-6.4.3/lib/libamd_comgr.so.3
+#3  0x0000147823d13d4f in std::error_code llvm::sys::fs::remove_directories_impl<llvm::sys::fs::directory_entry>(llvm::sys::fs::directory_entry const&, bool) () from /opt/rocm-6.4.3/lib/libamd_comgr.so.3
+#4  0x0000147823d14314 in std::error_code llvm::sys::fs::remove_directories_impl<llvm::Twine>(llvm::Twine const&, bool) () from /opt/rocm-6.4.3/lib/libamd_comgr.so.3
+#5  0x0000147823d14dc4 in llvm::sys::fs::remove_directories(llvm::Twine const&, bool) () from /opt/rocm-6.4.3/lib/libamd_comgr.so.3
+#6  0x00001478223abcd2 in COMGR::AMDGPUCompiler::removeTmpDirs() () from /opt/rocm-6.4.3/lib/libamd_comgr.so.3
+#7  0x00001478223abf50 in COMGR::AMDGPUCompiler::~AMDGPUCompiler() () from /opt/rocm-6.4.3/lib/libamd_comgr.so.3
+#8  0x00001478223c4c25 in amd_comgr_do_action () from /opt/rocm-6.4.3/lib/libamd_comgr.so.3
+#9  0x000014788e9f8847 in hip::CodeObject::extractCodeObjectFromFatBinaryUsingComgr(void const*, unsigned long, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > 
+#10 0x000014788ea4d8d6 in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(void const*, std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#11 0x000014788ea4e1de in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(std::vector<hip::Device*, std::allocator<hip::Device*> > const&, bool&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#12 0x000014788ea50605 in hip::FatBinaryInfo::ExtractFatBinary(std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#13 0x000014788e9f63fd in hip::StatCO::digestFatBinary(void const*, hip::FatBinaryInfo*&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#14 0x000014788ec09120 in hip::PlatformState::init() () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#15 0x000014788e9fd6f8 in hip::init(bool*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#16 0x000014788de4f548 in __pthread_once_slow () from /lib64/libc.so.6
+#17 0x000014788ea1f442 in hip::hipDeviceGetAttribute(int*, hipDeviceAttribute_t, int) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#18 0x0000147890693cde in umpire::resource::MemoryResourceRegistry::MemoryResourceRegistry() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#19 0x0000147890695c22 in umpire::resource::MemoryResourceRegistry::getInstance() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#20 0x00001478906452a0 in umpire::ResourceManager::initialize() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#21 0x0000147890645be7 in umpire::ResourceManager::ResourceManager() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#22 0x0000147890645f4f in umpire::ResourceManager::getInstance() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#23 0x0000147890754f49 in umpire_resourcemanager_get_instance () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#24 0x0000147894c2693c in hypre_UmpireInit () from /lus/work/RES1/genden15/tchenaille/mmm/install/hypre/lib/libHYPRE.so.302
+#25 0x0000147894c1e830 in HYPRE_Initialize () from /lus/work/RES1/genden15/tchenaille/mmm/install/hypre/lib/libHYPRE.so.302
+#26 0x0000147896d5ba62 in mfem::Hypre::Init() () from /lus/scratch/RES1/genden15/tchenaille/perfimpl-rot/final/install/mfem/lib/libmfem.so.4.10
+#27 0x0000000000445247 in mfem_mgis::initialize(int&, char**&) ()
+#28 0x00000000004342bc in main ()
+== 17:10:29 process 603206
+#0  0x000014ed33ea5494 in __memmove_avx512_unaligned_erms () from /lib64/libc.so.6
+#1  0x000014ecc831306a in amd_comgr_set_data () from /opt/rocm-6.4.3/lib/libamd_comgr.so.3
+#2  0x000014ed3494c832 in hip::CodeObject::extractCodeObjectFromFatBinaryUsingComgr(void const*, unsigned long, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > 
+#3  0x000014ed349a28d6 in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(void const*, std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#4  0x000014ed349a31de in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(std::vector<hip::Device*, std::allocator<hip::Device*> > const&, bool&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#5  0x000014ed349a5605 in hip::FatBinaryInfo::ExtractFatBinary(std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#6  0x000014ed3494b3fd in hip::StatCO::digestFatBinary(void const*, hip::FatBinaryInfo*&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#7  0x000014ed34b5e120 in hip::PlatformState::init() () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#8  0x000014ed349526f8 in hip::init(bool*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#9  0x000014ed33da4548 in __pthread_once_slow () from /lib64/libc.so.6
+#10 0x000014ed34974442 in hip::hipDeviceGetAttribute(int*, hipDeviceAttribute_t, int) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#11 0x000014ed365e8cde in umpire::resource::MemoryResourceRegistry::MemoryResourceRegistry() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#12 0x000014ed365eac22 in umpire::resource::MemoryResourceRegistry::getInstance() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#13 0x000014ed3659a2a0 in umpire::ResourceManager::initialize() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#14 0x000014ed3659abe7 in umpire::ResourceManager::ResourceManager() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#15 0x000014ed3659af4f in umpire::ResourceManager::getInstance() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#16 0x000014ed366a9f49 in umpire_resourcemanager_get_instance () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#17 0x000014ed3ab7b93c in hypre_UmpireInit () from /lus/work/RES1/genden15/tchenaille/mmm/install/hypre/lib/libHYPRE.so.302
+#18 0x000014ed3ab73830 in HYPRE_Initialize () from /lus/work/RES1/genden15/tchenaille/mmm/install/hypre/lib/libHYPRE.so.302
+#19 0x000014ed3ccb0a62 in mfem::Hypre::Init() () from /lus/scratch/RES1/genden15/tchenaille/perfimpl-rot/final/install/mfem/lib/libmfem.so.4.10
+#20 0x0000000000445247 in mfem_mgis::initialize(int&, char**&) ()
+#21 0x00000000004342bc in main ()
+== 17:10:31 process 603301
+#0  0x000014788df50494 in __memmove_avx512_unaligned_erms () from /lib64/libc.so.6
+#1  0x00001478223be06a in amd_comgr_set_data () from /opt/rocm-6.4.3/lib/libamd_comgr.so.3
+#2  0x000014788e9f7832 in hip::CodeObject::extractCodeObjectFromFatBinaryUsingComgr(void const*, unsigned long, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > 
+#3  0x000014788ea4d8d6 in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(void const*, std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#4  0x000014788ea4e1de in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(std::vector<hip::Device*, std::allocator<hip::Device*> > const&, bool&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#5  0x000014788ea50605 in hip::FatBinaryInfo::ExtractFatBinary(std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#6  0x000014788e9f63fd in hip::StatCO::digestFatBinary(void const*, hip::FatBinaryInfo*&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#7  0x000014788ec09120 in hip::PlatformState::init() () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#8  0x000014788e9fd6f8 in hip::init(bool*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#9  0x000014788de4f548 in __pthread_once_slow () from /lib64/libc.so.6
+#10 0x000014788ea1f442 in hip::hipDeviceGetAttribute(int*, hipDeviceAttribute_t, int) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#11 0x0000147890693cde in umpire::resource::MemoryResourceRegistry::MemoryResourceRegistry() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#12 0x0000147890695c22 in umpire::resource::MemoryResourceRegistry::getInstance() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#13 0x00001478906452a0 in umpire::ResourceManager::initialize() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#14 0x0000147890645be7 in umpire::ResourceManager::ResourceManager() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#15 0x0000147890645f4f in umpire::ResourceManager::getInstance() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#16 0x0000147890754f49 in umpire_resourcemanager_get_instance () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#17 0x0000147894c2693c in hypre_UmpireInit () from /lus/work/RES1/genden15/tchenaille/mmm/install/hypre/lib/libHYPRE.so.302
+#18 0x0000147894c1e830 in HYPRE_Initialize () from /lus/work/RES1/genden15/tchenaille/mmm/install/hypre/lib/libHYPRE.so.302
+#19 0x0000147896d5ba62 in mfem::Hypre::Init() () from /lus/scratch/RES1/genden15/tchenaille/perfimpl-rot/final/install/mfem/lib/libmfem.so.4.10
+#20 0x0000000000445247 in mfem_mgis::initialize(int&, char**&) ()
+#21 0x00000000004342bc in main ()
+== 17:10:48 process 603206
+#0  0x000014ed33ea5532 in __memmove_avx512_unaligned_erms () from /lib64/libc.so.6
+#1  0x000014ecc831306a in amd_comgr_set_data () from /opt/rocm-6.4.3/lib/libamd_comgr.so.3
+#2  0x000014ed3494c832 in hip::CodeObject::extractCodeObjectFromFatBinaryUsingComgr(void const*, unsigned long, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > 
+#3  0x000014ed349a28d6 in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(void const*, std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#4  0x000014ed349a31de in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(std::vector<hip::Device*, std::allocator<hip::Device*> > const&, bool&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#5  0x000014ed349a5605 in hip::FatBinaryInfo::ExtractFatBinary(std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#6  0x000014ed3494b3fd in hip::StatCO::digestFatBinary(void const*, hip::FatBinaryInfo*&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#7  0x000014ed34b5e120 in hip::PlatformState::init() () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#8  0x000014ed349526f8 in hip::init(bool*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#9  0x000014ed33da4548 in __pthread_once_slow () from /lib64/libc.so.6
+#10 0x000014ed34974442 in hip::hipDeviceGetAttribute(int*, hipDeviceAttribute_t, int) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#11 0x000014ed365e8cde in umpire::resource::MemoryResourceRegistry::MemoryResourceRegistry() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#12 0x000014ed365eac22 in umpire::resource::MemoryResourceRegistry::getInstance() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#13 0x000014ed3659a2a0 in umpire::ResourceManager::initialize() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#14 0x000014ed3659abe7 in umpire::ResourceManager::ResourceManager() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#15 0x000014ed3659af4f in umpire::ResourceManager::getInstance() () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#16 0x000014ed366a9f49 in umpire_resourcemanager_get_instance () from /opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64/libumpire.so
+#17 0x000014ed3ab7b93c in hypre_UmpireInit () from /lus/work/RES1/genden15/tchenaille/mmm/install/hypre/lib/libHYPRE.so.302
+#18 0x000014ed3ab73830 in HYPRE_Initialize () from /lus/work/RES1/genden15/tchenaille/mmm/install/hypre/lib/libHYPRE.so.302
+#19 0x000014ed3ccb0a62 in mfem::Hypre::Init() () from /lus/scratch/RES1/genden15/tchenaille/perfimpl-rot/final/install/mfem/lib/libmfem.so.4.10
+#20 0x0000000000445247 in mfem_mgis::initialize(int&, char**&) ()
+#21 0x00000000004342bc in main ()
+== 17:10:50 process 603301
+#0  0x0000147893add8da in MPID_ST_progress_queue () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#1  0x00001478939ed3d7 in MPIDI_progress_test () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#2  0x00001478939eedf6 in MPID_Progress_wait () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#3  0x00001478939f1d46 in MPIR_Wait_state () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#4  0x0000147893908317 in MPID_Wait.constprop.0 () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#5  0x000014789391ec6f in MPIC_Wait () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#6  0x000014789391f752 in MPIC_Sendrecv () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#7  0x000014789386ccaf in MPIR_Scan_intra_recursive_doubling () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#8  0x000014789390083e in MPIR_Scan_allcomm_auto () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#9  0x0000147893900a99 in MPIR_Scan_impl () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#10 0x0000147893901140 in MPIR_Scan () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#11 0x000014789356f442 in PMPI_Scan () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#12 0x0000147896f2f2d3 in mfem::ParMesh::GenerateOffsets(int, long long*, mfem::Array<long long>**) const () from /lus/scratch/RES1/genden15/tchenaille/perfimpl-rot/final/install/mfem/lib/libmfem.so.4.10
+#13 0x000014789724eed1 in mfem::ParFiniteElementSpace::GenerateGlobalOffsets() const () from /lus/scratch/RES1/genden15/tchenaille/perfimpl-rot/final/install/mfem/lib/libmfem.so.4.10
+#14 0x000014789724e181 in mfem::ParFiniteElementSpace::Construct() () from /lus/scratch/RES1/genden15/tchenaille/perfimpl-rot/final/install/mfem/lib/libmfem.so.4.10
+#15 0x000014789724c8d8 in mfem::ParFiniteElementSpace::ParInit(mfem::ParMesh*) () from /lus/scratch/RES1/genden15/tchenaille/perfimpl-rot/final/install/mfem/lib/libmfem.so.4.10
+#16 0x000014789724da9e in mfem::ParFiniteElementSpace::ParFiniteElementSpace(mfem::ParMesh*, mfem::FiniteElementCollection const*, int, int) () from /lus/scratch/RES1/genden15/tchenaille/perfimpl-rot/final/install/mfem/lib/libmfem.so.4.10
+#17 0x00000000004a1213 in _ZN4mgis9internals16make_shared_implIN4mfem21ParFiniteElementSpaceEJPNS2_7ParMeshEPKNS2_23FiniteElementCollectionERKiRNS2_8Ordering4TypeEEEESt10shared_ptrIT_ERNS_7ContextEDpOT0_Q18is_constructible_vINSt12remove_constISF_E4typeEJDpSJ_EE ()
+#18 0x00000000004a1451 in std::shared_ptr<std::conditional<true, mfem::ParFiniteElementSpace, mfem::FiniteElementSpace>::type> mfem_mgis::FiniteElementSpacesManager::Implementation::getFiniteElementSpace<true>(mgis::Context&, int) ()
+#19 0x000000000049eddc in mfem_mgis::FiniteElementSpacesManager::getParallelFiniteElementSpace(mgis::Context&, int) const ()
+#20 0x000000000049a78f in mfem_mgis::FiniteElementDiscretization::FiniteElementDiscretization(mgis::Context&, mfem_mgis::FiniteElementSpacesManager const&, mfem_mgis::Parameters const&) ()
+#21 0x000000000049ac02 in mfem_mgis::FiniteElementDiscretization::FiniteElementDiscretization(mgis::Context&, mfem_mgis::MeshDiscretization const&, mfem_mgis::Parameters const&) ()
+#22 0x000000000049af28 in mfem_mgis::FiniteElementDiscretization::FiniteElementDiscretization(mgis::Context&, mfem_mgis::Parameters const&) ()
+#23 0x00000000004c3385 in mfem_mgis::NonLinearEvolutionProblem::NonLinearEvolutionProblem(mgis::Context&, mfem_mgis::Parameters const&) ()
+#24 0x0000000000434d4b in main ()

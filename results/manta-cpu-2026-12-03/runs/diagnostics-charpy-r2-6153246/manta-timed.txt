@@ -1,0 +1,117 @@
+manta wall: 50 9.814030645
+manta wall: 100 19.33752455
+manta wall: 150 28.86096082
+manta wall: 200 38.36471612
+manta wall: 250 47.83352362
+manta wall: 300 57.34566463
+manta wall: 350 67.71847527
+manta wall: 400 78.73366513
+manta wall: 450 89.92180581
+manta wall: 500 100.9177573
+manta wall: 550 112.2517579
+manta wall: 600 123.5547717
+manta wall: 650 134.9716453
+manta wall: 700 146.4674537
+manta wall: 750 157.9139775
+manta wall: 800 169.1809645
+manta wall: 850 180.3858428
+manta wall: 900 191.4643418
+manta wall: 950 202.6948225
+manta wall: 1000 213.6931639
+manta charpy: steps 1000 | dt 6.10008733e-09 s | time 6.10008733e-06 s | loop 213.6932382 s | first step 0.497885169 s | per step 213.4087618 ms | ||u|| 0.001355210695 | deflection -2.045775639e-05 m
+timed behaviour: calls 91648000 seconds 26.190083 counter 9.460e-09
+timed behaviour: calls 91648000 seconds 28.135820 counter 9.602e-09
+timed behaviour: calls 91648000 seconds 27.224051 counter 9.561e-09
+timed behaviour: calls 91648000 seconds 27.634603 counter 9.793e-09
+timed behaviour: calls 91648000 seconds 27.615188 counter 9.547e-09
+timed behaviour: calls 91648000 seconds 28.693061 counter 9.550e-09
+timed behaviour: calls 91648000 seconds 28.422338 counter 9.710e-09
+timed behaviour: calls 91648000 seconds 26.935655 counter 9.556e-09
+timed behaviour: calls 91648000 seconds 27.220755 counter 9.464e-09
+timed behaviour: calls 91648000 seconds 26.501094 counter 9.830e-09
+timed behaviour: calls 91648000 seconds 27.830899 counter 9.824e-09
+timed behaviour: calls 91648000 seconds 26.293237 counter 9.579e-09
+timed behaviour: calls 91648000 seconds 27.001582 counter 9.661e-09
+timed behaviour: calls 91648000 seconds 27.075144 counter 9.652e-09
+timed behaviour: calls 91648000 seconds 26.797638 counter 9.643e-09
+timed behaviour: calls 91648000 seconds 25.623897 counter 9.568e-09
+timed behaviour: calls 91648000 seconds 26.794422 counter 9.675e-09
+timed behaviour: calls 91648000 seconds 27.386105 counter 9.759e-09
+timed behaviour: calls 91648000 seconds 27.553931 counter 9.545e-09
+timed behaviour: calls 91648000 seconds 25.387556 counter 9.459e-09
+timed behaviour: calls 91648000 seconds 25.939382 counter 9.568e-09
+timed behaviour: calls 91648000 seconds 26.414730 counter 9.639e-09
+timed behaviour: calls 91648000 seconds 26.445342 counter 9.535e-09
+timed behaviour: calls 91648000 seconds 27.026057 counter 9.784e-09
+timed behaviour: calls 91648000 seconds 27.829137 counter 9.466e-09
+timed behaviour: calls 91648000 seconds 26.970136 counter 9.554e-09
+timed behaviour: calls 91648000 seconds 27.283566 counter 9.548e-09
+timed behaviour: calls 91648000 seconds 27.156037 counter 9.460e-09
+timed behaviour: calls 91648000 seconds 27.762411 counter 9.596e-09
+timed behaviour: calls 91648000 seconds 27.269460 counter 9.589e-09
+timed behaviour: calls 91648000 seconds 27.032196 counter 9.851e-09
+timed behaviour: calls 91648000 seconds 27.710680 counter 9.674e-09
+timed behaviour: calls 91648000 seconds 29.863867 counter 9.619e-09
+timed behaviour: calls 91648000 seconds 26.417972 counter 9.867e-09
+timed behaviour: calls 91648000 seconds 29.038367 counter 9.564e-09
+timed behaviour: calls 91648000 seconds 28.585699 counter 9.673e-09
+timed behaviour: calls 91648000 seconds 28.294512 counter 9.562e-09
+timed behaviour: calls 91648000 seconds 27.184443 counter 9.465e-09
+timed behaviour: calls 91648000 seconds 32.712036 counter 9.462e-09
+timed behaviour: calls 91648000 seconds 26.992877 counter 9.732e-09
+timed behaviour: calls 91648000 seconds 26.310603 counter 9.561e-09
+timed behaviour: calls 91648000 seconds 27.592606 counter 9.747e-09
+timed behaviour: calls 91648000 seconds 28.418683 counter 9.599e-09
+timed behaviour: calls 91648000 seconds 27.439339 counter 9.729e-09
+timed behaviour: calls 91648000 seconds 26.029245 counter 9.728e-09
+timed behaviour: calls 91648000 seconds 27.188603 counter 9.736e-09
+timed behaviour: calls 91648000 seconds 28.152032 counter 9.936e-09
+timed behaviour: calls 91648000 seconds 28.868136 counter 9.715e-09
+timed behaviour: calls 91648000 seconds 28.035874 counter 9.466e-09
+timed behaviour: calls 91648000 seconds 29.178457 counter 9.460e-09
+timed behaviour: calls 91648000 seconds 26.964183 counter 9.680e-09
+timed behaviour: calls 91648000 seconds 26.604991 counter 9.569e-09
+timed behaviour: calls 91648000 seconds 27.997377 counter 9.729e-09
+timed behaviour: calls 91648000 seconds 28.227296 counter 9.537e-09
+timed behaviour: calls 91648000 seconds 28.867858 counter 9.686e-09
+timed behaviour: calls 91648000 seconds 25.685543 counter 9.461e-09
+timed behaviour: calls 91648000 seconds 25.820571 counter 9.459e-09
+timed behaviour: calls 91648000 seconds 28.813765 counter 9.608e-09
+timed behaviour: calls 91648000 seconds 26.729302 counter 9.592e-09
+timed behaviour: calls 91648000 seconds 24.880116 counter 9.574e-09
+timed behaviour: calls 91648000 seconds 28.824547 counter 9.460e-09
+timed behaviour: calls 91648000 seconds 28.054575 counter 9.553e-09
+timed behaviour: calls 91648000 seconds 27.132650 counter 9.586e-09
+timed behaviour: calls 91648000 seconds 27.688746 counter 9.461e-09
+timed behaviour: calls 91648000 seconds 27.706631 counter 9.648e-09
+timed behaviour: calls 91648000 seconds 28.414877 counter 9.909e-09
+timed behaviour: calls 91648000 seconds 28.605320 counter 9.721e-09
+timed behaviour: calls 91648000 seconds 27.061315 counter 9.740e-09
+timed behaviour: calls 91648000 seconds 29.231649 counter 9.713e-09
+timed behaviour: calls 91648000 seconds 26.165541 counter 9.459e-09
+timed behaviour: calls 91648000 seconds 27.437834 counter 9.647e-09
+timed behaviour: calls 91648000 seconds 27.555885 counter 9.463e-09
+timed behaviour: calls 91648000 seconds 27.829305 counter 9.678e-09
+timed behaviour: calls 91648000 seconds 30.120215 counter 9.607e-09
+timed behaviour: calls 91648000 seconds 27.609041 counter 9.551e-09
+timed behaviour: calls 91648000 seconds 26.920392 counter 9.705e-09
+timed behaviour: calls 91648000 seconds 26.327985 counter 9.573e-09
+timed behaviour: calls 91648000 seconds 29.057696 counter 9.461e-09
+timed behaviour: calls 91648000 seconds 29.506627 counter 9.508e-09
+timed behaviour: calls 91648000 seconds 28.052974 counter 9.638e-09
+timed behaviour: calls 91648000 seconds 27.847802 counter 9.458e-09
+timed behaviour: calls 91648000 seconds 29.599133 counter 9.616e-09
+timed behaviour: calls 91648000 seconds 28.689970 counter 9.465e-09
+timed behaviour: calls 91648000 seconds 29.154816 counter 9.550e-09
+timed behaviour: calls 91648000 seconds 26.953319 counter 9.647e-09
+timed behaviour: calls 91648000 seconds 25.957216 counter 9.676e-09
+timed behaviour: calls 91648000 seconds 25.765172 counter 9.896e-09
+timed behaviour: calls 91648000 seconds 27.648345 counter 9.460e-09
+timed behaviour: calls 91648000 seconds 27.503259 counter 9.573e-09
+timed behaviour: calls 91648000 seconds 26.554473 counter 9.462e-09
+timed behaviour: calls 91648000 seconds 27.056552 counter 1.214e-08
+timed behaviour: calls 91648000 seconds 27.003496 counter 9.651e-09
+timed behaviour: calls 91648000 seconds 26.897918 counter 9.671e-09
+timed behaviour: calls 91648000 seconds 29.258009 counter 9.624e-09
+timed behaviour: calls 91648000 seconds 26.875987 counter 9.729e-09
+timed behaviour: calls 91648000 seconds 23.787182 counter 9.807e-09

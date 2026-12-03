@@ -1,0 +1,125 @@
+elements 1099776 | dofs 3451635 | smallest edge 6.177798581e-05 m | critical time step 1.220017466e-08 s | time step 6.10008733e-09 s
+steps 1000 | time 6.10008733e-06 s | ||u|| 0.001355210695 | deflection -2.045775639e-05 m | striker force -5597.808324 N on 231 nodes | supports force 0 N on 0 nodes
+momentum along y -0.01497381627 kg.m/s | impulse of the contact forces -0.01497381627 N.s | balance 2.602085214e-17 kg.m/s
+time 31.460 s | first step 0.066 s | outputs 0.000 s | per step 31.4260 ms | after the loop 0.003 s
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+timed behaviour: calls 94208000 seconds 12.011715 counter 9.459e-09
+timed behaviour: calls 94208000 seconds 10.479832 counter 9.459e-09
+timed behaviour: calls 89088000 seconds 10.395852 counter 9.750e-09
+timed behaviour: calls 88576000 seconds 9.681051 counter 9.459e-09
+timed behaviour: calls 94208000 seconds 10.402526 counter 9.458e-09
+timed behaviour: calls 94208000 seconds 11.507058 counter 9.628e-09
+timed behaviour: calls 88576000 seconds 10.392630 counter 9.661e-09
+timed behaviour: calls 91648000 seconds 11.814853 counter 9.459e-09
+timed behaviour: calls 90624000 seconds 10.717434 counter 9.471e-09
+timed behaviour: calls 94208000 seconds 11.141400 counter 9.605e-09
+timed behaviour: calls 89600000 seconds 11.028345 counter 9.498e-09
+timed behaviour: calls 93184000 seconds 10.334815 counter 9.616e-09
+timed behaviour: calls 94208000 seconds 11.430686 counter 9.586e-09
+timed behaviour: calls 90112000 seconds 10.131139 counter 9.798e-09
+timed behaviour: calls 89600000 seconds 10.927765 counter 9.462e-09
+timed behaviour: calls 89600000 seconds 10.091237 counter 9.914e-09
+timed behaviour: calls 94208000 seconds 11.879885 counter 1.003e-08
+timed behaviour: calls 89600000 seconds 10.184066 counter 9.976e-09
+timed behaviour: calls 89600000 seconds 9.841470 counter 9.557e-09
+timed behaviour: calls 90112000 seconds 10.347069 counter 9.600e-09
+timed behaviour: calls 92672000 seconds 13.456433 counter 9.761e-09
+timed behaviour: calls 88576000 seconds 9.811580 counter 9.804e-09
+timed behaviour: calls 90112000 seconds 10.444026 counter 9.953e-09
+timed behaviour: calls 94208000 seconds 11.805725 counter 9.552e-09
+timed behaviour: calls 91136000 seconds 10.111550 counter 1.000e-08
+timed behaviour: calls 91648000 seconds 10.100866 counter 1.005e-08
+timed behaviour: calls 90112000 seconds 13.239892 counter 9.646e-09
+timed behaviour: calls 88576000 seconds 10.688095 counter 9.705e-09
+timed behaviour: calls 93184000 seconds 12.080773 counter 9.465e-09
+timed behaviour: calls 92160000 seconds 10.889365 counter 9.629e-09
+timed behaviour: calls 92160000 seconds 10.632635 counter 9.460e-09
+timed behaviour: calls 89088000 seconds 11.365361 counter 9.754e-09
+timed behaviour: calls 93184000 seconds 12.085659 counter 9.461e-09
+timed behaviour: calls 89600000 seconds 9.882381 counter 9.600e-09
+timed behaviour: calls 93696000 seconds 10.970197 counter 9.631e-09
+timed behaviour: calls 92672000 seconds 10.254503 counter 9.914e-09
+timed behaviour: calls 94208000 seconds 10.351595 counter 9.547e-09
+timed behaviour: calls 89600000 seconds 11.614448 counter 9.774e-09
+timed behaviour: calls 88576000 seconds 10.399152 counter 9.727e-09
+timed behaviour: calls 92672000 seconds 11.314808 counter 9.461e-09
+timed behaviour: calls 93696000 seconds 12.037288 counter 9.473e-09
+timed behaviour: calls 92672000 seconds 10.375640 counter 9.459e-09
+timed behaviour: calls 88576000 seconds 10.520651 counter 9.761e-09
+timed behaviour: calls 90624000 seconds 12.537416 counter 9.854e-09
+timed behaviour: calls 89088000 seconds 11.572894 counter 9.469e-09
+timed behaviour: calls 93696000 seconds 12.083253 counter 9.613e-09
+timed behaviour: calls 90624000 seconds 10.276423 counter 9.460e-09
+timed behaviour: calls 93696000 seconds 10.276768 counter 9.711e-09
+timed behaviour: calls 88576000 seconds 10.906031 counter 9.973e-09
+timed behaviour: calls 88576000 seconds 10.043674 counter 9.461e-09
+timed behaviour: calls 90112000 seconds 10.241341 counter 9.671e-09
+timed behaviour: calls 88576000 seconds 10.248944 counter 9.458e-09
+timed behaviour: calls 92160000 seconds 11.571905 counter 9.460e-09
+timed behaviour: calls 94208000 seconds 12.166228 counter 9.817e-09
+timed behaviour: calls 93696000 seconds 12.157856 counter 9.605e-09
+timed behaviour: calls 94208000 seconds 11.312839 counter 9.460e-09
+timed behaviour: calls 94208000 seconds 11.290238 counter 9.462e-09
+timed behaviour: calls 89600000 seconds 10.822929 counter 9.458e-09
+timed behaviour: calls 92160000 seconds 10.084778 counter 9.641e-09
+timed behaviour: calls 93184000 seconds 12.052940 counter 9.460e-09
+timed behaviour: calls 94208000 seconds 11.273177 counter 9.461e-09
+timed behaviour: calls 89088000 seconds 10.540348 counter 9.619e-09
+timed behaviour: calls 90112000 seconds 10.663313 counter 9.581e-09
+timed behaviour: calls 94208000 seconds 11.996214 counter 9.989e-09
+timed behaviour: calls 93696000 seconds 10.961914 counter 9.747e-09
+timed behaviour: calls 92160000 seconds 10.352137 counter 9.458e-09
+timed behaviour: calls 89088000 seconds 11.188444 counter 9.944e-09
+timed behaviour: calls 93696000 seconds 11.790704 counter 9.472e-09
+timed behaviour: calls 91136000 seconds 12.720950 counter 9.653e-09
+timed behaviour: calls 88576000 seconds 10.422338 counter 9.463e-09
+timed behaviour: calls 92160000 seconds 11.560715 counter 9.799e-09
+timed behaviour: calls 92160000 seconds 11.597428 counter 9.682e-09
+timed behaviour: calls 90112000 seconds 11.248785 counter 9.744e-09
+timed behaviour: calls 92160000 seconds 11.463494 counter 9.464e-09
+timed behaviour: calls 89088000 seconds 10.260349 counter 9.778e-09
+timed behaviour: calls 91136000 seconds 10.017573 counter 9.908e-09
+timed behaviour: calls 89600000 seconds 11.579400 counter 9.723e-09
+timed behaviour: calls 92672000 seconds 10.310986 counter 9.671e-09
+timed behaviour: calls 88576000 seconds 9.748289 counter 9.742e-09
+timed behaviour: calls 93696000 seconds 10.306285 counter 9.469e-09
+timed behaviour: calls 94208000 seconds 10.476970 counter 9.655e-09
+timed behaviour: calls 91648000 seconds 10.096441 counter 9.879e-09
+timed behaviour: calls 90624000 seconds 10.938390 counter 9.462e-09
+timed behaviour: calls 94208000 seconds 12.137310 counter 9.642e-09
+timed behaviour: calls 94208000 seconds 11.479536 counter 9.459e-09
+timed behaviour: calls 94208000 seconds 10.320049 counter 9.614e-09
+timed behaviour: calls 93184000 seconds 10.230399 counter 9.461e-09
+timed behaviour: calls 94208000 seconds 12.070192 counter 9.592e-09
+timed behaviour: calls 91136000 seconds 10.308829 counter 9.814e-09
+timed behaviour: calls 89088000 seconds 9.774420 counter 9.708e-09
+timed behaviour: calls 94208000 seconds 11.488288 counter 9.787e-09
+timed behaviour: calls 94208000 seconds 11.480522 counter 9.645e-09
+timed behaviour: calls 93184000 seconds 11.391563 counter 9.881e-09
+timed behaviour: calls 93184000 seconds 10.214048 counter 9.611e-09
+timed behaviour: calls 88576000 seconds 9.745474 counter 9.459e-09
+timed behaviour: calls 91648000 seconds 10.282948 counter 9.745e-09
+ |-- start timetable ----------------------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                                 |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                                 |                  1 |          31.596246 |          31.606979 |          31.668563 |        100.000000% |          0.194844% |
+ | |--> Mesh::Constructor                 |                  1 |           0.125666 |           0.136663 |           0.149790 |          0.472993% |          9.605287% |
+ |    |--> Mesh::LoadMesh                 |                  1 |           0.035067 |           0.042232 |           0.054793 |          0.173021% |         29.742567% |
+ |    |--> Mesh::Run_ParUniformRefinement |                  2 |           0.006243 |           0.008497 |           0.012123 |          0.038280% |         42.671316% |
+ | |--> FED::Constructor                  |                  1 |           0.005465 |           0.012049 |           0.018946 |          0.059826% |         57.241113% |
+ | |--> CDTI::advance                     |               1000 |          31.374878 |          31.392015 |          31.418055 |         99.208971% |          0.082952% |
+ |    |--> CDTI::predict                  |               1000 |           0.011641 |           0.017587 |           0.025672 |          0.081066% |         45.976354% |
+ |    |--> CDTI::setup                    |               1000 |           0.021054 |           0.044368 |           0.065269 |          0.206099% |         47.106552% |
+ |       |--> NLEPIB::setup               |               1000 |           0.019294 |           0.042818 |           0.064653 |          0.204156% |         50.994994% |
+ |    |--> CDTI::integrate                |               1000 |          24.979124 |          24.979920 |          24.993743 |         78.922883% |          0.055337% |
+ |    |--> CDTI::residual                 |               1000 |           6.145300 |           6.188924 |           6.255510 |         19.753058% |          1.075877% |
+ |    |--> CDTI::accelerations            |               1000 |           0.025532 |           0.043969 |           0.070259 |          0.221858% |         59.793661% |
+ |    |--> CDTI::constraints              |               1000 |           0.019683 |           0.079770 |           0.131174 |          0.414210% |         64.439980% |
+ |    |--> CDTI::correct                  |               1000 |           0.021464 |           0.031194 |           0.067390 |          0.212796% |        116.033228% |
+ | |--> NLEPIB::update                    |               1000 |           0.039729 |           0.065559 |           0.081771 |          0.258210% |         24.730417% |
+ |-- end timetable ------------------------------------------------------------------------------------------------------------------------------------------------------|

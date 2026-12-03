@@ -1,0 +1,3 @@
+manta-round1 manta 96 143 6.112207570 
+manta-same-round1 manta 96 143 5.333667335 
+cores-same-round1 prototype-cpu 96 0 150.923257842 elements=1048576 dofs=3257475 dt=1.951561874e-06 steps=300 unorm=3.048752893 roll_force=-94505.7512 push_force=17211.21429 time=8.571 first=0.068 per_step=28.4403 after=0.003 predict=0.004275 setup=0.019223 integrate=6.532971 residual=1.931788 accelerations=0.011904 constraints_time=0.038216 correct=0.008277 update=0.018679

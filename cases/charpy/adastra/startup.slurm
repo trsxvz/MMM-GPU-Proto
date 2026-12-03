@@ -32,6 +32,19 @@
 # - cpu-no-gpu: on the cores, without the GPU support of cray-mpich and
 #   without GPU given to the step by Slurm (the processes do not start the
 #   runtime of the GPUs);
+# - cpu-stacks: on the cores, with the call stacks of two processes (the
+#   first and the last of the node) taken by gdb 15, 30 and 45 s after the
+#   launch (<results>/cpu-stacks.stacks.txt);
+# - cpu-no-gtl: on the cores, without the GPU support of cray-mpich
+#   (MPICH_GPU_SUPPORT_ENABLED=0), with the call stacks;
+# - cpu-hidden: the same, and no GPU visible by the runtime of the GPUs
+#   (ROCR_VISIBLE_DEVICES set to a GPU which does not exist), with the
+#   call stacks;
+# - cpu-unbundler, cpu-unbundler-again, gpu-unbundler,
+#   gpu-unbundler-again: on the cores and on the GPUs with
+#   HIP_USE_RUNTIME_UNBUNDLER=1 (the runtime of HIP looks for the code of
+#   the GPU of each loaded library with its own reader instead of the one
+#   of its compiler library, which copies it);
 # - cpu-help: the program asked for its options only (start of the
 #   processes, loading of the libraries, initialisation of MPI);
 # - gpu, gpu-again: on the GPUs.
@@ -103,6 +116,33 @@ for run in $runs; do
     cpu-no-gpu)
       PROTO_SRUN_OPTIONS="--gres=none" PROTO_GPU_PER_RANK= \
         MPICH_GPU_SUPPORT_ENABLED=0 launch "$run" $((nodes * 96)) "${cpu[@]}"
+      ;;
+    cpu-stacks | cpu-no-gtl | cpu-hidden)
+      (for delay in 15 15 15; do
+        sleep $delay
+        for pid in $(pgrep -u "$USER" -x "$(basename "$executable")" |
+          sed -n '1p;$p'); do
+          echo "== $(date +%T) process $pid"
+          gdb -p "$pid" -batch -ex bt 2> /dev/null | grep "^#" | cut -c1-300
+        done
+      done > "$out/$run.stacks.txt" 2>&1) &
+      case $run in
+        cpu-stacks) launch "$run" $((nodes * 96)) "${cpu[@]}" ;;
+        cpu-no-gtl)
+          MPICH_GPU_SUPPORT_ENABLED=0 launch "$run" $((nodes * 96)) "${cpu[@]}"
+          ;;
+        cpu-hidden)
+          MPICH_GPU_SUPPORT_ENABLED=0 PROTO_GPU_PER_RANK= \
+            ROCR_VISIBLE_DEVICES=99 launch "$run" $((nodes * 96)) "${cpu[@]}"
+          ;;
+      esac
+      wait
+      ;;
+    cpu-unbundler | cpu-unbundler-again)
+      HIP_USE_RUNTIME_UNBUNDLER=1 launch "$run" $((nodes * 96)) "${cpu[@]}"
+      ;;
+    gpu-unbundler | gpu-unbundler-again)
+      HIP_USE_RUNTIME_UNBUNDLER=1 launch "$run" $((nodes * 4)) "${gpu[@]}"
       ;;
     cpu-help)
       launch "$run" $((nodes * 96)) mpirun -n $((nodes * 96)) "$executable" -h
