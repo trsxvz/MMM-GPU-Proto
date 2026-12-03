@@ -1,0 +1,209 @@
+# Manta on the two cases of explicit dynamics
+
+The two cases of explicit dynamics of the prototype come from Manta, the
+finite element code of CEA: the Charpy impact test of its gallery
+(`cases/charpy`) and its rolling test (`cases/rolling`). This directory
+builds Manta itself and runs its own two programs on the same nodes as the
+prototype, to put the times of Manta next to the ones of the prototype and
+to compare the results of the two codes: Manta stores its data element by
+element and point by point (AoS) and runs on the cores.
+
+Manta is distributed under the AGPL: no file of Manta, modified or not,
+and no difference of its sources is kept in this repository. The scripts
+here build Manta from its own source tree and describe the local
+modifications in prose; the modified programs are kept with the campaigns
+of measurements, outside the repository.
+
+- Manta: <https://gitlab.com/manta-project/manta>, commit
+  `336599c905e3e472c9bac407d2c2f02213e5c8e4` (02/12/2026).
+- The two programs: `examples/commented_examples/charpy/main.cpp` (Charpy
+  impact test) and `src/components/modeling/tests/e2e/nr/rolling/main.cpp`
+  (rolling of a billet between two rolls, test of the module `modeling`).
+
+## Build without Spack
+
+Manta builds its third parties with an embedded Spack, which downloads
+them: the nodes of Adastra have no access to the internet, and a complete
+Spack tree is tens of thousands of files. Manta has a second mode
+(`SPACK_BYPASS=ON`) in which each third party is given by the path of its
+installation (`<PACKAGE>_INSTALL_PATH`). The scripts use it:
+
+| Script | Role |
+|---|---|
+| `fetch-sources.sh <directory>` | downloads the archives of the third parties, on a machine connected to the internet, and checks them against the checksums of the recipes of Manta and of Spack |
+| `build-thirdparties.sh <sources> <prefix>` | builds them, one installation directory per package, with the versions and the options of the recipes of Manta |
+| `build-manta.sh <Manta> <third parties> <build> <install>` | configures Manta with the smallest set of modules which holds the two programs, builds and installs it |
+| `prepare-cases.sh <Manta> <directory>` and `CMakeLists.txt` | the two programs with the local modifications, built against the installed Manta as Manta builds its examples |
+| `set-input.py` | values of the parameters of an input file of Manta |
+| `refine-mesh.py` | uniform refinements of the mesh of the Charpy specimen (each hexahedron cut in 8, new nodes at the middles: the refinement of MFEM), in the format of gmsh that Manta reads |
+| `adastra/` | jobs of the MI300A partition of Adastra: build (`build.slurm`), Manta and the prototype in the same allocation (`compare.slurm`) |
+
+Third parties (versions pinned by Manta at this commit):
+
+| Package | Version | Notes |
+|---|---|---|
+| TFEL / MFront | 5.1.0 | with the patch of the recipe of Manta; interfaces `generic` and Cast3M only |
+| MGIS | 3.1.0 | no bindings |
+| PETSc | 3.24.1 | with MUMPS 5.7.3 and ScaLAPACK (built by the configuration of PETSc from their archives); no SuperLU_DIST, hypre, HDF5, METIS |
+| MOAB | 5.5.1 | mesh backend of Manta, options of its recipe (no HDF5) |
+| Zoltan | 3.901 | partitioner, without ParMETIS (the two programs use its recursive inertial bisection) |
+| mtl3d (with TetGen 1.6.0), tinyboost, cpp-argparse 3.2, RapidJSON, tinyxml2 8.0.0, Eigen 3.4.0, GoogleTest 1.17.0, cereal 1.3.2 | revisions of the recipes | |
+| GEODE | revision of 11/10/2026 | required by Manta as soon as the compiler is GCC 12 or newer |
+
+MUMPS is needed: the two programs have a diagonal mass matrix, but Manta
+solves their contact conditions (and the other constraints) with Lagrange
+multipliers, whose system (`C M⁻¹ Cᵀ`) is factorised by MUMPS at each step.
+
+Modules of Manta: only `components/modeling` is asked for; its
+dependencies follow (`system`, `parameters`, `xml_data_reader`, `core`,
+`behavior`, `fem_tools`, `algorithms`, `executable_utilities`,
+`testing_utilities`). The options turned off: SLEPc, SuperLU, the Python
+bindings, the tools, the sources of Europlexus. Flags: the release flags
+of Manta, `-O3 -DNDEBUG -march=native -fno-fast-math` (its presets add
+`-g`), for Manta, for its behaviours and for the third parties.
+
+What the build changes or works around in Manta, besides the choice of the
+modules:
+
+- The file `src/components/modeling/manta.module` lists the modules
+  `io_vtk` and `io_med` in the dependencies of its tests: they would
+  require VTK and MEDCoupling. `build-manta.sh` removes these two names
+  (the only change to the build files of Manta); the tests of the module
+  which use them are then not buildable, and the tests are only built on
+  demand.
+- The configuration of Manta requires the development files of Python and
+  numpy even without its Python bindings: the interpreter is given
+  (`PYTHON`), and on Adastra the headers of the login node are copied for
+  the nodes, which do not have them.
+- The installed configuration of Manta refers to the targets of MPI
+  without looking for MPI: `CMakeLists.txt` does it.
+
+### On Adastra (MI300A partition)
+
+Compilers and MPI of the prototype on this partition (module
+`GCC-APU-6.0.0`: GCC 14.2.1, cray-mpich 9.0.1, BLAS and LAPACK of
+cray-libsci), `-march=native` on the nodes. `adastra/build.slurm` builds
+everything on the local disk of a node (third parties in 9 minutes, Manta
+in 1 minute 30 on 48 cores) and installs on the scratch about 4,900 files
+(third parties 3,476, Manta 1,210), then runs the rolling test of Manta,
+unchanged, as Manta declares it (4 and 8 processes, comparison to
+`rolling_solution.ar`), and builds the two programs. PETSc is configured
+with the Python 3.11 of the system (the Python 3.9, which has numpy and
+which Manta needs, has a package named `utils` which hides the one of the
+configuration of PETSc) and without the GPU libraries that the module of
+the compilers loads.
+
+```sh
+# on a machine connected to the internet
+cases/manta/fetch-sources.sh sources
+tar czf manta.tgz manta            # source tree of Manta at the commit above
+# copied to the directory of the campaign with cases/manta (scripts/),
+# scripts/mpirun-srun (scripts/mpirun-srun), the modified programs or the
+# scripts which make them (local/) and the mesh of gmsh (meshes/charpy.msh)
+sbatch -A <account> scripts/adastra/build.slurm
+```
+
+## Local modifications of the two programs
+
+The two programs are measurements here: their outputs are turned off, the
+number of steps and the mesh are parameters, and a line with the times is
+printed at the end. The parameters are read in the input file of the case
+(`input_data.xml`), to which `prepare-cases.sh` appends them with values
+that leave the computation as the original program does it.
+
+Charpy impact test (`examples/commented_examples/charpy/main.cpp`):
+
+1. No VTK output (module `io_vtk` not built): the writer, its two outputs
+   and the message printed at each output are removed.
+2. The object which computes the critical time step
+   (`CriticalTimeStepComputer`) is created before the initialisation of
+   the resources manager, as the rolling test does. At this commit the
+   example creates it after: the computation is done by a function called
+   at the end of the initialisation, and the time step read by the example
+   is not initialised (the program then runs with an arbitrary time step,
+   6e-310 s on the first try). The copy of the example in the
+   documentation of Manta
+   (`doc/sphinx/source/demos/components_examples/contact_and_impact/charpy.cpp`)
+   creates it before.
+3. The time step factor is read in the input file (`cfl`), instead of the
+   0.9 written in the program (the input file of the example holds 0.5,
+   which the program does not read).
+4. The state of the behaviour is updated at the end of each step
+   (`charpyInternalForcesForm.update()` after the step) when the new
+   parameter `updateState` is not 0. The example never updates it: each
+   step is then integrated from the initial state, and the plastic strain
+   is not kept. The copy of the documentation updates it. With 2. and 4.,
+   the program is the one of the documentation.
+5. New parameters `meshFile` (mesh read, instead of `charpy.msh`) and
+   `maxSteps` (the loop stops after this number of steps; 0: end time).
+6. History (`historyPeriod` steps between two lines; 0: none), for the
+   comparison of the results: displacement of the striker, deflection
+   (mean displacement along y of the nodes of the upper edge under the
+   axis of the striker), forces of the striker and of the supports (the
+   reactions of the constraints, summed over the nodes of each contact
+   surface), kinetic energy, momentum. It uses nodal fields created before
+   the initialisation and reductions of the linear system of Manta
+   (`updateReactionField`, `innerProduct`, `lhsInnerProduct`); nothing is
+   computed when there is no history.
+7. Wall time of the loop (`MPI_Wtime`), of its first step, and norm of the
+   displacements, printed at the end.
+
+Rolling test (`src/components/modeling/tests/e2e/nr/rolling/main.cpp`):
+
+1. The comparison to the reference of the test (GoogleTest) is removed:
+   the reference is the one of the grid of the test (8 x 2 x 2 elements).
+   The test itself is run unchanged after the build.
+2. The messages printed at each step and the table of the fields are
+   removed.
+3. The grid is already read in the input file (`Nx`, `Ny`, `Nz`).
+4. The behaviour of the billet is read in the input file
+   (`behaviorLibrary`, `behaviorOfBillet`), the default being the one of
+   the test: `plasticflow_gl` of the library of the tests of Manta, written
+   with the domain specific language `IsotropicPlasticMisesFlow` of MFront.
+   The other choice is the behaviour of the Charpy example,
+   `IsotropicLinearHardeningPlasticity` (the same model, von Mises
+   plasticity with linear isotropic hardening in the Green-Lagrange
+   strain, integrated in closed form), which is the behaviour of the two
+   cases of the prototype.
+5. New parameter `maxSteps`; wall time of the loop, of its first step, and
+   norm of the displacements printed at the end.
+
+The time per step of Manta is the wall time of the loop without its first
+step, divided by the number of steps minus one; the one of the prototype is
+measured in the same way (its first step and its outputs are timed apart).
+Manta has no timers of its own for the steps of these programs (its
+Caliper annotations need a build with Caliper; the stages it declares to
+PETSc are not entered here): the log of PETSc (`--petsc-options
+' -log_view'`) gives the time of the operations of PETSc, among which the
+resolution of the constraints.
+
+## Like with like
+
+On the cores, the two codes integrate the same behaviour through the
+generic interface of MFront, point by point, from the same file: the
+library `libCharpyBehaviours-generic.so` built by Manta for its Charpy
+example (the `.mfront` files of Manta, MFront 5.1.0, GCC 14.2.1, the flags
+of Manta above plus `-fvisibility=hidden -fvisibility-inlines-hidden`) is
+loaded by Manta and by the prototype (`--library`), whose MGIS reads the
+libraries of this older MFront. The library depends on the libraries of
+TFEL 5.1.0, which have their own names (`libTFELMaterial.so.5.1.0`): they
+are loaded next to the ones of the TFEL of the prototype.
+
+The prototype is also run with its own library (the same behaviour, from
+`cases/charpy/IsotropicLinearHardeningPlasticity.mfront`: the integration
+is written with the same statements as the file of Manta; compiled by the
+MFront of the prototype, TFEL 5.2.0-dev of the repository, by
+`mfront --obuild`, whose flags are `-O2 -DNDEBUG -ftree-vectorize
+-march=native -fno-fast-math -DTFEL_NO_RUNTIME_CHECK_BOUNDS
+-fvisibility=hidden -fvisibility-inlines-hidden`, with the same
+compiler), to give the effect of the library. No computation of the
+comparison uses the
+batch integration of the behaviour on the cores (generic-parallel
+interface); the GPU computations of the prototype use it, as in its
+tables.
+
+The other settings are the same for the two codes: same meshes (the mesh of
+gmsh for the geometry of Manta, refined uniformly; the grid of the rolling
+test), same time step factor, same number of steps, state of the behaviour
+updated at each step, no output, no energy computed along the steps, one
+MPI process per core.

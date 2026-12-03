@@ -24,6 +24,76 @@ Times are the ones of Adastra (CET).
   sensitivity study; non-law point kernels reported separately; TFEL of the
   repository (20-24/11) as a lever (done, see below).
 
+## Phase 11: Manta itself on the cores (coordinator, 03/12; main is `74b5eeeb`)
+
+Requested: build Manta for the cores of the MI300A nodes, run its own two
+programs (Charpy example, rolling test) on the meshes of the tables, next
+to the prototype on the same nodes (cores AoS, GPUs SoA), compare the
+Charpy results of the two codes on the mesh of Manta; no file of Manta
+nor difference of its sources in the repository (AGPL). Coordinator,
+14:25: like with like on the cores (same behaviour through the generic
+interface of MFront, point by point, same MFront, compiler and flags if
+possible; no batch variant on the cores; flags of each side reported).
+
+State (03/12, 15:25):
+
+- Recipe in `cases/manta` (README: build without Spack through the
+  `SPACK_BYPASS` mode of Manta, third parties, modules, the one change to
+  the build files of Manta, local modifications of the two programs in
+  prose, like with like). Manta at `336599c9` (02/12/2026).
+- Built on the laptop (GCC 11) and on Adastra (GCC 14.2.1, cray-mpich,
+  job 6152784: third parties 9 minutes, Manta 1 minute 30, 4,900 files on
+  the scratch). The rolling test of Manta, unchanged, passes against
+  `rolling_solution.ar` on both machines (4 and 8 processes). The two
+  programs with the local modifications are built on both.
+- Campaign directory on Adastra:
+  `/lus/scratch/RES1/genden15/tchenaille/manta-2026-12-03` (`local/` holds
+  the two scripts which make the modified programs from the sources of
+  Manta: they are derived from Manta and stay there, not in the
+  repository).
+- Like with like: the library of the behaviours that Manta builds for its
+  Charpy example (`libCharpyBehaviours-generic.so`: MFront 5.1.0, GCC
+  14.2.1, `-O3 -DNDEBUG -march=native -fno-fast-math`) is the one loaded
+  by Manta and by the prototype on the cores (`cores-same` of
+  `compare.slurm`); the prototype is also run with its own library
+  (`cores`: MFront of the repository, `-O2 -ftree-vectorize
+  -march=native`). For the rolling test, Manta is run with its own
+  behaviour (`plasticflow_gl`) and with the one of the Charpy example
+  (`manta-same`), which is the behaviour of the prototype.
+
+Findings so far:
+
+- The Charpy example of Manta does not run correctly as it is at this
+  commit: it reads the critical time step before it is computed (the
+  object which computes it is created after the initialisation of the
+  resources manager, which triggers the computation): the time step is
+  not initialised (6e-310 s on the laptop). The copy of the example in the
+  documentation of Manta creates the object before, and also updates the
+  state of the behaviour at each step. The program measured is the example
+  with these two points as in the documentation.
+- Manta needs MUMPS for these two cases: the contact conditions and the
+  other constraints are Lagrange multipliers whose system is factorised at
+  each step. On the laptop (4 processes, mesh of Manta), a step costs 63 ms
+  before the contact and 176 ms once the striker touches the specimen.
+- The reactions of a subset of the constraint sets
+  (`updateReactionField` with a list of sets) are the ones of all the
+  constraints solved together: the forces of the striker and of the
+  supports are separated by the nodes of their contact surfaces.
+
+Jobs (Adastra, `fm-charpy-manta-*`): builds 6152426 (5 min, Python of the
+node), 6152595 (3 min, PETSc: package `utils`), 6152658 (5 min, headers of
+Python), 6152749 (2 min, tests passed, directory of the libraries of the
+third parties), 6152784 (2 min 30, complete); probes 6152845 (Charpy,
+mesh refined twice) and 6152846 (rolling, 256 x 64 x 64), validation
+6152916 (mesh of Manta, 22,766 steps): queued at 15:25. About 0.3
+node-hour used of 4.
+
+Next: validation (histories of Manta and of the prototype, with and
+without the update of the state), then the timings on 2 nodes (Charpy
+refined 3 times, rolling 512 x 128 x 128, 1000 steps, rounds alternating
+Manta, the prototype on the cores with the same library, with its own, and
+on the GPUs), results in `results/manta-cpu-2026-12-03`.
+
 ## Phases 8 and 9 (coordinator, 16:50 to 17:20; main is `d53cc2ee`)
 
 Requested: 8. update of the states of the materials by an exchange of the
