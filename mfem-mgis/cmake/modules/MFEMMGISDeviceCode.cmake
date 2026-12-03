@@ -22,7 +22,13 @@
 #   directory configured before a change of MFEM).
 # - `mfem_mgis_compile_as_device_code(target sources...)`: compiles the
 #   given sources of the target as CUDA or HIP code if MFEM is compiled with
-#   CUDA or HIP, and does nothing otherwise.
+#   CUDA or HIP; otherwise they stay C++ sources, compiled in release mode at
+#   the optimisation level of their host code in a build with a device
+#   (`-O3`, the release flags of CMake for CUDA and HIP) instead of the one
+#   of the other sources of mfem-mgis (`-O2`): their kernels loop over the
+#   points and the nodes of the elements, which gcc unrolls and vectorises
+#   at `-O3` only (the inner forces of the Charpy impact test of the
+#   prototype were 2.5 times slower on a core at `-O2`).
 # - `mfem_mgis_disable_device_floating_point_contraction(target
 #   sources...)`: compiles the device code of the given sources of the
 #   target without contraction of the floating point operations into fused
@@ -246,6 +252,10 @@ function(mfem_mgis_compile_as_device_code target)
   elseif(_use_hip STREQUAL "YES")
     set(_language HIP)
   else()
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+      set_source_files_properties(${ARGN} TARGET_DIRECTORY ${target}
+        PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Release>:-O3>")
+    endif()
     return()
   endif()
   # the language must be enabled in the directory of the call (or in one of
