@@ -250,7 +250,16 @@ The overall plan is in [plan-mfem-mgis.md](plan-mfem-mgis.md).
      `getInverseJacobiansStrides`), instead of the layout of
      `mfem::GeometricFactors` (component by component inside each
      element): same values, read by the kernels with two strides. The
-     determinants and the weights, one value per point, are unchanged;
+     determinants and the weights, one value per point, are unchanged.
+     The layouts of the derivatives of the unknowns and of the inverses of
+     the jacobians can also be chosen apart from the one of the materials
+     (patch 0321: parameter `MeshPointsDataLayout`), and the derivatives
+     of the unknowns computed by the kernel of the gradients of each
+     material, without intermediate array (parameter `GradientsKernels`,
+     `Fused`): same results, to measure the layout of the data of the
+     materials alone (results/layout-fairness-2026-12-03). Without CUDA
+     nor HIP, the sources with kernels are compiled at `-O3` in release
+     mode, as their host code is in a build with a device (patch 0322);
    - direct assembly in the sparse matrix (pattern built from the
      elements, positions of the entries computed once, exchanges kept), by
      atomic additions or in a fixed order, which makes the results

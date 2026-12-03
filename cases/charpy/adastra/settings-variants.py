@@ -4,7 +4,8 @@ measured in turn on the same nodes by variants.slurm (variants of the same
 campaign directory differing by their environment, for instance the
 layouts of the arrays of the kernels over the points of the mesh).
 
-usage: settings-variants.py [--steps <n>] [--pairs <pairs>] <runs>...
+usage: settings-variants.py [--steps <n>] [--pairs <pairs>]
+                            [--without <directory>/<run>]... <runs>...
 
 Each argument is a results directory of measure.slurm run by
 variants.slurm (<tag>-<variant>-round<k>-<job>): the variant is the name
@@ -23,6 +24,10 @@ and layout (aos, soa). Prints (Markdown):
 - the kernels of the traced computations (kernels-<layout>.txt written by
   kernels.py, one GPU): time per step (ms) of the kernels of the
   integration points and of the elements, by variant and layout.
+
+The runs named by --without (base name of their directory and name of the
+run) are left out of the statistics and of the ratios (to be justified
+where the tables are used); their values are printed.
 """
 import os
 import random
@@ -62,7 +67,7 @@ def variant_of(directory):
     return (m[1], int(m[2])) if m else (None, None)
 
 
-def load(directories):
+def load(directories, without=()):
     groups = OrderedDict()
     kernels = OrderedDict()
     for directory in directories:
@@ -79,6 +84,8 @@ def load(directories):
                     continue
                 values = dict(f.partition("=")[::2] for f in fields[7:])
                 if fields[5] != "0" or "per_step" not in values:
+                    continue
+                if f"{os.path.basename(directory)}/{fields[0]}" in without:
                     continue
                 run = {"directory": os.path.basename(directory),
                        "name": fields[0],
@@ -145,17 +152,22 @@ def main():
     arguments = sys.argv[1:]
     steps = 1000
     pairs = None
+    without = []
     while arguments and arguments[0].startswith("--"):
         if arguments[0] == "--steps":
             steps = int(arguments[1])
         elif arguments[0] == "--pairs":
             pairs = [p.split("/") for p in arguments[1].split(",")]
+        elif arguments[0] == "--without":
+            without.append(arguments[1])
         else:
             sys.exit(__doc__)
         del arguments[:2]
     if not arguments:
         sys.exit(__doc__)
-    groups, kernels = load(arguments)
+    groups, kernels = load(arguments, without)
+    if without:
+        print("Runs left out: " + ", ".join(without) + "\n")
     print("Time per step (ms), GPUs, and section CDTI::integrate (ms per "
           "step, mean over the processes)\n")
     print("| variant | layout | runs | mean | median | smallest | largest "
