@@ -1,0 +1,100 @@
+== 17:01:18 process 3234579
+#0  0x0000154d64bf28d0 in __memmove_avx512_unaligned_erms () from /lib64/libc.so.6
+#1  0x0000154cf906006a in amd_comgr_set_data () from /opt/rocm-6.4.3/lib/libamd_comgr.so.3
+#2  0x0000154d65699832 in hip::CodeObject::extractCodeObjectFromFatBinaryUsingComgr(void const*, unsigned long, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > 
+#3  0x0000154d656ef8d6 in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(void const*, std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#4  0x0000154d656f01de in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(std::vector<hip::Device*, std::allocator<hip::Device*> > const&, bool&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#5  0x0000154d656f2605 in hip::FatBinaryInfo::ExtractFatBinary(std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#6  0x0000154d656983fd in hip::StatCO::digestFatBinary(void const*, hip::FatBinaryInfo*&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#7  0x0000154d658ab120 in hip::PlatformState::init() () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#8  0x0000154d6569f6f8 in hip::init(bool*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#9  0x0000154d64af1548 in __pthread_once_slow () from /lib64/libc.so.6
+#10 0x0000154d656a3c20 in hip::hipRuntimeGetVersion(int*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#11 0x0000154d6a0b0dfb in gtlt_hsa_init () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gtl_hsa.so.0
+#12 0x0000154d6a0a9f1f in mpix_gtl_init () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gtl_hsa.so.0
+#13 0x0000154d6a648af8 in MPII_Init_thread () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#14 0x0000154d6a24cab6 in PMPI_Init_thread () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#15 0x0000000000445229 in mfem_mgis::initialize(int&, char**&) ()
+#16 0x00000000004342bc in main ()
+== 17:01:21 process 3234674
+#0  0x000014a9a9e65e30 in std::istreambuf_iterator<char, std::char_traits<char> > std::num_get<char, std::istreambuf_iterator<char, std::char_traits<char> > >::_M_extract_int<unsigned long>(std::istreambuf_iterator<char, std::char_traits<char> >, std::istreambuf_iterator<char, std::char_traits<char>
+#1  0x000014a9a9e515f3 in std::basic_istream<char, std::char_traits<char> >& std::basic_istream<char, std::char_traits<char> >::_M_extract<unsigned long>(unsigned long&) () from /lib64/libstdc++.so.6
+#2  0x000014a9aa95d301 in amd::Os::FindFileNameFromAddress(void const*, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >*, unsigned long*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#3  0x000014a9aa6bee45 in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(std::vector<hip::Device*, std::allocator<hip::Device*> > const&, bool&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#4  0x000014a9aa6c1605 in hip::FatBinaryInfo::ExtractFatBinary(std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#5  0x000014a9aa6673fd in hip::StatCO::digestFatBinary(void const*, hip::FatBinaryInfo*&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#6  0x000014a9aa87a120 in hip::PlatformState::init() () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#7  0x000014a9aa66e6f8 in hip::init(bool*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#8  0x000014a9a9ac0548 in __pthread_once_slow () from /lib64/libc.so.6
+#9  0x000014a9aa672c20 in hip::hipRuntimeGetVersion(int*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#10 0x000014a9af07fdfb in gtlt_hsa_init () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gtl_hsa.so.0
+#11 0x000014a9af078f1f in mpix_gtl_init () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gtl_hsa.so.0
+#12 0x000014a9af617af8 in MPII_Init_thread () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#13 0x000014a9af21bab6 in PMPI_Init_thread () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#14 0x0000000000445229 in mfem_mgis::initialize(int&, char**&) ()
+#15 0x00000000004342bc in main ()
+== 17:01:38 process 3234579
+#0  0x0000154d64bf2494 in __memmove_avx512_unaligned_erms () from /lib64/libc.so.6
+#1  0x0000154cf906006a in amd_comgr_set_data () from /opt/rocm-6.4.3/lib/libamd_comgr.so.3
+#2  0x0000154d65699832 in hip::CodeObject::extractCodeObjectFromFatBinaryUsingComgr(void const*, unsigned long, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > 
+#3  0x0000154d656ef8d6 in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(void const*, std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#4  0x0000154d656f01de in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(std::vector<hip::Device*, std::allocator<hip::Device*> > const&, bool&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#5  0x0000154d656f2605 in hip::FatBinaryInfo::ExtractFatBinary(std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#6  0x0000154d656983fd in hip::StatCO::digestFatBinary(void const*, hip::FatBinaryInfo*&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#7  0x0000154d658ab120 in hip::PlatformState::init() () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#8  0x0000154d6569f6f8 in hip::init(bool*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#9  0x0000154d64af1548 in __pthread_once_slow () from /lib64/libc.so.6
+#10 0x0000154d656a3c20 in hip::hipRuntimeGetVersion(int*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#11 0x0000154d6a0b0dfb in gtlt_hsa_init () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gtl_hsa.so.0
+#12 0x0000154d6a0a9f1f in mpix_gtl_init () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gtl_hsa.so.0
+#13 0x0000154d6a648af8 in MPII_Init_thread () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#14 0x0000154d6a24cab6 in PMPI_Init_thread () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#15 0x0000000000445229 in mfem_mgis::initialize(int&, char**&) ()
+#16 0x00000000004342bc in main ()
+== 17:01:40 process 3234674
+#0  0x000014a9a9bc18c2 in __memmove_avx512_unaligned_erms () from /lib64/libc.so.6
+#1  0x000014a93e02f06a in amd_comgr_set_data () from /opt/rocm-6.4.3/lib/libamd_comgr.so.3
+#2  0x000014a9aa668832 in hip::CodeObject::extractCodeObjectFromFatBinaryUsingComgr(void const*, unsigned long, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > 
+#3  0x000014a9aa6be8d6 in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(void const*, std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#4  0x000014a9aa6bf1de in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(std::vector<hip::Device*, std::allocator<hip::Device*> > const&, bool&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#5  0x000014a9aa6c1605 in hip::FatBinaryInfo::ExtractFatBinary(std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#6  0x000014a9aa6673fd in hip::StatCO::digestFatBinary(void const*, hip::FatBinaryInfo*&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#7  0x000014a9aa87a120 in hip::PlatformState::init() () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#8  0x000014a9aa66e6f8 in hip::init(bool*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#9  0x000014a9a9ac0548 in __pthread_once_slow () from /lib64/libc.so.6
+#10 0x000014a9aa672c20 in hip::hipRuntimeGetVersion(int*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#11 0x000014a9af07fdfb in gtlt_hsa_init () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gtl_hsa.so.0
+#12 0x000014a9af078f1f in mpix_gtl_init () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gtl_hsa.so.0
+#13 0x000014a9af617af8 in MPII_Init_thread () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#14 0x000014a9af21bab6 in PMPI_Init_thread () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#15 0x0000000000445229 in mfem_mgis::initialize(int&, char**&) ()
+#16 0x00000000004342bc in main ()
+== 17:01:57 process 3234579
+#0  0x0000154d64bf2494 in __memmove_avx512_unaligned_erms () from /lib64/libc.so.6
+#1  0x0000154cf906006a in amd_comgr_set_data () from /opt/rocm-6.4.3/lib/libamd_comgr.so.3
+#2  0x0000154d65699832 in hip::CodeObject::extractCodeObjectFromFatBinaryUsingComgr(void const*, unsigned long, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > 
+#3  0x0000154d656ef8d6 in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(void const*, std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#4  0x0000154d656f01de in hip::FatBinaryInfo::ExtractFatBinaryUsingCOMGR(std::vector<hip::Device*, std::allocator<hip::Device*> > const&, bool&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#5  0x0000154d656f2605 in hip::FatBinaryInfo::ExtractFatBinary(std::vector<hip::Device*, std::allocator<hip::Device*> > const&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#6  0x0000154d656983fd in hip::StatCO::digestFatBinary(void const*, hip::FatBinaryInfo*&) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#7  0x0000154d658ab120 in hip::PlatformState::init() () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#8  0x0000154d6569f6f8 in hip::init(bool*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#9  0x0000154d64af1548 in __pthread_once_slow () from /lib64/libc.so.6
+#10 0x0000154d656a3c20 in hip::hipRuntimeGetVersion(int*) () from /opt/rocm-6.4.3/lib/libamdhip64.so.6
+#11 0x0000154d6a0b0dfb in gtlt_hsa_init () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gtl_hsa.so.0
+#12 0x0000154d6a0a9f1f in mpix_gtl_init () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gtl_hsa.so.0
+#13 0x0000154d6a648af8 in MPII_Init_thread () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#14 0x0000154d6a24cab6 in PMPI_Init_thread () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#15 0x0000000000445229 in mfem_mgis::initialize(int&, char**&) ()
+#16 0x00000000004342bc in main ()
+== 17:01:59 process 3234674
+#0  0x000014a9a9ba0a29 in __strncmp_evex () from /lib64/libc.so.6
+#1  0x000014a9472a5c9c in _pmi2_info_getnodeattr () from /opt/cray/pe/lib64/libpmi.so.0
+#2  0x000014a9472b0111 in PMI2_Info_GetNodeAttr () from /opt/cray/pe/lib64/libpmi.so.0
+#3  0x000014a9af804613 in MPIU_CRAY_exchange_lrank_numas () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#4  0x000014a9af801887 in MPIDI_CRAY_post_init () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#5  0x000014a9af6e14b5 in MPID_InitCompleted () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#6  0x000014a9af617ed5 in MPII_Init_thread () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#7  0x000014a9af21bab6 in PMPI_Init_thread () from /opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12
+#8  0x0000000000445229 in mfem_mgis::initialize(int&, char**&) ()
+#9  0x00000000004342bc in main ()

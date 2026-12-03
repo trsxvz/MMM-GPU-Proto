@@ -1,0 +1,91 @@
+elements 1048576 | dofs 3257475 | smallest edge 0.000390625 m | critical time step 2.439452343e-06 s | time step 1.951561874e-06 s
+steps 40 | time 7.806247498e-05 s | ||u|| 0.4067078884 | roll force -26894.41495 N along y and -10978.20139 N along x on 65 nodes | push force -3.264334666e-10 N
+momentum along x 9749.272698 kg.m/s | impulse of the constraints -0.7273024053 N.s | balance 8.566480858e-12 kg.m/s
+norms of Manta | ||Ux||1 0.00039030082839264165 | ||Uy||1 4.6083074287295087e-08 | ||Uz||1 1.8709794877908596e-09 | ||Ux||inf 3.782417758239917e-10 | ||Uy||inf 1.4779195574623883e-10 | ||Uz||inf 1.6146411553491731e-10
+time 1.570 s | first step 0.070 s | outputs 0.000 s | per step 38.4739 ms | after the loop 0.001 s
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+timed behaviour: calls 5365760 seconds 0.586400 counter 9.598e-09
+timed behaviour: calls 5079040 seconds 0.556287 counter 9.785e-09
+timed behaviour: calls 5160960 seconds 0.563582 counter 9.732e-09
+timed behaviour: calls 5099520 seconds 0.558844 counter 9.547e-09
+timed behaviour: calls 5386240 seconds 0.589148 counter 9.480e-09
+timed behaviour: calls 5386240 seconds 0.586637 counter 9.768e-09
+timed behaviour: calls 5365760 seconds 0.663214 counter 9.622e-09
+timed behaviour: calls 5201920 seconds 0.569675 counter 9.473e-09
+timed behaviour: calls 5324800 seconds 0.581518 counter 9.696e-09
+timed behaviour: calls 5181440 seconds 0.568058 counter 9.460e-09
+timed behaviour: calls 5263360 seconds 0.573788 counter 9.469e-09
+timed behaviour: calls 5365760 seconds 0.587796 counter 9.800e-09
+timed behaviour: calls 5345280 seconds 0.584969 counter 9.556e-09
+timed behaviour: calls 5345280 seconds 0.585316 counter 9.587e-09
+timed behaviour: calls 5222400 seconds 0.572524 counter 9.459e-09
+timed behaviour: calls 5304320 seconds 0.624358 counter 9.502e-09
+timed behaviour: calls 5263360 seconds 0.619194 counter 9.606e-09
+timed behaviour: calls 5099520 seconds 0.603596 counter 9.516e-09
+timed behaviour: calls 5345280 seconds 0.584617 counter 9.726e-09
+timed behaviour: calls 5120000 seconds 0.560974 counter 9.516e-09
+timed behaviour: calls 5201920 seconds 0.569678 counter 9.550e-09
+timed behaviour: calls 5140480 seconds 0.560800 counter 9.667e-09
+timed behaviour: calls 5263360 seconds 0.576373 counter 9.459e-09
+timed behaviour: calls 5324800 seconds 0.582518 counter 9.541e-09
+timed behaviour: calls 5079040 seconds 0.557510 counter 9.534e-09
+timed behaviour: calls 5283840 seconds 0.577413 counter 9.460e-09
+timed behaviour: calls 5386240 seconds 0.591931 counter 9.586e-09
+timed behaviour: calls 5324800 seconds 0.581399 counter 9.621e-09
+timed behaviour: calls 5099520 seconds 0.558770 counter 9.459e-09
+timed behaviour: calls 5365760 seconds 0.585217 counter 9.658e-09
+timed behaviour: calls 5386240 seconds 0.635228 counter 9.502e-09
+timed behaviour: calls 5120000 seconds 0.557719 counter 9.985e-09
+timed behaviour: calls 5099520 seconds 0.559512 counter 9.564e-09
+timed behaviour: calls 5386240 seconds 0.587591 counter 9.758e-09
+timed behaviour: calls 5345280 seconds 0.628425 counter 9.628e-09
+timed behaviour: calls 5345280 seconds 0.585313 counter 9.460e-09
+timed behaviour: calls 5079040 seconds 0.559158 counter 9.460e-09
+timed behaviour: calls 5099520 seconds 0.558658 counter 9.541e-09
+timed behaviour: calls 5386240 seconds 0.589437 counter 9.700e-09
+timed behaviour: calls 5386240 seconds 0.631402 counter 9.596e-09
+timed behaviour: calls 5365760 seconds 0.587699 counter 9.575e-09
+timed behaviour: calls 5263360 seconds 0.575962 counter 9.597e-09
+timed behaviour: calls 5079040 seconds 0.557210 counter 9.759e-09
+timed behaviour: calls 5079040 seconds 0.559398 counter 9.468e-09
+timed behaviour: calls 5079040 seconds 0.556601 counter 9.518e-09
+timed behaviour: calls 5160960 seconds 0.562929 counter 9.822e-09
+timed behaviour: calls 5242880 seconds 0.573285 counter 9.552e-09
+timed behaviour: calls 5386240 seconds 0.587312 counter 9.481e-09
+timed behaviour: calls 5242880 seconds 0.572284 counter 9.737e-09
+timed behaviour: calls 5120000 seconds 0.560364 counter 9.534e-09
+timed behaviour: calls 5242880 seconds 0.575649 counter 9.559e-09
+timed behaviour: calls 5365760 seconds 0.589642 counter 9.468e-09
+timed behaviour: calls 5365760 seconds 0.585643 counter 9.563e-09
+timed behaviour: calls 5079040 seconds 0.552721 counter 9.765e-09
+timed behaviour: calls 5304320 seconds 0.575535 counter 1.035e-08
+timed behaviour: calls 5099520 seconds 0.558564 counter 9.603e-09
+timed behaviour: calls 5222400 seconds 0.570016 counter 9.696e-09
+timed behaviour: calls 5386240 seconds 0.586947 counter 9.721e-09
+timed behaviour: calls 5345280 seconds 0.584054 counter 9.576e-09
+timed behaviour: calls 5120000 seconds 0.560783 counter 9.458e-09
+timed behaviour: calls 5099520 seconds 0.557526 counter 9.641e-09
+timed behaviour: calls 5242880 seconds 0.573294 counter 9.743e-09
+timed behaviour: calls 5099520 seconds 0.557684 counter 9.462e-09
+timed behaviour: calls 5222400 seconds 0.571930 counter 9.571e-09
+ |-- start timetable -----------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                      |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                      |                  1 |           1.573728 |           1.579144 |           1.594163 |        100.000000% |          0.951081% |
+ | |--> FED::Constructor       |                  1 |           0.005759 |           0.011053 |           0.023657 |          1.484004% |        114.043625% |
+ | |--> CDTI::advance          |                 40 |           1.563603 |           1.564625 |           1.565679 |         98.213197% |          0.067341% |
+ |    |--> CDTI::predict       |                 40 |           0.000851 |           0.001281 |           0.002429 |          0.152347% |         89.575503% |
+ |    |--> CDTI::setup         |                 40 |           0.003753 |           0.004923 |           0.006312 |          0.395968% |         28.221559% |
+ |       |--> NLEPIB::setup    |                 40 |           0.003527 |           0.004785 |           0.006276 |          0.393715% |         31.170119% |
+ |    |--> CDTI::integrate     |                 40 |           1.227286 |           1.227353 |           1.227379 |         76.992056% |          0.002134% |
+ |    |--> CDTI::residual      |                 40 |           0.312118 |           0.317739 |           0.325096 |         20.392917% |          2.315492% |
+ |    |--> CDTI::accelerations |                 40 |           0.001707 |           0.002482 |           0.003214 |          0.201583% |         29.478075% |
+ |    |--> CDTI::constraints   |                 40 |           0.001373 |           0.008333 |           0.014157 |          0.888069% |         69.893932% |
+ |    |--> CDTI::correct       |                 40 |           0.001008 |           0.002236 |           0.003653 |          0.229169% |         63.357503% |
+ | |--> NLEPIB::update         |                 40 |           0.002511 |           0.003391 |           0.004827 |          0.302799% |         42.353808% |
+ |-- end timetable -------------------------------------------------------------------------------------------------------------------------------------------|

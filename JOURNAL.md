@@ -10767,3 +10767,70 @@ impact test of the gallery of Manta).
   a job can start with two slower runs (late process, integration
   section 7 % higher too): one round is not a measurement.
 - Node-hours: 0.9 (four jobs of 4 to 8 minutes on two nodes).
+
+### 2026-12-03, Manta itself on the cores against the prototype: the two cases of explicit dynamics on the MI300A nodes
+
+- Request: build Manta (commit `336599c9`) for the cores of the MI300A
+  nodes, run its own Charpy example and rolling test on the meshes of the
+  tables next to the prototype on the same nodes (cores AoS, GPUs SoA),
+  compare the Charpy results; like with like on the cores (same behaviour
+  through the generic interface of MFront, point by point); no file of
+  Manta in the repository (AGPL). Recipe and scripts in `cases/manta`,
+  results in `results/manta-cpu-2026-12-03`.
+- Build: Manta has a mode without its embedded Spack (`SPACK_BYPASS`,
+  one installation path per third party): archives fetched on the laptop,
+  third parties built by hand with the versions it pins (TFEL 5.1.0, MGIS
+  3.1.0, PETSc 3.24.1 with MUMPS 5.7.3, MOAB, Zoltan), only its module
+  `modeling` and its dependencies; 4,900 files on the scratch, 11 minutes
+  on a node. Its rolling test, unchanged, passes on the laptop and on
+  Adastra.
+- Same results: on the mesh of Manta (22,766 steps, state updated) the
+  histories of Manta and of the prototype agree to ten digits (deflection
+  -5.073625463 mm for Manta, the prototype on the cores with either
+  behaviour library, and on the GPUs); on every mesh timed, same norm of
+  the displacements to the ten digits printed.
+- Times per step, two nodes: Charpy impact test, 8.8 M hexahedra, first
+  1000 steps: Manta 818.5 ms (192 processes), the prototype on the same
+  cores in AoS with the behaviour library built by Manta 121.4 ms, the
+  GPUs in SoA 6.09 ms: 6.7 and 134 times. Rolling, 8.39 M hexahedra, 15
+  steps: Manta 60.9 s (128 processes), the prototype 174.8 ms on the same
+  processes, the GPUs 6.85 ms.
+- Where the time of Manta goes: the behaviour is the same binary for both
+  codes and is called once per point and per step by both, but a call
+  lasts 300 ns in Manta and 120 ns in the prototype (a library standing
+  for the one of the behaviours times the calls,
+  `cases/manta/timed-behaviour.cxx`); around the behaviour Manta spends 7
+  times what the prototype spends; its constraints are Lagrange
+  multipliers whose system is analysed and factorised by MUMPS at each
+  step, the analysis on one process: 9 to 16 % of its Charpy step after
+  the impact, 96 % of its rolling step (59.6 s of 60.6), without which the
+  rolling step is 0.98 s, 5.6 times the one of the prototype.
+- Findings on Manta at this commit: its Charpy example reads its critical
+  time step before it is computed (the copy of its documentation does
+  not, and updates the state of the behaviour, which the example does
+  not); without the update the computation is not a reference (Manta, the
+  prototype on the cores and on the GPUs separate after 3,650 steps); the
+  distribution of a mesh of more than 5.16 million hexahedra read by one
+  process overflows 32-bit byte displacements (modified locally for the
+  mesh of 8.8 M hexahedra); its grid generator needs a number of
+  processes which cuts the grid in equal bricks (128 instead of 192 for
+  its rolling test).
+- Start-up of the prototype (asked along the way): 30 to 150 s on the
+  cores, 9 to 16 s on the GPUs, whatever the mesh. It is the
+  initialisation of the runtime of HIP in each process (about 240 bundles
+  of GPU code of the executable, libmfem and libHYPRE extracted one by
+  one), started in `MPI_Init` by the GPU layer of cray-mpich, or by Umpire
+  in hypre without it; the mesh and the set up of the case take less than
+  1 s. Not fixed: no launch setting avoids it (three tried).
+- Traps: (1) `set -e` does not stop a function called on the left of
+  `||` (a failed configuration of PETSc went unnoticed); (2) the Python
+  3.9 of Adastra has a package `utils` which hides the one of the
+  configuration of PETSc; (3) the installed configuration of Manta looks
+  for its third parties in `${CMAKE_INSTALL_LIBDIR}` of the project which
+  uses it; (4) including `<mpi.h>` before the headers of Manta brings the
+  C++ bindings of Open MPI and their namespace `MPI`, which hides the
+  class of Manta; (5) the wall time of a whole launch is not the time of
+  its loop: the first launch of the prototype in a job costs 45 to 75 s
+  more than the next ones, which read as a slower behaviour library.
+- Node-hours: 4.4 (4.0 for Manta and the comparison, 0.4 for the start-up
+  of the prototype).

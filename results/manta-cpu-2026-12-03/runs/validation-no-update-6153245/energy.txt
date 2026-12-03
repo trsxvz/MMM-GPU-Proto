@@ -1,0 +1,7 @@
+JobID|JobName|NNodes|NTasks|Elapsed|ConsumedEnergyRaw|State
+6153245|fm-charpy-manta-valid|1||00:08:26||RUNNING
+6153245.batch|batch|1|1|00:08:26|0|RUNNING
+6153245.extern|extern|1|1|00:08:26|0|RUNNING
+6153245.0|bash|1|48|00:01:35|91867|COMPLETED
+6153245.1|bash|1|4|00:00:20|23018|COMPLETED
+6153245.2|manta-charpy|1|48|00:06:17|386079|COMPLETED
