@@ -109,6 +109,88 @@ Manta and of the prototype (IPC of the behaviour in each code); the
 rolling job resubmitted (6155672) with histories of both builds for the
 bit for bit comparison.
 
+State (03/12, 23:30): C and B done and committed; A waits for its last
+four jobs (queued: CPU-only build with -O3 on the cores of 2 nodes for the
+Charpy and the rolling cases, Manta's mesh on 1 node, polycrystal
+start-up on 1 node).
+
+- C done (results/layout-fairness-2026-12-03, commits 2844916e patch 0321,
+  f00f444b cases, 841a5e7a results): AoS / SoA per step on two nodes 1.32
+  (Charpy) and 1.31 (rolling) as in the tables; 1.10 and 1.08 with the
+  derivatives of the unknowns component by component, 1.08 with the
+  inverses of the jacobians too (they weigh 1 to 1.5 %), 1.11 with the
+  fused kernel in both layouts. 70 % of the gap was the array of the
+  derivatives of the prototype (its kernel 2.04 ms in AoS, 0.87 ms component
+  by component); the layout of the materials alone: 1.08 to 1.11 (kernel of
+  the gradients writing F, behaviour). The fused kernel is faster in both
+  layouts. 72 histories the same to the bit; 63 tests on a node and
+  mutations g1-g3 detected (job 6156790).
+- B done (section "Where the step of Manta goes, and why" of
+  results/manta-cpu-2026-12-03, commit 30d588f6): perf on two processes of
+  Manta, two nodes: behaviour 12.7 % (IPC 1.09 against 2.97 in the
+  prototype: same instructions, memory), around the behaviour 25.3 %,
+  update of the states by generic copies 15.8 %, waiting in the
+  MPI_Allreduce closing the assembly 15.8 %, element loop and PETSc 9.2 %,
+  constraints 7.5 %, mesh moved 5.8 %; sources of Manta for each; contact
+  multipliers by Jacobi instead of MUMPS: 9.09 ms per step instead of 20.21
+  (Manta's mesh), same results; design choices against implementation
+  costs.
+- mfem-mgis patch 0322 (commit 792f0a5c): sources with kernels at -O3
+  without device (the CPU-only build was 14 to 18 % slower than the GPU
+  build on the cores at -O2). CPU-only stack rebuilt with it on login8
+  (tests passed: charpy 14, rolling 12, CentralDifferenceTimeIntegratorTest
+  4; 398 files in cpu/, polycrystal included).
+
+State (03/12, 23:00): first results and three problems found.
+
+- A, Manta's mesh (job 6154845, 1 node): the CPU-only executable is NOT
+  identical to the bit to the GPU build on the cores (history differs from
+  the first line, step 50, at 1e-13 to 3e-10 relative: the order of the
+  same size as between 48 and 96 processes), and it is 14 to 18 % SLOWER
+  per step (1.03 ms for 0.91 on 48 processes, 0.56 for 0.48 on 96): the
+  section `residual` (inner forces) costs 6.9 s for 4.0. Cause established
+  on the login node (one process, Manta's mesh, 300 steps): gcc compiles
+  the sources with kernels of mfem-mgis at the -O2 of mfem-mgis, while the
+  GPU build compiles their host code with the clang of ROCm at -O3 (release
+  flags of CMake for HIP); at -O3 the inner forces are 2.5 times faster
+  (residual 1.52 s for 3.80; step 29.2 ms for 38.9) and -O3 on these sources
+  alone suffices. Change of mfem-mgis (patch 0322, small): without CUDA nor
+  HIP, the sources with kernels are compiled at -O3 in release mode. The
+  CPU-only stack is rebuilt with it (F/src/overlay-cpu.tgz) once the 2-node
+  Charpy job (6155678, running, measuring the -O2 build) is over; its
+  CPU-only computations are then measured again (short job). The
+  differences to the bit come from the compilers (gcc with FMA contraction
+  and -march=native against clang for the host without -march, for MFEM
+  and the kernels): not removable without compiling the CPU build with the
+  clang of ROCm; reported as such.
+- Start-up (A): CPU-only 7.2 s (96 processes, Manta's mesh), 13.2 s (128,
+  rolling, first launch of the job), 13.5 s (192) against 61, 100, 72 s
+  for the GPU build. The first CPU-only launch of job 6154845 took 75 s
+  (first read of the new files on a compute node?): to be confirmed.
+- Manta with its multipliers preconditioned by their diagonal (`-jacobi`,
+  Manta's mesh, 22,766 steps): 9.09 ms per step for 20.21 with MUMPS, the
+  same deflection and norm to the 10 digits printed (histories 2e-12 to
+  3e-9 apart): the factorisation of the contact system is more than half
+  of Manta's step on this mesh.
+- C (coordinator, 22:45): (1) lf-charpy 6154848 FAILED: the held jobs
+  kept the script variants.slurm of their submission (Slurm keeps a copy),
+  which predates the parsing of the environment of the variants: the words
+  `layouts=...` and `MFEM_MGIS_...=...` went to the program as options
+  ("Unrecognized option: layouts=PointByPoint"), status 1 after 8 s; only
+  the base variant ran. Rolling 6154849 had the same problem: cancelled.
+  Both resubmitted with the current script (6156791, 6156792). (2)
+  gpu-tests 6155582: the default library of the behaviour of the cases is
+  `src/libBehaviour.so` relative to the directory of the tests, not on
+  their command line (keep-tests.py --also fixes it), and
+  GradientsKernelsTest found a real defect of the fused mode: the F-bar
+  formulation and the regularization of Faltus et al. read the stored
+  derivatives at the centers of the elements (`d0->values`), which the fused
+  mode no longer stored. Fixed: the derivatives of the additional rules of
+  the kernels are always stored, the two kernels refuse non stored ones,
+  the test stores them as the problems do. Rebuilt on login8, tests
+  resubmitted (6156790). The Charpy and rolling cases do not use these
+  regularizations: their measurements are not affected.
+
 Jobs (queued):
 
 | job | nodes | what |
