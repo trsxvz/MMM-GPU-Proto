@@ -110,6 +110,58 @@ namespace mfem_mgis {
   getQuadratureDataLayoutSpecification(attributes::MayThrow,
                                        const Parameters& params);
   /*!
+   * \brief name of the parameter of the non linear evolution problems giving
+   * the layouts of the arrays that the computations by kernels keep over the
+   * integration points of all the elements of the mesh, for each
+   * integration rule: the derivatives of the unknowns with respect to the
+   * reference coordinates and their values at the points, computed at each
+   * computation of the gradients and read by the kernels of the gradients
+   * of the materials (`UnknownsDerivatives`, see
+   * `batch::UnknownsDerivatives`), and the inverses of the jacobians of the
+   * element transformations, computed once and read by the kernels of the
+   * gradients, of the inner forces and of the stiffness matrices
+   * (`InverseJacobians`, see `batch::ElementsJacobians`). Its value is
+   * either a string, giving the layout of both, or a set of parameters
+   * giving the layout of each: `PointByPoint`, `ComponentByComponent` or
+   * `Automatic` (default), which is the layout of the gradients of the
+   * materials given to the problem (see `quadrature_data_layout_parameter`),
+   * component by component if this one is automatic and the kernels compute
+   * on a GPU. These arrays are internal to the computations by kernels:
+   * their layouts change neither the layouts of the materials nor the
+   * results, to the last bit. The default values are given by the
+   * environment variables `MFEM_MGIS_UNKNOWNS_DERIVATIVES_LAYOUT` and
+   * `MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT`, if defined.
+   */
+  inline constexpr const char* mesh_points_data_layout_parameter =
+      "MeshPointsDataLayout";
+
+  /*!
+   * \brief layouts of the arrays kept by the computations by kernels over the
+   * integration points of all the elements of the mesh, as given by the
+   * `MeshPointsDataLayout` parameter: an empty value selects the layout of
+   * the gradients of the materials (`Automatic`, the default)
+   */
+  struct MeshPointsDataLayoutSpecification {
+    //! \brief layout of the derivatives of the unknowns and of their values
+    std::optional<mgis::FieldLayout> unknowns_derivatives;
+    //! \brief layout of the inverses of the jacobians
+    std::optional<mgis::FieldLayout> inverse_jacobians;
+  };
+
+  /*!
+   * \return the specification of the layouts given by the
+   * `MeshPointsDataLayout` parameter, or, for the arrays that it does not
+   * give, by the environment variables `MFEM_MGIS_UNKNOWNS_DERIVATIVES_LAYOUT`
+   * and `MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT` (`Automatic` if they are not
+   * defined)
+   * \param[in] params: parameters
+   * \throws std::runtime_error if the value of the parameter or of the
+   * environment variables is invalid
+   */
+  MFEM_MGIS_EXPORT [[nodiscard]] MeshPointsDataLayoutSpecification
+  getMeshPointsDataLayoutSpecification(attributes::MayThrow,
+                                       const Parameters& params);
+  /*!
    * \return the layouts of the arrays of a material given by a
    * specification, the automatic layouts being chosen from the placement of
    * the integration of its behaviour: `ComponentByComponent` if it is

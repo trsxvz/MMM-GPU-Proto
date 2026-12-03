@@ -215,6 +215,32 @@ namespace mfem_mgis {
      * `MFEM_MGIS_QUADRATURE_DATA_LAYOUT`, if defined.
      */
     static const char* const QuadratureDataLayout;
+    /*!
+     * \brief name of the parameter giving the layouts of the arrays that
+     * the computations by kernels keep over the integration points of all
+     * the elements of the mesh, derivatives of the unknowns and inverses of
+     * the jacobians: `Automatic` (default: the layout of the gradients of the
+     * materials), `PointByPoint` or `ComponentByComponent` (see
+     * `mesh_points_data_layout_parameter`). The default values are given by
+     * the environment variables `MFEM_MGIS_UNKNOWNS_DERIVATIVES_LAYOUT` and
+     * `MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT`, if defined.
+     */
+    static const char* const MeshPointsDataLayout;
+    /*!
+     * \brief name of the parameter selecting how the kernels compute the
+     * gradients of the materials (see `GradientsComputation`): `TwoKernels`
+     * (default: the derivatives of the unknowns are computed by a kernel
+     * over the points of all the elements and stored, then read by the
+     * kernel of the gradients of each material) or `Fused` (the kernel of
+     * the gradients of each material computes the derivatives at its points
+     * from the values of the unknowns element by element, without
+     * intermediate array, except at the centers of the elements of the
+     * regularizations, see
+     * `MultiMaterialNonLinearIntegrator::setFusedGradientsKernels`). Both
+     * give the same results, bit for bit. The default value is given by the
+     * environment variable `MFEM_MGIS_GRADIENTS_KERNELS`, if defined.
+     */
+    static const char* const GradientsKernels;
     //! \brief computations of the tangent operator
     enum struct TangentOperatorComputationMode {
       //! \brief stiffness matrices computed element by element, assembled

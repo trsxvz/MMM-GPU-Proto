@@ -20,6 +20,7 @@
 
 namespace mfem {
   // forward declarations
+  class DofToQuad;
   class FiniteElementSpace;
   class IntegrationRule;
 }  // end of namespace mfem
@@ -48,11 +49,31 @@ namespace mfem_mgis::batch {
      * `i + vdim * (j + dim * (q + nq * e))`. In the memory of MFEM, valid
      * on the device if a device is enabled. They are converted to physical
      * derivatives by the kernels with the inverses of the jacobians of the
-     * element transformations (see `ElementsGeometry`).
+     * element transformations (see `ElementsGeometry`). Empty if the
+     * derivatives are not stored (see `stored`).
      */
     mfem::Vector values;
-    //! \brief values of the unknowns element by element (workspace)
+    /*!
+     * \brief if true (default), the derivatives are stored in `values`;
+     * otherwise, the kernels of the gradients compute them at the points of
+     * each material from the values of the unknowns element by element
+     * (`element_values`) and from the gradients of the shape functions
+     * (`maps`), in the same order of the operations, without this
+     * intermediate array (see `computeUnknownsDerivatives`)
+     */
+    bool stored = true;
+    /*!
+     * \brief values of the unknowns element by element, in the layout of the
+     * element restriction of MFEM (`node + nd * (component + vdim *
+     * element)`)
+     */
     mfem::Vector element_values;
+    /*!
+     * \brief values and gradients of the shape functions at the points of
+     * the rule, on the reference element (`mfem::DofToQuad` in the `FULL`
+     * mode, kept by the finite element of the space)
+     */
+    const mfem::DofToQuad* maps = nullptr;
     /*!
      * \brief values of the unknowns at the integration points, if computed
      * (see `computeUnknownsDerivatives`): the value of the `i`-th component
@@ -81,6 +102,8 @@ namespace mfem_mgis::batch {
     int nq = 0;
     //! \brief number of elements
     int ne = 0;
+    //! \brief number of degrees of freedom per element and per component
+    int nd = 0;
   };
 
   /*!
@@ -279,6 +302,12 @@ namespace mfem_mgis::batch {
    * computed
    * \param[in] l: layout of the derivatives and of the values (see
    * `UnknownsDerivatives::layout`)
+   * \param[in] store: if true (default), the derivatives are computed and
+   * stored; otherwise only the values of the unknowns element by element
+   * are computed (and the values at the points, if requested), the kernels
+   * of the gradients computing the derivatives at their points (see
+   * `UnknownsDerivatives::stored`). Both give the same gradients, bit for
+   * bit.
    */
   MFEM_MGIS_EXPORT [[nodiscard]] bool computeUnknownsDerivatives(
       Context& ctx,
@@ -287,7 +316,8 @@ namespace mfem_mgis::batch {
       const mfem::Vector& u,
       const mfem::IntegrationRule& ir,
       const bool values = false,
-      const mgis::FieldLayout l = mgis::FieldLayout::POINT_BY_POINT) noexcept;
+      const mgis::FieldLayout l = mgis::FieldLayout::POINT_BY_POINT,
+      const bool store = true) noexcept;
   /*!
    * \brief gathers the values of the unknowns at the integration points of
    * a material, in the order of the points of the material, by a kernel, on
@@ -313,7 +343,9 @@ namespace mfem_mgis::batch {
    * at all its integration points, by a kernel: macroscopic gradients plus
    * the contributions of the unknowns, written in the array of the
    * gradients of the material (in its layout), on the device if a device is
-   * enabled
+   * enabled. The derivatives of the unknowns at the points are read in `d`,
+   * or, if they are not stored (see `UnknownsDerivatives::stored`), computed
+   * by the same kernel from the values of the unknowns element by element.
    * \return true on success
    * \param[in, out] ctx: execution context
    * \param[in, out] m: material. All the elements of its quadrature space

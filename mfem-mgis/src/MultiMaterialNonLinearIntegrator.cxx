@@ -556,10 +556,25 @@ namespace mfem_mgis {
       const mfem::FiniteElementSpace& fes,
       const mfem::Vector& u) noexcept {
     // derivatives of the unknowns, computed once for each integration rule,
-    // over all the elements of the mesh, in the layout of the data of the
-    // points
-    const auto layout = this->getMeshPointsDataLayout();
+    // over all the elements of the mesh, in their layout, or, with the
+    // fused kernels, by the kernels of the gradients of the materials from
+    // the values of the unknowns element by element. The derivatives at
+    // the points of the additional rules of the kernels (centers of the
+    // elements of the F-bar formulation and of the regularization of Faltus
+    // et al.), which other kernels read, are always stored.
+    const auto layout = this->getUnknownsDerivativesLayout();
     const auto rules = this->getIntegrationRules();
+    auto stored_rules = std::vector<const mfem::IntegrationRule*>{};
+    if (this->fused_gradients_kernels) {
+      for (const auto& bis : this->behaviour_integrators) {
+        for (const auto& bi : bis) {
+          for (const auto* const r :
+               bi->getAdditionalIntegrationRulesForKernels()) {
+            stored_rules.push_back(r);
+          }
+        }
+      }
+    }
     // the derivatives of the rules which are no longer used are released
     std::erase_if(this->unknowns_derivatives, [&rules](const auto& d) {
       return std::find(rules.begin(), rules.end(), d.first) == rules.end();
@@ -577,8 +592,14 @@ namespace mfem_mgis {
                (bi->requiresUnknownsValuesForKernels()));
         }
       }
-      if (!batch::computeUnknownsDerivatives(ctx, this->unknowns_derivatives[r],
-                                             fes, u, *r, values, layout)) {
+      const auto store =
+          (!this->fused_gradients_kernels) ||
+          (std::find(stored_rules.begin(), stored_rules.end(), r) !=
+           stored_rules.end());
+      if (!batch::computeUnknownsDerivatives(ctx,
+                                             this->unknowns_derivatives[r],
+                                             fes, u, *r, values, layout,
+                                             store)) {
         return false;
       }
     }
@@ -670,11 +691,24 @@ namespace mfem_mgis {
                : mgis::FieldLayout::POINT_BY_POINT);
   }  // end of getMeshPointsDataLayout
 
+  mgis::FieldLayout
+  MultiMaterialNonLinearIntegrator::getUnknownsDerivativesLayout()
+      const noexcept {
+    return this->mesh_points_data_layout.unknowns_derivatives.value_or(
+        this->getMeshPointsDataLayout());
+  }  // end of getUnknownsDerivativesLayout
+
+  mgis::FieldLayout
+  MultiMaterialNonLinearIntegrator::getInverseJacobiansLayout() const noexcept {
+    return this->mesh_points_data_layout.inverse_jacobians.value_or(
+        this->getMeshPointsDataLayout());
+  }  // end of getInverseJacobiansLayout
+
   bool MultiMaterialNonLinearIntegrator::computeElementsGeometry(
       Context& ctx, const mfem::FiniteElementSpace& fes) noexcept {
     // computed once for each integration rule (the mesh does not change)
     try {
-      const auto layout = this->getMeshPointsDataLayout();
+      const auto layout = this->getInverseJacobiansLayout();
       for (const auto* const r : this->getIntegrationRules()) {
         if (!this->elements_geometry.contains(r)) {
           if (!batch::computeElementsGeometry(ctx, this->elements_geometry[r],
@@ -742,6 +776,16 @@ namespace mfem_mgis {
       const QuadratureDataLayoutSpecification& s) noexcept {
     this->quadrature_data_layout = s;
   }  // end of setQuadratureDataLayout
+
+  void MultiMaterialNonLinearIntegrator::setMeshPointsDataLayout(
+      const MeshPointsDataLayoutSpecification& s) noexcept {
+    this->mesh_points_data_layout = s;
+  }  // end of setMeshPointsDataLayout
+
+  void MultiMaterialNonLinearIntegrator::setFusedGradientsKernels(
+      const bool b) noexcept {
+    this->fused_gradients_kernels = b;
+  }  // end of setFusedGradientsKernels
 
   size_type MultiMaterialNonLinearIntegrator::
       getNumberOfOrderedStiffnessMatricesAssemblies() const noexcept {

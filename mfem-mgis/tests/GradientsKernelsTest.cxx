@@ -25,7 +25,11 @@
  * Checksums of the stiffness matrices, of the action and of the diagonal of
  * the tangent operator computed by kernels are written: two builds, or the
  * layouts of the data at the integration points, are compared bit for bit
- * with them.
+ * with them. The gradients computed by kernels are the same bit for bit with
+ * the derivatives of the unknowns or the inverses of the jacobians stored
+ * component by component, and with the derivatives computed by the kernel of
+ * the gradients without being stored (`MeshPointsDataLayout`,
+ * `GradientsKernels`).
  * \date   09/10/2026
  */
 
@@ -480,7 +484,72 @@ static void testCase(mfem_mgis::Context& ctx,
     check(
         (!reference.empty()) && (vmax != 0) && (d <= kernels_tolerance * vmax),
         name + ": gradients");
-    // inner forces computed from arbitrary thermodynamic forces
+    // the same gradients, bit for bit, with the arrays kept over the points
+    // of all the elements in the other layout (derivatives of the unknowns,
+    // inverses of the jacobians, see `MeshPointsDataLayout`) and with the
+    // derivatives computed by the kernel of the gradients, without being
+    // stored (see `GradientsKernels`; the derivatives at the centers of the
+    // elements of the regularizations, read by their kernels, are stored, as
+    // the problems do). The gradients are set to NaN before each
+    // computation; the default ones are computed again at the end (the
+    // regularizations keep data of the last computation).
+    struct MeshPointsVariant {
+      const char* const description;
+      const mgis::FieldLayout derivatives;
+      const bool store;
+      const mgis::FieldLayout jacobians;
+    };
+    constexpr auto pbp = mgis::FieldLayout::POINT_BY_POINT;
+    constexpr auto cbc = mgis::FieldLayout::COMPONENT_BY_COMPONENT;
+    for (const auto& variant :
+         {MeshPointsVariant{"derivatives stored component by component", cbc,
+                            true, pbp},
+          MeshPointsVariant{"inverses of the jacobians stored component by "
+                            "component",
+                            pbp, true, cbc},
+          MeshPointsVariant{"derivatives not stored", pbp, false, pbp},
+          MeshPointsVariant{"derivatives not stored, inverses of the "
+                            "jacobians stored component by component",
+                            pbp, false, cbc}}) {
+      const auto vname = name + ", " + variant.description;
+      auto vderivatives = batch::UnknownsDerivativesSet{};
+      auto vgeometry = batch::ElementsGeometrySet{};
+      for (const auto* const ri : rules) {
+        const auto store = variant.store || (ri != r);
+        check(batch::computeUnknownsDerivatives(ctx, vderivatives[ri], fes, u,
+                                                *ri, false, variant.derivatives,
+                                                store),
+              vname + ": computation of the derivatives of the unknowns (" +
+                  ctx.getErrorMessage() + ")");
+        check(vderivatives[ri].stored == store,
+              vname + ": storage of the derivatives");
+        check((vderivatives[ri].values.Size() == 0) != store,
+              vname + ": size of the derivatives");
+        check(batch::computeElementsGeometry(ctx, vgeometry[ri], fes, *ri,
+                                             variant.jacobians),
+              vname + ": computation of the geometric data (" +
+                  ctx.getErrorMessage() + ")");
+      }
+      mat.synchronizeOnHost();
+      setArbitraryValues(mgis::behaviour::getGradientsView(mat.s1),
+                         [](const real) {
+                           return std::numeric_limits<real>::quiet_NaN();
+                         });
+      check(bi.computeGradientsByKernels(ctx, vderivatives, vgeometry),
+            vname + ": computation of the gradients by kernels (" +
+                ctx.getErrorMessage() + ")");
+      mat.synchronizeOnHostForReading();
+      const auto vvalues = gradients();
+      auto same = vvalues.size() == values.size();
+      for (std::size_t i = 0; same && (i != values.size()); ++i) {
+        same = vvalues[i] == values[i];
+      }
+      std::cout << vname << ": " << (same ? "same" : "DIFFERENT")
+                << " gradients\n";
+      check(same, vname + ": gradients not the same bit for bit");
+    }
+    check(bi.computeGradientsByKernels(ctx, derivatives, geometry),
+          name + ": computation of the gradients by kernels");    // inner forces computed from arbitrary thermodynamic forces
     mat.synchronizeOnHost();
     setArbitraryValues(mgis::behaviour::getThermodynamicForcesView(mat.s1),
                        [](const real x) { return std::sin(x); });

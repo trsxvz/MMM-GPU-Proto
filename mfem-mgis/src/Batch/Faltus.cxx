@@ -190,6 +190,11 @@ namespace mfem_mgis::batch {
             "computeFaltusCenters: invalid derivatives of the unknowns at the "
             "center of the elements");
       }
+      if ((d0 != nullptr) && (!d0->stored)) {
+        return ctx.registerErrorMessage(
+            "computeFaltusCenters: the derivatives of the unknowns at the "
+            "center of the elements are not stored");
+      }
       const auto use_device = mfem::Device::IsEnabled();
       const auto macroscopic_gradients = m.getMacroscopicGradients();
       auto a = internals::FaltusCentersKernelArguments{};

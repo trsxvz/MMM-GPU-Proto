@@ -273,6 +273,31 @@ namespace mfem_mgis {
     void setQuadratureDataLayout(
         const QuadratureDataLayoutSpecification& s) noexcept;
     /*!
+     * \brief set the layouts of the arrays that the computations by kernels
+     * keep over the integration points of all the elements of the mesh
+     * (derivatives of the unknowns, inverses of the jacobians, see
+     * `mesh_points_data_layout_parameter`), the layouts not given being the
+     * one of the gradients of the materials (see `getMeshPointsDataLayout`).
+     * The inverses of the jacobians already computed keep their layout.
+     * \param[in] s: specification
+     */
+    void setMeshPointsDataLayout(
+        const MeshPointsDataLayoutSpecification& s) noexcept;
+    /*!
+     * \brief if true, the kernels of the gradients of the materials compute
+     * the derivatives of the unknowns at their points from the values of the
+     * unknowns element by element (one kernel per material), instead of
+     * reading them in an array computed by a first kernel over the points of
+     * all the elements (false, the default). Both give the same gradients,
+     * bit for bit (see `batch::UnknownsDerivatives::stored`). The
+     * derivatives at the points of the additional integration rules of the
+     * kernels (centers of the elements of the F-bar formulation and of the
+     * regularization of Faltus et al.), which their kernels read, are
+     * stored in both cases.
+     * \param[in] b: boolean
+     */
+    void setFusedGradientsKernels(const bool b) noexcept;
+    /*!
      * \return the number of assemblies made by
      * `assembleStiffnessMatrixByKernels` in a fixed order (see
      * `setOrderedStiffnessMatricesAssembly`)
@@ -639,6 +664,10 @@ namespace mfem_mgis {
     bool ordered_stiffness_matrices_assembly = false;
     //! \brief see `setQuadratureDataLayout`
     QuadratureDataLayoutSpecification quadrature_data_layout;
+    //! \brief see `setMeshPointsDataLayout`
+    MeshPointsDataLayoutSpecification mesh_points_data_layout;
+    //! \brief see `setFusedGradientsKernels`
+    bool fused_gradients_kernels = false;
     //! \brief see `getNumberOfOrderedStiffnessMatricesAssemblies`
     size_type ordered_stiffness_matrices_assemblies = 0;
     /*!
@@ -700,19 +729,30 @@ namespace mfem_mgis {
     [[nodiscard]] bool computeElementsDegreesOfFreedom(
         Context& ctx, const mfem::FiniteElementSpace& fes) noexcept;
     /*!
-     * \return the layout of the data computed for each integration rule
-     * over the points of all the elements of the mesh (derivatives of the
-     * unknowns, inverses of the jacobians): the layout of the gradients
+     * \return the default layout of the data computed for each integration
+     * rule over the points of all the elements of the mesh (derivatives of
+     * the unknowns, inverses of the jacobians): the layout of the gradients
      * given to the problem (see `quadrature_data_layout_parameter`), the
      * automatic layout being the component by component one if the kernels
      * compute on a GPU
      */
     [[nodiscard]] mgis::FieldLayout getMeshPointsDataLayout() const noexcept;
     /*!
+     * \return the layout of the derivatives of the unknowns (see
+     * `setMeshPointsDataLayout`)
+     */
+    [[nodiscard]] mgis::FieldLayout getUnknownsDerivativesLayout()
+        const noexcept;
+    /*!
+     * \return the layout of the inverses of the jacobians (see
+     * `setMeshPointsDataLayout`)
+     */
+    [[nodiscard]] mgis::FieldLayout getInverseJacobiansLayout() const noexcept;
+    /*!
      * \brief computes the geometric data of the integration rules of the
      * behaviour integrators which are not computed yet (see
      * `elements_geometry`), the inverses of the jacobians being stored in
-     * the layout of the data of the points (see `getMeshPointsDataLayout`)
+     * their layout (see `getInverseJacobiansLayout`)
      * \return true on success
      * \param[in, out] ctx: execution context
      * \param[in] fes: finite element space

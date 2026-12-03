@@ -61,6 +61,12 @@ namespace mfem_mgis {
   const char* const
       NonLinearEvolutionProblemImplementationBase::QuadratureDataLayout =
           quadrature_data_layout_parameter;
+  const char* const
+      NonLinearEvolutionProblemImplementationBase::MeshPointsDataLayout =
+          mesh_points_data_layout_parameter;
+  const char* const
+      NonLinearEvolutionProblemImplementationBase::GradientsKernels =
+          "GradientsKernels";
 
   std::vector<std::string>
   NonLinearEvolutionProblemImplementationBase::getParametersList() {
@@ -73,7 +79,9 @@ namespace mfem_mgis {
         NonLinearEvolutionProblemImplementationBase::InnerForcesComputation,
         NonLinearEvolutionProblemImplementationBase::TangentOperatorComputation,
         NonLinearEvolutionProblemImplementationBase::TangentOperatorAssembly,
-        NonLinearEvolutionProblemImplementationBase::QuadratureDataLayout};
+        NonLinearEvolutionProblemImplementationBase::QuadratureDataLayout,
+        NonLinearEvolutionProblemImplementationBase::MeshPointsDataLayout,
+        NonLinearEvolutionProblemImplementationBase::GradientsKernels};
   }  // end of getParametersList
 
   [[nodiscard]] static MultiMaterialNonLinearIntegrator*
@@ -227,6 +235,34 @@ namespace mfem_mgis {
     return false;
   }  // end of useOrderedTangentOperatorAssembly
 
+  /*!
+   * \return true if the kernels of the gradients compute the derivatives of
+   * the unknowns at their points, as given by the `GradientsKernels`
+   * parameter, or by the `MFEM_MGIS_GRADIENTS_KERNELS` environment variable:
+   * `TwoKernels` (default) or `Fused`
+   * \param[in] p: parameters
+   */
+  [[nodiscard]] static bool useFusedGradientsKernels(attributes::Throwing,
+                                                     const Parameters& p) {
+    const auto* const n =
+        NonLinearEvolutionProblemImplementationBase::GradientsKernels;
+    const auto* const v = "MFEM_MGIS_GRADIENTS_KERNELS";
+    const auto* const e = std::getenv(v);
+    const auto d = std::string{e != nullptr ? e : "TwoKernels"};
+    const auto value = get_if<std::string>(throwing, p, n, d);
+    if (value == "Fused") {
+      return true;
+    }
+    if (value != "TwoKernels") {
+      const auto origin = contains(p, n)
+                              ? "parameter '" + std::string{n} + "'"
+                              : "environment variable '" + std::string{v} + "'";
+      raise("invalid value '" + value + "' for " + origin +
+            " (expected 'TwoKernels' or 'Fused')");
+    }
+    return false;
+  }  // end of useFusedGradientsKernels
+
   NonLinearEvolutionProblemImplementationBase::
       NonLinearEvolutionProblemImplementationBase(
           Context&,
@@ -270,8 +306,11 @@ namespace mfem_mgis {
                            TangentOperatorComputation))),
         ordered_tangent_operator_assembly(
             useOrderedTangentOperatorAssembly(throwing, p)) {
-    // the layout is checked even without the multi-material integrator
+    // the layouts are checked even without the multi-material integrator
     const auto layout = getQuadratureDataLayoutSpecification(may_throw, p);
+    const auto mesh_points_layout =
+        getMeshPointsDataLayoutSpecification(may_throw, p);
+    const auto fused_gradients_kernels = useFusedGradientsKernels(throwing, p);
     if (this->mgis_integrator != nullptr) {
       this->mgis_integrator->setInnerForcesComputedByKernels(
           this->inner_forces_kernels);
@@ -280,6 +319,8 @@ namespace mfem_mgis {
       this->mgis_integrator->setOrderedStiffnessMatricesAssembly(
           this->ordered_tangent_operator_assembly);
       this->mgis_integrator->setQuadratureDataLayout(layout);
+      this->mgis_integrator->setMeshPointsDataLayout(mesh_points_layout);
+      this->mgis_integrator->setFusedGradientsKernels(fused_gradients_kernels);
     }
     this->u0 = real{0};
     this->u1 = real{0};

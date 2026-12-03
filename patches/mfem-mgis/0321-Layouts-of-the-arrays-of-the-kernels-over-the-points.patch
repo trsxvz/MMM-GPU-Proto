@@ -1,0 +1,1186 @@
+From 212c7c8d5fff8559b2fffd6947573a8bacd5ad97 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Thu, 3 Dec 2026 19:41:16 +0100
+Subject: [PATCH] Layouts of the arrays of the kernels over the points of the
+ mesh, derivatives of the unknowns computed by the kernels of the gradients
+
+The computations by kernels keep two arrays over the integration points of
+all the elements of the mesh, for each integration rule: the derivatives of
+the unknowns with respect to the reference coordinates (and their values at
+the points), written by a kernel at each computation of the gradients and
+read back by the kernel of the gradients of each material, and the inverses
+of the jacobians of the elements, computed once. Both followed the layout
+of the gradients of the materials (patch 0320): point by point, the
+derivatives of the unknowns are written by one thread per point with a
+stride of nine values between two threads. A measurement of the layouts of
+the materials therefore also measured the layout of these internal arrays,
+which a code with a fixed layout of its materials does not have.
+
+Their layouts can now be chosen apart from the one of the materials: the
+parameter `MeshPointsDataLayout` of the non linear evolution problems
+(`PointByPoint`, `ComponentByComponent` or `Automatic`, the default: the
+layout of the gradients of the materials, as before), a string for both
+arrays or one value per array (`UnknownsDerivatives`, `InverseJacobians`),
+or the environment variables `MFEM_MGIS_UNKNOWNS_DERIVATIVES_LAYOUT` and
+`MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT` (`MeshPointsDataLayoutSpecification`,
+`MultiMaterialNonLinearIntegrator::setMeshPointsDataLayout`,
+`getUnknownsDerivativesLayout`, `getInverseJacobiansLayout`).
+
+The derivatives of the unknowns can also be computed by the kernel of the
+gradients of each material, at its points, from the values of the unknowns
+element by element, without the intermediate array: parameter
+`GradientsKernels` (`TwoKernels`, the default, or `Fused`), or the
+environment variable `MFEM_MGIS_GRADIENTS_KERNELS`
+(`MultiMaterialNonLinearIntegrator::setFusedGradientsKernels`, last argument
+`store` of `batch::computeUnknownsDerivatives`,
+`UnknownsDerivatives::stored`, `maps` and `nd`). The kernel of the
+gradients is a template on this choice: the code of the default path is
+unchanged; the fused path computes the derivatives with the operations of
+the kernel of the derivatives in the same order
+(`computeUnknownsDerivativesAtPoint`). The values of the unknowns at the
+points, required by some gradients, are still computed by the first kernel,
+and the derivatives at the points of the additional rules of the kernels
+(centers of the elements of the F-bar formulation and of the
+regularization of Faltus et al.), which their kernels read, are still
+stored; these kernels refuse derivatives which are not stored.
+
+The results are the same bit for bit in all the settings: GradientsKernelsTest
+computes the gradients of each material of its cases again with the
+derivatives stored component by component, the inverses of the jacobians
+stored component by component, the derivatives not stored, and both,
+from gradients set to NaN, and compares them bit for bit to the default
+ones (with the derivatives at the centers of the elements of the
+regularizations stored); the storage of the derivatives is checked, and
+the default gradients are computed again for the checks which follow. The parameters are
+documented in the user guide (batch computations, glossary).
+---
+ CHANGELOG.md                                  |  17 +++
+ docs/source/user_guide/batch_computations.rst |  42 +++++-
+ docs/source/user_guide/glossary.rst           |   7 +-
+ include/MFEMMGIS/Batch/Gradients.hxx          |  40 +++++-
+ .../MultiMaterialNonLinearIntegrator.hxx      |  48 ++++++-
+ ...nearEvolutionProblemImplementationBase.hxx |  26 ++++
+ include/MFEMMGIS/QuadratureDataLayout.hxx     |  52 ++++++++
+ src/Batch/FBar.cxx                            |   6 +
+ src/Batch/Faltus.cxx                          |   5 +
+ src/Batch/Gradients.cxx                       |  49 +++++--
+ src/Batch/GradientsKernels.cxx                | 120 ++++++++++++++----
+ src/Batch/GradientsKernels.hxx                |  31 ++++-
+ src/MultiMaterialNonLinearIntegrator.cxx      |  56 +++++++-
+ ...nearEvolutionProblemImplementationBase.cxx |  45 ++++++-
+ src/QuadratureDataLayout.cxx                  |  53 ++++++++
+ tests/GradientsKernelsTest.cxx                |  73 ++++++++++-
+ 16 files changed, 608 insertions(+), 62 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 54a94a7..132609b 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -46,6 +46,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+   this layout over the points of all the elements, as the derivatives of
+   the unknowns (`batch::computeElementsGeometry` takes the layout,
+   `batch::getInverseJacobiansStrides` gives the strides).
++- `MeshPointsDataLayout` parameter of the non linear evolution problems
++  (default given by the environment variables
++  `MFEM_MGIS_UNKNOWNS_DERIVATIVES_LAYOUT` and
++  `MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT`): layouts of the derivatives of the
++  unknowns and of the inverses of the jacobians over the points of all the
++  elements, by default the layout of the gradients of the materials, with
++  the same results (`MeshPointsDataLayoutSpecification`,
++  `MultiMaterialNonLinearIntegrator::setMeshPointsDataLayout`).
++- `GradientsKernels` parameter of the non linear evolution problems
++  (default given by the environment variable `MFEM_MGIS_GRADIENTS_KERNELS`):
++  `Fused` computes the derivatives of the unknowns in the kernels of the
++  gradients of the materials, without storing them (except at the centers
++  of the elements of the F-bar formulation and of the regularization of
++  Faltus et al., read by their kernels), with the same results
++  (`batch::UnknownsDerivatives::stored`, last argument of
++  `batch::computeUnknownsDerivatives`,
++  `MultiMaterialNonLinearIntegrator::setFusedGradientsKernels`).
+ - CMake function `mfem_mgis_add_behaviours_library` (module
+   `MFEMMGISBehaviours.cmake`): behaviour libraries for the CPU (generic
+   interface) and for the GPU of MFEM (generic-parallel interface), chosen at
+diff --git a/docs/source/user_guide/batch_computations.rst b/docs/source/user_guide/batch_computations.rst
+index a9e7080..2ab0711 100644
+--- a/docs/source/user_guide/batch_computations.rst
++++ b/docs/source/user_guide/batch_computations.rst
+@@ -35,9 +35,9 @@ Selecting the computations
+ Parameters and environment variables
+ ------------------------------------
+ 
+-The computations are selected by five parameters of the nonlinear
+-evolution problem, and the layout of the data at the integration points by
+-a sixth one, given to its constructor with the parameters of the
++The computations are selected by six parameters of the nonlinear
++evolution problem, and the layouts of the data at the integration points by
++two others, given to its constructor with the parameters of the
+ finite element discretization (see :ref:`mfem_mgis_batch_computations_example`).
+ The default value of each parameter can be changed by an environment
+ variable, for instance to run an existing executable, or a whole test
+@@ -71,21 +71,31 @@ suite, with the batch path:
+      - :code:`Atomic`, :code:`Ordered`
+      - :code:`Atomic`
+      - :code:`MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY`
++   * - :code:`GradientsKernels`
++     - :code:`TwoKernels`, :code:`Fused`
++     - :code:`TwoKernels`
++     - :code:`MFEM_MGIS_GRADIENTS_KERNELS`
+    * - :code:`QuadratureDataLayout`
+      - :code:`PointByPoint`, :code:`ComponentByComponent`,
+        :code:`Automatic`, or the layout of each array (see below)
+      - :code:`Automatic`
+      - :code:`MFEM_MGIS_QUADRATURE_DATA_LAYOUT`,
+        :code:`MFEM_MGIS_QUADRATURE_DATA_PADDING`
++   * - :code:`MeshPointsDataLayout`
++     - :code:`PointByPoint`, :code:`ComponentByComponent`,
++       :code:`Automatic`, or the layout of each array (see below)
++     - :code:`Automatic`
++     - :code:`MFEM_MGIS_UNKNOWNS_DERIVATIVES_LAYOUT`,
++       :code:`MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT`
+ 
+ A parameter given to the problem takes precedence over the environment
+ variable, which only replaces the default value. The default values given
+ in this table are the ones without the option :code:`--execution`, which
+ gives other default values and makes the environment variables (except
+ :code:`MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY`,
+-:code:`MFEM_MGIS_QUADRATURE_DATA_LAYOUT`, and the value
+-:code:`MatrixFree` of :code:`MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION`)
+-ignored (see :ref:`mfem_mgis_batch_computations_execution`). The environment variables
++:code:`MFEM_MGIS_GRADIENTS_KERNELS`, the ones of the layouts, and the
++value :code:`MatrixFree` of
++:code:`MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION`) ignored (see :ref:`mfem_mgis_batch_computations_execution`). The environment variables
+ are read when the problem is built. An invalid value is reported with the
+ name of the parameter, or of the environment variable, which gave it.
+ 
+@@ -192,7 +202,25 @@ its arrays, and the derivatives of the unknowns and the inverses of the
+ jacobians of the element transformations at the points of all the
+ elements in the layout of the gradients given to the problem
+ (:code:`Automatic`: :code:`ComponentByComponent` when the kernels compute
+-on a GPU). The kernels of the finite elements (gradients, inner forces,
++on a GPU), unless the parameter :code:`MeshPointsDataLayout` gives their
++layouts: a string for both, or the layout of each, as in
++
++.. code-block:: c++
++
++   {"MeshPointsDataLayout",
++    Parameters{{"UnknownsDerivatives", "ComponentByComponent"},
++               {"InverseJacobians", "Automatic"}}}
++
++These two arrays are internal to the kernels: their layouts change neither
++the layouts of the materials nor the results, and the derivatives of the
++unknowns, written by a kernel at each computation of the gradients and read
++back by the kernels of the gradients of the materials, are not stored at
++all with :code:`GradientsKernels` set to :code:`Fused`: the kernel of the
++gradients of each material then computes them at its points from the
++values of the unknowns element by element, with the same operations in the
++same order (the derivatives at the centers of the elements of the F-bar
++formulation and of the regularization of Faltus et al., which their
++kernels read, are still stored). The kernels of the finite elements (gradients, inner forces,
+ tangent operator applied without assembly, Faltus correction) use one
+ thread per point on a GPU, the contributions of the points to the nodes of
+ an element being summed in their order: the results do not depend on the
+diff --git a/docs/source/user_guide/glossary.rst b/docs/source/user_guide/glossary.rst
+index 31019d2..7264089 100644
+--- a/docs/source/user_guide/glossary.rst
++++ b/docs/source/user_guide/glossary.rst
+@@ -1202,11 +1202,16 @@ ones:
+ +-------------------------------------+-------------------------------------------------------------+
+ | TangentOperatorAssembly             | Atomic (default) or Ordered [string]                        |
+ +-------------------------------------+-------------------------------------------------------------+
++| GradientsKernels                    | TwoKernels (default) or Fused [string]                      |
+++-------------------------------------+-------------------------------------------------------------+
+ | QuadratureDataLayout                | Automatic (default), PointByPoint, ComponentByComponent     |
+ |                                     | [string], or layouts of the arrays [Parameters]             |
+ +-------------------------------------+-------------------------------------------------------------+
++| MeshPointsDataLayout                | Automatic (default), PointByPoint, ComponentByComponent     |
++|                                     | [string], or layouts of the arrays [Parameters]             |
+++-------------------------------------+-------------------------------------------------------------+
+ 
+-The last six parameters and their default values are described in
++The last eight parameters and their default values are described in
+ :ref:`mfem_mgis_batch_computations`.
+ 
+ PeriodicNonLinearEvolutionProblem
+diff --git a/include/MFEMMGIS/Batch/Gradients.hxx b/include/MFEMMGIS/Batch/Gradients.hxx
+index 8a23886..495857c 100644
+--- a/include/MFEMMGIS/Batch/Gradients.hxx
++++ b/include/MFEMMGIS/Batch/Gradients.hxx
+@@ -20,6 +20,7 @@
+ 
+ namespace mfem {
+   // forward declarations
++  class DofToQuad;
+   class FiniteElementSpace;
+   class IntegrationRule;
+ }  // end of namespace mfem
+@@ -48,11 +49,31 @@ namespace mfem_mgis::batch {
+      * `i + vdim * (j + dim * (q + nq * e))`. In the memory of MFEM, valid
+      * on the device if a device is enabled. They are converted to physical
+      * derivatives by the kernels with the inverses of the jacobians of the
+-     * element transformations (see `ElementsGeometry`).
++     * element transformations (see `ElementsGeometry`). Empty if the
++     * derivatives are not stored (see `stored`).
+      */
+     mfem::Vector values;
+-    //! \brief values of the unknowns element by element (workspace)
++    /*!
++     * \brief if true (default), the derivatives are stored in `values`;
++     * otherwise, the kernels of the gradients compute them at the points of
++     * each material from the values of the unknowns element by element
++     * (`element_values`) and from the gradients of the shape functions
++     * (`maps`), in the same order of the operations, without this
++     * intermediate array (see `computeUnknownsDerivatives`)
++     */
++    bool stored = true;
++    /*!
++     * \brief values of the unknowns element by element, in the layout of the
++     * element restriction of MFEM (`node + nd * (component + vdim *
++     * element)`)
++     */
+     mfem::Vector element_values;
++    /*!
++     * \brief values and gradients of the shape functions at the points of
++     * the rule, on the reference element (`mfem::DofToQuad` in the `FULL`
++     * mode, kept by the finite element of the space)
++     */
++    const mfem::DofToQuad* maps = nullptr;
+     /*!
+      * \brief values of the unknowns at the integration points, if computed
+      * (see `computeUnknownsDerivatives`): the value of the `i`-th component
+@@ -81,6 +102,8 @@ namespace mfem_mgis::batch {
+     int nq = 0;
+     //! \brief number of elements
+     int ne = 0;
++    //! \brief number of degrees of freedom per element and per component
++    int nd = 0;
+   };
+ 
+   /*!
+@@ -279,6 +302,12 @@ namespace mfem_mgis::batch {
+    * computed
+    * \param[in] l: layout of the derivatives and of the values (see
+    * `UnknownsDerivatives::layout`)
++   * \param[in] store: if true (default), the derivatives are computed and
++   * stored; otherwise only the values of the unknowns element by element
++   * are computed (and the values at the points, if requested), the kernels
++   * of the gradients computing the derivatives at their points (see
++   * `UnknownsDerivatives::stored`). Both give the same gradients, bit for
++   * bit.
+    */
+   MFEM_MGIS_EXPORT [[nodiscard]] bool computeUnknownsDerivatives(
+       Context& ctx,
+@@ -287,7 +316,8 @@ namespace mfem_mgis::batch {
+       const mfem::Vector& u,
+       const mfem::IntegrationRule& ir,
+       const bool values = false,
+-      const mgis::FieldLayout l = mgis::FieldLayout::POINT_BY_POINT) noexcept;
++      const mgis::FieldLayout l = mgis::FieldLayout::POINT_BY_POINT,
++      const bool store = true) noexcept;
+   /*!
+    * \brief gathers the values of the unknowns at the integration points of
+    * a material, in the order of the points of the material, by a kernel, on
+@@ -313,7 +343,9 @@ namespace mfem_mgis::batch {
+    * at all its integration points, by a kernel: macroscopic gradients plus
+    * the contributions of the unknowns, written in the array of the
+    * gradients of the material (in its layout), on the device if a device is
+-   * enabled
++   * enabled. The derivatives of the unknowns at the points are read in `d`,
++   * or, if they are not stored (see `UnknownsDerivatives::stored`), computed
++   * by the same kernel from the values of the unknowns element by element.
+    * \return true on success
+    * \param[in, out] ctx: execution context
+    * \param[in, out] m: material. All the elements of its quadrature space
+diff --git a/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx b/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
+index edb6ccd..76fef98 100644
+--- a/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
++++ b/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
+@@ -272,6 +272,31 @@ namespace mfem_mgis {
+      */
+     void setQuadratureDataLayout(
+         const QuadratureDataLayoutSpecification& s) noexcept;
++    /*!
++     * \brief set the layouts of the arrays that the computations by kernels
++     * keep over the integration points of all the elements of the mesh
++     * (derivatives of the unknowns, inverses of the jacobians, see
++     * `mesh_points_data_layout_parameter`), the layouts not given being the
++     * one of the gradients of the materials (see `getMeshPointsDataLayout`).
++     * The inverses of the jacobians already computed keep their layout.
++     * \param[in] s: specification
++     */
++    void setMeshPointsDataLayout(
++        const MeshPointsDataLayoutSpecification& s) noexcept;
++    /*!
++     * \brief if true, the kernels of the gradients of the materials compute
++     * the derivatives of the unknowns at their points from the values of the
++     * unknowns element by element (one kernel per material), instead of
++     * reading them in an array computed by a first kernel over the points of
++     * all the elements (false, the default). Both give the same gradients,
++     * bit for bit (see `batch::UnknownsDerivatives::stored`). The
++     * derivatives at the points of the additional integration rules of the
++     * kernels (centers of the elements of the F-bar formulation and of the
++     * regularization of Faltus et al.), which their kernels read, are
++     * stored in both cases.
++     * \param[in] b: boolean
++     */
++    void setFusedGradientsKernels(const bool b) noexcept;
+     /*!
+      * \return the number of assemblies made by
+      * `assembleStiffnessMatrixByKernels` in a fixed order (see
+@@ -639,6 +664,10 @@ namespace mfem_mgis {
+     bool ordered_stiffness_matrices_assembly = false;
+     //! \brief see `setQuadratureDataLayout`
+     QuadratureDataLayoutSpecification quadrature_data_layout;
++    //! \brief see `setMeshPointsDataLayout`
++    MeshPointsDataLayoutSpecification mesh_points_data_layout;
++    //! \brief see `setFusedGradientsKernels`
++    bool fused_gradients_kernels = false;
+     //! \brief see `getNumberOfOrderedStiffnessMatricesAssemblies`
+     size_type ordered_stiffness_matrices_assemblies = 0;
+     /*!
+@@ -700,19 +729,30 @@ namespace mfem_mgis {
+     [[nodiscard]] bool computeElementsDegreesOfFreedom(
+         Context& ctx, const mfem::FiniteElementSpace& fes) noexcept;
+     /*!
+-     * \return the layout of the data computed for each integration rule
+-     * over the points of all the elements of the mesh (derivatives of the
+-     * unknowns, inverses of the jacobians): the layout of the gradients
++     * \return the default layout of the data computed for each integration
++     * rule over the points of all the elements of the mesh (derivatives of
++     * the unknowns, inverses of the jacobians): the layout of the gradients
+      * given to the problem (see `quadrature_data_layout_parameter`), the
+      * automatic layout being the component by component one if the kernels
+      * compute on a GPU
+      */
+     [[nodiscard]] mgis::FieldLayout getMeshPointsDataLayout() const noexcept;
++    /*!
++     * \return the layout of the derivatives of the unknowns (see
++     * `setMeshPointsDataLayout`)
++     */
++    [[nodiscard]] mgis::FieldLayout getUnknownsDerivativesLayout()
++        const noexcept;
++    /*!
++     * \return the layout of the inverses of the jacobians (see
++     * `setMeshPointsDataLayout`)
++     */
++    [[nodiscard]] mgis::FieldLayout getInverseJacobiansLayout() const noexcept;
+     /*!
+      * \brief computes the geometric data of the integration rules of the
+      * behaviour integrators which are not computed yet (see
+      * `elements_geometry`), the inverses of the jacobians being stored in
+-     * the layout of the data of the points (see `getMeshPointsDataLayout`)
++     * their layout (see `getInverseJacobiansLayout`)
+      * \return true on success
+      * \param[in, out] ctx: execution context
+      * \param[in] fes: finite element space
+diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
+index ce16be1..f8c83c5 100644
+--- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
++++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
+@@ -215,6 +215,32 @@ namespace mfem_mgis {
+      * `MFEM_MGIS_QUADRATURE_DATA_LAYOUT`, if defined.
+      */
+     static const char* const QuadratureDataLayout;
++    /*!
++     * \brief name of the parameter giving the layouts of the arrays that
++     * the computations by kernels keep over the integration points of all
++     * the elements of the mesh, derivatives of the unknowns and inverses of
++     * the jacobians: `Automatic` (default: the layout of the gradients of the
++     * materials), `PointByPoint` or `ComponentByComponent` (see
++     * `mesh_points_data_layout_parameter`). The default values are given by
++     * the environment variables `MFEM_MGIS_UNKNOWNS_DERIVATIVES_LAYOUT` and
++     * `MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT`, if defined.
++     */
++    static const char* const MeshPointsDataLayout;
++    /*!
++     * \brief name of the parameter selecting how the kernels compute the
++     * gradients of the materials (see `GradientsComputation`): `TwoKernels`
++     * (default: the derivatives of the unknowns are computed by a kernel
++     * over the points of all the elements and stored, then read by the
++     * kernel of the gradients of each material) or `Fused` (the kernel of
++     * the gradients of each material computes the derivatives at its points
++     * from the values of the unknowns element by element, without
++     * intermediate array, except at the centers of the elements of the
++     * regularizations, see
++     * `MultiMaterialNonLinearIntegrator::setFusedGradientsKernels`). Both
++     * give the same results, bit for bit. The default value is given by the
++     * environment variable `MFEM_MGIS_GRADIENTS_KERNELS`, if defined.
++     */
++    static const char* const GradientsKernels;
+     //! \brief computations of the tangent operator
+     enum struct TangentOperatorComputationMode {
+       //! \brief stiffness matrices computed element by element, assembled
+diff --git a/include/MFEMMGIS/QuadratureDataLayout.hxx b/include/MFEMMGIS/QuadratureDataLayout.hxx
+index 51d648d..6d47b8d 100644
+--- a/include/MFEMMGIS/QuadratureDataLayout.hxx
++++ b/include/MFEMMGIS/QuadratureDataLayout.hxx
+@@ -109,6 +109,58 @@ namespace mfem_mgis {
+   MFEM_MGIS_EXPORT [[nodiscard]] QuadratureDataLayoutSpecification
+   getQuadratureDataLayoutSpecification(attributes::MayThrow,
+                                        const Parameters& params);
++  /*!
++   * \brief name of the parameter of the non linear evolution problems giving
++   * the layouts of the arrays that the computations by kernels keep over the
++   * integration points of all the elements of the mesh, for each
++   * integration rule: the derivatives of the unknowns with respect to the
++   * reference coordinates and their values at the points, computed at each
++   * computation of the gradients and read by the kernels of the gradients
++   * of the materials (`UnknownsDerivatives`, see
++   * `batch::UnknownsDerivatives`), and the inverses of the jacobians of the
++   * element transformations, computed once and read by the kernels of the
++   * gradients, of the inner forces and of the stiffness matrices
++   * (`InverseJacobians`, see `batch::ElementsJacobians`). Its value is
++   * either a string, giving the layout of both, or a set of parameters
++   * giving the layout of each: `PointByPoint`, `ComponentByComponent` or
++   * `Automatic` (default), which is the layout of the gradients of the
++   * materials given to the problem (see `quadrature_data_layout_parameter`),
++   * component by component if this one is automatic and the kernels compute
++   * on a GPU. These arrays are internal to the computations by kernels:
++   * their layouts change neither the layouts of the materials nor the
++   * results, to the last bit. The default values are given by the
++   * environment variables `MFEM_MGIS_UNKNOWNS_DERIVATIVES_LAYOUT` and
++   * `MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT`, if defined.
++   */
++  inline constexpr const char* mesh_points_data_layout_parameter =
++      "MeshPointsDataLayout";
++
++  /*!
++   * \brief layouts of the arrays kept by the computations by kernels over the
++   * integration points of all the elements of the mesh, as given by the
++   * `MeshPointsDataLayout` parameter: an empty value selects the layout of
++   * the gradients of the materials (`Automatic`, the default)
++   */
++  struct MeshPointsDataLayoutSpecification {
++    //! \brief layout of the derivatives of the unknowns and of their values
++    std::optional<mgis::FieldLayout> unknowns_derivatives;
++    //! \brief layout of the inverses of the jacobians
++    std::optional<mgis::FieldLayout> inverse_jacobians;
++  };
++
++  /*!
++   * \return the specification of the layouts given by the
++   * `MeshPointsDataLayout` parameter, or, for the arrays that it does not
++   * give, by the environment variables `MFEM_MGIS_UNKNOWNS_DERIVATIVES_LAYOUT`
++   * and `MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT` (`Automatic` if they are not
++   * defined)
++   * \param[in] params: parameters
++   * \throws std::runtime_error if the value of the parameter or of the
++   * environment variables is invalid
++   */
++  MFEM_MGIS_EXPORT [[nodiscard]] MeshPointsDataLayoutSpecification
++  getMeshPointsDataLayoutSpecification(attributes::MayThrow,
++                                       const Parameters& params);
+   /*!
+    * \return the layouts of the arrays of a material given by a
+    * specification, the automatic layouts being chosen from the placement of
+diff --git a/src/Batch/FBar.cxx b/src/Batch/FBar.cxx
+index d5649e7..f6aadef 100644
+--- a/src/Batch/FBar.cxx
++++ b/src/Batch/FBar.cxx
+@@ -167,6 +167,12 @@ namespace mfem_mgis::batch {
+           ": invalid derivatives of the unknowns at the center of the "
+           "elements");
+     }
++    if ((d0 != nullptr) && (!d0->stored)) {
++      return ctx.registerErrorMessage(
++          std::string{name} +
++          ": the derivatives of the unknowns at the center of the elements "
++          "are not stored");
++    }
+     const auto* const r = qs.getUniformIntegrationRule();
+     if (r == nullptr) {
+       return ctx.registerErrorMessage(
+diff --git a/src/Batch/Faltus.cxx b/src/Batch/Faltus.cxx
+index 18e149c..e8cc795 100644
+--- a/src/Batch/Faltus.cxx
++++ b/src/Batch/Faltus.cxx
+@@ -190,6 +190,11 @@ namespace mfem_mgis::batch {
+             "computeFaltusCenters: invalid derivatives of the unknowns at the "
+             "center of the elements");
+       }
++      if ((d0 != nullptr) && (!d0->stored)) {
++        return ctx.registerErrorMessage(
++            "computeFaltusCenters: the derivatives of the unknowns at the "
++            "center of the elements are not stored");
++      }
+       const auto use_device = mfem::Device::IsEnabled();
+       const auto macroscopic_gradients = m.getMacroscopicGradients();
+       auto a = internals::FaltusCentersKernelArguments{};
+diff --git a/src/Batch/Gradients.cxx b/src/Batch/Gradients.cxx
+index c6827ef..2a0514c 100644
+--- a/src/Batch/Gradients.cxx
++++ b/src/Batch/Gradients.cxx
+@@ -172,7 +172,8 @@ namespace mfem_mgis::batch {
+                                   const mfem::Vector& u,
+                                   const mfem::IntegrationRule& ir,
+                                   const bool values,
+-                                  const mgis::FieldLayout l) noexcept {
++                                  const mgis::FieldLayout l,
++                                  const bool store) noexcept {
+     try {
+       const auto& mesh = *(fes.GetMesh());
+       if (mesh.GetNumGeometries(mesh.Dimension()) > 1) {
+@@ -186,8 +187,14 @@ namespace mfem_mgis::batch {
+       d.nq = ir.GetNPoints();
+       d.ne = fes.GetNE();
+       d.layout = l;
+-      const auto size = std::int64_t{d.vdim} * std::int64_t{d.dim} *
+-                        std::int64_t{d.nq} * std::int64_t{d.ne};
++      d.stored = store;
++      d.maps = nullptr;
++      d.nd = 0;
++      // without storage, the kernels of the gradients compute the
++      // derivatives at their points: no array is kept
++      const auto size = store ? std::int64_t{d.vdim} * std::int64_t{d.dim} *
++                                    std::int64_t{d.nq} * std::int64_t{d.ne}
++                              : std::int64_t{0};
+       if (!resizeArray(ctx, d.values, size)) {
+         return false;
+       }
+@@ -219,6 +226,8 @@ namespace mfem_mgis::batch {
+             "computeUnknownsDerivatives: the values of the shape functions "
+             "cached by the finite element do not match the integration rule");
+       }
++      d.maps = &maps;
++      d.nd = fe->GetDof();
+       const auto use_device = mfem::Device::IsEnabled();
+       auto a = internals::UnknownsDerivativesKernelArguments{};
+       a.number_of_elements = d.ne;
+@@ -237,12 +246,19 @@ namespace mfem_mgis::batch {
+         return ctx.registerErrorMessage(
+             "computeUnknownsDerivatives: too many points for the kernel");
+       }
++      if ((!store) && (!values)) {
++        // the values of the unknowns element by element are the only data
++        // of the kernels of the gradients
++        return true;
++      }
+       a.element_values = d.element_values.Read(use_device);
+       a.shape_functions_gradients = maps.G.Read(use_device);
+-      a.derivatives = d.values.Write(use_device);
++      if (store) {
++        a.derivatives = d.values.Write(use_device);
++        std::tie(a.derivatives_point_stride, a.derivatives_component_stride) =
++            getDerivativesStrides(d);
++      }
+       const auto np = std::int64_t{d.nq} * std::int64_t{d.ne};
+-      std::tie(a.derivatives_point_stride, a.derivatives_component_stride) =
+-          getDerivativesStrides(d);
+       if (values) {
+         a.shape_functions = maps.B.Read(use_device);
+         a.point_values = d.point_values.Write(use_device);
+@@ -398,10 +414,25 @@ namespace mfem_mgis::batch {
+     a.gradients_size = static_cast<int>(getGradientsSize(k));
+     a.elements = elements.Read(use_device);
+     a.offsets = offsets.Read(use_device);
+-    a.derivatives = d.values.Read(use_device);
++    if (d.stored) {
++      a.derivatives = d.values.Read(use_device);
++      std::tie(a.derivatives_point_stride, a.derivatives_component_stride) =
++          getDerivativesStrides(d);
++    } else {
++      // derivatives computed by the kernel of the gradients
++      if ((d.maps == nullptr) ||
++          (std::int64_t{d.element_values.Size()} !=
++           std::int64_t{d.nd} * d.vdim * d.ne)) {
++        return ctx.registerErrorMessage(
++            name +
++            ": the values of the unknowns element by element are not "
++            "computed");
++      }
++      a.element_values = d.element_values.Read(use_device);
++      a.shape_functions_gradients = d.maps->G.Read(use_device);
++      a.nd = d.nd;
++    }
+     const auto dnp = std::int64_t{d.nq} * std::int64_t{d.ne};
+-    std::tie(a.derivatives_point_stride, a.derivatives_component_stride) =
+-        getDerivativesStrides(d);
+     if (gradientsRequireUnknownsValues(k)) {
+       if (!d.has_point_values) {
+         return ctx.registerErrorMessage(
+diff --git a/src/Batch/GradientsKernels.cxx b/src/Batch/GradientsKernels.cxx
+index cf5f720..19b2748 100644
+--- a/src/Batch/GradientsKernels.cxx
++++ b/src/Batch/GradientsKernels.cxx
+@@ -76,12 +76,55 @@ namespace mfem_mgis::batch::internals {
+     }
+   }  // end of computeGradientsAtPoint
+ 
++  /*!
++   * \brief computes the derivatives of the unknowns with respect to the
++   * reference coordinates at a point of an element, from the values of the
++   * unknowns of the element and from the gradients of the shape functions:
++   * the operations of `launchUnknownsDerivativesKernel`, in the same order
++   * \tparam N: dimension of the space
++   * \tparam V: number of components of the unknowns
++   * \param[out] dr: derivatives, `dr[c + V * r]` being the derivative of the
++   * `c`-th component with respect to the `r`-th reference coordinate
++   * \param[in] ue: values of the unknowns of the element, `ue[node + nd *
++   * c]`
++   * \param[in] G: gradients of the shape functions, `G[q + nq * (r + N *
++   * node)]`
++   * \param[in] q: point of the element
++   * \param[in] nq: number of points per element
++   * \param[in] nd: number of degrees of freedom per element and per
++   * component
++   */
++  template <int N, int V>
++  MFEM_HOST_DEVICE inline void computeUnknownsDerivativesAtPoint(
++      real* const dr,
++      const real* const ue,
++      const real* const G,
++      const std::size_t q,
++      const std::size_t nq,
++      const std::size_t nd) {
++    constexpr auto dim = static_cast<std::size_t>(N);
++    constexpr auto vdim = static_cast<std::size_t>(V);
++    for (std::size_t r = 0; r != dim; ++r) {
++      const auto* const Gr = G + q + nq * r;
++      for (std::size_t c = 0; c != vdim; ++c) {
++        auto v = real{0};
++        for (std::size_t node = 0; node != nd; ++node) {
++          v += Gr[nq * dim * node] * ue[node + nd * c];
++        }
++        dr[c + vdim * r] = v;
++      }
++    }
++  }  // end of computeUnknownsDerivativesAtPoint
++
+   /*!
+    * \brief launches the kernel computing the gradients of all the points of
+    * a material (see `launchGradientsKernel`)
+    * \tparam K: kind of the gradients
++   * \tparam ComputeDerivatives: if true, the kernel computes the derivatives
++   * of the unknowns at its points from the values of the unknowns element by
++   * element, otherwise it reads them
+    */
+-  template <GradientsKind K>
++  template <GradientsKind K, bool ComputeDerivatives>
+   static void launchGradientsKernel(const GradientsKernelArguments& a,
+                                     const bool use_device) {
+     const auto n = a.number_of_elements * a.nq;
+@@ -98,10 +141,17 @@ namespace mfem_mgis::batch::internals {
+       const auto p = static_cast<long long>(sq + nq * e);
+       // derivatives with respect to the reference coordinates
+       real dr[V * N];
+-      for (int j = 0; j != V * N; ++j) {
+-        dr[j] = a.derivatives[p * a.derivatives_point_stride +
+-                              static_cast<long long>(j) *
+-                                  a.derivatives_component_stride];
++      if constexpr (ComputeDerivatives) {
++        const auto nd = static_cast<std::size_t>(a.nd);
++        computeUnknownsDerivativesAtPoint<N, V>(
++            dr, a.element_values + nd * static_cast<std::size_t>(V) * e,
++            a.shape_functions_gradients, sq, nq, nd);
++      } else {
++        for (int j = 0; j != V * N; ++j) {
++          dr[j] = a.derivatives[p * a.derivatives_point_stride +
++                                static_cast<long long>(j) *
++                                    a.derivatives_component_stride];
++        }
+       }
+       // physical derivatives: du_i/dx_j = sum_r du_i/dxi_r (J^-1)_{rj}
+       real iJ[N * N];
+@@ -151,16 +201,18 @@ namespace mfem_mgis::batch::internals {
+       const auto* const ue = a.element_values + nd * vdim * e;
+       // point of the mesh
+       const auto p = static_cast<long long>(q + nq * e);
+-      for (std::size_t r = 0; r != dim; ++r) {
+-        const auto* const G = a.shape_functions_gradients + q + nq * r;
+-        for (std::size_t c = 0; c != vdim; ++c) {
+-          auto v = real{0};
+-          for (std::size_t node = 0; node != nd; ++node) {
+-            v += G[nq * dim * node] * ue[node + nd * c];
++      if (a.derivatives != nullptr) {
++        for (std::size_t r = 0; r != dim; ++r) {
++          const auto* const G = a.shape_functions_gradients + q + nq * r;
++          for (std::size_t c = 0; c != vdim; ++c) {
++            auto v = real{0};
++            for (std::size_t node = 0; node != nd; ++node) {
++              v += G[nq * dim * node] * ue[node + nd * c];
++            }
++            const auto j = static_cast<long long>(c + vdim * r);
++            a.derivatives[p * a.derivatives_point_stride +
++                          j * a.derivatives_component_stride] = v;
+           }
+-          const auto j = static_cast<long long>(c + vdim * r);
+-          a.derivatives[p * a.derivatives_point_stride +
+-                        j * a.derivatives_component_stride] = v;
+         }
+       }
+       if (a.point_values != nullptr) {
+@@ -198,44 +250,64 @@ namespace mfem_mgis::batch::internals {
+     });
+   }  // end of launchUnknownsValuesKernel
+ 
++  /*!
++   * \brief launches the kernel computing the gradients of all the points of
++   * a material, the derivatives of the unknowns being read or computed (see
++   * `launchGradientsKernel`)
++   * \tparam K: kind of the gradients
++   */
++  template <GradientsKind K>
++  static void launchGradientsKernelOfKind(const GradientsKernelArguments& a,
++                                          const bool use_device) {
++    if (a.derivatives != nullptr) {
++      launchGradientsKernel<K, false>(a, use_device);
++    } else {
++      launchGradientsKernel<K, true>(a, use_device);
++    }
++  }  // end of launchGradientsKernelOfKind
++
+   void launchGradientsKernel(const GradientsKind k,
+                              const GradientsKernelArguments& a,
+                              const bool use_device) {
+     switch (k) {
+       case GradientsKind::SMALL_STRAIN_3D:
+-        launchGradientsKernel<GradientsKind::SMALL_STRAIN_3D>(a, use_device);
++        launchGradientsKernelOfKind<GradientsKind::SMALL_STRAIN_3D>(
++            a, use_device);
+         break;
+       case GradientsKind::SMALL_STRAIN_2D:
+-        launchGradientsKernel<GradientsKind::SMALL_STRAIN_2D>(a, use_device);
++        launchGradientsKernelOfKind<GradientsKind::SMALL_STRAIN_2D>(
++            a, use_device);
+         break;
+       case GradientsKind::DEFORMATION_GRADIENT_3D:
+-        launchGradientsKernel<GradientsKind::DEFORMATION_GRADIENT_3D>(
++        launchGradientsKernelOfKind<GradientsKind::DEFORMATION_GRADIENT_3D>(
+             a, use_device);
+         break;
+       case GradientsKind::DEFORMATION_GRADIENT_2D:
+-        launchGradientsKernel<GradientsKind::DEFORMATION_GRADIENT_2D>(
++        launchGradientsKernelOfKind<GradientsKind::DEFORMATION_GRADIENT_2D>(
+             a, use_device);
+         break;
+       case GradientsKind::TEMPERATURE_GRADIENT_3D:
+-        launchGradientsKernel<GradientsKind::TEMPERATURE_GRADIENT_3D>(
++        launchGradientsKernelOfKind<GradientsKind::TEMPERATURE_GRADIENT_3D>(
+             a, use_device);
+         break;
+       case GradientsKind::TEMPERATURE_GRADIENT_2D:
+-        launchGradientsKernel<GradientsKind::TEMPERATURE_GRADIENT_2D>(
++        launchGradientsKernelOfKind<GradientsKind::TEMPERATURE_GRADIENT_2D>(
+             a, use_device);
+         break;
+       case GradientsKind::TEMPERATURE_3D:
+-        launchGradientsKernel<GradientsKind::TEMPERATURE_3D>(a, use_device);
++        launchGradientsKernelOfKind<GradientsKind::TEMPERATURE_3D>(
++            a, use_device);
+         break;
+       case GradientsKind::TEMPERATURE_2D:
+-        launchGradientsKernel<GradientsKind::TEMPERATURE_2D>(a, use_device);
++        launchGradientsKernelOfKind<GradientsKind::TEMPERATURE_2D>(
++            a, use_device);
+         break;
+       case GradientsKind::MICROMORPHIC_DAMAGE_3D:
+-        launchGradientsKernel<GradientsKind::MICROMORPHIC_DAMAGE_3D>(
++        launchGradientsKernelOfKind<GradientsKind::MICROMORPHIC_DAMAGE_3D>(
+             a, use_device);
+         break;
+       case GradientsKind::MICROMORPHIC_DAMAGE_2D:
+-        launchGradientsKernel<GradientsKind::MICROMORPHIC_DAMAGE_2D>(
++        launchGradientsKernelOfKind<GradientsKind::MICROMORPHIC_DAMAGE_2D>(
+             a, use_device);
+         break;
+     }
+diff --git a/src/Batch/GradientsKernels.hxx b/src/Batch/GradientsKernels.hxx
+index 38c36fc..4f37451 100644
+--- a/src/Batch/GradientsKernels.hxx
++++ b/src/Batch/GradientsKernels.hxx
+@@ -21,9 +21,27 @@ namespace mfem_mgis::batch::internals {
+     const int* offsets = nullptr;
+     /*!
+      * \brief derivatives of the unknowns with respect to the reference
+-     * coordinates (see `UnknownsDerivatives`)
++     * coordinates (see `UnknownsDerivatives`), null if the kernel computes
++     * them from `element_values` and `shape_functions_gradients`
+      */
+     const real* derivatives = nullptr;
++    /*!
++     * \brief values of the unknowns element by element (see
++     * `UnknownsDerivativesKernelArguments::element_values`), used if
++     * `derivatives` is null
++     */
++    const real* element_values = nullptr;
++    /*!
++     * \brief gradients of the shape functions on the reference element (see
++     * `UnknownsDerivativesKernelArguments::shape_functions_gradients`), used
++     * if `derivatives` is null
++     */
++    const real* shape_functions_gradients = nullptr;
++    /*!
++     * \brief number of degrees of freedom per element and per component,
++     * used if `derivatives` is null
++     */
++    int nd = 0;
+     /*!
+      * \brief values of the unknowns at the points of all the elements
+      * (layout of `UnknownsDerivatives::point_values`), required if the
+@@ -95,7 +113,10 @@ namespace mfem_mgis::batch::internals {
+      * if the values at the points are computed
+      */
+     const real* shape_functions = nullptr;
+-    //! \brief derivatives (layout of `UnknownsDerivatives::values`)
++    /*!
++     * \brief derivatives (layout of `UnknownsDerivatives::values`), not
++     * computed if null
++     */
+     real* derivatives = nullptr;
+     /*!
+      * \brief values at the points (layout of
+@@ -180,7 +201,11 @@ namespace mfem_mgis::batch::internals {
+ 
+   /*!
+    * \brief launches the kernel computing the gradients of all the points of
+-   * a material
++   * a material. If the derivatives of the unknowns are not given
++   * (`GradientsKernelArguments::derivatives` is null), the kernel computes
++   * them at each point from the values of the unknowns element by element,
++   * with the operations of `launchUnknownsDerivativesKernel` in the same
++   * order: the gradients are the same bit for bit.
+    * \param[in] k: kind of the gradients
+    * \param[in] a: arguments
+    * \param[in] use_device: if true, the kernel runs on the device (if a device
+diff --git a/src/MultiMaterialNonLinearIntegrator.cxx b/src/MultiMaterialNonLinearIntegrator.cxx
+index 3718a09..e028507 100644
+--- a/src/MultiMaterialNonLinearIntegrator.cxx
++++ b/src/MultiMaterialNonLinearIntegrator.cxx
+@@ -556,10 +556,25 @@ namespace mfem_mgis {
+       const mfem::FiniteElementSpace& fes,
+       const mfem::Vector& u) noexcept {
+     // derivatives of the unknowns, computed once for each integration rule,
+-    // over all the elements of the mesh, in the layout of the data of the
+-    // points
+-    const auto layout = this->getMeshPointsDataLayout();
++    // over all the elements of the mesh, in their layout, or, with the
++    // fused kernels, by the kernels of the gradients of the materials from
++    // the values of the unknowns element by element. The derivatives at
++    // the points of the additional rules of the kernels (centers of the
++    // elements of the F-bar formulation and of the regularization of Faltus
++    // et al.), which other kernels read, are always stored.
++    const auto layout = this->getUnknownsDerivativesLayout();
+     const auto rules = this->getIntegrationRules();
++    auto stored_rules = std::vector<const mfem::IntegrationRule*>{};
++    if (this->fused_gradients_kernels) {
++      for (const auto& bis : this->behaviour_integrators) {
++        for (const auto& bi : bis) {
++          for (const auto* const r :
++               bi->getAdditionalIntegrationRulesForKernels()) {
++            stored_rules.push_back(r);
++          }
++        }
++      }
++    }
+     // the derivatives of the rules which are no longer used are released
+     std::erase_if(this->unknowns_derivatives, [&rules](const auto& d) {
+       return std::find(rules.begin(), rules.end(), d.first) == rules.end();
+@@ -577,8 +592,14 @@ namespace mfem_mgis {
+                (bi->requiresUnknownsValuesForKernels()));
+         }
+       }
+-      if (!batch::computeUnknownsDerivatives(ctx, this->unknowns_derivatives[r],
+-                                             fes, u, *r, values, layout)) {
++      const auto store =
++          (!this->fused_gradients_kernels) ||
++          (std::find(stored_rules.begin(), stored_rules.end(), r) !=
++           stored_rules.end());
++      if (!batch::computeUnknownsDerivatives(ctx,
++                                             this->unknowns_derivatives[r],
++                                             fes, u, *r, values, layout,
++                                             store)) {
+         return false;
+       }
+     }
+@@ -670,11 +691,24 @@ namespace mfem_mgis {
+                : mgis::FieldLayout::POINT_BY_POINT);
+   }  // end of getMeshPointsDataLayout
+ 
++  mgis::FieldLayout
++  MultiMaterialNonLinearIntegrator::getUnknownsDerivativesLayout()
++      const noexcept {
++    return this->mesh_points_data_layout.unknowns_derivatives.value_or(
++        this->getMeshPointsDataLayout());
++  }  // end of getUnknownsDerivativesLayout
++
++  mgis::FieldLayout
++  MultiMaterialNonLinearIntegrator::getInverseJacobiansLayout() const noexcept {
++    return this->mesh_points_data_layout.inverse_jacobians.value_or(
++        this->getMeshPointsDataLayout());
++  }  // end of getInverseJacobiansLayout
++
+   bool MultiMaterialNonLinearIntegrator::computeElementsGeometry(
+       Context& ctx, const mfem::FiniteElementSpace& fes) noexcept {
+     // computed once for each integration rule (the mesh does not change)
+     try {
+-      const auto layout = this->getMeshPointsDataLayout();
++      const auto layout = this->getInverseJacobiansLayout();
+       for (const auto* const r : this->getIntegrationRules()) {
+         if (!this->elements_geometry.contains(r)) {
+           if (!batch::computeElementsGeometry(ctx, this->elements_geometry[r],
+@@ -743,6 +777,16 @@ namespace mfem_mgis {
+     this->quadrature_data_layout = s;
+   }  // end of setQuadratureDataLayout
+ 
++  void MultiMaterialNonLinearIntegrator::setMeshPointsDataLayout(
++      const MeshPointsDataLayoutSpecification& s) noexcept {
++    this->mesh_points_data_layout = s;
++  }  // end of setMeshPointsDataLayout
++
++  void MultiMaterialNonLinearIntegrator::setFusedGradientsKernels(
++      const bool b) noexcept {
++    this->fused_gradients_kernels = b;
++  }  // end of setFusedGradientsKernels
++
+   size_type MultiMaterialNonLinearIntegrator::
+       getNumberOfOrderedStiffnessMatricesAssemblies() const noexcept {
+     return this->ordered_stiffness_matrices_assemblies;
+diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
+index cfb6d02..fcd190e 100644
+--- a/src/NonLinearEvolutionProblemImplementationBase.cxx
++++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
+@@ -61,6 +61,12 @@ namespace mfem_mgis {
+   const char* const
+       NonLinearEvolutionProblemImplementationBase::QuadratureDataLayout =
+           quadrature_data_layout_parameter;
++  const char* const
++      NonLinearEvolutionProblemImplementationBase::MeshPointsDataLayout =
++          mesh_points_data_layout_parameter;
++  const char* const
++      NonLinearEvolutionProblemImplementationBase::GradientsKernels =
++          "GradientsKernels";
+ 
+   std::vector<std::string>
+   NonLinearEvolutionProblemImplementationBase::getParametersList() {
+@@ -73,7 +79,9 @@ namespace mfem_mgis {
+         NonLinearEvolutionProblemImplementationBase::InnerForcesComputation,
+         NonLinearEvolutionProblemImplementationBase::TangentOperatorComputation,
+         NonLinearEvolutionProblemImplementationBase::TangentOperatorAssembly,
+-        NonLinearEvolutionProblemImplementationBase::QuadratureDataLayout};
++        NonLinearEvolutionProblemImplementationBase::QuadratureDataLayout,
++        NonLinearEvolutionProblemImplementationBase::MeshPointsDataLayout,
++        NonLinearEvolutionProblemImplementationBase::GradientsKernels};
+   }  // end of getParametersList
+ 
+   [[nodiscard]] static MultiMaterialNonLinearIntegrator*
+@@ -227,6 +235,34 @@ namespace mfem_mgis {
+     return false;
+   }  // end of useOrderedTangentOperatorAssembly
+ 
++  /*!
++   * \return true if the kernels of the gradients compute the derivatives of
++   * the unknowns at their points, as given by the `GradientsKernels`
++   * parameter, or by the `MFEM_MGIS_GRADIENTS_KERNELS` environment variable:
++   * `TwoKernels` (default) or `Fused`
++   * \param[in] p: parameters
++   */
++  [[nodiscard]] static bool useFusedGradientsKernels(attributes::Throwing,
++                                                     const Parameters& p) {
++    const auto* const n =
++        NonLinearEvolutionProblemImplementationBase::GradientsKernels;
++    const auto* const v = "MFEM_MGIS_GRADIENTS_KERNELS";
++    const auto* const e = std::getenv(v);
++    const auto d = std::string{e != nullptr ? e : "TwoKernels"};
++    const auto value = get_if<std::string>(throwing, p, n, d);
++    if (value == "Fused") {
++      return true;
++    }
++    if (value != "TwoKernels") {
++      const auto origin = contains(p, n)
++                              ? "parameter '" + std::string{n} + "'"
++                              : "environment variable '" + std::string{v} + "'";
++      raise("invalid value '" + value + "' for " + origin +
++            " (expected 'TwoKernels' or 'Fused')");
++    }
++    return false;
++  }  // end of useFusedGradientsKernels
++
+   NonLinearEvolutionProblemImplementationBase::
+       NonLinearEvolutionProblemImplementationBase(
+           Context&,
+@@ -270,8 +306,11 @@ namespace mfem_mgis {
+                            TangentOperatorComputation))),
+         ordered_tangent_operator_assembly(
+             useOrderedTangentOperatorAssembly(throwing, p)) {
+-    // the layout is checked even without the multi-material integrator
++    // the layouts are checked even without the multi-material integrator
+     const auto layout = getQuadratureDataLayoutSpecification(may_throw, p);
++    const auto mesh_points_layout =
++        getMeshPointsDataLayoutSpecification(may_throw, p);
++    const auto fused_gradients_kernels = useFusedGradientsKernels(throwing, p);
+     if (this->mgis_integrator != nullptr) {
+       this->mgis_integrator->setInnerForcesComputedByKernels(
+           this->inner_forces_kernels);
+@@ -280,6 +319,8 @@ namespace mfem_mgis {
+       this->mgis_integrator->setOrderedStiffnessMatricesAssembly(
+           this->ordered_tangent_operator_assembly);
+       this->mgis_integrator->setQuadratureDataLayout(layout);
++      this->mgis_integrator->setMeshPointsDataLayout(mesh_points_layout);
++      this->mgis_integrator->setFusedGradientsKernels(fused_gradients_kernels);
+     }
+     this->u0 = real{0};
+     this->u1 = real{0};
+diff --git a/src/QuadratureDataLayout.cxx b/src/QuadratureDataLayout.cxx
+index a6e1b06..f2c63f9 100644
+--- a/src/QuadratureDataLayout.cxx
++++ b/src/QuadratureDataLayout.cxx
+@@ -10,6 +10,7 @@
+ #include <cstdlib>
+ #include <string>
+ #include <tuple>
++#include <vector>
+ #include <utility>
+ #include "mfem/general/device.hpp"
+ #include "MGIS/Raise.hxx"
+@@ -195,6 +196,58 @@ namespace mfem_mgis {
+     return *os;
+   }  // end of getQuadratureDataLayoutSpecification
+ 
++  MeshPointsDataLayoutSpecification getMeshPointsDataLayoutSpecification(
++      attributes::MayThrow, const Parameters& params) {
++    // names of the arrays in the parameter and environment variables giving
++    // their default layouts
++    constexpr auto arrays = std::array<std::pair<const char*, const char*>, 2>{
++        {{"UnknownsDerivatives", "MFEM_MGIS_UNKNOWNS_DERIVATIVES_LAYOUT"},
++         {"InverseJacobians", "MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT"}}};
++    auto s = MeshPointsDataLayoutSpecification{};
++    const auto layouts = std::array<std::optional<mgis::FieldLayout>*, 2>{
++        &s.unknowns_derivatives, &s.inverse_jacobians};
++    auto ctx = Context{};
++    // usage: convert(value, origin, layout)
++    const auto convert = [&ctx](const std::string& v, const std::string& o,
++                                std::optional<mgis::FieldLayout>& l) {
++      const auto ol = convertToQuadratureDataLayout(ctx, v, o);
++      if (isInvalid(ol)) {
++        raise(ctx.getErrorMessage());
++      }
++      l = *ol;
++    };
++    for (std::size_t i = 0; i != arrays.size(); ++i) {
++      if (const auto* const e = std::getenv(arrays[i].second); e != nullptr) {
++        convert(e,
++                "environment variable '" + std::string{arrays[i].second} + "'",
++                *(layouts[i]));
++      }
++    }
++    const auto* const n = mesh_points_data_layout_parameter;
++    if (!contains(params, n)) {
++      return s;
++    }
++    const auto origin = "parameter '" + std::string{n} + "'";
++    const auto parameter = get(throwing, params, n);
++    if (is<std::string>(parameter)) {
++      for (auto* const l : layouts) {
++        convert(get<std::string>(throwing, parameter), origin, *l);
++      }
++      return s;
++    }
++    const auto& p = get<Parameters>(throwing, parameter);
++    checkParameters(throwing, p,
++                    std::vector<std::string>{arrays[0].first, arrays[1].first});
++    for (std::size_t i = 0; i != arrays.size(); ++i) {
++      if (contains(p, arrays[i].first)) {
++        convert(get<std::string>(throwing, p, arrays[i].first),
++                origin + " (array '" + std::string{arrays[i].first} + "')",
++                *(layouts[i]));
++      }
++    }
++    return s;
++  }  // end of getMeshPointsDataLayoutSpecification
++
+   mgis::behaviour::MaterialDataManagerLayout resolveQuadratureDataLayout(
+       const QuadratureDataLayoutSpecification& s, const Behaviour& b) noexcept {
+     // the behaviours integrated on a device which is not a GPU (debug device
+diff --git a/tests/GradientsKernelsTest.cxx b/tests/GradientsKernelsTest.cxx
+index 13a5c7f..c4eeb6a 100644
+--- a/tests/GradientsKernelsTest.cxx
++++ b/tests/GradientsKernelsTest.cxx
+@@ -25,7 +25,11 @@
+  * Checksums of the stiffness matrices, of the action and of the diagonal of
+  * the tangent operator computed by kernels are written: two builds, or the
+  * layouts of the data at the integration points, are compared bit for bit
+- * with them.
++ * with them. The gradients computed by kernels are the same bit for bit with
++ * the derivatives of the unknowns or the inverses of the jacobians stored
++ * component by component, and with the derivatives computed by the kernel of
++ * the gradients without being stored (`MeshPointsDataLayout`,
++ * `GradientsKernels`).
+  * \date   09/10/2026
+  */
+ 
+@@ -480,7 +484,72 @@ static void testCase(mfem_mgis::Context& ctx,
+     check(
+         (!reference.empty()) && (vmax != 0) && (d <= kernels_tolerance * vmax),
+         name + ": gradients");
+-    // inner forces computed from arbitrary thermodynamic forces
++    // the same gradients, bit for bit, with the arrays kept over the points
++    // of all the elements in the other layout (derivatives of the unknowns,
++    // inverses of the jacobians, see `MeshPointsDataLayout`) and with the
++    // derivatives computed by the kernel of the gradients, without being
++    // stored (see `GradientsKernels`; the derivatives at the centers of the
++    // elements of the regularizations, read by their kernels, are stored, as
++    // the problems do). The gradients are set to NaN before each
++    // computation; the default ones are computed again at the end (the
++    // regularizations keep data of the last computation).
++    struct MeshPointsVariant {
++      const char* const description;
++      const mgis::FieldLayout derivatives;
++      const bool store;
++      const mgis::FieldLayout jacobians;
++    };
++    constexpr auto pbp = mgis::FieldLayout::POINT_BY_POINT;
++    constexpr auto cbc = mgis::FieldLayout::COMPONENT_BY_COMPONENT;
++    for (const auto& variant :
++         {MeshPointsVariant{"derivatives stored component by component", cbc,
++                            true, pbp},
++          MeshPointsVariant{"inverses of the jacobians stored component by "
++                            "component",
++                            pbp, true, cbc},
++          MeshPointsVariant{"derivatives not stored", pbp, false, pbp},
++          MeshPointsVariant{"derivatives not stored, inverses of the "
++                            "jacobians stored component by component",
++                            pbp, false, cbc}}) {
++      const auto vname = name + ", " + variant.description;
++      auto vderivatives = batch::UnknownsDerivativesSet{};
++      auto vgeometry = batch::ElementsGeometrySet{};
++      for (const auto* const ri : rules) {
++        const auto store = variant.store || (ri != r);
++        check(batch::computeUnknownsDerivatives(ctx, vderivatives[ri], fes, u,
++                                                *ri, false, variant.derivatives,
++                                                store),
++              vname + ": computation of the derivatives of the unknowns (" +
++                  ctx.getErrorMessage() + ")");
++        check(vderivatives[ri].stored == store,
++              vname + ": storage of the derivatives");
++        check((vderivatives[ri].values.Size() == 0) != store,
++              vname + ": size of the derivatives");
++        check(batch::computeElementsGeometry(ctx, vgeometry[ri], fes, *ri,
++                                             variant.jacobians),
++              vname + ": computation of the geometric data (" +
++                  ctx.getErrorMessage() + ")");
++      }
++      mat.synchronizeOnHost();
++      setArbitraryValues(mgis::behaviour::getGradientsView(mat.s1),
++                         [](const real) {
++                           return std::numeric_limits<real>::quiet_NaN();
++                         });
++      check(bi.computeGradientsByKernels(ctx, vderivatives, vgeometry),
++            vname + ": computation of the gradients by kernels (" +
++                ctx.getErrorMessage() + ")");
++      mat.synchronizeOnHostForReading();
++      const auto vvalues = gradients();
++      auto same = vvalues.size() == values.size();
++      for (std::size_t i = 0; same && (i != values.size()); ++i) {
++        same = vvalues[i] == values[i];
++      }
++      std::cout << vname << ": " << (same ? "same" : "DIFFERENT")
++                << " gradients\n";
++      check(same, vname + ": gradients not the same bit for bit");
++    }
++    check(bi.computeGradientsByKernels(ctx, derivatives, geometry),
++          name + ": computation of the gradients by kernels");    // inner forces computed from arbitrary thermodynamic forces
+     mat.synchronizeOnHost();
+     setArbitraryValues(mgis::behaviour::getThermodynamicForcesView(mat.s1),
+                        [](const real x) { return std::sin(x); });
+-- 
+2.34.1
+
