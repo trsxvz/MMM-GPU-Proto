@@ -471,10 +471,10 @@ namespace mfem_mgis {
     }
     const auto l =
         host ? mgis::MemoryLocation::HOST : getDeviceMemoryLocation();
-    const auto &array = this->getArray(a, s);
-    const auto source = host ? mgis::FieldView<const real>(hsource)
-                             : relocate(mgis::FieldView<const real>(hsource),
-                                        this->read(a, s), array.Size());
+    const auto source =
+        host ? mgis::FieldView<const real>(hsource)
+             : relocate(mgis::FieldView<const real>(hsource), this->read(a, s),
+                        this->getArrayExtent(a, s));
     const auto matrices =
         host ? hmatrices : relocate(hmatrices, r->Read(), r->Size());
     auto *const values = host ? v.HostWrite() : v.Write();
@@ -552,10 +552,10 @@ namespace mfem_mgis {
     const auto relocateArray =
         [&arrays](mgis::FieldView<real>& view, const StateArray a,
                   const TimeStepStage s, const bool output) {
-          const auto& array = arrays.getArray(a, s);
+          const auto size = arrays.getArrayExtent(a, s);
           auto* const p = output ? arrays.readWrite(a, s)
                                  : const_cast<real*>(arrays.read(a, s));
-          view = relocate(view, p, array.Size());
+          view = relocate(view, p, size);
         };
     for (const auto& [view, a] :
          {std::pair{&v.s0.gradients, StateArray::GRADIENTS},

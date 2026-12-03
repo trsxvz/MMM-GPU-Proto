@@ -744,7 +744,7 @@ namespace mfem_mgis {
     d.forces =
         relocate(mgis::FieldView<const real>(
                      mgis::behaviour::getThermodynamicForcesView(om->s1)),
-                 arrays.read(a, s, use_device), arrays.getArray(a, s).Size());
+                 arrays.read(a, s, use_device), arrays.getArrayExtent(a, s));
     return d;
   }  // end of getThermodynamicForcesIntegralsData
 

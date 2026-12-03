@@ -1,11 +1,11 @@
 # Patches
 
 Series of patches giving the MGIS of the prototype from MGIS master, commit
-`b1afeb3` (07/11/2026):
+`53947f1` (19/11/2026):
 
 ```bash
 git clone <official MGIS repository> mgis && cd mgis
-git checkout b1afeb3
+git checkout 53947f1
 git am /path/to/patches/*.patch
 ```
 
@@ -87,3 +87,7 @@ Patches, by subject (independently of their numbers; the details are in
   are quiet NaNs; bindings (C, Fortran, Python); tests and documentation;
   `StridedSpan`, values of a point with a stride, read by the functions of
   `mgis::function` without copy.
+- records (patch 0106): point stride of the arrays of the states laid out
+  point by point (`point_stride` member of the layouts), describing
+  arrays stored in records holding the values of several arrays at each
+  point (the records of mfem-mgis reproducing the storage of Manta).

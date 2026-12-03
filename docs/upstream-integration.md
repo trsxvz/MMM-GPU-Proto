@@ -259,7 +259,12 @@ The overall plan is in [plan-mfem-mgis.md](plan-mfem-mgis.md).
      `Fused`): same results, to measure the layout of the data of the
      materials alone (results/layout-fairness-2026-12-03). Without CUDA
      nor HIP, the sources with kernels are compiled at `-O3` in release
-     mode, as their host code is in a build with a device (patch 0322);
+     mode, as their host code is in a build with a device (patch 0322).
+     The arrays of the states of a material can also be stored in
+     records, one record of all the arrays of both states per point, as
+     the `FieldDataStore` of Manta stores the fields of an element
+     (patch 0323: layout `Records`, MGIS patch 0106: point stride of the
+     layouts; results/manta-layout-2026-12-04);
    - direct assembly in the sparse matrix (pattern built from the
      elements, positions of the entries computed once, exchanges kept), by
      atomic additions or in a fixed order, which makes the results

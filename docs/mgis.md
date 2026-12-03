@@ -390,6 +390,16 @@ its contract already describes each field by two strides.
   `getUniformLayout`, `getFieldArraySize`, `makeFieldView` with a
   padding. Bindings: C, Fortran (layout of each array) and Python
   (structure, padding).
+- **Records** (04/12/2026, patch 0106): `point_stride` member of the
+  layouts, the stride between two points of the gradients, of the
+  thermodynamic forces and of the internal state variables laid out point
+  by point (zero: `nc + padding`). It describes arrays stored in records,
+  one record per point holding the values of several arrays (for
+  instance the three arrays of both states given by an initializer at
+  different offsets of the same records): the views follow it, an array
+  covers `(n - 1) * point_stride + nc` values (`getStateArraySize`). Used
+  by the `Records` layout of mfem-mgis (the storage of Manta). Not exposed
+  by the bindings.
 - **`StridedSpan`**: values of a point with a stride between components,
   without `data()`, so that it is never taken for contiguous values.
   `mgis::function` reads it through the strided coalesced views of TFEL

@@ -22,6 +22,70 @@
 namespace mfem_mgis {
 
   /*!
+   * \brief records of the arrays of the states of a material stored in
+   * records (`Records` layout of the `QuadratureDataLayout` parameter): one
+   * record per integration point holds the gradients, the thermodynamic
+   * forces and the internal state variables of both states, as the
+   * `FieldDataStore` of Manta holds the fields of an element.
+   *
+   * The arrays follow the rules of Manta (`FieldDataStore`, commit
+   * `336599c9`) for the values of one point:
+   *
+   * - the arrays are in the order in which the behaviour component of Manta
+   *   creates its fields: gradients, thermodynamic forces, internal state
+   *   variables, each at the beginning then at the end of the time step;
+   *   the arrays of one value per point come first, in the reverse order
+   *   (Manta sorts them by decreasing index), and the arrays without value
+   *   are absent;
+   * - a value of `nc > 1` components occupies `nc + z - nc % z` values
+   *   with `z = alignment / sizeof(real)` (9 components: 16 values, 7: 8,
+   *   8: 16), a value of one component one value;
+   * - the arrays of several components start at a multiple of the
+   *   alignment: after the arrays of one value per point, the offset is
+   *   rounded up to it (Manta rounds an offset counted in values up to a
+   *   multiple of the alignment counted in bytes, i.e. to 64 values per
+   *   element: this padding of the element records is not reproduced in the
+   *   records of a point).
+   *
+   * Unlike Manta, whose records are the ones of the elements (the values of
+   * a field at the points of an element one after the other, then the next
+   * field), a record holds the values of one point: the views of MGIS have
+   * one stride between two points. The other fields held by the records of
+   * the elements of Manta (derivatives of the shape functions at the
+   * points, temperatures, vertices, displacements of the element) have no
+   * counterpart here.
+   */
+  struct QuadratureDataRecords {
+    /*!
+     * \brief alignment of the arrays in bytes: the alignment of Manta
+     * compiled with `-march=native` on Zen 4 processors (the one of Eigen
+     * with the AVX-512 instructions)
+     */
+    static constexpr size_type alignment = 64;
+    //! \brief number of values of a record (stride between two points)
+    size_type size = 0;
+    /*!
+     * \brief offsets of the arrays in a record, indexed by array
+     * (gradients, thermodynamic forces, internal state variables) and by
+     * state (beginning, end of the time step)
+     */
+    std::array<std::array<size_type, 2u>, 3u> offsets = {};
+    /*!
+     * \brief numbers of values of a point of the gradients, of the
+     * thermodynamic forces and of the internal state variables
+     */
+    std::array<size_type, 3u> sizes = {};
+  };
+
+  /*!
+   * \return the records of the arrays of the states of a material whose
+   * behaviour is given (see `QuadratureDataRecords`)
+   * \param[in] b: behaviour
+   */
+  MFEM_MGIS_EXPORT [[nodiscard]] QuadratureDataRecords getQuadratureDataRecords(
+      const Behaviour& b) noexcept;
+
+  /*!
    * \brief arrays of the data of a material at its integration points, in
    * the memory of MFEM (`mfem::Memory`, with a copy on the host and, with a
    * device, a copy on the device): gradients, thermodynamic forces,
@@ -79,6 +143,18 @@ namespace mfem_mgis {
    * the copies are made between the memory of the host and a separate
    * memory, which detects the violations of these rules.
    *
+   * Records: with a layout whose point stride is not zero (see
+   * `mgis::behaviour::MaterialDataManagerLayout::point_stride` and the
+   * `Records` layout of the `QuadratureDataLayout` parameter), the
+   * gradients, the thermodynamic forces and the internal state variables of
+   * both states are stored in one array of records (see
+   * `QuadratureDataRecords`), each of them being a strided view of it. The
+   * copies of the records on the host and on the device are then made, and
+   * tracked, for all these arrays at once: the synchronizations of one of
+   * them synchronize the records, and the accesses for writing (`write`)
+   * read the records first, since the other arrays they hold must be kept.
+   * The energies and the tangent operator blocks remain separate arrays.
+   *
    * Exchange of the states: at the end of a time step, the arrays of the
    * two states can be exchanged instead of copying the state at the end of
    * the time step in the state at the beginning of the time step (see
@@ -90,7 +166,8 @@ namespace mfem_mgis {
    * the accessors of this class or after a synchronization on the host,
    * finds the state at the beginning of the time step, as after a copy:
    * the first of these accesses makes the copy (see
-   * `restoreStateAtEndOfTimeStep`).
+   * `restoreStateAtEndOfTimeStep`). For arrays stored in records, the
+   * offsets of the arrays of the two states in the records are exchanged.
    */
   struct MFEM_MGIS_EXPORT MaterialArrays {
     //! \brief arrays of a state of the material
@@ -107,7 +184,9 @@ namespace mfem_mgis {
      * \param[in] n: number of integration points
      * \param[in] l: layouts of the arrays and their padding (see
      * `mgis::behaviour::MaterialDataManagerLayout`): the unused values of a
-     * padded array are NaN
+     * padded array are NaN. A non zero point stride selects the records
+     * (see `QuadratureDataRecords`), whose size it must be; the unused
+     * values of the records are NaN.
      */
     MaterialArrays(const Behaviour& b,
                    const size_type n,
@@ -183,12 +262,31 @@ namespace mfem_mgis {
      * \return an array of a state, for read-only accesses through `Read`
      * or `HostRead`, which keep track of the valid copies. The pointer
      * returned by `GetData` must not be used: it is not tracked. The array
-     * is empty if the behaviour does not use it.
+     * is empty if the behaviour does not use it. An array stored in records
+     * has no array of its own: the call is then refused (see `read` and
+     * `getArrayExtent`).
      * \param[in] a: array
      * \param[in] s: state
      */
     const mfem::Vector& getArray(const StateArray a,
                                  const TimeStepStage s) const;
+    /*!
+     * \return the number of values covered by an array of a state (padding
+     * included; for an array stored in records, from its first value to its
+     * last one, see `mgis::behaviour::getStateArraySize`), which is the size
+     * of the copy of the array whose address `read`, `readWrite` and `write`
+     * return: see `relocate`
+     * \param[in] a: array
+     * \param[in] s: state
+     */
+    [[nodiscard]] size_type getArrayExtent(const StateArray a,
+                                         const TimeStepStage s) const;
+    /*!
+     * \return true if the gradients, the thermodynamic forces and the
+     * internal state variables are stored in records (see
+     * `QuadratureDataRecords`)
+     */
+    [[nodiscard]] bool storesStatesInRecords() const noexcept;
     //! \return the blocks of the tangent operator, for read-only accesses
     const mfem::Vector& getTangentOperatorBlocks() const;
     /*!
@@ -288,6 +386,23 @@ namespace mfem_mgis {
     mutable bool state_at_end_of_time_step_outdated = false;
     //! \brief blocks of the tangent operator
     mfem::Vector tangent_operator_blocks;
+    //! \brief number of integration points
+    const size_type number_of_points;
+    /*!
+     * \brief records of the arrays of the states, if stored in records
+     * (null size otherwise: the arrays of `state_arrays` are then used)
+     */
+    QuadratureDataRecords records;
+    /*!
+     * \brief values of the records (mutable for
+     * `restoreStateAtEndOfTimeStep`, as `state_arrays`)
+     */
+    mutable mfem::Vector records_values;
+    //! \return true if an array is stored in the records
+    [[nodiscard]] bool isStoredInRecords(const StateArray) const noexcept;
+    //! \return the offset of an array stored in the records
+    [[nodiscard]] size_type getRecordOffset(
+        const StateArray, const TimeStepStage) const noexcept;
     //! \brief copy constructor (disabled)
     MaterialArrays(const MaterialArrays&) = delete;
     //! \brief move constructor (disabled)

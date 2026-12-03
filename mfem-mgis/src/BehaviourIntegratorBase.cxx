@@ -762,15 +762,24 @@ namespace mfem_mgis {
     error_msg[0] = '\0';
     // offsets of the point in the arrays, stored point by point (see
     // `checkPointByPointIntegrationSupport`): the stride between two points
-    // of an array of `nc` values per point is `nc` plus the padding
-    const auto getOffset = [this, ip](const size_type nc) noexcept {
-      return nc == 0 ? size_type{0} : (nc + this->layout.padding) * ip;
+    // of an array of `nc` values per point is `nc` plus the padding, or the
+    // size of the records for the arrays of the states stored in records
+    const auto getOffset = [this, ip](const mgis::size_type nc,
+                                      const bool state) noexcept
+        -> mgis::size_type {
+      if (nc == 0) {
+        return 0;
+      }
+      if (state && (this->layout.point_stride != 0)) {
+        return this->layout.point_stride * ip;
+      }
+      return (nc + this->layout.padding) * ip;
     };
-    const auto g_offset = getOffset(this->s0.gradients_stride);
-    const auto t_offset = getOffset(this->s0.thermodynamic_forces_stride);
+    const auto g_offset = getOffset(this->s0.gradients_stride, true);
+    const auto t_offset = getOffset(this->s0.thermodynamic_forces_stride, true);
     const auto isvs_offset =
-        getOffset(this->s0.internal_state_variables_stride);
-    const auto K_offset = getOffset(this->K_stride);
+        getOffset(this->s0.internal_state_variables_stride, true);
+    const auto K_offset = getOffset(this->K_stride, false);
     // Fill vector `v` with material properties or external state variables.
     // Evaluators are used to deal with both uniform or spatially
     // variable quantities.
@@ -1157,10 +1166,10 @@ namespace mfem_mgis {
             std::pair{&(st->stored_energies), StateArrayKind::STORED_ENERGIES},
             std::pair{&(st->dissipated_energies),
                       StateArrayKind::DISSIPATED_ENERGIES}}) {
-        const auto& array = arrays.getArray(a, stage);
+        const auto size = arrays.getArrayExtent(a, stage);
         auto* const p = output ? arrays.write(a, stage)
                                : const_cast<real*>(arrays.read(a, stage));
-        *view = relocate(*view, p, array.Size());
+        *view = relocate(*view, p, size);
       }
       std::fill(st->material_properties.begin(), st->material_properties.end(),
                 mgis::FieldView<const real>{});
@@ -1308,16 +1317,17 @@ namespace mfem_mgis {
             mgis::makeFieldView(s, this->layout.thermodynamic_forces, np, nc),
             *(data.geometry), data.kind);
       }
+      // view of the thermodynamic forces of the material (layout, padding,
+      // records), relocated in the copy read
       const auto a =
           mfem_mgis::MaterialArrays::StateArray::THERMODYNAMIC_FORCES;
-      const auto& v = this->getArrays().getArray(a, ets);
-      const auto s =
-          std::span<const real>(this->getArrays().read(a, ets, use_device),
-                                static_cast<std::size_t>(v.Size()));
-      const auto& l = this->getArrays().array_layout;
+      const auto& arrays = this->getArrays();
+      const auto size = arrays.getArrayExtent(a, ets);
       return batch::addInnerForces(
           ctx, f, this->quadrature_space,
-          mgis::makeFieldView(s, l.thermodynamic_forces, np, nc, l.padding),
+          relocate(mgis::behaviour::getThermodynamicForcesView(
+                       std::as_const(this->s1)),
+                   arrays.read(a, ets, use_device), size),
           *(data.geometry), data.kind);
     } catch (std::exception& e) {
       return ctx.registerErrorMessage(std::string{"addInnerForcesByKernels: "} +
