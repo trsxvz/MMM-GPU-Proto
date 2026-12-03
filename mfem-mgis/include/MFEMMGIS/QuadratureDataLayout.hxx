@@ -33,12 +33,22 @@ namespace mfem_mgis {
    *   (`mgis::FieldLayout::COMPONENT_BY_COMPONENT`), which gives coalesced
    *   accesses on a GPU to the kernels using one thread per point;
    * - `Automatic` (default): `ComponentByComponent` if the behaviour of the
-   *   material is integrated by batches on a GPU, `PointByPoint` otherwise.
+   *   material is integrated by batches on a GPU, `PointByPoint` otherwise;
+   * - `Records` (string value, or `Records` set to true in a set of
+   *   parameters): the gradients, the thermodynamic forces and the internal
+   *   state variables of both states are stored in records, one record of
+   *   all these arrays per point, as the `FieldDataStore` of Manta stores
+   *   the fields of an element (see `QuadratureDataRecords`): each array is
+   *   a view of stride the size of the records. The external state
+   *   variables are then laid out point by point, and the tangent operator
+   *   blocks, stored apart, as given (`Automatic` by default). A padding is
+   *   refused with the records.
    *
    * The rotation matrices of an orthotropic material whose material axes
    * are given point by point (9 values per point, see
    * `Material::getRotationMatrices`) are stored as its gradients: in the
-   * layout of the gradients, with the padding of the arrays.
+   * layout of the gradients, with the padding of the arrays (point by
+   * point, in an array of their own, with the records).
    *
    * It is a parameter of the non linear evolution problems (default layouts
    * of their materials), of their `addBehaviourIntegrator` method (layouts
@@ -67,12 +77,17 @@ namespace mfem_mgis {
     std::optional<mgis::FieldLayout> tangent_operator;
     //! \brief padding of the arrays
     size_type padding = 0;
+    /*!
+     * \brief if true, the arrays of the states are stored in records (see
+     * `QuadratureDataRecords`): their layouts are then point by point
+     */
+    bool records = false;
   };
 
   /*!
    * \return the specification of the layouts given by the environment
    * variables `MFEM_MGIS_QUADRATURE_DATA_LAYOUT` (`Automatic` by default,
-   * `PointByPoint` or `ComponentByComponent`) and
+   * `PointByPoint`, `ComponentByComponent` or `Records`) and
    * `MFEM_MGIS_QUADRATURE_DATA_PADDING` (a non negative integer, zero by
    * default), for instance to run a whole test suite or an application with
    * the component by component layout, or with padded arrays (whose unused

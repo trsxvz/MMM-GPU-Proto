@@ -54,6 +54,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   elements, by default the layout of the gradients of the materials, with
   the same results (`MeshPointsDataLayoutSpecification`,
   `MultiMaterialNonLinearIntegrator::setMeshPointsDataLayout`).
+- `Records` layout of the `QuadratureDataLayout` parameter (or `Records`
+  set to true in a set of parameters, or
+  `MFEM_MGIS_QUADRATURE_DATA_LAYOUT=Records`): the gradients, the
+  thermodynamic forces and the internal state variables of both states of
+  a material are stored in one array of records, one record per
+  integration point, each array being a strided view of it, following the
+  rules of the `FieldDataStore` of Manta for the values of a point
+  (`QuadratureDataRecords`, `getQuadratureDataRecords`; point stride of
+  the layouts of MGIS). The exchange of the states exchanges the offsets
+  of the arrays of the two states; `MaterialArrays::getArrayExtent` gives
+  the number of values covered by an array, `getArray` being refused for
+  an array stored in records. Same results.
 - `GradientsKernels` parameter of the non linear evolution problems
   (default given by the environment variable `MFEM_MGIS_GRADIENTS_KERNELS`):
   `Fused` computes the derivatives of the unknowns in the kernels of the

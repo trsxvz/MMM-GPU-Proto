@@ -27,6 +27,8 @@
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <string_view>
+#include <stdexcept>
 #include "mfem/general/forall.hpp"
 #include "mfem/general/optparser.hpp"
 #include "MGIS/Behaviour/Behaviour.hxx"
@@ -1249,6 +1251,244 @@ static void testQuadratureSpaceArrays(
         "quadrature space: offsets read on the device");
 }  // end of testQuadratureSpaceArrays
 
+/*!
+ * \brief arrays of the states stored in records (as Manta): records of the
+ * behaviour, strided views of MGIS at the offsets of the records, values
+ * written on the device through the pointers of the arrays and read through
+ * the views, exchange of the states by exchange of the offsets, restoration
+ * of an outdated state (on the device), revert, unused values of the
+ * records (NaN) never written, refusal of `getArray`
+ */
+static void testRecords(mfem_mgis::Context& ctx,
+                        const mfem_mgis::PartialQuadratureSpace& qspace,
+                        const char* const library,
+                        const char* const behaviour) {
+  using namespace mfem_mgis;
+  auto b = mfem_mgis::load(ctx, library, behaviour, Hypothesis::TRIDIMENSIONAL);
+  if (isInvalid(b)) {
+    std::cerr << ctx.getErrorMessage() << '\n';
+    ++failures;
+    return;
+  }
+  const auto r = getQuadratureDataRecords(*b);
+  const auto name = std::string{behaviour} + ", records";
+  // records as Manta: the arrays of one value per point first, in the
+  // reverse order (I1, I0, T1...), then the offset rounded up to a multiple
+  // of 8 values (64 bytes), then the other arrays in the order G0, G1, T0,
+  // T1, I0, I1, each value padded to a multiple of 8 values (at least one
+  // unused value: 6 -> 8, 7 -> 8, 8 -> 16, 9 -> 16)
+  {
+    const auto stride = [](const size_type nc) { return nc + 8 - nc % 8; };
+    auto o = size_type{};
+    auto ok = true;
+    for (std::size_t k = 6; k != 0; --k) {
+      const auto i = (k - 1) / 2;
+      if (r.sizes[i] == 1) {
+        ok = ok && (r.offsets[i][(k - 1) % 2] == o);
+        ++o;
+      }
+    }
+    o = (o + 7) / 8 * 8;
+    for (std::size_t i = 0; i != 3; ++i) {
+      for (std::size_t st = 0; st != 2; ++st) {
+        if (r.sizes[i] < 2) {
+          continue;
+        }
+        ok = ok && (r.offsets[i][st] == o);
+        o += stride(r.sizes[i]);
+      }
+    }
+    auto description = std::string{};
+    for (std::size_t i = 0; i != 3; ++i) {
+      description += " " + std::to_string(r.sizes[i]) + ":" +
+                     std::to_string(r.offsets[i][0]) + "," +
+                     std::to_string(r.offsets[i][1]);
+    }
+    // the finite strain elasticity with one internal state variable
+    if (std::string_view{behaviour} == "SaintVenantKirchhoffElasticity") {
+      ok = ok && (r.size == 72) && (r.offsets[2][1] == 0) &&
+           (r.offsets[2][0] == 1) && (r.offsets[0][0] == 8) &&
+           (r.offsets[0][1] == 24) && (r.offsets[1][0] == 40) &&
+           (r.offsets[1][1] == 56);
+    }
+    check(ok && (r.size == o) && (r.size % 8 == 0),
+          name + ": records of the behaviour (size " + std::to_string(r.size) +
+              "," + description + ")");
+  }
+  auto l = mgis::behaviour::MaterialDataManagerLayout{
+      mgis::FieldLayout::POINT_BY_POINT};
+  {
+    // the point stride must be the size of the records
+    auto l2 = l;
+    l2.point_stride = static_cast<mgis::size_type>(r.size + 8);
+    auto b2 =
+        mfem_mgis::load(ctx, library, behaviour, Hypothesis::TRIDIMENSIONAL);
+    auto refused = false;
+    try {
+      auto m2 = Material(qspace, std::move(b2), l2);
+    } catch (std::exception&) {
+      refused = true;
+    }
+    check(refused, name + ": point stride other than the size accepted");
+  }
+  l.point_stride = static_cast<mgis::size_type>(r.size);
+  auto m = Material(qspace, std::move(b), l);
+  auto& a = m.getArrays();
+  const auto np = static_cast<size_type>(m.n);
+  check(a.storesStatesInRecords(), name + ": not stored in records");
+  {
+    auto refused = false;
+    try {
+      static_cast<void>(a.getArray(StateArray::GRADIENTS, bts));
+    } catch (std::exception&) {
+      refused = true;
+    }
+    check(refused, name + ": getArray accepted");
+  }
+  const auto ps = static_cast<std::ptrdiff_t>(r.size);
+  const auto gv = mgis::behaviour::getGradientsView(m.s1);
+  check((static_cast<std::ptrdiff_t>(gv.getPointStride()) == ps) &&
+            (gv.getComponentStride() == 1) &&
+            (m.s1.gradients.data() - m.s0.gradients.data() ==
+             static_cast<std::ptrdiff_t>(r.offsets[0][1] - r.offsets[0][0])) &&
+            ((r.sizes[2] == 0) ||
+             (m.s0.internal_state_variables.data() - m.s0.gradients.data() ==
+              static_cast<std::ptrdiff_t>(r.offsets[2][0] - r.offsets[0][0]))),
+        name + ": views of MGIS");
+  // the records, on the host
+  const auto records = [&m, &r] {
+    // the offsets of the gradients of the two states are exchanged by an
+    // exchange of the states
+    return std::min(m.s0.gradients.data(), m.s1.gradients.data()) -
+           std::min(r.offsets[0][0], r.offsets[0][1]);
+  };
+  const auto* const first_record = records();
+  // true if the values of the records which belong to no array are NaN
+  auto used = std::vector<bool>(static_cast<std::size_t>(r.size), false);
+  for (std::size_t i = 0; i != 3; ++i) {
+    for (std::size_t st = 0; st != 2; ++st) {
+      for (size_type c = 0; c != r.sizes[i]; ++c) {
+        used[static_cast<std::size_t>(r.offsets[i][st] + c)] = true;
+      }
+    }
+  }
+  const auto unusedNaN = [&a, &records, &used, np, ps] {
+    a.synchronizeOnHostForReading();
+    const auto* const v = records();
+    for (size_type p = 0; p != np; ++p) {
+      for (std::ptrdiff_t j = 0; j != ps; ++j) {
+        if ((!used[static_cast<std::size_t>(j)]) &&
+            (!std::isnan(v[p * ps + j]))) {
+          return false;
+        }
+      }
+    }
+    return true;
+  };
+  check(unusedNaN(), name + ": unused values at creation");
+  // writes `getFirstValue(k, a, s) + 3 * (p * nc + c)` in all the arrays on
+  // the device
+  const auto write = [&a, &r, np, ps](const int k) {
+    for (const auto s : states) {
+      for (const auto sa : {StateArray::GRADIENTS,
+                            StateArray::THERMODYNAMIC_FORCES,
+                            StateArray::INTERNAL_STATE_VARIABLES}) {
+        const auto nc = r.sizes[static_cast<std::size_t>(sa)];
+        if ((nc == 0) || (np == 0)) {
+          continue;
+        }
+        auto* const d = a.readWrite(sa, s);
+        const auto v0 = getFirstValue(k, sa, s);
+        mfem::forall(np * nc, [=] MFEM_HOST_DEVICE(int i) {
+          d[(i / nc) * ps + i % nc] = v0 + 3 * i;
+        });
+      }
+    }
+  };
+  // true if the view of an array of a state holds the values written by the
+  // call k in the array of the state s
+  const auto holds = [&m, &a, &r, np](const StateArray sa,
+                                      const TimeStepStage st, const int k,
+                                      const TimeStepStage s) {
+    a.synchronizeOnHostForReading(sa, st);
+    const auto& sm = st == bts ? m.s0 : m.s1;
+    const auto v = sa == StateArray::GRADIENTS
+                       ? mgis::behaviour::getGradientsView(sm)
+                       : (sa == StateArray::THERMODYNAMIC_FORCES
+                              ? mgis::behaviour::getThermodynamicForcesView(sm)
+                              : mgis::behaviour::getInternalStateVariablesView(
+                                    sm));
+    const auto nc = r.sizes[static_cast<std::size_t>(sa)];
+    const auto v0 = getFirstValue(k, sa, s);
+    for (size_type p = 0; p != np; ++p) {
+      for (size_type c = 0; c != nc; ++c) {
+        if (v(p, c) != v0 + 3 * (p * nc + c)) {
+          return false;
+        }
+      }
+    }
+    return true;
+  };
+  constexpr StateArray arrays[] = {StateArray::GRADIENTS,
+                                   StateArray::THERMODYNAMIC_FORCES,
+                                   StateArray::INTERNAL_STATE_VARIABLES};
+  write(21);
+  for (const auto sa : arrays) {
+    check(holds(sa, bts, 21, bts) && holds(sa, ets, 21, ets),
+          name + ": values written on the device, array " +
+              std::to_string(static_cast<int>(sa)));
+  }
+  check(unusedNaN(), name + ": unused values written");
+  // exchange: offsets and views exchanged, no copy
+  write(22);
+  m.exchangeMaterialStates();
+  check(a.isStateAtEndOfTimeStepOutdated() && (records() == first_record) &&
+            (m.s0.gradients.data() == first_record + r.offsets[0][1]),
+        name + ": exchange");
+  for (const auto sa : arrays) {
+    check(holds(sa, bts, 22, ets), name + ": exchanged state, array " +
+                                       std::to_string(static_cast<int>(sa)));
+  }
+  // the outdated state at the end, read by a kernel, is restored (copy on
+  // the device)
+  write(23);
+  m.exchangeMaterialStates();
+  {
+    const auto sa = StateArray::THERMODYNAMIC_FORCES;
+    const auto* const d = a.read(sa, ets);
+    auto first = mfem::Vector(1);
+    first.UseDevice(true);
+    auto* const f = first.Write();
+    mfem::forall(1, [=] MFEM_HOST_DEVICE(int) { f[0] = d[0]; });
+    check(!a.isStateAtEndOfTimeStepOutdated() &&
+              (first.HostRead()[0] == getFirstValue(23, sa, ets)),
+          name + ": outdated state read by a kernel");
+  }
+  for (const auto sa : arrays) {
+    check(holds(sa, ets, 23, ets) && holds(sa, bts, 23, ets),
+          name + ": restored state, array " +
+              std::to_string(static_cast<int>(sa)));
+  }
+  check(unusedNaN(), name + ": unused values written by the restoration");
+  // revert after an exchange: both states are the updated one
+  write(24);
+  m.exchangeMaterialStates();
+  m.revertMaterialStates();
+  for (const auto sa : arrays) {
+    check(holds(sa, ets, 24, ets) && holds(sa, bts, 24, ets),
+          name + ": revert, array " + std::to_string(static_cast<int>(sa)));
+  }
+  // update by copy
+  write(25);
+  m.updateMaterialStates();
+  for (const auto sa : arrays) {
+    check(holds(sa, ets, 25, ets) && holds(sa, bts, 25, ets),
+          name + ": update by copy, array " +
+              std::to_string(static_cast<int>(sa)));
+  }
+  check(unusedNaN(), name + ": unused values at the end");
+}  // end of testRecords
+
 int main(int argc, char** argv) {
   using namespace mfem_mgis;
   initialize(argc, argv);
@@ -1300,6 +1540,7 @@ int main(int argc, char** argv) {
       testMaterial(ctx, qspace, library, b, l);
       testStatesExchange(ctx, qspace, library, b, l);
     }
+    testRecords(ctx, qspace, library, b);
   }
   testStatesUpdatePolicies(ctx, mesh, library);
   testEmptyMaterial(ctx, library);

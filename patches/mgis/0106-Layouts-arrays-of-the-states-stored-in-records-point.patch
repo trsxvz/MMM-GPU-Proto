@@ -1,0 +1,489 @@
+From d63b77e01963b6265d1a954abbe29283c9dd2ed8 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Fri, 4 Dec 2026 00:52:31 +0100
+Subject: [PATCH] Layouts: arrays of the states stored in records (point
+ stride)
+
+The layouts of the states of a material data manager get a point stride,
+the stride between two points of the gradients, of the thermodynamic
+forces and of the internal state variables laid out point by point (zero
+by default: the number of values of a point plus the padding). A non
+zero stride describes arrays stored in records, one record per point
+holding the values of several arrays, for instance the three arrays of
+both states given by an initializer at different offsets of the same
+records. The views follow the stride; an array given by an initializer
+covers (n - 1) * point_stride + nc values; an array allocated by the
+manager is allocated with the stride, its unused values being NaN. The
+energies and the tangent operator blocks are not concerned.
+
+Test: integrations, updates and reverts of records holding the six
+arrays give the results of a dense manager to the bit, and the values of
+the records outside the arrays are never written; inconsistent layouts
+are refused.
+---
+ docs/web/release-notes-3.2.md                 |   3 +
+ docs/web/views.md                             |  35 +++++
+ .../MGIS/Behaviour/MaterialDataManager.hxx    |   7 +
+ .../MGIS/Behaviour/MaterialStateManager.hxx   |  53 +++++++
+ src/MaterialStateManager.cxx                  |  67 ++++++++-
+ tests/MaterialDataManagerLayoutTest.cxx       | 142 ++++++++++++++++++
+ 6 files changed, 299 insertions(+), 8 deletions(-)
+
+diff --git a/docs/web/release-notes-3.2.md b/docs/web/release-notes-3.2.md
+index 028bfef..734657d 100644
+--- a/docs/web/release-notes-3.2.md
++++ b/docs/web/release-notes-3.2.md
+@@ -438,6 +438,9 @@ This is described in a dedicated [page](views.html). In short:
+   values, set to NaN, to the leading dimension of the arrays: a code
+   computing the position of a value by hand instead of using the views
+   fails loudly;
++- a point stride of the arrays of the states (`point_stride` member of
++  the layouts) describes arrays stored in records holding the values of
++  several arrays at each point;
+ - `MaterialDataView` describes the data of a material stored in arrays of
+   the calling code. The functions of the material data managers
+   (integration, initialize functions, post-processings, end of time step,
+diff --git a/docs/web/views.md b/docs/web/views.md
+index 18dc24f..2b319c0 100644
+--- a/docs/web/views.md
++++ b/docs/web/views.md
+@@ -167,6 +167,41 @@ reads a NaN and fails loudly. The `*_stride` members of the material state
+ managers and the `K_stride` member of the material data managers remain
+ the number of values of a point, not the stride between two points.
+ 
++## Records
++
++The `point_stride` member of the layouts (zero by default) gives the
++stride between two points of the arrays of the gradients, of the
++thermodynamic forces and of the internal state variables, which must then
++be laid out point by point. It describes arrays stored in records, one
++record of `point_stride` values per point holding the values of several
++arrays, for instance the three arrays of both states given by an
++initializer at different offsets of the same records, as some codes store
++all the fields of an entity together:
++
++~~~~{.cxx}
++// records of 2 * (9 + 9 + 7) values per point
++auto records = std::vector<real>(n * 50);
++auto i = MaterialDataManagerInitializer{};
++i.layout.point_stride = 50;
++const auto s = [&records, n](const size_type o, const size_type nc) {
++  return std::span<real>(records.data() + o, (n - 1) * 50 + nc);
++};
++i.s0.gradients = s(0, 9);
++i.s1.gradients = s(9, 9);
++i.s0.thermodynamic_forces = s(18, 9);
++i.s1.thermodynamic_forces = s(27, 9);
++i.s0.internal_state_variables = s(36, 7);
++i.s1.internal_state_variables = s(43, 7);
++auto m = MaterialDataManager(b, n, i);
++~~~~
++
++An array of `n` points of `nc` values then covers
++`(n - 1) * point_stride + nc` values (`getStateArraySize`). The views
++(`getGradientsView`...) have the point stride and a unit component
++stride; the values of the records which belong to no array are neither
++read nor written. The energies and the tangent operator blocks are not
++stored in the records.
++
+ ## Functions and bindings
+ 
+ `MaterialFunctionManager` takes an initializer and is built on the views
+diff --git a/include/MGIS/Behaviour/MaterialDataManager.hxx b/include/MGIS/Behaviour/MaterialDataManager.hxx
+index ce93486..bf66f80 100644
+--- a/include/MGIS/Behaviour/MaterialDataManager.hxx
++++ b/include/MGIS/Behaviour/MaterialDataManager.hxx
+@@ -78,6 +78,12 @@ namespace mgis::behaviour {
+      * padded.
+      */
+     size_type padding = 0;
++    /*!
++     * \brief stride between two points of the arrays of the states laid out
++     * in records (see `MaterialStateManagerLayout::point_stride`), or zero.
++     * The tangent operator blocks are not stored in these records.
++     */
++    size_type point_stride = 0;
+   };  // end of MaterialDataManagerLayout
+ 
+   /*!
+@@ -93,6 +99,7 @@ namespace mgis::behaviour {
+     r.internal_state_variables = l.internal_state_variables;
+     r.external_state_variables = l.external_state_variables;
+     r.padding = l.padding;
++    r.point_stride = l.point_stride;
+     return r;
+   }  // end of getStateLayout
+ 
+diff --git a/include/MGIS/Behaviour/MaterialStateManager.hxx b/include/MGIS/Behaviour/MaterialStateManager.hxx
+index 915e9fd..08736a3 100644
+--- a/include/MGIS/Behaviour/MaterialStateManager.hxx
++++ b/include/MGIS/Behaviour/MaterialStateManager.hxx
+@@ -99,8 +99,47 @@ namespace mgis::behaviour {
+      * `getGradientsView`) reads NaNs.
+      */
+     size_type padding = 0;
++    /*!
++     * \brief stride between two points of the arrays of the gradients, of
++     * the thermodynamic forces and of the internal state variables, which
++     * must then have the `POINT_BY_POINT` layout (the padding is then not
++     * used by these arrays), or zero (default): the stride is then
++     * `nc + padding`.
++     *
++     * A non zero stride, at least the number of values of a point of each
++     * array, describes arrays stored in records: one record of
++     * `point_stride` values per point holding the values of several arrays
++     * (for instance the three arrays of both states, given by the calling
++     * code at different offsets of the same records). The array of `n`
++     * points of `nc` values then covers `(n - 1) * point_stride + nc`
++     * values (see `getStateArraySize`). The values of the records which do
++     * not belong to an array are not read nor written through its views.
++     */
++    size_type point_stride = 0;
+   };  // end of MaterialStateManagerLayout
+ 
++  /*!
++   * \return the number of values covered by an array of a material state
++   * manager (gradients, thermodynamic forces, internal state variables),
++   * padding included
++   * \param[in] l: layouts of the arrays of the state
++   * \param[in] al: layout of the array
++   * \param[in] n: number of points
++   * \param[in] nc: number of values of a point
++   */
++  constexpr size_type getStateArraySize(const MaterialStateManagerLayout& l,
++                                        const FieldLayout al,
++                                        const size_type n,
++                                        const size_type nc) noexcept {
++    if ((l.point_stride == 0) || (al != FieldLayout::POINT_BY_POINT)) {
++      return getFieldArraySize(al, n, nc, l.padding);
++    }
++    if ((n == 0) || (nc == 0)) {
++      return 0;
++    }
++    return (n - 1) * l.point_stride + nc;
++  }  // end of getStateArraySize
++
+   /*!
+    * \return the layout of all the arrays of a material state manager, if
+    * they have the same layout (the padding is not considered)
+@@ -1079,6 +1118,20 @@ namespace mgis::behaviour::internals {
+                                  const size_type,
+                                  const size_type,
+                                  const size_type);
++  /*!
++   * \brief resize an array of a material manager holding the values of `nc`
++   * components at `n` points, stored point by point with the given stride
++   * between two points (see `MaterialStateManagerLayout::point_stride`).
++   * The values of the points are null, the other values quiet NaNs.
++   * \param[out] values: values
++   * \param[in] n: number of points
++   * \param[in] nc: number of components
++   * \param[in] ps: stride between two points
++   */
++  MGIS_EXPORT void allocateArray(std::pmr::vector<real>&,
++                                 const size_type,
++                                 const size_type,
++                                 const size_type);
+ 
+ }  // end of namespace mgis::behaviour::internals
+ 
+diff --git a/src/MaterialStateManager.cxx b/src/MaterialStateManager.cxx
+index 8f8c687..cfd6808 100644
+--- a/src/MaterialStateManager.cxx
++++ b/src/MaterialStateManager.cxx
+@@ -138,13 +138,35 @@ namespace mgis::behaviour {
+         dissipated_energies_values(gradients_values.get_allocator()) {
+     // the arrays of the gradients, of the thermodynamic forces and of the
+     // internal state variables are padded, not the energies
++    if ((this->layout.point_stride != 0) &&
++        ((this->layout.gradients != FieldLayout::POINT_BY_POINT) ||
++         (this->layout.thermodynamic_forces != FieldLayout::POINT_BY_POINT) ||
++         (this->layout.internal_state_variables !=
++          FieldLayout::POINT_BY_POINT))) {
++      mgis::raise(
++          "MaterialStateManager::MaterialStateManager: a point stride "
++          "requires the point by point layout of the gradients, of the "
++          "thermodynamic forces and of the internal state variables");
++    }
+     auto init = [this, allocates = canAllocateIn(l, r)](
+                     std::span<mgis::real>& view,
+                     std::pmr::vector<mgis::real>& values,
+                     std::span<mgis::real> evalues, const FieldLayout al,
+                     const size_type vs, const size_type p,
+-                    const char* const vn) {
+-      const auto as = getFieldArraySize(al, this->n, vs, p);
++                    const size_type ps, const char* const vn) {
++      // ps: stride between two points of an array stored in records (the
++      // layout is then point by point), or zero
++      if ((ps != 0) && (vs != 0) && (ps < vs)) {
++        mgis::raise(
++            "MaterialStateManager::MaterialStateManager: the point stride (" +
++            std::to_string(ps) +
++            ") is lower than the number of values of a point of the " +
++            std::string(vn) + " (" + std::to_string(vs) + ")");
++      }
++      const auto as =
++          ps != 0 ? ((this->n == 0) || (vs == 0) ? size_type{0}
++                                                  : (this->n - 1) * ps + vs)
++                  : getFieldArraySize(al, this->n, vs, p);
+       if (evalues.empty()) {
+         if ((!allocates) && (as != 0)) {
+           mgis::raise(
+@@ -154,7 +176,11 @@ namespace mgis::behaviour {
+               "allocated in its memory location (location on a device, or "
+               "shared memory without memory resource)");
+         }
+-        internals::allocateArray(values, al, this->n, vs, p);
++        if (ps != 0) {
++          internals::allocateArray(values, this->n, vs, ps);
++        } else {
++          internals::allocateArray(values, al, this->n, vs, p);
++        }
+         view = std::span<mgis::real>(values);
+       } else {
+         if (static_cast<size_type>(evalues.size()) != as) {
+@@ -170,24 +196,24 @@ namespace mgis::behaviour {
+     };
+     init(this->gradients, this->gradients_values, i.gradients,
+          this->layout.gradients, this->gradients_stride, this->layout.padding,
+-         "gradients");
++         this->layout.point_stride, "gradients");
+     if (i.gradients.empty()) {
+       setIdentityDeformationGradients(*this);
+     }
+     init(this->thermodynamic_forces, this->thermodynamic_forces_values,
+          i.thermodynamic_forces, this->layout.thermodynamic_forces,
+          this->thermodynamic_forces_stride, this->layout.padding,
+-         "thermodynamic forces");
++         this->layout.point_stride, "thermodynamic forces");
+     init(this->internal_state_variables, this->internal_state_variables_values,
+          i.internal_state_variables, this->layout.internal_state_variables,
+          this->internal_state_variables_stride, this->layout.padding,
+-         "internal state variables");
++         this->layout.point_stride, "internal state variables");
+     if (i.internal_state_variables.empty()) {
+       setUnitAxialDeformationGradients(*this);
+     }
+     if (b.computesStoredEnergy) {
+       init(this->stored_energies, this->stored_energies_values,
+-           i.stored_energies, FieldLayout::POINT_BY_POINT, 1u, 0u,
++           i.stored_energies, FieldLayout::POINT_BY_POINT, 1u, 0u, 0u,
+            "stored energies");
+     } else {
+       if (!i.stored_energies.empty()) {
+@@ -199,7 +225,7 @@ namespace mgis::behaviour {
+     }
+     if (b.computesDissipatedEnergy) {
+       init(this->dissipated_energies, this->dissipated_energies_values,
+-           i.dissipated_energies, FieldLayout::POINT_BY_POINT, 1u, 0u,
++           i.dissipated_energies, FieldLayout::POINT_BY_POINT, 1u, 0u, 0u,
+            "dissipated energies");
+     } else {
+       if (!i.dissipated_energies.empty()) {
+@@ -1255,6 +1281,13 @@ namespace mgis::behaviour {
+                                            const std::span<ValueType> values,
+                                            const size_type nc,
+                                            const FieldLayout l) {
++    if ((s.layout.point_stride != 0) && (l == FieldLayout::POINT_BY_POINT)) {
++      // arrays stored in records
++      if ((s.n == 0) || (nc == 0)) {
++        return FieldView<ValueType>(values, s.n, nc, nc, 1);
++      }
++      return FieldView<ValueType>(values, s.n, nc, s.layout.point_stride, 1);
++    }
+     return makeFieldView(values, l, s.n, nc, s.layout.padding);
+   }  // end of getStateView
+ 
+@@ -2006,4 +2039,22 @@ namespace mgis::behaviour::internals {
+     }
+   }  // end of allocateArray
+ 
++  void allocateArray(std::pmr::vector<real>& values,
++                     const size_type n,
++                     const size_type nc,
++                     const size_type ps) {
++    constexpr auto zero = real{0};
++    if ((n == 0) || (nc == 0)) {
++      values.clear();
++      return;
++    }
++    values.assign((n - 1) * ps + nc, std::numeric_limits<real>::quiet_NaN());
++    const auto v = FieldView<real>(std::span<real>(values), n, nc, ps, 1);
++    for (size_type i = 0; i != n; ++i) {
++      for (size_type j = 0; j != nc; ++j) {
++        v(i, j) = zero;
++      }
++    }
++  }  // end of allocateArray
++
+ }  // end of namespace mgis::behaviour::internals
+diff --git a/tests/MaterialDataManagerLayoutTest.cxx b/tests/MaterialDataManagerLayoutTest.cxx
+index 589fd4e..a04220e 100644
+--- a/tests/MaterialDataManagerLayoutTest.cxx
++++ b/tests/MaterialDataManagerLayoutTest.cxx
+@@ -17,6 +17,7 @@
+  */
+ 
+ #include <cmath>
++#include <limits>
+ #include <span>
+ #include <array>
+ #include <utility>
+@@ -1296,6 +1297,146 @@ static void testLayoutsPerArrayAndPadding(const std::string& library) {
+   }
+ }  // end of testLayoutsPerArrayAndPadding
+ 
++/*!
++ * \brief arrays of the states stored in records (`point_stride`): one
++ * record per point holding the gradients, the thermodynamic forces and the
++ * internal state variables of both states, given by an initializer at
++ * different offsets of the records. The integrations, updates and reverts
++ * give the results of a dense manager to the bit, the values of the
++ * records which belong to no array are never written, and the
++ * inconsistent layouts are refused.
++ */
++static void testRecords(const std::string& library) {
++  using namespace mgis::behaviour;
++  const auto b = load(library, "Norton", Hypothesis::TRIDIMENSIONAL);
++  constexpr auto n = size_type{9};
++  constexpr auto pbp = FieldLayout::POINT_BY_POINT;
++  const auto gs = getArraySize(b.gradients, b.hypothesis);
++  const auto ts = getArraySize(b.thermodynamic_forces, b.hypothesis);
++  const auto is = getArraySize(b.isvs, b.hypothesis);
++  // record: one unused value first, then G0, G1, T0, T1, I0, I1, separated
++  // by one unused value
++  auto offsets = std::array<size_type, 6>{};
++  auto o = size_type{1};
++  for (std::size_t k = 0; k != 6; ++k) {
++    offsets[k] = o;
++    o += (k < 2 ? gs : (k < 4 ? ts : is)) + 1;
++  }
++  const auto ps = o;
++  auto records = std::vector<real>(n * ps, std::numeric_limits<real>::quiet_NaN());
++  auto l = MaterialDataManagerLayout{pbp};
++  l.point_stride = ps;
++  auto i = MaterialDataManagerInitializer{};
++  i.layout = l;
++  auto span = [&records, ps](const size_type off, const size_type nc) {
++    return std::span<real>(records.data() + off, (n - 1) * ps + nc);
++  };
++  i.s0.gradients = span(offsets[0], gs);
++  i.s1.gradients = span(offsets[1], gs);
++  i.s0.thermodynamic_forces = span(offsets[2], ts);
++  i.s1.thermodynamic_forces = span(offsets[3], ts);
++  i.s0.internal_state_variables = span(offsets[4], is);
++  i.s1.internal_state_variables = span(offsets[5], is);
++  // values of the arrays set to zero
++  for (std::size_t k = 0; k != 6; ++k) {
++    const auto nc = (k < 2 ? gs : (k < 4 ? ts : is));
++    for (size_type p = 0; p != n; ++p) {
++      for (size_type c = 0; c != nc; ++c) {
++        records[p * ps + offsets[k] + c] = real{0};
++      }
++    }
++  }
++  auto mr = std::make_unique<MaterialDataManager>(b, n, i);
++  auto ma = makeManager(b, n, pbp);
++  check(mr->s1.layout.point_stride == ps,
++        "records: point stride not given to the states");
++  const auto g = getGradientsView(mr->s1);
++  check((g.getPointStride() == ps) && (g.getComponentStride() == 1) &&
++            (g.data() == records.data() + offsets[1]),
++        "records: invalid view of the gradients");
++  check((getInternalStateVariablesView(mr->s0).getPointStride() == ps),
++        "records: invalid view of the internal state variables");
++  // unused values of the records
++  auto unused = std::vector<bool>(ps, true);
++  for (std::size_t k = 0; k != 6; ++k) {
++    const auto nc = (k < 2 ? gs : (k < 4 ? ts : is));
++    for (size_type c = 0; c != nc; ++c) {
++      unused[offsets[k] + c] = false;
++    }
++  }
++  auto unusedNaN = [&records, &unused, ps] {
++    for (size_type p = 0; p != n; ++p) {
++      for (size_type j = 0; j != ps; ++j) {
++        if (unused[j] && !std::isnan(records[p * ps + j])) {
++          return false;
++        }
++      }
++    }
++    return true;
++  };
++  for (auto* const m : {ma.get(), mr.get()}) {
++    setExternalStateVariable(m->s0, "Temperature", 293.15);
++    setExternalStateVariable(m->s1, "Temperature", 293.15);
++  }
++  auto opts = BehaviourIntegrationOptions{};
++  opts.integration_type =
++      IntegrationType::INTEGRATION_CONSISTENT_TANGENT_OPERATOR;
++  for (int step = 0; step != 3; ++step) {
++    const auto e = getGradientsView(ma->s1);
++    for (size_type k = 0; k != n; ++k) {
++      for (size_type c = 0; c != 6; ++c) {
++        e(k, c) += 1e-4 * static_cast<real>((step + 1) * (c + 1)) *
++                   (1 + 0.1 * static_cast<real>(k));
++      }
++    }
++    copyStates(*mr, *ma);
++    const auto ra = integrate(*ma, opts, 180);
++    const auto rr = integrate(*mr, opts, 180);
++    check(ra.exit_status == rr.exit_status, "records: invalid status");
++    check(haveSameOutputs(*ma, *mr), "records: invalid outputs, " + library);
++    check(unusedNaN(), "records: unused values written, " + library);
++    update(*ma);
++    update(*mr);
++    check(same(getInternalStateVariablesView(ma->s0),
++               getInternalStateVariablesView(mr->s0)) &&
++              unusedNaN(),
++          "records: invalid update, " + library);
++  }
++  revert(*ma);
++  revert(*mr);
++  check(same(getInternalStateVariablesView(ma->s1),
++             getInternalStateVariablesView(mr->s1)) &&
++            unusedNaN(),
++        "records: invalid revert, " + library);
++  // arrays allocated by the manager with a point stride
++  {
++    const auto m = makeManager(b, n, l);
++    const auto v = getThermodynamicForcesView(m->s1);
++    check((v.getPointStride() == ps) &&
++              (m->s1.thermodynamic_forces.size() == (n - 1) * ps + ts),
++          "records: invalid array allocated with a point stride");
++  }
++  // inconsistent layouts
++  {
++    auto l2 = l;
++    l2.point_stride = gs - 1;
++    check(throws([&b, &l2] { static_cast<void>(makeManager(b, n, l2)); },
++                 "point stride"),
++          "records: point stride lower than a number of values accepted");
++    auto l3 = l;
++    l3.internal_state_variables = FieldLayout::COMPONENT_BY_COMPONENT;
++    check(throws([&b, &l3] { static_cast<void>(makeManager(b, n, l3)); },
++                 "point stride"),
++          "records: point stride with a layout component by component "
++          "accepted");
++    auto i2 = i;
++    i2.s0.gradients = std::span<real>(records.data() + offsets[0], n * gs);
++    check(throws([&b, &i2] { MaterialDataManager(b, n, i2); },
++                 "padding included"),
++          "records: array of invalid size given by the initializer accepted");
++  }
++}  // end of testRecords
++
+ int main(const int argc, const char* const* const argv) {
+   if (argc != 3) {
+     std::cerr << "usage: " << argv[0]
+@@ -1314,6 +1455,7 @@ int main(const int argc, const char* const* const argv) {
+       testFiniteStrainConversionsOnViews(library);
+       testVariablesViews(library);
+       testLayoutsPerArrayAndPadding(library);
++      testRecords(library);
+     }
+     testMaterialFunctionManager(argv[2]);
+ #ifdef MGIS_HAVE_HDF5
+-- 
+2.34.1
+

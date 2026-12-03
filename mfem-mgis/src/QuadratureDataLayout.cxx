@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdlib>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 #include <utility>
@@ -27,6 +28,41 @@ namespace mfem_mgis {
 
   //! \brief name of the padding in the `QuadratureDataLayout` parameter
   static constexpr const char* quadrature_data_padding = "Padding";
+
+  //! \brief name of the records in the `QuadratureDataLayout` parameter
+  static constexpr const char* quadrature_data_records = "Records";
+
+  /*!
+   * \brief selects the records in a specification: the arrays of the states
+   * and the external state variables are laid out point by point
+   * \return false if the specification lays out one of these arrays
+   * component by component, or has a padding
+   * \param[in, out] ctx: execution context
+   * \param[in, out] s: specification
+   * \param[in] origin: origin of the specification, for the error message
+   */
+  [[nodiscard]] static bool selectRecords(Context& ctx,
+                                          QuadratureDataLayoutSpecification& s,
+                                          const std::string& origin) noexcept {
+    constexpr auto pbp = mgis::FieldLayout::POINT_BY_POINT;
+    for (auto* const l : {&s.gradients, &s.thermodynamic_forces,
+                          &s.internal_state_variables,
+                          &s.external_state_variables}) {
+      if (l->has_value() && (**l != pbp)) {
+        return ctx.registerErrorMessage(
+            "invalid layout for " + origin +
+            " (the records require the point by point layout of the arrays "
+            "of the states and of the external state variables)");
+      }
+      *l = pbp;
+    }
+    if (s.padding != 0) {
+      return ctx.registerErrorMessage("invalid padding for " + origin +
+                                      " (no padding with the records)");
+    }
+    s.records = true;
+    return true;
+  }  // end of selectRecords
 
   /*!
    * \return the members of a specification, in the order of
@@ -71,7 +107,10 @@ namespace mfem_mgis {
   getDefaultQuadratureDataLayoutSpecification(Context& ctx) noexcept {
     auto s = QuadratureDataLayoutSpecification{};
     const auto* const vl = "MFEM_MGIS_QUADRATURE_DATA_LAYOUT";
-    if (const auto* const e = std::getenv(vl); e != nullptr) {
+    const auto* const el = std::getenv(vl);
+    const auto records =
+        (el != nullptr) && (std::string_view{el} == quadrature_data_records);
+    if (const auto* const e = el; (e != nullptr) && (!records)) {
       const auto ol = convertToQuadratureDataLayout(
           ctx, e, "environment variable '" + std::string{vl} + "'");
       if (isInvalid(ol)) {
@@ -97,6 +136,11 @@ namespace mfem_mgis {
                                         "' (expected a non negative integer)");
       }
     }
+    if (records &&
+        (!selectRecords(ctx, s,
+                        "environment variable '" + std::string{vl} + "'"))) {
+      return {};
+    }
     return s;
   }  // end of getDefaultQuadratureDataLayoutSpecification
 
@@ -120,6 +164,15 @@ namespace mfem_mgis {
       if (isInvalid(ov)) {
         return {};
       }
+      if (*ov == quadrature_data_records) {
+        // the layouts and the padding of the default specification are not
+        // used
+        s = QuadratureDataLayoutSpecification{};
+        if (!selectRecords(ctx, s, origin)) {
+          return {};
+        }
+        return s;
+      }
       const auto ol = convertToQuadratureDataLayout(ctx, *ov, origin);
       if (isInvalid(ol)) {
         return {};
@@ -127,6 +180,7 @@ namespace mfem_mgis {
       for (auto* const l : getArraysLayouts(s)) {
         *l = *ol;
       }
+      s.records = false;
       return s;
     }
     const auto op = get<Parameters>(ctx, *oparameter);
@@ -136,8 +190,26 @@ namespace mfem_mgis {
     auto names = std::vector<std::string>(quadrature_data_arrays.begin(),
                                           quadrature_data_arrays.end());
     names.push_back(quadrature_data_padding);
+    names.push_back(quadrature_data_records);
     if (!checkParameters(ctx, *op, names)) {
       return {};
+    }
+    // records: the layouts of the arrays of the states and the padding of
+    // the default specification are not used
+    auto records = std::optional<bool>{};
+    if (contains(*op, quadrature_data_records)) {
+      const auto orecords = get<bool>(ctx, *op, quadrature_data_records);
+      if (isInvalid(orecords)) {
+        return {};
+      }
+      records = *orecords;
+    }
+    if (records.value_or(false)) {
+      s.gradients.reset();
+      s.thermodynamic_forces.reset();
+      s.internal_state_variables.reset();
+      s.external_state_variables.reset();
+      s.padding = 0;
     }
     const auto layouts = getArraysLayouts(s);
     for (std::size_t i = 0; i != quadrature_data_arrays.size(); ++i) {
@@ -166,6 +238,18 @@ namespace mfem_mgis {
                                         " (expected a non negative integer)");
       }
       s.padding = static_cast<size_type>(*op2);
+    }
+    if (records.has_value()) {
+      if (*records) {
+        if (!selectRecords(ctx, s, origin)) {
+          return {};
+        }
+      } else {
+        s.records = false;
+      }
+    } else if (s.records && (!selectRecords(ctx, s, origin))) {
+      // records of the default specification
+      return {};
     }
     return s;
   }  // end of getQuadratureDataLayoutSpecification
@@ -265,6 +349,16 @@ namespace mfem_mgis {
     l.external_state_variables = s.external_state_variables.value_or(automatic);
     l.tangent_operator = s.tangent_operator.value_or(automatic);
     l.padding = s.padding;
+    if (s.records) {
+      constexpr auto pbp = mgis::FieldLayout::POINT_BY_POINT;
+      l.gradients = pbp;
+      l.thermodynamic_forces = pbp;
+      l.internal_state_variables = pbp;
+      l.external_state_variables = pbp;
+      l.padding = 0;
+      l.point_stride =
+          static_cast<mgis::size_type>(getQuadratureDataRecords(b).size);
+    }
     return l;
   }  // end of resolveQuadratureDataLayout
 
@@ -281,6 +375,12 @@ namespace mfem_mgis {
   }  // end of getQuadratureDataLayout
 
   Parameter toParameter(const mgis::behaviour::MaterialDataManagerLayout& l) {
+    if (l.point_stride != 0) {
+      return Parameters{
+          {quadrature_data_records, true},
+          {quadrature_data_arrays[4],
+           std::string{toString(l.tangent_operator)}}};
+    }
     if (l.padding == 0) {
       if (const auto ol = mgis::behaviour::getUniformLayout(l);
           ol.has_value()) {

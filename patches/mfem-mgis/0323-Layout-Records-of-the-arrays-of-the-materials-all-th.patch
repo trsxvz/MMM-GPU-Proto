@@ -1,0 +1,1365 @@
+From 3349b9bce52866746eb4e84da175fcca78a7a795 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Fri, 4 Dec 2026 00:56:05 +0100
+Subject: [PATCH] Layout Records of the arrays of the materials: all the arrays
+ of both states in one record per point, as Manta
+
+Value Records of the QuadratureDataLayout parameter (or Records set to
+true in a set of parameters, or MFEM_MGIS_QUADRATURE_DATA_LAYOUT=Records):
+MaterialArrays stores the gradients, the thermodynamic forces and the
+internal state variables of both states in one array of records, one
+record per integration point, each array being a strided view of it
+(offset in the record, stride between two points the size of the record,
+unit component stride, point stride of the layouts of MGIS). The arrays
+follow the rules of the FieldDataStore of Manta for the values of a
+point (QuadratureDataRecords, getQuadratureDataRecords): the arrays of
+one value per point first, in the reverse order, then the gradients, the
+thermodynamic forces and the internal state variables, each at the
+beginning then at the end of the time step, each value padded to a
+multiple of 64 bytes with the formula of Manta. The records are 64-byte
+aligned on the host and 256-byte aligned on the GPU; their copies are
+made and tracked for all the arrays at once (write reads the records,
+whose other arrays are kept). The exchange of the states exchanges the
+offsets of the arrays of the two states. The energies and the tangent
+operator blocks remain separate arrays. The external state variables are
+laid out point by point; a padding is refused with the records.
+
+MaterialArrays::getArrayExtent gives the number of values covered by an
+array, used instead of the size of getArray, which is refused for an
+array stored in records (relocation of the views on the device, inner
+forces by kernels, integrals of the thermodynamic forces). The point by
+point integration uses the point stride of the records.
+
+Tests: MaterialArraysTest (records of the behaviours, views of MGIS,
+values written on the device read through the views, exchange of the
+offsets, restoration of an outdated state on the device, revert, update,
+unused values never written, refusals), BatchIntegrationTest (records:
+same results to the bit by batches, point by point on the host).
+---
+ CHANGELOG.md                                  |  12 +
+ docs/source/user_guide/batch_computations.rst |  29 +-
+ include/MFEMMGIS/MaterialArrays.hxx           | 121 ++++++-
+ include/MFEMMGIS/QuadratureDataLayout.hxx     |  21 +-
+ src/BehaviourIntegratorBase.cxx               |  40 ++-
+ src/Material.cxx                              |  12 +-
+ src/MaterialArrays.cxx                        | 294 ++++++++++++++++--
+ ...nearEvolutionProblemImplementationBase.cxx |   2 +-
+ src/QuadratureDataLayout.cxx                  | 102 +++++-
+ tests/BatchIntegrationTest.cxx                |  30 ++
+ tests/MaterialArraysTest.cxx                  | 241 ++++++++++++++
+ 11 files changed, 851 insertions(+), 53 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 6a8514a..a7841fa 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -54,6 +54,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+   elements, by default the layout of the gradients of the materials, with
+   the same results (`MeshPointsDataLayoutSpecification`,
+   `MultiMaterialNonLinearIntegrator::setMeshPointsDataLayout`).
++- `Records` layout of the `QuadratureDataLayout` parameter (or `Records`
++  set to true in a set of parameters, or
++  `MFEM_MGIS_QUADRATURE_DATA_LAYOUT=Records`): the gradients, the
++  thermodynamic forces and the internal state variables of both states of
++  a material are stored in one array of records, one record per
++  integration point, each array being a strided view of it, following the
++  rules of the `FieldDataStore` of Manta for the values of a point
++  (`QuadratureDataRecords`, `getQuadratureDataRecords`; point stride of
++  the layouts of MGIS). The exchange of the states exchanges the offsets
++  of the arrays of the two states; `MaterialArrays::getArrayExtent` gives
++  the number of values covered by an array, `getArray` being refused for
++  an array stored in records. Same results.
+ - `GradientsKernels` parameter of the non linear evolution problems
+   (default given by the environment variable `MFEM_MGIS_GRADIENTS_KERNELS`):
+   `Fused` computes the derivatives of the unknowns in the kernels of the
+diff --git a/docs/source/user_guide/batch_computations.rst b/docs/source/user_guide/batch_computations.rst
+index 2ab0711..8b9edfb 100644
+--- a/docs/source/user_guide/batch_computations.rst
++++ b/docs/source/user_guide/batch_computations.rst
+@@ -77,7 +77,8 @@ suite, with the batch path:
+      - :code:`MFEM_MGIS_GRADIENTS_KERNELS`
+    * - :code:`QuadratureDataLayout`
+      - :code:`PointByPoint`, :code:`ComponentByComponent`,
+-       :code:`Automatic`, or the layout of each array (see below)
++       :code:`Automatic`, :code:`Records`, or the layout of each array
++       (see below)
+      - :code:`Automatic`
+      - :code:`MFEM_MGIS_QUADRATURE_DATA_LAYOUT`,
+        :code:`MFEM_MGIS_QUADRATURE_DATA_PADDING`
+@@ -153,7 +154,12 @@ stored in one of the two layouts of :code:`MGIS` (:code:`mgis::FieldLayout`):
+ - :code:`Automatic` (default): :code:`ComponentByComponent` if the
+   behaviour of the material is integrated by batches on a GPU (a library
+   generated by the :code:`generic-parallel` interface for the GPU, with a
+-  GPU enabled), :code:`PointByPoint` otherwise.
++  GPU enabled), :code:`PointByPoint` otherwise;
++- :code:`Records`: the gradients, the thermodynamic forces and the
++  internal state variables of both states are stored in records, one
++  record of all these arrays per integration point, as the
++  :code:`FieldDataStore` of Manta stores all the fields of an element
++  (see below).
+ 
+ The parameter :code:`QuadratureDataLayout` of the problem gives the layout
+ of all its materials. The parameter of the same name of
+@@ -184,6 +190,25 @@ layout given to the problem, and the padding of the arrays
+          Parameters{{"TangentOperator", "ComponentByComponent"},
+                     {"Padding", 2}}}});
+ 
++With :code:`Records` (or :code:`Records` set to :code:`true` in a set of
++parameters), each of these arrays is a view of the records (offset in the
++record, stride between two points the size of the record), point by
++point, which is the layout of the external state variables too; the
++energies and the tangent operator blocks remain separate arrays, the
++latter in the layout given (:code:`Automatic` by default). The arrays
++follow the rules of Manta (:code:`QuadratureDataRecords`): the arrays of
++one value per point first, then the gradients, the thermodynamic forces
++and the internal state variables, each at the beginning then at the end
++of the time step, each value padded to a multiple of 64 bytes with the
++formula of Manta (9 values: 16, 7 values: 8). The records are 64-byte
++aligned on the host and 256-byte aligned on the GPU, and their copies on
++the host and on the GPU are made for all the arrays at once. The exchange
++of the states at the end of a time step exchanges the offsets of the
++arrays of the two states. The records are refused with a padding. Unlike
++Manta, whose records are the ones of the elements (the values of a field
++at the points of an element one after the other), a record holds the
++values of one point.
++
+ The padding adds unused values to the leading dimension of the arrays
+ (the stride between two points point by point, between two components
+ component by component), set to NaN: any code reading the arrays without
+diff --git a/include/MFEMMGIS/MaterialArrays.hxx b/include/MFEMMGIS/MaterialArrays.hxx
+index 51c2cc6..5798e7b 100644
+--- a/include/MFEMMGIS/MaterialArrays.hxx
++++ b/include/MFEMMGIS/MaterialArrays.hxx
+@@ -21,6 +21,70 @@
+ 
+ namespace mfem_mgis {
+ 
++  /*!
++   * \brief records of the arrays of the states of a material stored in
++   * records (`Records` layout of the `QuadratureDataLayout` parameter): one
++   * record per integration point holds the gradients, the thermodynamic
++   * forces and the internal state variables of both states, as the
++   * `FieldDataStore` of Manta holds the fields of an element.
++   *
++   * The arrays follow the rules of Manta (`FieldDataStore`, commit
++   * `336599c9`) for the values of one point:
++   *
++   * - the arrays are in the order in which the behaviour component of Manta
++   *   creates its fields: gradients, thermodynamic forces, internal state
++   *   variables, each at the beginning then at the end of the time step;
++   *   the arrays of one value per point come first, in the reverse order
++   *   (Manta sorts them by decreasing index), and the arrays without value
++   *   are absent;
++   * - a value of `nc > 1` components occupies `nc + z - nc % z` values
++   *   with `z = alignment / sizeof(real)` (9 components: 16 values, 7: 8,
++   *   8: 16), a value of one component one value;
++   * - the arrays of several components start at a multiple of the
++   *   alignment: after the arrays of one value per point, the offset is
++   *   rounded up to it (Manta rounds an offset counted in values up to a
++   *   multiple of the alignment counted in bytes, i.e. to 64 values per
++   *   element: this padding of the element records is not reproduced in the
++   *   records of a point).
++   *
++   * Unlike Manta, whose records are the ones of the elements (the values of
++   * a field at the points of an element one after the other, then the next
++   * field), a record holds the values of one point: the views of MGIS have
++   * one stride between two points. The other fields held by the records of
++   * the elements of Manta (derivatives of the shape functions at the
++   * points, temperatures, vertices, displacements of the element) have no
++   * counterpart here.
++   */
++  struct QuadratureDataRecords {
++    /*!
++     * \brief alignment of the arrays in bytes: the alignment of Manta
++     * compiled with `-march=native` on Zen 4 processors (the one of Eigen
++     * with the AVX-512 instructions)
++     */
++    static constexpr size_type alignment = 64;
++    //! \brief number of values of a record (stride between two points)
++    size_type size = 0;
++    /*!
++     * \brief offsets of the arrays in a record, indexed by array
++     * (gradients, thermodynamic forces, internal state variables) and by
++     * state (beginning, end of the time step)
++     */
++    std::array<std::array<size_type, 2u>, 3u> offsets = {};
++    /*!
++     * \brief numbers of values of a point of the gradients, of the
++     * thermodynamic forces and of the internal state variables
++     */
++    std::array<size_type, 3u> sizes = {};
++  };
++
++  /*!
++   * \return the records of the arrays of the states of a material whose
++   * behaviour is given (see `QuadratureDataRecords`)
++   * \param[in] b: behaviour
++   */
++  MFEM_MGIS_EXPORT [[nodiscard]] QuadratureDataRecords getQuadratureDataRecords(
++      const Behaviour& b) noexcept;
++
+   /*!
+    * \brief arrays of the data of a material at its integration points, in
+    * the memory of MFEM (`mfem::Memory`, with a copy on the host and, with a
+@@ -79,6 +143,18 @@ namespace mfem_mgis {
+    * the copies are made between the memory of the host and a separate
+    * memory, which detects the violations of these rules.
+    *
++   * Records: with a layout whose point stride is not zero (see
++   * `mgis::behaviour::MaterialDataManagerLayout::point_stride` and the
++   * `Records` layout of the `QuadratureDataLayout` parameter), the
++   * gradients, the thermodynamic forces and the internal state variables of
++   * both states are stored in one array of records (see
++   * `QuadratureDataRecords`), each of them being a strided view of it. The
++   * copies of the records on the host and on the device are then made, and
++   * tracked, for all these arrays at once: the synchronizations of one of
++   * them synchronize the records, and the accesses for writing (`write`)
++   * read the records first, since the other arrays they hold must be kept.
++   * The energies and the tangent operator blocks remain separate arrays.
++   *
+    * Exchange of the states: at the end of a time step, the arrays of the
+    * two states can be exchanged instead of copying the state at the end of
+    * the time step in the state at the beginning of the time step (see
+@@ -90,7 +166,8 @@ namespace mfem_mgis {
+    * the accessors of this class or after a synchronization on the host,
+    * finds the state at the beginning of the time step, as after a copy:
+    * the first of these accesses makes the copy (see
+-   * `restoreStateAtEndOfTimeStep`).
++   * `restoreStateAtEndOfTimeStep`). For arrays stored in records, the
++   * offsets of the arrays of the two states in the records are exchanged.
+    */
+   struct MFEM_MGIS_EXPORT MaterialArrays {
+     //! \brief arrays of a state of the material
+@@ -107,7 +184,9 @@ namespace mfem_mgis {
+      * \param[in] n: number of integration points
+      * \param[in] l: layouts of the arrays and their padding (see
+      * `mgis::behaviour::MaterialDataManagerLayout`): the unused values of a
+-     * padded array are NaN
++     * padded array are NaN. A non zero point stride selects the records
++     * (see `QuadratureDataRecords`), whose size it must be; the unused
++     * values of the records are NaN.
+      */
+     MaterialArrays(const Behaviour& b,
+                    const size_type n,
+@@ -183,12 +262,31 @@ namespace mfem_mgis {
+      * \return an array of a state, for read-only accesses through `Read`
+      * or `HostRead`, which keep track of the valid copies. The pointer
+      * returned by `GetData` must not be used: it is not tracked. The array
+-     * is empty if the behaviour does not use it.
++     * is empty if the behaviour does not use it. An array stored in records
++     * has no array of its own: the call is then refused (see `read` and
++     * `getArrayExtent`).
+      * \param[in] a: array
+      * \param[in] s: state
+      */
+     const mfem::Vector& getArray(const StateArray a,
+                                  const TimeStepStage s) const;
++    /*!
++     * \return the number of values covered by an array of a state (padding
++     * included; for an array stored in records, from its first value to its
++     * last one, see `mgis::behaviour::getStateArraySize`), which is the size
++     * of the copy of the array whose address `read`, `readWrite` and `write`
++     * return: see `relocate`
++     * \param[in] a: array
++     * \param[in] s: state
++     */
++    [[nodiscard]] size_type getArrayExtent(const StateArray a,
++                                         const TimeStepStage s) const;
++    /*!
++     * \return true if the gradients, the thermodynamic forces and the
++     * internal state variables are stored in records (see
++     * `QuadratureDataRecords`)
++     */
++    [[nodiscard]] bool storesStatesInRecords() const noexcept;
+     //! \return the blocks of the tangent operator, for read-only accesses
+     const mfem::Vector& getTangentOperatorBlocks() const;
+     /*!
+@@ -288,6 +386,23 @@ namespace mfem_mgis {
+     mutable bool state_at_end_of_time_step_outdated = false;
+     //! \brief blocks of the tangent operator
+     mfem::Vector tangent_operator_blocks;
++    //! \brief number of integration points
++    const size_type number_of_points;
++    /*!
++     * \brief records of the arrays of the states, if stored in records
++     * (null size otherwise: the arrays of `state_arrays` are then used)
++     */
++    QuadratureDataRecords records;
++    /*!
++     * \brief values of the records (mutable for
++     * `restoreStateAtEndOfTimeStep`, as `state_arrays`)
++     */
++    mutable mfem::Vector records_values;
++    //! \return true if an array is stored in the records
++    [[nodiscard]] bool isStoredInRecords(const StateArray) const noexcept;
++    //! \return the offset of an array stored in the records
++    [[nodiscard]] size_type getRecordOffset(
++        const StateArray, const TimeStepStage) const noexcept;
+     //! \brief copy constructor (disabled)
+     MaterialArrays(const MaterialArrays&) = delete;
+     //! \brief move constructor (disabled)
+diff --git a/include/MFEMMGIS/QuadratureDataLayout.hxx b/include/MFEMMGIS/QuadratureDataLayout.hxx
+index 6d47b8d..2d2ec2f 100644
+--- a/include/MFEMMGIS/QuadratureDataLayout.hxx
++++ b/include/MFEMMGIS/QuadratureDataLayout.hxx
+@@ -33,12 +33,22 @@ namespace mfem_mgis {
+    *   (`mgis::FieldLayout::COMPONENT_BY_COMPONENT`), which gives coalesced
+    *   accesses on a GPU to the kernels using one thread per point;
+    * - `Automatic` (default): `ComponentByComponent` if the behaviour of the
+-   *   material is integrated by batches on a GPU, `PointByPoint` otherwise.
++   *   material is integrated by batches on a GPU, `PointByPoint` otherwise;
++   * - `Records` (string value, or `Records` set to true in a set of
++   *   parameters): the gradients, the thermodynamic forces and the internal
++   *   state variables of both states are stored in records, one record of
++   *   all these arrays per point, as the `FieldDataStore` of Manta stores
++   *   the fields of an element (see `QuadratureDataRecords`): each array is
++   *   a view of stride the size of the records. The external state
++   *   variables are then laid out point by point, and the tangent operator
++   *   blocks, stored apart, as given (`Automatic` by default). A padding is
++   *   refused with the records.
+    *
+    * The rotation matrices of an orthotropic material whose material axes
+    * are given point by point (9 values per point, see
+    * `Material::getRotationMatrices`) are stored as its gradients: in the
+-   * layout of the gradients, with the padding of the arrays.
++   * layout of the gradients, with the padding of the arrays (point by
++   * point, in an array of their own, with the records).
+    *
+    * It is a parameter of the non linear evolution problems (default layouts
+    * of their materials), of their `addBehaviourIntegrator` method (layouts
+@@ -67,12 +77,17 @@ namespace mfem_mgis {
+     std::optional<mgis::FieldLayout> tangent_operator;
+     //! \brief padding of the arrays
+     size_type padding = 0;
++    /*!
++     * \brief if true, the arrays of the states are stored in records (see
++     * `QuadratureDataRecords`): their layouts are then point by point
++     */
++    bool records = false;
+   };
+ 
+   /*!
+    * \return the specification of the layouts given by the environment
+    * variables `MFEM_MGIS_QUADRATURE_DATA_LAYOUT` (`Automatic` by default,
+-   * `PointByPoint` or `ComponentByComponent`) and
++   * `PointByPoint`, `ComponentByComponent` or `Records`) and
+    * `MFEM_MGIS_QUADRATURE_DATA_PADDING` (a non negative integer, zero by
+    * default), for instance to run a whole test suite or an application with
+    * the component by component layout, or with padded arrays (whose unused
+diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
+index e9a608d..3517dfe 100644
+--- a/src/BehaviourIntegratorBase.cxx
++++ b/src/BehaviourIntegratorBase.cxx
+@@ -762,15 +762,24 @@ namespace mfem_mgis {
+     error_msg[0] = '\0';
+     // offsets of the point in the arrays, stored point by point (see
+     // `checkPointByPointIntegrationSupport`): the stride between two points
+-    // of an array of `nc` values per point is `nc` plus the padding
+-    const auto getOffset = [this, ip](const size_type nc) noexcept {
+-      return nc == 0 ? size_type{0} : (nc + this->layout.padding) * ip;
++    // of an array of `nc` values per point is `nc` plus the padding, or the
++    // size of the records for the arrays of the states stored in records
++    const auto getOffset = [this, ip](const mgis::size_type nc,
++                                      const bool state) noexcept
++        -> mgis::size_type {
++      if (nc == 0) {
++        return 0;
++      }
++      if (state && (this->layout.point_stride != 0)) {
++        return this->layout.point_stride * ip;
++      }
++      return (nc + this->layout.padding) * ip;
+     };
+-    const auto g_offset = getOffset(this->s0.gradients_stride);
+-    const auto t_offset = getOffset(this->s0.thermodynamic_forces_stride);
++    const auto g_offset = getOffset(this->s0.gradients_stride, true);
++    const auto t_offset = getOffset(this->s0.thermodynamic_forces_stride, true);
+     const auto isvs_offset =
+-        getOffset(this->s0.internal_state_variables_stride);
+-    const auto K_offset = getOffset(this->K_stride);
++        getOffset(this->s0.internal_state_variables_stride, true);
++    const auto K_offset = getOffset(this->K_stride, false);
+     // Fill vector `v` with material properties or external state variables.
+     // Evaluators are used to deal with both uniform or spatially
+     // variable quantities.
+@@ -1157,10 +1166,10 @@ namespace mfem_mgis {
+             std::pair{&(st->stored_energies), StateArrayKind::STORED_ENERGIES},
+             std::pair{&(st->dissipated_energies),
+                       StateArrayKind::DISSIPATED_ENERGIES}}) {
+-        const auto& array = arrays.getArray(a, stage);
++        const auto size = arrays.getArrayExtent(a, stage);
+         auto* const p = output ? arrays.write(a, stage)
+                                : const_cast<real*>(arrays.read(a, stage));
+-        *view = relocate(*view, p, array.Size());
++        *view = relocate(*view, p, size);
+       }
+       std::fill(st->material_properties.begin(), st->material_properties.end(),
+                 mgis::FieldView<const real>{});
+@@ -1308,16 +1317,17 @@ namespace mfem_mgis {
+             mgis::makeFieldView(s, this->layout.thermodynamic_forces, np, nc),
+             *(data.geometry), data.kind);
+       }
++      // view of the thermodynamic forces of the material (layout, padding,
++      // records), relocated in the copy read
+       const auto a =
+           mfem_mgis::MaterialArrays::StateArray::THERMODYNAMIC_FORCES;
+-      const auto& v = this->getArrays().getArray(a, ets);
+-      const auto s =
+-          std::span<const real>(this->getArrays().read(a, ets, use_device),
+-                                static_cast<std::size_t>(v.Size()));
+-      const auto& l = this->getArrays().array_layout;
++      const auto& arrays = this->getArrays();
++      const auto size = arrays.getArrayExtent(a, ets);
+       return batch::addInnerForces(
+           ctx, f, this->quadrature_space,
+-          mgis::makeFieldView(s, l.thermodynamic_forces, np, nc, l.padding),
++          relocate(mgis::behaviour::getThermodynamicForcesView(
++                       std::as_const(this->s1)),
++                   arrays.read(a, ets, use_device), size),
+           *(data.geometry), data.kind);
+     } catch (std::exception& e) {
+       return ctx.registerErrorMessage(std::string{"addInnerForcesByKernels: "} +
+diff --git a/src/Material.cxx b/src/Material.cxx
+index 93ffe70..30b1e57 100644
+--- a/src/Material.cxx
++++ b/src/Material.cxx
+@@ -471,10 +471,10 @@ namespace mfem_mgis {
+     }
+     const auto l =
+         host ? mgis::MemoryLocation::HOST : getDeviceMemoryLocation();
+-    const auto &array = this->getArray(a, s);
+-    const auto source = host ? mgis::FieldView<const real>(hsource)
+-                             : relocate(mgis::FieldView<const real>(hsource),
+-                                        this->read(a, s), array.Size());
++    const auto source =
++        host ? mgis::FieldView<const real>(hsource)
++             : relocate(mgis::FieldView<const real>(hsource), this->read(a, s),
++                        this->getArrayExtent(a, s));
+     const auto matrices =
+         host ? hmatrices : relocate(hmatrices, r->Read(), r->Size());
+     auto *const values = host ? v.HostWrite() : v.Write();
+@@ -552,10 +552,10 @@ namespace mfem_mgis {
+     const auto relocateArray =
+         [&arrays](mgis::FieldView<real>& view, const StateArray a,
+                   const TimeStepStage s, const bool output) {
+-          const auto& array = arrays.getArray(a, s);
++          const auto size = arrays.getArrayExtent(a, s);
+           auto* const p = output ? arrays.readWrite(a, s)
+                                  : const_cast<real*>(arrays.read(a, s));
+-          view = relocate(view, p, array.Size());
++          view = relocate(view, p, size);
+         };
+     for (const auto& [view, a] :
+          {std::pair{&v.s0.gradients, StateArray::GRADIENTS},
+diff --git a/src/MaterialArrays.cxx b/src/MaterialArrays.cxx
+index 7771b4a..cc453e7 100644
+--- a/src/MaterialArrays.cxx
++++ b/src/MaterialArrays.cxx
+@@ -14,6 +14,8 @@
+ #include "MGIS/MemoryLocation.hxx"
+ #include "MGIS/FieldView.hxx"
+ #include "MGIS/Behaviour/Behaviour.hxx"
++#include "MGIS/Behaviour/MaterialStateManager.hxx"
++#include "MFEMMGIS/Batch/MFEMFieldOperations.hxx"
+ #include "MFEMMGIS/MaterialArrays.hxx"
+ 
+ // the arrays of MFEM are given to MGIS without conversion: both libraries
+@@ -148,11 +150,115 @@ namespace mfem_mgis {
+     return f;
+   }  // end of allocateMaterialArray
+ 
++  QuadratureDataRecords getQuadratureDataRecords(const Behaviour& b) noexcept {
++    using mgis::behaviour::getArraySize;
++    auto r = QuadratureDataRecords{};
++    // numbers of values of a point of the gradients, of the thermodynamic
++    // forces and of the internal state variables
++    const auto sizes = std::array<size_type, 3u>{
++        static_cast<size_type>(getArraySize(b.gradients, b.hypothesis)),
++        static_cast<size_type>(
++            getArraySize(b.thermodynamic_forces, b.hypothesis)),
++        static_cast<size_type>(getArraySize(b.isvs, b.hypothesis))};
++    // number of values of the alignment
++    constexpr auto z = static_cast<size_type>(QuadratureDataRecords::alignment /
++                                              sizeof(real));
++    static_assert(z > 1);
++    auto o = size_type{};
++    // the six arrays in the order of creation of the fields of Manta:
++    // array k / 2 (gradients, thermodynamic forces, internal state
++    // variables), state k % 2 (beginning, end of the time step). The arrays
++    // of one value per point come first, in the reverse order.
++    for (auto k = std::size_t{6}; k != 0; --k) {
++      const auto a = (k - 1) / 2;
++      if (sizes[a] == 1) {
++        r.offsets[a][(k - 1) % 2] = o;
++        ++o;
++      }
++    }
++    if (o % z != 0) {
++      o += z - o % z;
++    }
++    for (auto k = std::size_t{}; k != 6; ++k) {
++      const auto a = k / 2;
++      if (sizes[a] > 1) {
++        r.offsets[a][k % 2] = o;
++        // stride of the values of Manta (`alignedStride`)
++        o += sizes[a] + z - sizes[a] % z;
++      }
++    }
++    r.size = o;
++    r.sizes = sizes;
++    return r;
++  }  // end of getQuadratureDataRecords
++
++  /*!
++   * \brief allocates the records of a material, aligned on the alignment of
++   * the records (see `QuadratureDataRecords`) on the host and on the device:
++   * the memory of the host is allocated as `mfem::MemoryType::HOST_64`
++   * instead of `mfem::MemoryType::HOST`, the one of a GPU as
++   * `mfem::MemoryType::DEVICE` (`cudaMalloc` or `hipMalloc`, which align on
++   * at least 256 bytes) instead of the pools of Umpire (aligned on 16
++   * bytes). The values are NaN on the host.
++   * \param[out] v: records
++   * \param[in] s: number of values
++   */
++  static void allocateRecords(mfem::Vector& v, const std::size_t s) {
++    static_assert(QuadratureDataRecords::alignment <= 64);
++    if (s > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
++      mgis::raise("MaterialArrays: records too large for MFEM");
++    }
++    const auto size = static_cast<int>(s);
++    auto h = mfem::Device::GetHostMemoryType();
++    if (h == mfem::MemoryType::HOST) {
++      h = mfem::MemoryType::HOST_64;
++    }
++    auto records = mfem::Vector{};
++    if (mfem::Device::Allows(mfem::Backend::CUDA_MASK |
++                             mfem::Backend::HIP_MASK)) {
++      auto d = mfem::Device::GetDeviceMemoryType();
++      if ((d == mfem::MemoryType::DEVICE_UMPIRE) ||
++          (d == mfem::MemoryType::DEVICE_UMPIRE_2)) {
++        d = mfem::MemoryType::DEVICE;
++      }
++      records = mfem::Vector(size, h, d);
++    } else {
++      records = mfem::Vector(size, h);
++    }
++    v.Swap(records);
++    v.UseDevice(true);
++    if (s != 0) {
++      std::fill_n(v.HostWrite(), s, std::numeric_limits<real>::quiet_NaN());
++    }
++  }  // end of allocateRecords
++
++  /*!
++   * \return a view of an array stored in records
++   * \param[in] values: first value of the array
++   * \param[in] n: number of points
++   * \param[in] nc: number of values of a point
++   * \param[in] ps: size of the records
++   */
++  template <typename ValueType>
++  static mgis::FieldView<ValueType> makeRecordsArrayView(
++      ValueType* const values,
++      const size_type n,
++      const size_type nc,
++      const size_type ps) {
++    if ((n == 0) || (nc == 0)) {
++      return {};
++    }
++    return mgis::FieldView<ValueType>(
++        std::span<ValueType>(values,
++                             static_cast<std::size_t>((n - 1) * ps + nc)),
++        n, nc, ps, 1);
++  }  // end of makeRecordsArrayView
++
+   MaterialArrays::MaterialArrays(
+       const Behaviour& b,
+       const size_type n,
+       const mgis::behaviour::MaterialDataManagerLayout& l)
+-      : array_layout(l) {
++      : array_layout(l), number_of_points(n) {
+     using mgis::behaviour::getArraySize;
+     // sizes computed with the type of the sizes of MGIS, checked against the
+     // range of the sizes of MFEM by `allocateMaterialArray`
+@@ -165,16 +271,53 @@ namespace mfem_mgis {
+         static_cast<std::size_t>(getArraySize(b.isvs, b.hypothesis));
+     const auto p = static_cast<std::size_t>(l.padding);
+     auto& arrays = this->state_arrays;
++    if (l.point_stride != 0) {
++      constexpr auto pbp = mgis::FieldLayout::POINT_BY_POINT;
++      this->records = getQuadratureDataRecords(b);
++      if ((l.gradients != pbp) || (l.thermodynamic_forces != pbp) ||
++          (l.internal_state_variables != pbp)) {
++        mgis::raise(
++            "MaterialArrays: the arrays stored in records must be laid out "
++            "point by point");
++      }
++      if (l.point_stride !=
++          static_cast<mgis::size_type>(this->records.size)) {
++        mgis::raise("MaterialArrays: the point stride of the layout (" +
++                    std::to_string(l.point_stride) +
++                    ") is not the size of the records of the behaviour (" +
++                    std::to_string(this->records.size) + ")");
++      }
++      allocateRecords(this->records_values,
++                      np * static_cast<std::size_t>(this->records.size));
++    }
++    // view of an array of a state, set to zero
++    auto allocateStateArray = [this, &arrays, np, p](
++                                  const StateArray a, const std::size_t i,
++                                  const mgis::FieldLayout al,
++                                  const std::size_t nc) {
++      if (!this->isStoredInRecords(a)) {
++        return allocateMaterialArray(arrays[getArrayIndex(a)][i], al, np, nc,
++                                     p);
++      }
++      const auto v = makeRecordsArrayView(
++          this->records_values.HostReadWrite() +
++              this->records.offsets[getArrayIndex(a)][i],
++          static_cast<size_type>(np), static_cast<size_type>(nc),
++          this->records.size);
++      for (size_type k = 0; k != v.getNumberOfPoints(); ++k) {
++        for (size_type c = 0; c != v.getNumberOfComponents(); ++c) {
++          v(k, c) = real{0};
++        }
++      }
++      return v;
++    };
+     for (std::size_t i = 0; i != 2; ++i) {
+       const auto F =
+-          allocateMaterialArray(arrays[getArrayIndex(StateArray::GRADIENTS)][i],
+-                                l.gradients, np, gs, p);
+-      allocateMaterialArray(
+-          arrays[getArrayIndex(StateArray::THERMODYNAMIC_FORCES)][i],
+-          l.thermodynamic_forces, np, ts, p);
+-      const auto isvs = allocateMaterialArray(
+-          arrays[getArrayIndex(StateArray::INTERNAL_STATE_VARIABLES)][i],
+-          l.internal_state_variables, np, is, p);
++          allocateStateArray(StateArray::GRADIENTS, i, l.gradients, gs);
++      allocateStateArray(StateArray::THERMODYNAMIC_FORCES, i,
++                         l.thermodynamic_forces, ts);
++      const auto isvs = allocateStateArray(StateArray::INTERNAL_STATE_VARIABLES,
++                                           i, l.internal_state_variables, is);
+       // the energies are scalars, neither laid out nor padded
+       if (b.computesStoredEnergy) {
+         allocateMaterialArray(
+@@ -215,18 +358,33 @@ namespace mfem_mgis {
+   mgis::behaviour::MaterialDataManagerInitializer
+   MaterialArrays::getInitializer() {
+     auto i = mgis::behaviour::MaterialDataManagerInitializer{};
+-    auto state = [this](mgis::behaviour::MaterialStateManagerInitializer& si,
+-                        const TimeStepStage s) {
+-      si.gradients =
+-          getHostView(this->getMutableArray(StateArray::GRADIENTS, s));
+-      si.thermodynamic_forces = getHostView(
+-          this->getMutableArray(StateArray::THERMODYNAMIC_FORCES, s));
+-      si.internal_state_variables = getHostView(
+-          this->getMutableArray(StateArray::INTERNAL_STATE_VARIABLES, s));
+-      si.stored_energies =
+-          getHostView(this->getMutableArray(StateArray::STORED_ENERGIES, s));
+-      si.dissipated_energies = getHostView(
+-          this->getMutableArray(StateArray::DISSIPATED_ENERGIES, s));
++    // records made valid on the host (copy of an outdated state at the end
++    // of the time step included)
++    real* records_on_host = nullptr;
++    if (this->storesStatesInRecords()) {
++      this->restoreStateAtEndOfTimeStep();
++      records_on_host = getHostView(this->records_values).data();
++    }
++    auto view = [this, records_on_host](const StateArray a,
++                                        const TimeStepStage s) {
++      if (!this->isStoredInRecords(a)) {
++        return getHostView(this->getMutableArray(a, s));
++      }
++      const auto size = static_cast<std::size_t>(this->getArrayExtent(a, s));
++      if (size == 0) {
++        return std::span<real>{};
++      }
++      return std::span<real>(records_on_host + this->getRecordOffset(a, s),
++                             size);
++    };
++    auto state = [&view](mgis::behaviour::MaterialStateManagerInitializer& si,
++                         const TimeStepStage s) {
++      si.gradients = view(StateArray::GRADIENTS, s);
++      si.thermodynamic_forces = view(StateArray::THERMODYNAMIC_FORCES, s);
++      si.internal_state_variables =
++          view(StateArray::INTERNAL_STATE_VARIABLES, s);
++      si.stored_energies = view(StateArray::STORED_ENERGIES, s);
++      si.dissipated_energies = view(StateArray::DISSIPATED_ENERGIES, s);
+     };
+     state(i.s0, TimeStepStage::BEGINNING_OF_TIME_STEP);
+     state(i.s1, TimeStepStage::END_OF_TIME_STEP);
+@@ -243,6 +401,10 @@ namespace mfem_mgis {
+     for (auto& arrays : this->state_arrays) {
+       arrays[0].Swap(arrays[1]);
+     }
++    // arrays stored in records: exchange of the offsets
++    for (auto& offsets : this->records.offsets) {
++      std::swap(offsets[0], offsets[1]);
++    }
+     this->state_at_end_of_time_step_outdated = true;
+     return true;
+   }  // end of exchangeStates
+@@ -269,6 +431,24 @@ namespace mfem_mgis {
+                     ets_values.HostWrite());
+       }
+     }
++    if (this->storesStatesInRecords() && (this->records_values.Size() != 0)) {
++      // copy of each array of the records, on the device if the records are
++      // valid there
++      const auto d = this->records_values.GetMemory().DeviceIsValid();
++      auto* const values = this->records_values.ReadWrite(d);
++      auto ops = batch::MFEMFieldOperations(d);
++      for (const auto a :
++           {StateArray::GRADIENTS, StateArray::THERMODYNAMIC_FORCES,
++            StateArray::INTERNAL_STATE_VARIABLES}) {
++        const auto& o = this->records.offsets[getArrayIndex(a)];
++        const auto nc = this->records.sizes[getArrayIndex(a)];
++        const auto np = this->number_of_points;
++        ops.copy(makeRecordsArrayView(values + o[1], np, nc,
++                                      this->records.size),
++                 makeRecordsArrayView(static_cast<const real*>(values + o[0]),
++                                      np, nc, this->records.size));
++      }
++    }
+     this->state_at_end_of_time_step_outdated = false;
+   }  // end of restoreStateAtEndOfTimeStep
+ 
+@@ -284,6 +464,7 @@ namespace mfem_mgis {
+       }
+     }
+     static_cast<void>(getHostView(this->tangent_operator_blocks));
++    static_cast<void>(getHostView(this->records_values));
+   }  // end of synchronizeOnHost
+ 
+   void MaterialArrays::synchronizeOnHostForReading() const {
+@@ -300,16 +481,30 @@ namespace mfem_mgis {
+       }
+     }
+     read(this->tangent_operator_blocks);
++    read(this->records_values);
+   }  // end of synchronizeOnHostForReading
+ 
+   void MaterialArrays::synchronizeOnHost(const StateArray a,
+                                          const TimeStepStage s) {
++    if (this->isStoredInRecords(a)) {
++      if (s == TimeStepStage::END_OF_TIME_STEP) {
++        this->restoreStateAtEndOfTimeStep();
++      }
++      static_cast<void>(getHostView(this->records_values));
++      return;
++    }
+     static_cast<void>(getHostView(this->getMutableArray(a, s)));
+   }  // end of synchronizeOnHost
+ 
+   void MaterialArrays::synchronizeOnHostForReading(
+       const StateArray a, const TimeStepStage s) const {
+-    const auto& v = this->getArray(a, s);
++    if (s == TimeStepStage::END_OF_TIME_STEP) {
++      this->restoreStateAtEndOfTimeStep();
++    }
++    const auto& v =
++        this->isStoredInRecords(a)
++            ? this->records_values
++            : this->state_arrays[getArrayIndex(a)][getStateIndex(s)];
+     if (v.Size() != 0) {
+       static_cast<void>(countTransfer(v, false, [&v] { return v.HostRead(); }));
+     }
+@@ -327,12 +522,47 @@ namespace mfem_mgis {
+                                                const TimeStepStage s) const {
+     // an outdated state at the end of the time step is restored by its
+     // first access
++    if (this->isStoredInRecords(a)) {
++      mgis::raise(
++          "MaterialArrays::getArray: the array is stored in records, and has "
++          "no array of its own");
++    }
+     if (s == TimeStepStage::END_OF_TIME_STEP) {
+       this->restoreStateAtEndOfTimeStep();
+     }
+     return this->state_arrays[getArrayIndex(a)][getStateIndex(s)];
+   }  // end of getArray
+ 
++  size_type MaterialArrays::getArrayExtent(const StateArray a,
++                                         const TimeStepStage s) const {
++    if (!this->isStoredInRecords(a)) {
++      return static_cast<size_type>(
++          this->state_arrays[getArrayIndex(a)][getStateIndex(s)].Size());
++    }
++    const auto np = this->number_of_points;
++    const auto nc = this->records.sizes[getArrayIndex(a)];
++    if ((np == 0) || (nc == 0)) {
++      return 0;
++    }
++    return (np - 1) * this->records.size + nc;
++  }  // end of getArrayExtent
++
++  bool MaterialArrays::storesStatesInRecords() const noexcept {
++    return this->records.size != 0;
++  }  // end of storesStatesInRecords
++
++  bool MaterialArrays::isStoredInRecords(const StateArray a) const noexcept {
++    return (this->records.size != 0) &&
++           ((a == StateArray::GRADIENTS) ||
++            (a == StateArray::THERMODYNAMIC_FORCES) ||
++            (a == StateArray::INTERNAL_STATE_VARIABLES));
++  }  // end of isStoredInRecords
++
++  size_type MaterialArrays::getRecordOffset(
++      const StateArray a, const TimeStepStage s) const noexcept {
++    return this->records.offsets[getArrayIndex(a)][getStateIndex(s)];
++  }  // end of getRecordOffset
++
+   mfem::Vector& MaterialArrays::getMutableArray(const StateArray a,
+                                                 const TimeStepStage s) {
+     if (s == TimeStepStage::END_OF_TIME_STEP) {
+@@ -348,6 +578,14 @@ namespace mfem_mgis {
+   const real* MaterialArrays::read(const StateArray a,
+                                    const TimeStepStage s,
+                                    const bool d) const {
++    if (this->isStoredInRecords(a)) {
++      if (s == TimeStepStage::END_OF_TIME_STEP) {
++        this->restoreStateAtEndOfTimeStep();
++      }
++      const auto& r = this->records_values;
++      return countTransfer(r, d, [&r, d] { return r.Read(d); }) +
++             this->getRecordOffset(a, s);
++    }
+     const auto& v = this->getArray(a, s);
+     return countTransfer(v, d, [&v, d] { return v.Read(d); });
+   }  // end of read
+@@ -360,6 +598,14 @@ namespace mfem_mgis {
+   real* MaterialArrays::readWrite(const StateArray a,
+                                   const TimeStepStage s,
+                                   const bool d) {
++    if (this->isStoredInRecords(a)) {
++      if (s == TimeStepStage::END_OF_TIME_STEP) {
++        this->restoreStateAtEndOfTimeStep();
++      }
++      auto& r = this->records_values;
++      return countTransfer(r, d, [&r, d] { return r.ReadWrite(d); }) +
++             this->getRecordOffset(a, s);
++    }
+     auto& v = this->getMutableArray(a, s);
+     return countTransfer(v, d, [&v, d] { return v.ReadWrite(d); });
+   }  // end of readWrite
+@@ -367,6 +613,10 @@ namespace mfem_mgis {
+   real* MaterialArrays::write(const StateArray a,
+                               const TimeStepStage s,
+                               const bool d) {
++    if (this->isStoredInRecords(a)) {
++      // the other arrays of the records are kept
++      return this->readWrite(a, s, d);
++    }
+     return this->getMutableArray(a, s).Write(d);
+   }  // end of write
+ 
+diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
+index fcd190e..65e8a0f 100644
+--- a/src/NonLinearEvolutionProblemImplementationBase.cxx
++++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
+@@ -744,7 +744,7 @@ namespace mfem_mgis {
+     d.forces =
+         relocate(mgis::FieldView<const real>(
+                      mgis::behaviour::getThermodynamicForcesView(om->s1)),
+-                 arrays.read(a, s, use_device), arrays.getArray(a, s).Size());
++                 arrays.read(a, s, use_device), arrays.getArrayExtent(a, s));
+     return d;
+   }  // end of getThermodynamicForcesIntegralsData
+ 
+diff --git a/src/QuadratureDataLayout.cxx b/src/QuadratureDataLayout.cxx
+index f2c63f9..7762cff 100644
+--- a/src/QuadratureDataLayout.cxx
++++ b/src/QuadratureDataLayout.cxx
+@@ -9,6 +9,7 @@
+ #include <array>
+ #include <cstdlib>
+ #include <string>
++#include <string_view>
+ #include <tuple>
+ #include <vector>
+ #include <utility>
+@@ -28,6 +29,41 @@ namespace mfem_mgis {
+   //! \brief name of the padding in the `QuadratureDataLayout` parameter
+   static constexpr const char* quadrature_data_padding = "Padding";
+ 
++  //! \brief name of the records in the `QuadratureDataLayout` parameter
++  static constexpr const char* quadrature_data_records = "Records";
++
++  /*!
++   * \brief selects the records in a specification: the arrays of the states
++   * and the external state variables are laid out point by point
++   * \return false if the specification lays out one of these arrays
++   * component by component, or has a padding
++   * \param[in, out] ctx: execution context
++   * \param[in, out] s: specification
++   * \param[in] origin: origin of the specification, for the error message
++   */
++  [[nodiscard]] static bool selectRecords(Context& ctx,
++                                          QuadratureDataLayoutSpecification& s,
++                                          const std::string& origin) noexcept {
++    constexpr auto pbp = mgis::FieldLayout::POINT_BY_POINT;
++    for (auto* const l : {&s.gradients, &s.thermodynamic_forces,
++                          &s.internal_state_variables,
++                          &s.external_state_variables}) {
++      if (l->has_value() && (**l != pbp)) {
++        return ctx.registerErrorMessage(
++            "invalid layout for " + origin +
++            " (the records require the point by point layout of the arrays "
++            "of the states and of the external state variables)");
++      }
++      *l = pbp;
++    }
++    if (s.padding != 0) {
++      return ctx.registerErrorMessage("invalid padding for " + origin +
++                                      " (no padding with the records)");
++    }
++    s.records = true;
++    return true;
++  }  // end of selectRecords
++
+   /*!
+    * \return the members of a specification, in the order of
+    * `quadrature_data_arrays`
+@@ -71,7 +107,10 @@ namespace mfem_mgis {
+   getDefaultQuadratureDataLayoutSpecification(Context& ctx) noexcept {
+     auto s = QuadratureDataLayoutSpecification{};
+     const auto* const vl = "MFEM_MGIS_QUADRATURE_DATA_LAYOUT";
+-    if (const auto* const e = std::getenv(vl); e != nullptr) {
++    const auto* const el = std::getenv(vl);
++    const auto records =
++        (el != nullptr) && (std::string_view{el} == quadrature_data_records);
++    if (const auto* const e = el; (e != nullptr) && (!records)) {
+       const auto ol = convertToQuadratureDataLayout(
+           ctx, e, "environment variable '" + std::string{vl} + "'");
+       if (isInvalid(ol)) {
+@@ -97,6 +136,11 @@ namespace mfem_mgis {
+                                         "' (expected a non negative integer)");
+       }
+     }
++    if (records &&
++        (!selectRecords(ctx, s,
++                        "environment variable '" + std::string{vl} + "'"))) {
++      return {};
++    }
+     return s;
+   }  // end of getDefaultQuadratureDataLayoutSpecification
+ 
+@@ -120,6 +164,15 @@ namespace mfem_mgis {
+       if (isInvalid(ov)) {
+         return {};
+       }
++      if (*ov == quadrature_data_records) {
++        // the layouts and the padding of the default specification are not
++        // used
++        s = QuadratureDataLayoutSpecification{};
++        if (!selectRecords(ctx, s, origin)) {
++          return {};
++        }
++        return s;
++      }
+       const auto ol = convertToQuadratureDataLayout(ctx, *ov, origin);
+       if (isInvalid(ol)) {
+         return {};
+@@ -127,6 +180,7 @@ namespace mfem_mgis {
+       for (auto* const l : getArraysLayouts(s)) {
+         *l = *ol;
+       }
++      s.records = false;
+       return s;
+     }
+     const auto op = get<Parameters>(ctx, *oparameter);
+@@ -136,9 +190,27 @@ namespace mfem_mgis {
+     auto names = std::vector<std::string>(quadrature_data_arrays.begin(),
+                                           quadrature_data_arrays.end());
+     names.push_back(quadrature_data_padding);
++    names.push_back(quadrature_data_records);
+     if (!checkParameters(ctx, *op, names)) {
+       return {};
+     }
++    // records: the layouts of the arrays of the states and the padding of
++    // the default specification are not used
++    auto records = std::optional<bool>{};
++    if (contains(*op, quadrature_data_records)) {
++      const auto orecords = get<bool>(ctx, *op, quadrature_data_records);
++      if (isInvalid(orecords)) {
++        return {};
++      }
++      records = *orecords;
++    }
++    if (records.value_or(false)) {
++      s.gradients.reset();
++      s.thermodynamic_forces.reset();
++      s.internal_state_variables.reset();
++      s.external_state_variables.reset();
++      s.padding = 0;
++    }
+     const auto layouts = getArraysLayouts(s);
+     for (std::size_t i = 0; i != quadrature_data_arrays.size(); ++i) {
+       const auto* const a = quadrature_data_arrays[i];
+@@ -167,6 +239,18 @@ namespace mfem_mgis {
+       }
+       s.padding = static_cast<size_type>(*op2);
+     }
++    if (records.has_value()) {
++      if (*records) {
++        if (!selectRecords(ctx, s, origin)) {
++          return {};
++        }
++      } else {
++        s.records = false;
++      }
++    } else if (s.records && (!selectRecords(ctx, s, origin))) {
++      // records of the default specification
++      return {};
++    }
+     return s;
+   }  // end of getQuadratureDataLayoutSpecification
+ 
+@@ -265,6 +349,16 @@ namespace mfem_mgis {
+     l.external_state_variables = s.external_state_variables.value_or(automatic);
+     l.tangent_operator = s.tangent_operator.value_or(automatic);
+     l.padding = s.padding;
++    if (s.records) {
++      constexpr auto pbp = mgis::FieldLayout::POINT_BY_POINT;
++      l.gradients = pbp;
++      l.thermodynamic_forces = pbp;
++      l.internal_state_variables = pbp;
++      l.external_state_variables = pbp;
++      l.padding = 0;
++      l.point_stride =
++          static_cast<mgis::size_type>(getQuadratureDataRecords(b).size);
++    }
+     return l;
+   }  // end of resolveQuadratureDataLayout
+ 
+@@ -281,6 +375,12 @@ namespace mfem_mgis {
+   }  // end of getQuadratureDataLayout
+ 
+   Parameter toParameter(const mgis::behaviour::MaterialDataManagerLayout& l) {
++    if (l.point_stride != 0) {
++      return Parameters{
++          {quadrature_data_records, true},
++          {quadrature_data_arrays[4],
++           std::string{toString(l.tangent_operator)}}};
++    }
+     if (l.padding == 0) {
+       if (const auto ol = mgis::behaviour::getUniformLayout(l);
+           ol.has_value()) {
+diff --git a/tests/BatchIntegrationTest.cxx b/tests/BatchIntegrationTest.cxx
+index ee30e36..a81c3d5 100644
+--- a/tests/BatchIntegrationTest.cxx
++++ b/tests/BatchIntegrationTest.cxx
+@@ -1046,6 +1046,13 @@ static Results compute(mfem_mgis::Context& ctx,
+                            ? mgis::FieldLayout::COMPONENT_BY_COMPONENT
+                            : mgis::FieldLayout::POINT_BY_POINT),
+           behaviour + ": layout of the arrays of the material");
++  } else if (mfem_mgis::contains(opts.layouts, "Records")) {
++    check((m.layout.point_stride != 0) &&
++              m.getArrays().storesStatesInRecords() &&
++              (m.layout.point_stride ==
++               static_cast<mgis::size_type>(
++                   mfem_mgis::getQuadratureDataRecords(m.b).size)),
++          behaviour + ": records of the arrays of the material");
+   } else {
+     check((m.layout.gradients == mgis::FieldLayout::COMPONENT_BY_COMPONENT) &&
+               (m.layout.thermodynamic_forces ==
+@@ -1571,6 +1578,29 @@ static void compareComponentByComponentLayout(mfem_mgis::Context& ctx,
+   compare(results, compute(ctx, mesh, library, b, "Batch", mixed),
+           name + ", layouts per array with a padding)",
+           reproducible ? 0 : getComparisonTolerance(opts));
++  // arrays of the states stored in records (as Manta), whose unused values
++  // are NaN, by batches and, on the host, point by point
++  auto records = opts;
++  records.layouts = mfem_mgis::Parameters{{"Records", true}};
++  compare(results, compute(ctx, mesh, library, b, "Batch", records),
++          name + ", records)",
++          reproducible ? 0 : getComparisonTolerance(opts));
++  // integration point by point, element by element (refused for the
++  // behaviours generated by the generic-parallel interface)
++  if ((!mfem::Device::IsEnabled()) &&
++      (name.find("generic-parallel") == std::string::npos)) {
++    auto pbp = records;
++    pbp.gradients_kernels = false;
++    pbp.inner_forces_kernels = false;
++    pbp.tangent_operator_kernels = false;
++    pbp.matrix_free = false;
++    pbp.assembled_preconditioner = false;
++    pbp.chebyshev_preconditioner = false;
++    pbp.ordered_assembly = false;
++    compare(results, compute(ctx, mesh, library, b, "PointByPoint", pbp),
++            name + ", records, integration point by point)",
++            getComparisonTolerance(opts));
++  }
+ }  // end of compareComponentByComponentLayout
+ 
+ /*!
+diff --git a/tests/MaterialArraysTest.cxx b/tests/MaterialArraysTest.cxx
+index 13c97d1..5209e1e 100644
+--- a/tests/MaterialArraysTest.cxx
++++ b/tests/MaterialArraysTest.cxx
+@@ -27,6 +27,8 @@
+ #include <cstdlib>
+ #include <iostream>
+ #include <string>
++#include <string_view>
++#include <stdexcept>
+ #include "mfem/general/forall.hpp"
+ #include "mfem/general/optparser.hpp"
+ #include "MGIS/Behaviour/Behaviour.hxx"
+@@ -1249,6 +1251,244 @@ static void testQuadratureSpaceArrays(
+         "quadrature space: offsets read on the device");
+ }  // end of testQuadratureSpaceArrays
+ 
++/*!
++ * \brief arrays of the states stored in records (as Manta): records of the
++ * behaviour, strided views of MGIS at the offsets of the records, values
++ * written on the device through the pointers of the arrays and read through
++ * the views, exchange of the states by exchange of the offsets, restoration
++ * of an outdated state (on the device), revert, unused values of the
++ * records (NaN) never written, refusal of `getArray`
++ */
++static void testRecords(mfem_mgis::Context& ctx,
++                        const mfem_mgis::PartialQuadratureSpace& qspace,
++                        const char* const library,
++                        const char* const behaviour) {
++  using namespace mfem_mgis;
++  auto b = mfem_mgis::load(ctx, library, behaviour, Hypothesis::TRIDIMENSIONAL);
++  if (isInvalid(b)) {
++    std::cerr << ctx.getErrorMessage() << '\n';
++    ++failures;
++    return;
++  }
++  const auto r = getQuadratureDataRecords(*b);
++  const auto name = std::string{behaviour} + ", records";
++  // records as Manta: the arrays of one value per point first, in the
++  // reverse order (I1, I0, T1...), then the offset rounded up to a multiple
++  // of 8 values (64 bytes), then the other arrays in the order G0, G1, T0,
++  // T1, I0, I1, each value padded to a multiple of 8 values (at least one
++  // unused value: 6 -> 8, 7 -> 8, 8 -> 16, 9 -> 16)
++  {
++    const auto stride = [](const size_type nc) { return nc + 8 - nc % 8; };
++    auto o = size_type{};
++    auto ok = true;
++    for (std::size_t k = 6; k != 0; --k) {
++      const auto i = (k - 1) / 2;
++      if (r.sizes[i] == 1) {
++        ok = ok && (r.offsets[i][(k - 1) % 2] == o);
++        ++o;
++      }
++    }
++    o = (o + 7) / 8 * 8;
++    for (std::size_t i = 0; i != 3; ++i) {
++      for (std::size_t st = 0; st != 2; ++st) {
++        if (r.sizes[i] < 2) {
++          continue;
++        }
++        ok = ok && (r.offsets[i][st] == o);
++        o += stride(r.sizes[i]);
++      }
++    }
++    auto description = std::string{};
++    for (std::size_t i = 0; i != 3; ++i) {
++      description += " " + std::to_string(r.sizes[i]) + ":" +
++                     std::to_string(r.offsets[i][0]) + "," +
++                     std::to_string(r.offsets[i][1]);
++    }
++    // the finite strain elasticity with one internal state variable
++    if (std::string_view{behaviour} == "SaintVenantKirchhoffElasticity") {
++      ok = ok && (r.size == 72) && (r.offsets[2][1] == 0) &&
++           (r.offsets[2][0] == 1) && (r.offsets[0][0] == 8) &&
++           (r.offsets[0][1] == 24) && (r.offsets[1][0] == 40) &&
++           (r.offsets[1][1] == 56);
++    }
++    check(ok && (r.size == o) && (r.size % 8 == 0),
++          name + ": records of the behaviour (size " + std::to_string(r.size) +
++              "," + description + ")");
++  }
++  auto l = mgis::behaviour::MaterialDataManagerLayout{
++      mgis::FieldLayout::POINT_BY_POINT};
++  {
++    // the point stride must be the size of the records
++    auto l2 = l;
++    l2.point_stride = static_cast<mgis::size_type>(r.size + 8);
++    auto b2 =
++        mfem_mgis::load(ctx, library, behaviour, Hypothesis::TRIDIMENSIONAL);
++    auto refused = false;
++    try {
++      auto m2 = Material(qspace, std::move(b2), l2);
++    } catch (std::exception&) {
++      refused = true;
++    }
++    check(refused, name + ": point stride other than the size accepted");
++  }
++  l.point_stride = static_cast<mgis::size_type>(r.size);
++  auto m = Material(qspace, std::move(b), l);
++  auto& a = m.getArrays();
++  const auto np = static_cast<size_type>(m.n);
++  check(a.storesStatesInRecords(), name + ": not stored in records");
++  {
++    auto refused = false;
++    try {
++      static_cast<void>(a.getArray(StateArray::GRADIENTS, bts));
++    } catch (std::exception&) {
++      refused = true;
++    }
++    check(refused, name + ": getArray accepted");
++  }
++  const auto ps = static_cast<std::ptrdiff_t>(r.size);
++  const auto gv = mgis::behaviour::getGradientsView(m.s1);
++  check((static_cast<std::ptrdiff_t>(gv.getPointStride()) == ps) &&
++            (gv.getComponentStride() == 1) &&
++            (m.s1.gradients.data() - m.s0.gradients.data() ==
++             static_cast<std::ptrdiff_t>(r.offsets[0][1] - r.offsets[0][0])) &&
++            ((r.sizes[2] == 0) ||
++             (m.s0.internal_state_variables.data() - m.s0.gradients.data() ==
++              static_cast<std::ptrdiff_t>(r.offsets[2][0] - r.offsets[0][0]))),
++        name + ": views of MGIS");
++  // the records, on the host
++  const auto records = [&m, &r] {
++    // the offsets of the gradients of the two states are exchanged by an
++    // exchange of the states
++    return std::min(m.s0.gradients.data(), m.s1.gradients.data()) -
++           std::min(r.offsets[0][0], r.offsets[0][1]);
++  };
++  const auto* const first_record = records();
++  // true if the values of the records which belong to no array are NaN
++  auto used = std::vector<bool>(static_cast<std::size_t>(r.size), false);
++  for (std::size_t i = 0; i != 3; ++i) {
++    for (std::size_t st = 0; st != 2; ++st) {
++      for (size_type c = 0; c != r.sizes[i]; ++c) {
++        used[static_cast<std::size_t>(r.offsets[i][st] + c)] = true;
++      }
++    }
++  }
++  const auto unusedNaN = [&a, &records, &used, np, ps] {
++    a.synchronizeOnHostForReading();
++    const auto* const v = records();
++    for (size_type p = 0; p != np; ++p) {
++      for (std::ptrdiff_t j = 0; j != ps; ++j) {
++        if ((!used[static_cast<std::size_t>(j)]) &&
++            (!std::isnan(v[p * ps + j]))) {
++          return false;
++        }
++      }
++    }
++    return true;
++  };
++  check(unusedNaN(), name + ": unused values at creation");
++  // writes `getFirstValue(k, a, s) + 3 * (p * nc + c)` in all the arrays on
++  // the device
++  const auto write = [&a, &r, np, ps](const int k) {
++    for (const auto s : states) {
++      for (const auto sa : {StateArray::GRADIENTS,
++                            StateArray::THERMODYNAMIC_FORCES,
++                            StateArray::INTERNAL_STATE_VARIABLES}) {
++        const auto nc = r.sizes[static_cast<std::size_t>(sa)];
++        if ((nc == 0) || (np == 0)) {
++          continue;
++        }
++        auto* const d = a.readWrite(sa, s);
++        const auto v0 = getFirstValue(k, sa, s);
++        mfem::forall(np * nc, [=] MFEM_HOST_DEVICE(int i) {
++          d[(i / nc) * ps + i % nc] = v0 + 3 * i;
++        });
++      }
++    }
++  };
++  // true if the view of an array of a state holds the values written by the
++  // call k in the array of the state s
++  const auto holds = [&m, &a, &r, np](const StateArray sa,
++                                      const TimeStepStage st, const int k,
++                                      const TimeStepStage s) {
++    a.synchronizeOnHostForReading(sa, st);
++    const auto& sm = st == bts ? m.s0 : m.s1;
++    const auto v = sa == StateArray::GRADIENTS
++                       ? mgis::behaviour::getGradientsView(sm)
++                       : (sa == StateArray::THERMODYNAMIC_FORCES
++                              ? mgis::behaviour::getThermodynamicForcesView(sm)
++                              : mgis::behaviour::getInternalStateVariablesView(
++                                    sm));
++    const auto nc = r.sizes[static_cast<std::size_t>(sa)];
++    const auto v0 = getFirstValue(k, sa, s);
++    for (size_type p = 0; p != np; ++p) {
++      for (size_type c = 0; c != nc; ++c) {
++        if (v(p, c) != v0 + 3 * (p * nc + c)) {
++          return false;
++        }
++      }
++    }
++    return true;
++  };
++  constexpr StateArray arrays[] = {StateArray::GRADIENTS,
++                                   StateArray::THERMODYNAMIC_FORCES,
++                                   StateArray::INTERNAL_STATE_VARIABLES};
++  write(21);
++  for (const auto sa : arrays) {
++    check(holds(sa, bts, 21, bts) && holds(sa, ets, 21, ets),
++          name + ": values written on the device, array " +
++              std::to_string(static_cast<int>(sa)));
++  }
++  check(unusedNaN(), name + ": unused values written");
++  // exchange: offsets and views exchanged, no copy
++  write(22);
++  m.exchangeMaterialStates();
++  check(a.isStateAtEndOfTimeStepOutdated() && (records() == first_record) &&
++            (m.s0.gradients.data() == first_record + r.offsets[0][1]),
++        name + ": exchange");
++  for (const auto sa : arrays) {
++    check(holds(sa, bts, 22, ets), name + ": exchanged state, array " +
++                                       std::to_string(static_cast<int>(sa)));
++  }
++  // the outdated state at the end, read by a kernel, is restored (copy on
++  // the device)
++  write(23);
++  m.exchangeMaterialStates();
++  {
++    const auto sa = StateArray::THERMODYNAMIC_FORCES;
++    const auto* const d = a.read(sa, ets);
++    auto first = mfem::Vector(1);
++    first.UseDevice(true);
++    auto* const f = first.Write();
++    mfem::forall(1, [=] MFEM_HOST_DEVICE(int) { f[0] = d[0]; });
++    check(!a.isStateAtEndOfTimeStepOutdated() &&
++              (first.HostRead()[0] == getFirstValue(23, sa, ets)),
++          name + ": outdated state read by a kernel");
++  }
++  for (const auto sa : arrays) {
++    check(holds(sa, ets, 23, ets) && holds(sa, bts, 23, ets),
++          name + ": restored state, array " +
++              std::to_string(static_cast<int>(sa)));
++  }
++  check(unusedNaN(), name + ": unused values written by the restoration");
++  // revert after an exchange: both states are the updated one
++  write(24);
++  m.exchangeMaterialStates();
++  m.revertMaterialStates();
++  for (const auto sa : arrays) {
++    check(holds(sa, ets, 24, ets) && holds(sa, bts, 24, ets),
++          name + ": revert, array " + std::to_string(static_cast<int>(sa)));
++  }
++  // update by copy
++  write(25);
++  m.updateMaterialStates();
++  for (const auto sa : arrays) {
++    check(holds(sa, ets, 25, ets) && holds(sa, bts, 25, ets),
++          name + ": update by copy, array " +
++              std::to_string(static_cast<int>(sa)));
++  }
++  check(unusedNaN(), name + ": unused values at the end");
++}  // end of testRecords
++
+ int main(int argc, char** argv) {
+   using namespace mfem_mgis;
+   initialize(argc, argv);
+@@ -1300,6 +1540,7 @@ int main(int argc, char** argv) {
+       testMaterial(ctx, qspace, library, b, l);
+       testStatesExchange(ctx, qspace, library, b, l);
+     }
++    testRecords(ctx, qspace, library, b);
+   }
+   testStatesUpdatePolicies(ctx, mesh, library);
+   testEmptyMaterial(ctx, library);
+-- 
+2.34.1
+
