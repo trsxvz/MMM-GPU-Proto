@@ -10885,3 +10885,74 @@ impact test of the gallery of Manta).
   too (`--also`).
 - Node-hours: 1.8 (two jobs of 14 min on two nodes, the failed first
   attempt 0.8, the tests 0.3).
+
+### 2026-12-03 (night), executables without the runtime of the GPUs for the computations on the cores
+
+- Request (user's decision): the start-up of the prototype on the cores (30
+  to 150 s: each process initialises the runtime of HIP) removed by a
+  second set of executables, MFEM and hypre without HIP, then MGIS,
+  mfem-mgis and the cases, the GPU build kept; the Adastra scripts use it
+  for the cores; same results to the bit expected; start-up before/after
+  with 48, 96 and 192 processes; the comparison with Manta on the cores
+  again. Results in `results/manta-cpu-2026-12-03` (headline, "The
+  executable without the runtime of the GPUs", "Start-up of the launches").
+- Machine profile `deps/machines/adastra-mi300-cpu` (the modules of the
+  GPUs unloaded: the Cray wrappers then link MPI alone), `build-cpu.slurm`
+  (hypre, MFEM, MGIS, mfem-mgis, the two cases and the polycrystal, on a
+  node or on a login node: 4 minutes on login8; 398 files);
+  `measure.slurm`, `startup.slurm` and `compare.slurm` take its
+  executables for the cores and start them with
+  `MPICH_GPU_SUPPORT_ENABLED=0`.
+- Start-up: 5 to 17 s instead of 30 to 150 s (48 processes: 4.6 to 5.6 s;
+  96: 7.2 s; 192 on two nodes: 14 to 17 s; rolling 128: 10 to 13 s), the
+  first launch of a job no longer slower; the polycrystal of mm-opera-hpc
+  writes its first line after 6.6 to 9.3 s instead of 65 to 140 s.
+- Not the same to the bit: the GPU build compiles MFEM and the kernels of
+  mfem-mgis and of the cases with the clang of ROCm (host code without
+  `-march`, no fused multiply-add), this one with gcc (`-march=native`,
+  contractions): histories within 4e-13 (deflection) and 5e-10 (forces) of
+  their largest values over 22,766 steps, the size of the differences
+  between 48 and 96 processes; each executable reproducible to the bit.
+- Trap found: the kernels of mfem-mgis were compiled at its `-O2` without
+  device, at `-O3` (release flags of CMake for HIP) with one: the first
+  build without GPU was 14 to 18 % slower per step on the cores (inner
+  forces 2.5 times slower on one core, measured on the login node). Patch
+  0322 of mfem-mgis compiles them at `-O3` without device; then 113.4 ms
+  per step against 129.4 for the GPU build (Charpy, two nodes, same
+  allocation), 185.2 against 187.2 (rolling).
+- Comparison with Manta: 816.4 ms per step (with perf on two processes;
+  818.5 before) against 113.4: 7.2; rolling 60.9 s against 185.2 ms (Manta
+  not run again: its step is the analysis of MUMPS).
+- Traps: (1) the job queue: the builds were moved to the login node (two
+  minutes each) and the measurement jobs held then released; (2) a first
+  launch with 48 processes took 75 s for both executables in one job
+  (after a computation of Manta), not reproduced (5.6 s in the next job).
+- Node-hours: 2.0 (with the profiles of Manta of the next entry).
+
+### 2026-12-03 (night), where the step of Manta goes
+
+- Request: the causes of the slowness of Manta, with evidence (profiles,
+  its sources at `336599c9`), the share of each in its step, design choices
+  against implementation costs. Section "Where the step of Manta goes, and
+  why" of `results/manta-cpu-2026-12-03/README.md`.
+- Linux perf on two of its 192 processes (Charpy impact test, two nodes),
+  cycles and instructions sampled together with their call stacks
+  (`perf-report.sh`, `perf-phases.py`): behaviour 12.7 % of the step with
+  an IPC of 1.09 against 2.97 in the prototype (the same function and about
+  the same instructions: its data, stored element by element in padded
+  blocks placed in the order of a hash map, cost the difference between
+  300 and 120 ns per call); around the behaviour at each point 25.3 %
+  (data packs looked up through MOAB, sizes asked to MGIS, a dense 9 x 24
+  matrix zeroed, copies of F and P); update of the states by generic field
+  copies 15.8 %; waiting in the `MPI_Allreduce` of the exit status after
+  the elementary terms 15.8 %; element loop and assembly in PETSc 9.2 %;
+  constraints 7.5 %; mesh moved three times per step 5.8 %.
+- Constraints: the contact sets are disabled and enabled at each step,
+  which destroys the KSP and analyses and factorises the system of the
+  multipliers again, even unchanged (rolling: the Dirichlet system, two
+  analyses per step, 92 to 96 % of the step); the Charpy contact system is
+  diagonal: with Jacobi instead of MUMPS (PETSc option), 9.09 ms per step
+  instead of 20.21 on Manta's mesh, same results to ten digits.
+- Static reading of the sources by a sub-agent, its main points checked in
+  the sources (two solves per step, the rebuild of the constraints, the
+  update by copies, the dense G matrix, the element blocks).

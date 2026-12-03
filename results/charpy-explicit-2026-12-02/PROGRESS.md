@@ -109,6 +109,22 @@ Manta and of the prototype (IPC of the behaviour in each code); the
 rolling job resubmitted (6155672) with histories of both builds for the
 bit for bit comparison.
 
+State (04/12, 00:05): **A, B and C done and committed** (A: commits
+959d891d, f5bbb9d9, 792f0a5c, f3b92920; B: 30d588f6; C: 2844916e,
+f00f444b, 841a5e7a; journal entries). Node-hours of phase 12: 4.1 (A with
+the profiles of Manta 2.0; C 2.1, of which 0.9 for the failed first
+attempt and the first tests); builds on login8. Files on the scratch:
++900 (cpu/ 398, layout-fairness 436 with its runs, runs of the evening);
+group at 1,361,981 of 1,495,000.
+
+- A: executable without the runtime of the GPUs, kernels at -O3 (patch
+  0322): Charpy two nodes 113.4 ms per step (GPU build 129.4 in the same
+  allocation; Manta 816.4: 7.2), rolling 185.2 ms (187.2); start-up 5 to
+  17 s (48: 4.6-5.6; 96: 7.2; 192: 14-17; rolling 128: 10-13) instead of
+  30 to 150 s; polycrystal 96 processes: first line after 6.6-9.3 s instead
+  of 65-140 s (job 6156953). Results to round-off, not to the bit
+  (compilers of MFEM and of the kernels), reproducible.
+
 State (03/12, 23:30): C and B done and committed; A waits for its last
 four jobs (queued: CPU-only build with -O3 on the cores of 2 nodes for the
 Charpy and the rolling cases, Manta's mesh on 1 node, polycrystal
