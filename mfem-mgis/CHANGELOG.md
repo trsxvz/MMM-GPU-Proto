@@ -260,6 +260,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the weights and the measures are the ones of
   `getIntegrationPointsWeights` up to round-off errors. Without device,
   nothing changes.
+- without CUDA nor HIP, the sources containing kernels of MFEM
+  (`mfem_mgis_compile_as_device_code`) are compiled at `-O3` in release
+  mode, the optimisation level of their host code in a build with a
+  device, instead of the `-O2` of the other sources: the inner forces took
+  2.5 times longer on a core at `-O2`.
 
 ### Fixed
 
