@@ -97,7 +97,14 @@ which the time step does not resolve then hold most of the kinetic energy.
   mfem-mgis and of the case; used to compare two versions of TFEL),
   `tfel-suite.slurm` (test-suite of the TFEL of a campaign directory on
   the host: `make check` of a build with its tests, checksums of the
-  result files of the tests of the behaviours). `build.sh` also builds
+  result files of the tests of the behaviours), `build-cpu.slurm`
+  (executables of a campaign for the computations on the cores, without
+  the runtime of the GPUs: hypre, MFEM, MGIS, mfem-mgis and the two cases
+  of explicit dynamics built with the machine profile `adastra-mi300-cpu`
+  from the same sources, in `cpu/`; `measure.slurm` and `startup.slurm`
+  take them for the computations on the cores: an executable built for
+  the GPUs initialises the runtime of HIP in each process, one to two
+  minutes with 96 processes per node). `build.sh` also builds
   other cases with the TFEL of the campaign (`FM_CASES`): the beam, for
   the jobs of `cases/beam/adastra` (`FM_ENVIRONMENT` of
   `fp-accelerations.slurm`), and the polycrystal of mm-opera-hpc with the

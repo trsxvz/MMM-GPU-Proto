@@ -15,6 +15,15 @@ variable `PROTO_MACHINE` selects the profile (`workstation` by default):
   spack: the libraries come from the software stack of CINES for this
   partition (modules), only MFEM is built (`deploy.sh mfem`,
   `docs/install.md`).
+- `adastra-mi300-cpu`: the same partition, for the computations on the
+  cores of its nodes only: hypre and MFEM built without HIP nor Umpire
+  (`deploy.sh hypre` and `deploy.sh mfem` in a directory of their own),
+  the same compilers, MPI library and libraries of the stack, the modules
+  of the GPUs unloaded. The executables built for the GPUs start the
+  runtime of HIP in each process (one to two minutes with 96 processes per
+  node); the ones of this profile, kept next to them, do not
+  (`cases/charpy/adastra/build-cpu.slurm`). TFEL is the one of
+  `adastra-mi300` (no `tfel.sh`).
 
 ## Files of a profile
 
