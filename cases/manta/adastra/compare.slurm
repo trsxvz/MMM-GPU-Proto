@@ -34,6 +34,8 @@
 #   numbers of calls and of this time are added to the line of the
 #   computation (behaviour_calls, behaviour_seconds); not a measurement
 #   of the step either;
+#   a name followed by -all (cores-same-all): the same computation on all
+#   the cores of the nodes, when FM_PROCESSES is smaller;
 #   a name followed by -windows (cores-same-windows, gpu-windows): the
 #   same computation of the prototype with a line of history every
 #   FM_WINDOW steps (wall time of the loop at these steps: time per step
@@ -113,12 +115,17 @@ history=${FM_HISTORY:-0}
 window=${FM_WINDOW:-50}
 windows=0
 r=${FM_REFINEMENT:-3}
-np=${FM_PROCESSES:-$((nodes * 96))}
-# options of srun for the computations on the cores (mpirun of the
-# prototype for srun)
-cores_options=
-[ "$np" = $((nodes * 96)) ] ||
-  cores_options="--ntasks-per-node=$((np / nodes)) --distribution=block:cyclic"
+cores=${FM_PROCESSES:-$((nodes * 96))}
+# usage: set_processes n
+# number of processes of the next computations on the cores and options of
+# srun for them (mpirun of the prototype for srun)
+set_processes() {
+  np=$1
+  cores_options=
+  [ "$np" = $((nodes * 96)) ] ||
+    cores_options="--ntasks-per-node=$((np / nodes)) --distribution=block:cyclic"
+}
+set_processes "$cores"
 same=$C/charpy/libCharpyBehaviours-generic.so
 timed=$C/charpy/libTimedBehaviour.so
 library=$same
@@ -272,7 +279,12 @@ one() {
   manta_options=()
   windows=0
   library=$same
+  set_processes "$cores"
   case $run in
+    *-all)
+      run=${run%-all}
+      set_processes $((nodes * 96))
+      ;;
     *-timed)
       run=${run%-timed}
       library=$timed

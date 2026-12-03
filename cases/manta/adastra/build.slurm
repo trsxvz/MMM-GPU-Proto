@@ -21,7 +21,11 @@
 # programs are built again, against the Manta already installed (after a
 # change of their local modifications), in the directory FM_CASES if it is
 # given (default M/cases; another directory leaves the programs used by
-# the running jobs in place).
+# the running jobs in place). With FM_MANTA_PATCHES=1, the scripts
+# local/patch-manta-*.py are run on the source tree of Manta before its
+# build (local modifications of its library, see README.md: they are not
+# in the repository either), and Manta is installed in FM_INSTALL (default
+# M/install: give another directory to keep the unmodified one).
 #SBATCH --job-name=fm-charpy-manta-build
 #SBATCH --constraint=MI300
 #SBATCH --nodes=1
@@ -36,6 +40,7 @@ export FM_MANTA=${FM_MANTA:-$SLURM_SUBMIT_DIR}
 source "$FM_MANTA/scripts/adastra/common.sh"
 S=$M/scripts
 C=${FM_CASES:-$M/cases}
+I=${FM_INSTALL:-$M/install}
 B=$FM_LOCAL/fm-manta-$SLURM_JOB_ID
 trap 'rm -rf "$B"' EXIT
 mkdir -p "$B" "$M/logs"
@@ -57,12 +62,19 @@ log "third parties: status $status, $(find "$M/tp" -type f | wc -l) files"
 tar czf "$M/logs/thirdparties-$SLURM_JOB_ID.tgz" -C "$B/tp" \
   $(cd "$B/tp" && ls ./*.log ./petsc/configure.log 2> /dev/null)
 [ $status = 0 ] || exit 1
+if [ "${FM_MANTA_PATCHES:-0}" = 1 ]; then
+  for patch in "$M"/local/patch-manta-*.py; do
+    [ -f "$patch" ] || continue
+    python3 -I "$patch" "$B/manta" || exit 1
+    log "local modification of Manta: $(basename "$patch")"
+  done
+fi
 # Manta: always built (its build tree is needed by its test)
 MANTA_CMAKE_OPTIONS="-DMPI_C_COMPILER=$MPICC -DMPI_CXX_COMPILER=$MPICXX -DMPI_Fortran_COMPILER=$MPIFC -DPython_INCLUDE_DIR=$M/python/include/python3.9 -DPython_LIBRARY=/usr/lib64/libpython3.9.so.1.0" \
   JOBS=48 bash "$S/build-manta.sh" "$B/manta" "$M/tp" "$B/build" \
-  "$M/install" > "$M/logs/manta-$SLURM_JOB_ID.log" 2>&1
+  "$I" > "$M/logs/manta-$SLURM_JOB_ID.log" 2>&1
 status=$?
-log "Manta: status $status, $(find "$M/install" -type f | wc -l) files installed"
+log "Manta: status $status, $(find "$I" -type f | wc -l) files installed"
 [ $status = 0 ] || exit 1
 # the rolling test of Manta, unchanged: built on demand and run by ctest
 # as Manta declares it (mpirun -np 8: the mpirun of the prototype for
@@ -79,7 +91,7 @@ fi
 # behaviours of the tests of Manta (rolling test)
 bash "$S/prepare-cases.sh" "$B/manta" "$M/local" \
   > "$M/logs/cases-$SLURM_JOB_ID.log" 2>&1 &&
-  cmake -S "$S" -B "$B/cases" -DMANTA_INSTALL_DIR="$M/install" \
+  cmake -S "$S" -B "$B/cases" -DMANTA_INSTALL_DIR="$I" \
     -DMANTA_CASES_DIR="$M/local" -DMANTA_BEHAVIOURS_DIR="$C/charpy" \
     -DCMAKE_C_COMPILER="$CC" \
     -DCMAKE_CXX_COMPILER="$CXX" -DMPI_C_COMPILER="$MPICC" \
