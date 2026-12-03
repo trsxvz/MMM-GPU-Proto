@@ -1,0 +1,29 @@
+event cycles:u, 2.712e+12 in all
+| phase | share | ms per step |
+|---|---|---|
+| behaviour (function of the MFront library) | 12.7 % | 104.0 |
+| update of the states at the end of the step (copies) | 15.8 % | 129.3 |
+| synchronisation of the exit status (MPI_Allreduce after the elementary terms: waiting for the other processes) | 15.8 % | 128.7 |
+| constraints: set up of their system and resolution (field split, MUMPS) | 7.5 % | 61.0 |
+| around the behaviour, at each point (data, copies, F, G, P) | 25.3 % | 206.4 |
+| element loop: gather, elementary terms, assembly in PETSc | 9.2 % | 75.0 |
+| mesh moved to the new configurations (MOAB coordinates) | 5.8 % | 47.5 |
+| resolution without constraints and update of the nodal fields | 3.5 % | 28.5 |
+| other | 4.4 % | 35.8 |
+
+other, the functions sampled the most:
+   1.10 % [unknown] (/opt/cray/libfabric/2.2.0rc1/lib64/libfabric.so.1.28.0)
+   0.66 % MPIDI_POSIX_progress.constprop.0 (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.60 % MPID_ST_progress_queue (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.40 % MPIDI_progress_test (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.28 % MPIDI_POSIX_progress_recv.constprop.0 (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.25 % MPIDI_CRAY_Common_lmt_progress (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.24 % MPIDI_NM_progress.part.0 (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.23 % MPIDI_Cray_shared_mem_coll_bcast (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.11 % moab::Core::tag_get_data(moab::TagInfo*, unsigned long const*, int, void*) const (/lus/scratch/RES1/genden15/tchenaille/
+   0.09 % PetscSFSetUpRanks (/lus/scratch/RES1/genden15/tchenaille/manta-2026-12-03/tp/petsc/lib/libpetsc.so.3.24.1)
+   0.09 % MPIR_Progress_hook_exec_all (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.06 % __memset_avx512_unaligned_erms (/usr/lib64/libc.so.6)
+   0.04 % MPIDI_POSIX_eager_recv_begin (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.02 % MPID_Progress_wait (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.01 % MPIR_SUM (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)

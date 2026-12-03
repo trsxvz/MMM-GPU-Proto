@@ -316,6 +316,226 @@ directory) add:
   start-up are therefore given apart, and the launches of the prototype
   which are not the first of their job are the ones to read.
 
+## Where the step of Manta goes, and why
+
+The computations compared are the ones of the headline tables of the
+prototype (same meshes, unknowns, time step and steps measured), with three
+differences: the rolling test runs on 128 processes (the grid generator of
+Manta needs a number of processes which cuts the grid in equal bricks),
+Manta's rolling test is measured over 15 steps, and Manta is built with a
+local fix of its `allToAll` for the meshes beyond 5.16 M hexahedra.
+
+Evidence: (1) the sources of Manta at `336599c9` (paths below
+`src/components/`: `core/` is `core/manta/components-core`, `beh/`
+`behavior/manta/components-behavior`, `mod/`
+`modeling/manta/components-modeling`, `fem/`
+`fem_tools/manta/components-fem_tools`); (2) Linux perf on two processes
+of the computation of Manta of job 6155678 (Charpy impact test, 8.8 M
+hexahedra, two nodes, 192 processes, 1000 steps, 816.4 ms per step: the
+sampling, 49 per second on two processes, does not change the step, 818.5
+ms in job 6153720), cycles and instructions sampled together with their
+call stacks, from 400 s after the launch (the loop only: steps 79 to
+1000), and the same on two processes of the prototype on the same cores
+(`cases/manta/adastra/perf-report.sh`, `perf-phases.py`, outputs in
+`runs/cpuonly-charpy-6155678`); (3) Manta run with its system of Lagrange
+multipliers preconditioned by its diagonal instead of factorised (`-jacobi`
+of `compare.slurm`, job 6154845); (4) the log of PETSc (jobs 6153246,
+6153501, 6153502).
+
+### A step of Manta
+
+`CentralDifferenceWContactTimeIntegrator::advanceOneStep`
+(`mod/time_integrators/central_difference_with_contact.h`): predictor of the
+nodal fields; the mesh moved to the new configuration
+(`ResourcesManager::updateMeshConfigurations`: coordinates of each node
+read and written in MOAB, three times per step); the contact sets disabled;
+`LinearSystem::assemble` (internal forces of all the elements, assembled in
+a PETSc vector) and `solve` (predictor without contact); the contact sets
+enabled, their terms computed; `LinearSystem::setUp` (the right-hand side
+assembled again in PETSc, the system of the constraints built again) and
+`solve` (the multipliers); corrector. Then the program calls `update()` of
+the behaviour (the documented example, see "Findings on Manta").
+
+### Share of each phase, Charpy impact test, two nodes
+
+Process 1 of 192 (each sample of cycles given to the first phase whose
+functions appear in its call stack; ms per step = share x 816.4 ms):
+
+| phase of the step of Manta | share | ms per step | functions (and IPC: instructions per cycle) |
+|---|---|---|---|
+| behaviour: the function of the MFront library | 12.7 % | 104 | `mfront::gb::green_lagrange_strain::integrate<IsotropicLinearHardeningPlasticity>`, IPC 1.09 (2.97 in the prototype) |
+| around the behaviour, at each point | 25.3 % | 206 | `MFrontBehaviorComponent::integrate` (5.5 %), `MFrontBehaviorBase::integrate_` (2.6 %), `memset` (3.9 %) and `memmove` (5.0 %) called by them and by `SolidMaterialFiniteStrainBehaviorIntegrand::process_`, `moab::Core::id_from_handle` (1.7 %), `getGeometricSupport`, `getEntityIdentifier`, `mgis::behaviour::getArraySize`, `setVecGradOpMatrix`, the product by Gᵀ |
+| update of the states at the end of the step | 15.8 % | 129 | `MFrontBehaviorBase::update` (12.5 %, IPC 0.79), `MFrontBehaviorComponent::update` |
+| element loop: gather, elementary terms, assembly in PETSc | 9.2 % | 75 | `computeElementaryTerms_`, `beforeAssemble` (connectivity from MOAB), `RHSElementaryTermPack::insertTerm`, `buildMainSystem_`, `VecSetValues_MPI` |
+| waiting for the other processes in the `MPI_Allreduce` which closes the assembly | 15.8 % | 129 | `AdvancedExitStatus::synchronize` in `LinearSystem::assemble_` (1.6 % in process 0, which computes more: the processes do not have the same work) |
+| constraints: set up of their system and resolution | 7.5 % | 61 | `setUpForConstraints_`, `computeCsetAsPrimitive_` (a `dynamic_cast` per degree of freedom in `fillDistributedVecFromField_`, 2.6 %), field split, MUMPS |
+| mesh moved to the new configurations | 5.8 % | 48 | `ResourcesManager::updateMeshConfigurations_` |
+| resolution without constraints, nodal fields | 3.5 % | 29 | `solve_`, `updateField_` |
+| other (progress of MPI, allocations) | 4.4 % | 36 | |
+
+Process 0 gives the same shares within 2 to 6 points (behaviour 13.6 %,
+recorded by perf as an anonymous mapping; around the behaviour 31 %;
+update 17 %; element loop 14 %; constraints 7 %; mesh 7 %; waiting 1.6 %).
+
+The same process of the prototype on the same cores spends 23 % of its
+cycles in the same behaviour function (33 ms per step of 144), 3.2 times
+less per step than Manta, with 1.2 times fewer instructions (different
+partitions: the two codes do not give the same elements to a process) and
+an IPC 2.7 times higher; the rest of its step is its kernels of the points
+and of the elements (derivatives of the unknowns, gradients, inner forces:
+see "Charpy impact test: times per step"), the restriction of MFEM and
+MPI.
+
+### Around each call of the behaviour (`beh/mfront_behavior_base.cpp`, `MFrontBehaviorBase::integrate_`; `mod/mechanics/solid_finite_element_formulation.h`)
+
+For each integration point and each step, the integrand of the solid
+formulation (`SolidMaterialFiniteStrainBehaviorIntegrand::process_`):
+
+- computes F from the displacements of the element (`computeDeformationGradient_`)
+  and builds a dense 9 x 24 gradient matrix, zeroed then filled at each
+  point (`setZero(G)` and `setVecGradOpMatrix`, `fem/operators.h`; the
+  residual R -= w Gᵀ P then runs over its zeros): this is most of the
+  `memset`;
+- calls the behaviour component, which copies the external state variable
+  (temperature) and the internal state variables of the beginning of the
+  step into those of the end (`beh/mfront_behavior_component.cpp`), then
+  `integrate_`, which looks up the data pack of the element in the field
+  data store for each of the six arrays it gives MFront (`getEntityDataPack`,
+  `EntityDataPack::getValue`: each lookup goes through
+  `getGeometricSupport` and `getEntityIdentifier`, which ask MOAB the type
+  and the identifier of the entity, `id_from_handle`), copies F into the
+  field of the gradients, builds a `BehaviourDataView` on the stack, calls
+  `mgis::behaviour::integrate` (no tangent operator requested: K[0] = 0),
+  then copies the stress (PK1) back (`std::copy`, the `memmove`);
+- `mgis::behaviour::getArraySize` is called three times per point to know
+  sizes which do not change.
+
+The data of the points are stored element by element
+(`core/memory/field_data_store.cpp`): each element owns one block holding
+all its fields (gradients, stresses, internal state variables of the two
+states, displacements of the element, derivatives of the shape functions,
+determinants...), each value padded to 64 bytes (`core/memory/alignment.h`);
+a 9-value tensor spans two cache lines and a point touches six arrays spread
+over the block, and the blocks are placed in the order of a hash map of
+the entities (`core/memory/field_data_store.cpp`), not in the order of the
+loop over the elements. The behaviour function itself executes about as
+many instructions per call as in the prototype, but 2.7 times fewer per
+cycle: its 300 ns per call against 120 (one node, timed library) come from
+the memory accesses to these blocks, not from more work.
+
+The update of the states (`MFrontBehaviorBase::update`, `*bts = *ets` for
+the gradients, the stresses and the internal state variables) copies them
+point by point through the generic assignment of the fields, with two
+lookups and a copy of an Eigen array of dynamic size per element and
+point (IPC 0.79): 129 ms per step, more than the behaviour. The prototype
+exchanges the two states (no copy, patch 0318). In Manta the two states
+are interleaved in the same element blocks: an exchange of pointers is not
+possible with this layout.
+
+### The element loop and the PETSc vectors
+
+- dN/dX and the determinants are computed once and stored (not per step).
+- Gather: for each element, `Mesh::getConnection` returns a `std::vector`
+  by value, built by a MOAB adjacency query and a reordering
+  (`core/mesh/mesh.h`, `core/mesh/backends/moab/moab_mesh.cpp`), twice per
+  element and per step (gather in `beforeAssemble`, scatter in
+  `FEAssembler::assembleRHS`).
+- Scatter: the 24 values of an element are stored with entity handles
+  (`RHSElementaryTermPack::insertTerm`), then pushed into an MPI vector of
+  PETSc without ghosts, 3 values per node, by `VecSetValues` with
+  `ADD_VALUES` (`core/linear_system/linear_system.cpp`, `buildMainSystem_`)
+  and `VecAssemblyBegin/End` (the values of the nodes of other processes go
+  through the stash of PETSc), at each set-up of the system, twice per
+  step.
+- An `MPI_Allreduce` of the exit status (`AdvancedExitStatus::synchronize`,
+  `src/components/system/manta/components-system/exit_status.cpp`) closes
+  the computation of the elementary terms: the processes wait there for the
+  slowest one (15.8 % of the step of process 1).
+
+### The constraints
+
+All the constraints are Lagrange multipliers: the system [[M, Cᵀ], [C, 0]]
+is solved by a field split of Schur type (`linear_system.cpp`, about l.
+3400-3530), M by Jacobi (it is diagonal), the system of the multipliers
+C M⁻¹ Cᵀ by an LU factorisation of MUMPS. At each step the integrator
+disables then enables the contact sets
+(`central_difference_with_contact.h`); each change marks the set
+(`hasChangedEnabledStatus_`, `core/linear_system/decl/constraint_set.h`),
+which forces new matrices C and D (`linear_system.cpp`, about l. 1090-1110)
+and `needsKSPRebuild_`: the KSP is destroyed and created again (about l.
+3755), and the preconditioner set up again, analysis and factorisation by
+MUMPS included, at each step, whatever the contact set.
+
+- **Charpy impact test**: the first solve of a step has no active
+  constraint (Jacobi); the second one factorises the system of the
+  multipliers of the contact, one per node in contact, which is diagonal
+  (each multiplier acts on one node, M is diagonal). On the mesh of Manta
+  (48 processes, 22,766 steps), the same computation with this system
+  preconditioned by its diagonal (`-fieldsplit_l_pc_type jacobi`, which is
+  exact for a diagonal system) takes **9.09 ms per step instead of 20.21**,
+  with the same results (deflection and norm of the displacements the same
+  to the ten digits printed, histories within 2e-12 to 3e-9 of the largest
+  values): the LU factorisation of a diagonal system was 55 % of the step
+  there. On two nodes the constraints are 7.5 % of the step (61 ms), more
+  after the impact (+81 ms per step after the impact, see the times per
+  step).
+- **Rolling test**: the symmetries and the pushed face are Dirichlet
+  conditions, which Manta also treats as multipliers
+  (`fem/constraints/dirichlet_constraint_set.h`): the first solve of each
+  step (contact disabled) already has a system of multipliers, the same at
+  each step, and is analysed and factorised again; the second one (contact
+  enabled) again. Hence `MatLUFactorSym` twice per step: 55.7 s of the 60.6
+  s of a step on two nodes, plus 2.1 s of factorisation and 1.7 s of
+  resolution, on one process for the analysis (MUMPS without METIS nor
+  Scotch, its own orderings, the centralised analysis by default). Without
+  them the step is 0.98 s (1.6 % of it), made of the same phases as the
+  Charpy step.
+
+### Design choices and implementation costs
+
+Design choices of Manta (generality, robustness), which a code with the
+same design would pay too:
+
+- a generic element loop with a virtual call per element and per term,
+  and the data of the points stored element by element in a field data
+  store, all the fields of an element in one block, reached through the
+  mesh entities;
+- MOAB as the mesh, moved to the current configuration three times per
+  step (the contact and the kinematics read the current coordinates);
+- PETSc vectors for the right-hand side, assembled by `VecSetValues` and
+  scattered back to the fields of the nodes;
+- all the constraints (contact, Dirichlet) as Lagrange multipliers in a
+  field split solved by a direct solver, and two linear solves per step;
+- an exit status synchronised over the processes after the elementary
+  terms (each step stops cleanly if a process fails), at the price of a
+  global synchronisation per assembly;
+- the two states of a point interleaved in the element blocks, which rules
+  out an update by exchange.
+
+Implementation costs, avoidable without changing the design:
+
+- the update of the states by generic field copies with lookups (15.8 %
+  of the step);
+- the per-point lookups of the data packs through MOAB (type and identifier
+  of the entity for each of six arrays), the sizes asked to MGIS three
+  times per point, the dense 9 x 24 gradient matrix zeroed at each point,
+  the copies of F and P in and out of the fields;
+- `getConnection` by value twice per element and per step;
+- the right-hand side pushed into PETSc at the two set-ups of a step;
+- the contact sets disabled and enabled at each step, which rebuilds the
+  KSP and analyses and factorises again a system whose structure does not
+  change (rolling: the Dirichlet system, the same at each step, 92 to 96 %
+  of the step), and an LU factorisation for a diagonal system (Charpy: 55 %
+  of the step on Manta's mesh, a factor 2.2 with the same results);
+- a `dynamic_cast` per degree of freedom when the constraint sets are
+  filled (`fillDistributedVecFromField_`, 2.6 %).
+
+Not established: the share of the waiting in `MPI_Allreduce` due to the
+partition of Manta (process 0 computes more) and the share due to the
+noise of the processes; the hardware counters of the memory (perf mem)
+were not read: the memory explanation of the behaviour rests on its IPC.
+
+
 ## Findings on Manta
 
 - **Its Charpy example does not run as it is at this commit.**

@@ -1,0 +1,29 @@
+event cycles:u, 2.7e+12 in all
+| phase | share | ms per step |
+|---|---|---|
+| behaviour (function of the MFront library) | 0.0 % | 0.0 |
+| update of the states at the end of the step (copies) | 17.4 % | 142.4 |
+| synchronisation of the exit status (MPI_Allreduce after the elementary terms: waiting for the other processes) | 1.6 % | 12.8 |
+| constraints: set up of their system and resolution (field split, MUMPS) | 7.4 % | 60.8 |
+| around the behaviour, at each point (data, copies, F, G, P) | 31.3 % | 255.3 |
+| element loop: gather, elementary terms, assembly in PETSc | 13.8 % | 112.3 |
+| mesh moved to the new configurations (MOAB coordinates) | 7.1 % | 58.2 |
+| resolution without constraints and update of the nodal fields | 3.7 % | 30.5 |
+| other | 17.7 % | 144.1 |
+
+other, the functions sampled the most:
+   0.87 % [unknown] (/opt/cray/libfabric/2.2.0rc1/lib64/libfabric.so.1.28.0)
+   0.41 % MPID_ST_progress_queue (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.39 % MPIDI_POSIX_progress.constprop.0 (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.38 % _int_free (/usr/lib64/libc.so.6)
+   0.28 % MPIDI_progress_test (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.23 % MPIDI_NM_progress.part.0 (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.22 % malloc_consolidate (/usr/lib64/libc.so.6)
+   0.21 % unlink_chunk.constprop.0 (/usr/lib64/libc.so.6)
+   0.19 % MPIDI_POSIX_progress_recv.constprop.0 (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.17 % MPIDI_CRAY_Common_lmt_progress (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.09 % _int_malloc (/usr/lib64/libc.so.6)
+   0.07 % PetscSFSetUpRanks (/lus/scratch/RES1/genden15/tchenaille/manta-2026-12-03/tp/petsc/lib/libpetsc.so.3.24.1)
+   0.06 % moab::Core::tag_get_data(moab::TagInfo*, unsigned long const*, int, void*) const (/lus/scratch/RES1/genden15/tchenaille/
+   0.05 % manta::Mesh::~Mesh() (/lus/scratch/RES1/genden15/tchenaille/manta-2026-12-03/install-2/lib/libmanta-components-core.so)
+   0.05 % __memset_avx512_unaligned_erms (/usr/lib64/libc.so.6)
