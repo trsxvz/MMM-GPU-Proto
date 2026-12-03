@@ -24,6 +24,90 @@ Times are the ones of Adastra (CET).
   sensitivity study; non-law point kernels reported separately; TFEL of the
   repository (20-24/11) as a lever (done, see below).
 
+## Phase 12 (Opus continuation)
+
+Requested (03/12, evening): A. executables without the runtime of the
+GPUs for the computations on the cores (MFEM and hypre without HIP, then
+MGIS, mfem-mgis and the cases; the GPU build unchanged), identical results
+to the bit, start-up before/after with 48, 96 and 192 processes, cores
+side of the comparison with Manta again; B. where the step of Manta goes,
+with evidence (profiles, its sources at `336599c9`); C. fairness of the
+GPU AoS/SoA ratio: internal arrays at the points (derivatives of the
+unknowns, inverse jacobians) component by component whatever the layout
+of the materials, fused derivatives+gradients kernel (patch 0321), 2
+nodes, both cases. Budget about 3 node-hours.
+
+State (03/12, 19:50). Coordinator, 19:18: builds on the login node.
+Done: the build jobs 6154654 and 6154830 cancelled, the measurement jobs
+released without dependency once the builds were ready.
+
+- CPU-only stack built on login8 (19:19-19:22, `JOBS=16 nice bash
+  scripts/build-cpu.slurm`): hypre and MFEM 2 minutes (356 files), MGIS,
+  mfem-mgis and the two cases 1.5 minutes; executables in
+  `jacobians-B-2026-12-02/cpu` (394 files in all). ldd: libmfem and
+  libHYPRE of cpu/install, no amdhip64, no GTL. Tests on the host (MPI
+  programs with one process, build-mpirun.sh): charpy 14/14 and rolling
+  12/12 apart from the two `-gpu` kernel tests, which the sources of the
+  campaign declare even without GPU (fixed in cases/CMakeLists.txt);
+  CentralDifferenceTimeIntegratorTest failed for want of its behaviour
+  library (target BehaviourTest not built: fixed); tests run again
+  (FM_INSTALL=0: executables not replaced).
+- GPU build of patch 0321 on login8 (`layout-fairness-2026-12-03`, 2
+  minutes; GPU_TARGETS given to CMake: no GPU to detect). Its programs can't
+  run on a login node (HIP and Umpire need a GPU): the tests (unit tests
+  of mfem-mgis, all the tests of charpy and rolling, and GradientsKernelsTest
+  built with each mutation g1-g3) are kept in F/tests (keep-tests.py, 95
+  files) and run on a node by gpu-tests.sh (job 6155582, 1 node).
+
+- A: machine profile `deps/machines/adastra-mi300-cpu` and
+  `cases/charpy/adastra/build-cpu.slurm` reviewed and completed (MFEM in
+  C++20 as the GPU one, tests of mfem-mgis and of the cases on the host,
+  failures detected per step; install of hypre and MFEM: 360 files); the
+  Cray wrappers link no GTL nor HIP once `craype-accel-amd-gfx942` and
+  `rocm` are unloaded (checked on the login node). Expected: results not
+  bit for bit identical to the GPU build on the cores if gcc contracts
+  into FMA what the clang of ROCm compiles without -march (host side of
+  the kernels of mfem-mgis, MFEM through hipcc): to be checked by the
+  histories. Scripts: `measure.slurm`, `startup.slurm` and
+  `cases/manta/adastra/compare.slurm` take the executable of `cpu/` for
+  the cores (and start it with MPICH_GPU_SUPPORT_ENABLED=0); compare.slurm
+  has suffixes `-gpu-build` (old executable, for the identity and the
+  start-up before/after), `-perf` (Linux perf on ranks 0 and 1,
+  perf-report.sh), `-jacobi` (Manta's multipliers preconditioned by their
+  diagonal instead of MUMPS), combinable.
+- B: static reading of Manta's sources done (sub-agent; key points checked
+  in the sources: two solves per step, contact sets disabled then enabled
+  at each step, which forces new C, D and KSP, so a new MUMPS analysis;
+  per point a stack BehaviourDataView, copies of F, PK1 and the state, a
+  dense 9 x 24 G matrix; per element getConnection by value (MOAB);
+  update() by copies). Profiles: perf on Manta's ranks 0 and 1 in the
+  2-node Charpy job; experiment `-jacobi` on Manta's mesh.
+- C: patch 0321 written (not committed: tests pending): parameter
+  `MeshPointsDataLayout` (+ MFEM_MGIS_UNKNOWNS_DERIVATIVES_LAYOUT,
+  MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT) and `GradientsKernels`
+  (TwoKernels|Fused, MFEM_MGIS_GRADIENTS_KERNELS); fused kernel = template
+  of the gradients kernel, the baseline path is unchanged; GradientsKernelsTest
+  checks the four variants bit for bit; charpy tests
+  `charpy-kernels-mesh-points-soa`, `charpy-kernels-fused`,
+  `charpy-gpu-*-byNODES-fused`; mutations g1 to g3 (detected by
+  GradientsKernelsTest) run in the build job. Campaign
+  `$W/layout-fairness-2026-12-03`; variants base, deriv (AoS only), scratch
+  (AoS only), fused, 5 rounds, traces in the last round.
+
+Jobs (queued):
+
+| job | nodes | what |
+|---|---|---|
+| 6154845 | 1 | A+B: Manta's mesh, whole Charpy, 48 procs: Manta, Manta -jacobi, CPU-only, GPU build, GPU; 96 procs both builds |
+| 6154846 | 2 | A+B: Charpy 8.8 M, 1000 steps: Manta with perf on ranks 0-1, CPU-only, GPU; windows with both builds |
+| 6154847 | 2 | A: rolling 512x128x128, 15 steps, 128 and 192 procs, both builds (Manta not rerun: its step is the MUMPS analysis, job 6153502) |
+| 6155582 | 1 | C: tests of the build of patch 0321 on a node (unit host/kernels/hip, charpy, rolling, mutations g1-g3) |
+| 6154848, 6154849 | 2 | C: Charpy and rolling, 4 variants x 5 rounds, traces |
+
+Estimated: 3.4 node-hours (the builds on the login node saved 0.5; the
+Manta Charpy job alone is 1 node-hour; no separate start-up job, the
+start-ups come from the comparison jobs). Node-hours used so far: 0.
+
 ## Phase 11: Manta itself on the cores (coordinator, 03/12; main is `74b5eeeb`)
 
 Requested: build Manta for the cores of the MI300A nodes, run its own two

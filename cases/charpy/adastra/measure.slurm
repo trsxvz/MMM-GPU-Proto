@@ -44,6 +44,15 @@
 # - FM_EXECUTABLE, FM_BEHAVIOURS: executable and directory of the libraries
 #   of the behaviour (default F/bin/charpy and F/behaviours), for instance
 #   the copies kept for a series of jobs while the sources change;
+# - FM_CPU_EXECUTABLE: executable of the computations on the cores. By
+#   default, the one built without the runtime of the GPUs by
+#   build-cpu.slurm (F/cpu/<path of FM_EXECUTABLE in F>, for instance
+#   F/cpu/bin/charpy), if it exists, otherwise FM_EXECUTABLE: an
+#   executable built for the GPUs initialises the runtime of HIP in each
+#   process, one to two minutes of start-up with 96 processes per node. An
+#   executable which is not linked to the runtime of HIP is started
+#   without the GPU support of cray-mpich (with it, MPI_Init stops) and
+#   without GPU;
 # - FM_CPU_LIBRARY, FM_GPU_LIBRARY: libraries of the behaviour of the CPU
 #   computations (default: the generic interface, libBehaviour.so) and of
 #   the GPU computations (libGenericParallelBehaviour-hip.so);
@@ -107,6 +116,14 @@ cpu_options=$options
 [ -z "${FM_CPU_STEPS:-}" ] ||
   cpu_options="-n $FM_CPU_STEPS ${FM_CFL:+-cfl $FM_CFL} ${FM_OPTIONS:-}"
 executable=${FM_EXECUTABLE:-$F/bin/charpy}
+cpu_executable=${FM_CPU_EXECUTABLE:-$F/cpu/${executable#"$F"/}}
+[ -x "$cpu_executable" ] || cpu_executable=$executable
+# settings of the computations on the cores with an executable without the
+# runtime of HIP
+cpu_settings=()
+if ! ldd "$cpu_executable" | grep -q libamdhip64; then
+  cpu_settings=(MPICH_GPU_SUPPORT_ENABLED=0 PROTO_GPU_PER_RANK=)
+fi
 behaviours=${FM_BEHAVIOURS:-$F/behaviours}
 cpu_library=${FM_CPU_LIBRARY:-$behaviours/libBehaviour.so}
 gpu_library=${FM_GPU_LIBRARY:-$behaviours/libGenericParallelBehaviour-hip.so}
@@ -115,7 +132,8 @@ log "start, nodes $SLURM_JOB_NODELIST, mesh $mesh_options, refinement $r," \
   "layouts $layouts, orderings $orderings, GPU x${FM_GPU_REPS:-3}" \
   "(${FM_GPU_OPTIONS:-}, $gpu_library), CPU x${FM_CPU_REPS:-1}" \
   "(${FM_CPU_OPTIONS:-}, $cpu_library), executable $executable" \
-  "$(sha256sum "$executable" | cut -c1-12)"
+  "$(sha256sum "$executable" | cut -c1-12), on the cores $cpu_executable" \
+  "$(sha256sum "$cpu_executable" | cut -c1-12) ${cpu_settings[*]}"
 failed=0
 # short name of a layout
 short() {
@@ -147,7 +165,8 @@ gpu_state() {
 # of the nodes; RUN_LAUNCHER is placed before the executable
 run() {
   local name=$1 mode=$2 layout=$3 ordering=$4 np threads library extra
-  local launcher=${RUN_LAUNCHER:-} traced=0 sampler=
+  local launcher=${RUN_LAUNCHER:-} traced=0 sampler= program=$executable
+  local settings=()
   shift 4
   if [ "$mode" = gpu ]; then
     np=$((nodes * 4)) threads=24 library=$gpu_library
@@ -157,6 +176,7 @@ run() {
     np=$((nodes * 96)) threads=1 library=$cpu_library
     extra="--execution cpu ${FM_CPU_OPTIONS:-}"
     placement=()
+    program=$cpu_executable settings=("${cpu_settings[@]}")
   fi
   if [ "$mode" = gpu ]; then
     if [ "${FM_TRACE_ALL:-0}" = 1 ] && [ -z "$launcher" ]; then
@@ -182,8 +202,8 @@ run() {
   t0=$(date +%s.%N)
   # shellcheck disable=SC2086
   env MFEM_MGIS_QUADRATURE_DATA_LAYOUT="$layout" OMP_NUM_THREADS=$threads \
-    timeout "${FM_TIMEOUT:-900}" mpirun -n "$np" "${placement[@]}" \
-    $launcher "$executable" $mesh_options -r "$r" -l "$library" \
+    "${settings[@]}" timeout "${FM_TIMEOUT:-900}" mpirun -n "$np" \
+    "${placement[@]}" $launcher "$program" $mesh_options -r "$r" -l "$library" \
     -ord "$ordering" -o "$out/$name.hist" --profiling $extra "$@" \
     < /dev/null > "$out/$name.txt" 2>&1 &
   local pid=$! watchdog= last age

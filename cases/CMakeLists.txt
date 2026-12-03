@@ -31,13 +31,17 @@ else()
 endif()
 # backend of the generic-parallel interface of the behaviours on the GPU
 # (suffix of their libraries) and device of MFEM of the tests on the GPU:
-# cuda, or hip if MFEM is compiled with HIP (AMD GPU)
+# cuda, or hip if MFEM is compiled with HIP (AMD GPU); no device, and no
+# test on the GPU, if MFEM is compiled without CUDA nor HIP
 if(_mfem_use_hip STREQUAL "YES")
   set(PROTO_GPU_BACKEND hip)
   set(PROTO_GPU_DEVICE hip)
-else()
+elseif(_mfem_use_cuda STREQUAL "YES")
   set(PROTO_GPU_BACKEND cuda)
   set(PROTO_GPU_DEVICE cuda)
+else()
+  set(PROTO_GPU_BACKEND cuda)
+  set(PROTO_GPU_DEVICE "")
 endif()
 # the behaviours are generated again when MFront changes: its executable
 # and its library, which holds the code generators (function of mfem-mgis,

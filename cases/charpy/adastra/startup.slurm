@@ -27,6 +27,9 @@
 # - launcher: `hostname` on all the cores (cost of a step of srun);
 # - cpu, cpu-again: on the cores, settings of measure.slurm, first and
 #   second launch;
+# - cpu-only, cpu-only-again: the same with the executable built without
+#   the runtime of the GPUs (build-cpu.slurm: FM_CPU_EXECUTABLE, by default
+#   F/cpu/bin/charpy), without the GPU support of cray-mpich;
 # - cpu-loader: the same, with the statistics of the dynamic loader for
 #   the first process (LD_DEBUG=statistics);
 # - cpu-no-gpu: on the cores, without the GPU support of cray-mpich and
@@ -48,6 +51,12 @@
 # - cpu-help: the program asked for its options only (start of the
 #   processes, loading of the libraries, initialisation of MPI);
 # - gpu, gpu-again: on the GPUs.
+#
+# FM_PROCESSES: numbers of processes of the computations cpu, cpu-again,
+# cpu-only and cpu-only-again (default: all the cores of the nodes), each
+# computation being run for each number, in this order, with the name
+# <computation>-n<processes>, on the smallest number of nodes holding them
+# (96 per node).
 #SBATCH --job-name=fm-charpy-startup
 #SBATCH --constraint=MI300
 #SBATCH --nodes=1
@@ -67,9 +76,14 @@ r=${FM_REFINEMENT:-2}
 steps=${FM_STEPS:-20}
 mesh=${FM_MESH:-$F/meshes/charpy-specimen.msh}
 executable=${FM_EXECUTABLE:-$F/bin/charpy}
+cpu_executable=${FM_CPU_EXECUTABLE:-$F/cpu/${executable#"$F"/}}
 behaviours=${FM_BEHAVIOURS:-$F/behaviours}
+processes=${FM_PROCESSES:-$((nodes * 96))}
 runs=${FM_RUNS:-launcher cpu cpu-again cpu-loader cpu-no-gpu cpu-help gpu gpu-again}
-log "start, node $SLURM_JOB_NODELIST, refinement $r, steps $steps, runs $runs"
+log "start, node $SLURM_JOB_NODELIST, refinement $r, steps $steps, runs $runs," \
+  "processes $processes, executable $(sha256sum "$executable" | cut -c1-12)," \
+  "on the cores $cpu_executable $( [ -x "$cpu_executable" ] &&
+    sha256sum "$cpu_executable" | cut -c1-12)"
 # usage: stamp
 # copies its input with the time since the launch at the start of each line
 stamp() {
@@ -94,10 +108,15 @@ launch() {
     >> "$out/startup.txt"
   log "$(tail -1 "$out/startup.txt")"
 }
-cpu=(env MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint OMP_NUM_THREADS=1
-  mpirun -n $((nodes * 96)) "$executable" -m "$mesh" -r "$r"
-  -l "$behaviours/libBehaviour.so" -ord byNODES -cfl 0.5 -n "$steps"
-  --no-energies --profiling --execution cpu)
+# usage: cpu_command processes executable
+# command of a computation on the cores (array cpu)
+cpu_command() {
+  cpu=(env MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint OMP_NUM_THREADS=1
+    mpirun -n "$1" "$2" -m "$mesh" -r "$r"
+    -l "$behaviours/libBehaviour.so" -ord byNODES -cfl 0.5 -n "$steps"
+    --no-energies --profiling --execution cpu)
+}
+cpu_command $((nodes * 96)) "$executable"
 gpu=(env MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent
   OMP_NUM_THREADS=24 mpirun -n $((nodes * 4)) --map-by slot:PE=24
   "$executable" -m "$mesh" -r "$r"
@@ -106,7 +125,20 @@ gpu=(env MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent
 for run in $runs; do
   case $run in
     launcher) launch "$run" $((nodes * 96)) mpirun -n $((nodes * 96)) hostname ;;
-    cpu | cpu-again) launch "$run" $((nodes * 96)) "${cpu[@]}" ;;
+    cpu | cpu-again | cpu-only | cpu-only-again)
+      for np in $processes; do
+        program=$executable
+        settings=("PROTO_SRUN_OPTIONS=${PROTO_SRUN_OPTIONS:-} --nodes=$(((np + 95) / 96))")
+        if [ "${run%-again}" = cpu-only ]; then
+          program=$cpu_executable
+          settings+=(MPICH_GPU_SUPPORT_ENABLED=0 PROTO_GPU_PER_RANK=)
+        fi
+        cpu_command "$np" "$program"
+        # the command of cpu_command without its first word (env)
+        launch "$run-n$np" "$np" env "${settings[@]}" "${cpu[@]:1}"
+      done
+      cpu_command $((nodes * 96)) "$executable"
+      ;;
     cpu-loader)
       # statistics of the dynamic loader of the first process
       launch "$run" $((nodes * 96)) "${cpu[@]:0:6}" bash -c \

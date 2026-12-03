@@ -42,11 +42,42 @@
 #   over windows of steps, see windows.py of cases/charpy/adastra), without
 #   the energies; Manta prints these times at the end of all its
 #   computations, without any output during the loop;
+#   a name followed by -jacobi (manta-jacobi): the same computation of
+#   Manta with its system of the Lagrange multipliers (block `l` of its
+#   field split) preconditioned by its diagonal instead of factorised by
+#   MUMPS (PETSc option -fieldsplit_l_pc_type jacobi, the block being
+#   solved by one application of the preconditioner): exact when this
+#   system is diagonal (each multiplier on its own node: contact of the
+#   Charpy impact test), an approximation otherwise;
+#   a name followed by -perf (manta-perf, cores-same-perf): the same
+#   computation with the processes FM_PERF_RANKS (default 0,1) sampled by
+#   Linux perf (perf record, options FM_PERF_OPTIONS, default `-F 99
+#   --call-graph dwarf,4096`, started FM_PERF_DELAY ms after the process,
+#   default 0), through trace-ranks.sh of cases/polycrystal/adastra-fm,
+#   copied in scripts/adastra; the reports of perf-report.sh (self time by
+#   shared object and by function, time with the callees, callers of the
+#   main functions) are written in <name>.perf-rank<rank>.txt, the data
+#   are removed, or,
+#   with FM_PERF_REPORT=0, the data are kept in <name>.perf-rank<rank>.data
+#   (perf report on a login node, without the nodes waiting for it);
+#   a name followed by -gpu-build (cores-same-gpu-build): the same
+#   computation of the prototype on the cores with the executable built for
+#   the GPUs (see FM_PROTOTYPE), instead of the one built without the
+#   runtime of the GPUs;
+#   the suffixes can be combined (cores-same-windows-gpu-build,
+#   manta-log-perf);
 #   - manta-same (rolling): Manta with the behaviour of its Charpy example
 #     (IsotropicLinearHardeningPlasticity, the one of the two cases of the
 #     prototype), from the library built by Manta for this example;
 #   - cores-same: the prototype on the cores, AoS, with this same library
-#     of Manta (same file: MFront 5.1.0, same compiler, same flags);
+#     of Manta (same file: MFront 5.1.0, same compiler, same flags). The
+#     computations of the prototype on the cores use the executable built
+#     without the runtime of the GPUs, kept in the directory cpu/ of the
+#     campaign of the prototype (cases/charpy/adastra/build-cpu.slurm), if
+#     it exists: the executable built for the GPUs initialises the runtime
+#     of HIP in each process, which takes one to two minutes with 96
+#     processes per node (results/manta-cpu-2026-12-03); it gives the same
+#     results;
 #   - cores: the prototype on the cores, AoS, with its own library (same
 #     behaviour compiled by its MFront, `mfront --obuild`);
 #   - cores-tables: as cores, with the options of the tables of the
@@ -88,7 +119,7 @@
 #   see build.slurm);
 # - FM_PROTOTYPE: directory of the campaign of the prototype whose
 #   executables and libraries are used (default: the build kept for the
-#   tables of 02/12/2026).
+#   tables of 02/12/2026, and its build for the cores in cpu/).
 #SBATCH --job-name=fm-charpy-manta
 #SBATCH --constraint=MI300
 #SBATCH --exclusive
@@ -114,6 +145,8 @@ update=${FM_UPDATE:-1}
 history=${FM_HISTORY:-0}
 window=${FM_WINDOW:-50}
 windows=0
+gpu_build=0
+launcher=
 r=${FM_REFINEMENT:-3}
 cores=${FM_PROCESSES:-$((nodes * 96))}
 # usage: set_processes n
@@ -156,12 +189,17 @@ else
   echo "unknown case $case" >&2
   exit 1
 fi
+# executable of the computations on the cores: the one built without the
+# runtime of the GPUs if it exists
+cores_prototype=$P/cpu/${prototype#"$P"/}
+[ -x "$cores_prototype" ] || cores_prototype=$prototype
 log "start, nodes $SLURM_JOB_NODELIST, case $case, runs $runs," \
   "rounds ${FM_ROUNDS:-1}, then ${FM_ONCE:-nothing}, steps $steps," \
   "cfl $cfl, update $update, window $window," \
   "history $history, refinement $r, grid ${FM_GRID:-}, processes $np," \
   "Manta $(sha256sum "$C/$case/manta-$case" | cut -c1-12)," \
   "prototype $prototype $(sha256sum "$prototype" | cut -c1-12)," \
+  "on the cores $cores_prototype $(sha256sum "$cores_prototype" | cut -c1-12)," \
   "library of Manta $(sha256sum "$same" | cut -c1-12)"
 failed=0
 
@@ -192,6 +230,27 @@ finish() {
   log "$(tail -1 "$out/series.txt")"
 }
 
+# usage: perf_reports name
+# reports of the processes of the last computation sampled by perf (see
+# -perf in FM_RUNS), then the data are removed
+perf_dir=
+perf_reports() {
+  local name=$1 d rank report
+  [ -n "$perf_dir" ] || return 0
+  for d in "$perf_dir"/rank*; do
+    [ -f "$d/perf.data" ] || continue
+    rank=$(basename "$d" | sed 's/^rank0*\([0-9]\)/\1/; s/-.*//')
+    if [ "${FM_PERF_REPORT:-1}" = 0 ]; then
+      mv "$d/perf.data" "$out/$name.perf-rank$rank.data"
+      continue
+    fi
+    bash "$S/adastra/perf-report.sh" "$d/perf.data" \
+      > "$out/$name.perf-rank$rank.txt" 2>&1
+  done
+  rm -rf "$perf_dir"
+  perf_dir=
+}
+
 # usage: manta_run name [name=value of the input file...]
 # one computation of Manta on the cores, in its own directory (the program
 # reads input_data.xml and, for the Charpy impact test, the library of its
@@ -212,10 +271,13 @@ manta_run() {
     cd "$out/$name" || exit 1
     export MFRONT_THIRDPARTIES_LIBRARIES_PATH=$C/rolling
     export PROTO_SRUN_OPTIONS=$cores_options
-    timeout "${FM_TIMEOUT:-900}" mpirun -n "$np" "$C/$case/manta-$case" \
-      "${manta_options[@]}" < /dev/null > "$out/$name.txt" 2>&1
+    # shellcheck disable=SC2086
+    timeout "${FM_TIMEOUT:-900}" mpirun -n "$np" $launcher \
+      "$C/$case/manta-$case" "${manta_options[@]}" \
+      < /dev/null > "$out/$name.txt" 2>&1
   )
   status=$?
+  perf_reports "$name"
   [ ! -f "$out/$name/history.txt" ] ||
     mv "$out/$name/history.txt" "$out/$name.hist"
   finish "$name" manta "$np" $status "$t0"
@@ -226,7 +288,7 @@ manta_run() {
 # cpu: AoS, one process per core) or on the GPUs (mode gpu: SoA, one
 # process per GPU)
 prototype_run() {
-  local name=$1 mode=$2 library=$3 t0 status processes
+  local name=$1 mode=$2 library=$3 t0 status processes code=prototype-$2
   shift 3
   local options="-cfl $cfl"
   [ "$steps" = 0 ] || options="$options -n $steps"
@@ -249,27 +311,37 @@ prototype_run() {
       # shellcheck disable=SC2086
       env MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent \
         OMP_NUM_THREADS=24 timeout "${FM_TIMEOUT:-900}" \
-        mpirun -n "$processes" --map-by slot:PE=24 "$prototype" \
+        mpirun -n "$processes" --map-by slot:PE=24 $launcher "$prototype" \
         $prototype_mesh -l "$library" -ord byNODES $options \
         -o "$out/$name.hist" --profiling --execution gpu "$@" \
         < /dev/null > "$out/$name.txt" 2>&1
     )
   else
     processes=$np
+    # the executable built without the runtime of the GPUs is not linked to
+    # the GPU support of cray-mpich (with it, MPI_Init stops) and is given
+    # no GPU
+    local executable=$cores_prototype
+    local settings=(MPICH_GPU_SUPPORT_ENABLED=0 PROTO_GPU_PER_RANK=)
+    if [ "$gpu_build" = 1 ] || [ "$cores_prototype" = "$prototype" ]; then
+      executable=$prototype code=prototype-cpu-gpu-build settings=()
+    fi
     (
       export FM_CHARPY=$P
       source "$P/scripts/common.sh" > /dev/null
       # shellcheck disable=SC2086
       export PROTO_SRUN_OPTIONS="${PROTO_SRUN_OPTIONS:-} $cores_options"
       env MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint OMP_NUM_THREADS=1 \
-        timeout "${FM_TIMEOUT:-900}" mpirun -n "$processes" "$prototype" \
-        $prototype_mesh -l "$library" -ord byNODES $options \
+        "${settings[@]}" timeout "${FM_TIMEOUT:-900}" mpirun -n "$processes" \
+        $launcher "$executable" $prototype_mesh -l "$library" -ord byNODES \
+        $options \
         -o "$out/$name.hist" --profiling --execution cpu "$@" \
         < /dev/null > "$out/$name.txt" 2>&1
     )
   fi
   status=$?
-  finish "$name" "prototype-$mode" "$processes" $status "$t0"
+  perf_reports "$name"
+  finish "$name" "$code" "$processes" $status "$t0"
 }
 
 # usage: one name run
@@ -278,30 +350,39 @@ one() {
   local name=$1 run=$2
   manta_options=()
   windows=0
+  gpu_build=0
+  launcher=
   library=$same
   set_processes "$cores"
-  case $run in
-    *-all)
-      run=${run%-all}
-      set_processes $((nodes * 96))
-      ;;
-    *-timed)
-      run=${run%-timed}
-      library=$timed
-      ;;
-    *-log)
-      run=${run%-log}
-      manta_options=(--petsc-options " -log_view")
-      ;;
-    *-stages)
-      run=${run%-stages}
-      manta_options=(--petsc-options " -log_view -saveLogStage true")
-      ;;
-    *-windows)
-      run=${run%-windows}
-      windows=1
-      ;;
-  esac
+  # suffixes of the name, which may be combined
+  local petsc_options= suffix
+  while :; do
+    suffix=${run##*-}
+    case $suffix in
+      all) set_processes $((nodes * 96)) ;;
+      timed) library=$timed ;;
+      log) petsc_options="$petsc_options -log_view" ;;
+      stages) petsc_options="$petsc_options -log_view -saveLogStage true" ;;
+      jacobi) petsc_options="$petsc_options -fieldsplit_l_pc_type jacobi" ;;
+      windows) windows=1 ;;
+      perf)
+        perf_dir=$FM_LOCAL/perf-$SLURM_JOB_ID-$name
+        launcher=$S/adastra/trace-ranks.sh
+        export FM_TRACE_TOOL=perf FM_TRACE_DIR=$perf_dir
+        export FM_TRACE_RANKS=${FM_PERF_RANKS:-0,1}
+        export FM_TRACE_OPTIONS="${FM_PERF_OPTIONS:--F 99 --call-graph dwarf,4096} -D ${FM_PERF_DELAY:-0}"
+        ;;
+      build)
+        # -gpu-build
+        [ "${run%-gpu-build}" != "$run" ] || break
+        gpu_build=1
+        run=${run%-build}
+        ;;
+      *) break ;;
+    esac
+    run=${run%-*}
+  done
+  [ -z "$petsc_options" ] || manta_options=(--petsc-options "$petsc_options")
   case $run in
     manta)
       if [ "$case" = charpy ]; then
