@@ -1,6 +1,9 @@
 #!/bin/bash
 # Build of the Charpy impact test on a node of the MI300A partition of
-# Adastra, as cases/beam was built on 02/12 (beam-build.slurm): MGIS and
+# Adastra (or on a login node, which has no GPU: the architecture of the
+# GPUs is given to CMake, GPU_TARGETS, instead of being detected; the
+# processors of the login nodes are of the same generation, Zen 4, for
+# -march=native), as cases/beam was built on 02/12 (beam-build.slurm): MGIS and
 # mfem-mgis (enable-openmp, enable-roctx) of the sources, the MFEM with
 # Umpire of perfimpl-rot/final, the TFEL of the deployed prototype, in the
 # directory B of the local disk of the node (lost at the end of the job).
@@ -74,6 +77,7 @@ if [ "$what" != cases ]; then
     -DCMAKE_CXX_COMPILER="$PROTO_CXX" -DMPI_C_COMPILER="$MPI_CC" \
     -DMPI_CXX_COMPILER="$MPI_CXX" "${PROTO_CMAKE_OPTIONS[@]}" \
     -DMFEM_DIR="$MFEM" -Denable-roctx=ON -Denable-openmp=ON \
+    -DGPU_TARGETS:STRING="$PROTO_HIP_ARCH" \
     -DMFrontGenericInterface_DIR="$B/install/mgis/share/mgis/cmake" \
     -DTFEL_DIR="$PROTO_TFEL_INSTALL/share/tfel/cmake" \
     -DCMAKE_INSTALL_PREFIX="$B/install/mfem-mgis" \
@@ -89,7 +93,7 @@ cmake -S "$B/src/cases" -B "$B/build/cases" \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER="$PROTO_CC" \
   -DCMAKE_CXX_COMPILER="$PROTO_CXX" -DMPI_C_COMPILER="$MPI_CC" \
   -DMPI_CXX_COMPILER="$MPI_CXX" "${PROTO_CMAKE_OPTIONS[@]}" \
-  -DMFEM_DIR="$MFEM" \
+  -DMFEM_DIR="$MFEM" -DGPU_TARGETS:STRING="$PROTO_HIP_ARCH" \
   -DMFEMMGIS_DIR="$B/install/mfem-mgis/share/mfem-mgis/cmake" \
   -DMFrontGenericInterface_DIR="$B/install/mgis/share/mgis/cmake" \
   -DTFEL_DIR="$PROTO_TFEL_INSTALL/share/tfel/cmake" \

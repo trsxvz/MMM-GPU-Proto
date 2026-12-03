@@ -86,6 +86,19 @@ set_tests_properties(charpy-kernels-soa PROPERTIES ENVIRONMENT
   "MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent")
 add_test(NAME charpy-kernels-byvdim
   COMMAND mpirun -n 2 ${_run} --execution cpu -ord byVDIM)
+# the arrays of the kernels over the points of all the elements (derivatives
+# of the unknowns, inverses of the jacobians) component by component while
+# the materials are point by point, and the derivatives of the unknowns
+# computed by the kernels of the gradients without being stored: same
+# results
+add_test(NAME charpy-kernels-mesh-points-soa
+  COMMAND mpirun -n 2 ${_run} --execution cpu)
+set_tests_properties(charpy-kernels-mesh-points-soa PROPERTIES ENVIRONMENT
+  "MFEM_MGIS_UNKNOWNS_DERIVATIVES_LAYOUT=ComponentByComponent;MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT=ComponentByComponent")
+add_test(NAME charpy-kernels-fused
+  COMMAND mpirun -n 2 ${_run} --execution cpu)
+set_tests_properties(charpy-kernels-fused PROPERTIES ENVIRONMENT
+  "MFEM_MGIS_GRADIENTS_KERNELS=Fused")
 # update of the states of the behaviour by copy (their arrays are exchanged
 # by default): same results
 add_test(NAME charpy-sequential-copies COMMAND ${_run} -no-p -no-xs)
@@ -120,6 +133,16 @@ foreach(_backend ${charpy-behaviours_BACKENDS})
         set_tests_properties(${_test} PROPERTIES
           ENVIRONMENT "MFEM_MGIS_QUADRATURE_DATA_LAYOUT=${_layout}"
           RESOURCE_LOCK gpu)
+        # derivatives of the unknowns computed by the kernels of the
+        # gradients without being stored
+        if(_ordering STREQUAL byNODES)
+          add_test(NAME ${_test}-fused
+            COMMAND mpirun -n 2 ${_run} --execution gpu -l "${_library}"
+                    -ord ${_ordering})
+          set_tests_properties(${_test}-fused PROPERTIES
+            ENVIRONMENT "MFEM_MGIS_QUADRATURE_DATA_LAYOUT=${_layout};MFEM_MGIS_GRADIENTS_KERNELS=Fused"
+            RESOURCE_LOCK gpu)
+        endif()
         # update of the states by copy
         add_test(NAME ${_test}-copies
           COMMAND mpirun -n 2 ${_run} --execution gpu -l "${_library}"

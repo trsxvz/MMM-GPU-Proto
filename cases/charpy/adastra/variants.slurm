@@ -1,17 +1,23 @@
 #!/bin/bash
 # Several builds of a case of explicit dynamics (campaign directories, see
-# measure.slurm) measured in turn in the same allocation, on the same
-# nodes: each round runs measure.slurm once per variant, with one
-# repetition of the GPU computations (one computation per layout and per
-# ordering). The order of the layouts is reversed in the even rounds, and
-# the order of the variants is rotated at each round.
+# measure.slurm), or several settings of the same build, measured in turn
+# in the same allocation, on the same nodes: each round runs measure.slurm
+# once per variant, with one repetition of the GPU computations (one
+# computation per layout and per ordering). The order of the layouts is
+# reversed in the even rounds, and the order of the variants is rotated at
+# each round.
 #
 # usage: sbatch -A <account> --nodes=<n> --time=<limit> scripts/variants.slurm
 # from a campaign directory (its scripts are used for all the variants),
 # with the variables of measure.slurm (FM_TAG, FM_REFINEMENT, FM_STEPS,
 # FM_CFL, FM_OPTIONS, FM_MESH_OPTIONS, FM_GPU_STATE, FM_CPU_STEPS...) and:
 # - FM_VARIANTS_FILE: file with one variant per line, "<name> <campaign
-#   directory> [<options added to the ones of the case>]";
+#   directory> [layouts=<layout>[,<layout>]] [<VARIABLE>=<value>...]
+#   [<options added to the ones of the case>]": `layouts=` restricts the
+#   layouts of the variant (for instance PointByPoint, for a setting which
+#   does not change the computations in the other layout), the words
+#   <VARIABLE>=<value> (names in capitals) are set in the environment of
+#   its computations (for instance MFEM_MGIS_GRADIENTS_KERNELS=Fused);
 # - FM_CASE: charpy (default: bin/charpy and behaviours/ of each campaign
 #   directory) or rolling (rolling/bin/rolling, rolling/behaviours/);
 # - FM_ROUNDS: number of rounds (default 5);
@@ -19,7 +25,10 @@
 #   are made, in the first round (default: none);
 # - FM_TRACE_VARIANTS: names of the variants whose kernels are traced (one
 #   computation per layout, see FM_TRACE of measure.slurm), in the last
-#   round (default: none).
+#   round (default: none);
+# - FM_SETUP: command run before the measurements, in the allocation (for
+#   instance gpu-tests.sh: the tests on the GPU of a build made on a login
+#   node); the job stops if it fails.
 # The results of the round <k> of the variant <name> are in
 # <its campaign directory>/runs/<tag>-<name>-round<k>-<job>.
 #SBATCH --job-name=fm-charpy-variants
@@ -40,11 +49,34 @@ n=${#variants[@]}
 base_options=${FM_OPTIONS:-}
 warmup=1
 failed=0
+if [ -n "${FM_SETUP:-}" ] && ! bash -c "$FM_SETUP"; then
+  echo "variants.slurm: $FM_SETUP failed" >&2
+  exit 1
+fi
 for round in $(seq "$rounds"); do
   layouts="PointByPoint ComponentByComponent"
   [ $((round % 2)) = 1 ] || layouts="ComponentByComponent PointByPoint"
   for k in $(seq 0 $((n - 1))); do
     read -r name campaign options <<< "${variants[$(((k + round - 1) % n))]}"
+    # layouts and environment of the variant
+    variant_layouts=$layouts
+    environment=()
+    words=()
+    for word in $options; do
+      case $word in
+        layouts=*)
+          variant_layouts=
+          for layout in $layouts; do
+            case ",${word#layouts=}," in
+              *",$layout,"*) variant_layouts="$variant_layouts $layout" ;;
+            esac
+          done
+          ;;
+        [A-Z]*=*) environment+=("$word") ;;
+        *) words+=("$word") ;;
+      esac
+    done
+    options=${words[*]:-}
     cpu=0
     trace=0
     case " ${FM_CPU_VARIANTS:-} " in
@@ -53,8 +85,9 @@ for round in $(seq "$rounds"); do
     case " ${FM_TRACE_VARIANTS:-} " in
       *" $name "*) [ "$round" != "$rounds" ] || trace=1 ;;
     esac
-    settings=(FM_CHARPY="$campaign" FM_TAG="$tag-$name-round$round"
-      FM_LAYOUTS="$layouts" FM_GPU_REPS=1 FM_CPU_REPS=$cpu FM_TRACE=$trace
+    settings=("${environment[@]}" FM_CHARPY="$campaign"
+      FM_TAG="$tag-$name-round$round" FM_LAYOUTS="${variant_layouts# }"
+      FM_GPU_REPS=1 FM_CPU_REPS=$cpu FM_TRACE=$trace
       FM_WARMUP=$warmup FM_OPTIONS="$base_options $options")
     if [ "${FM_CASE:-charpy}" = rolling ]; then
       settings+=(FM_EXECUTABLE="$campaign/rolling/bin/rolling"
