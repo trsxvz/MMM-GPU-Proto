@@ -40,6 +40,7 @@ cp "$example"/*.mfront "$example"/charpy.geo "$d/charpy/"
 <scalar name="updateState"         type="Int"    value="0"         />
 <scalar name="maxSteps"            type="Int"    value="0"         />
 <scalar name="historyPeriod"       type="Int"    value="0"         />
+<scalar name="timingPeriod"        type="Int"    value="0"         />
 <scalar name="meshFile"            type="string" value="charpy.msh"/>
 EOF
 } > "$d/charpy/input_data.xml"
@@ -49,6 +50,7 @@ EOF
 
 <!-- local parameters (cases/manta/README.md of the prototype) -->
 <scalar name="maxSteps"            type="Int"    value="0"         />
+<scalar name="timingPeriod"        type="Int"    value="0"         />
 <scalar name="behaviorLibrary"     type="string" value="default"   />
 <scalar name="behaviorOfBillet"    type="string" value="plasticflow_gl"/>
 EOF

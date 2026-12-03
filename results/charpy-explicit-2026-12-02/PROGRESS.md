@@ -88,6 +88,36 @@ mesh refined twice) and 6152846 (rolling, 256 x 64 x 64), validation
 6152916 (mesh of Manta, 22,766 steps): queued at 15:25. About 0.3
 node-hour used of 4.
 
+Coordinator, 15:20 (`504fd412` merged): choices confirmed (headline with
+the same library of the behaviours on both sides, the rolling test of
+Manta included; its `plasticflow_gl` as a side note; prototype without its
+energies and without history in the timed computations). Added: times per
+step split into the steps without and with contact (Charpy impact test
+before and after the impact) for both codes, time of Manta per phase if
+its timers give it, everything on the same 2 nodes in the same allocation.
+
+Done for it (15:20 to 15:40):
+
+- The two programs of Manta record the wall time of the loop every
+  `timingPeriod` steps and print it at the end (no output in the loop);
+  the prototype gives the same windows with a history without energies
+  (`-windows` computations of `compare.slurm`).
+- Timers of Manta: no Caliper annotation on the path of these programs;
+  its linear system declares stages to PETSc (`-saveLogStage`), which
+  cover the constraints only, and whose sum was half of the run on the
+  laptop (to be checked on Adastra): the events of the log of PETSc are
+  used for the treatment of the constraints.
+- Time spent in the behaviour, for both codes in the same way:
+  `cases/manta/timed-behaviour.cxx`, a library which stands for the one
+  of the behaviours and times the calls (`-timed` computations). On the
+  laptop: one call per integration point and per step in Manta, 10 ms of
+  a step of 70 ms before the contact.
+- Mesh given to Manta for the validation: same nodes in the same order and
+  same hexahedra as the specimen of the prototype (checked).
+- Laptop, mesh refined once, 4 processes: 500 ms per step before the
+  impact, 650 after (the contact adds 150 ms, 113 ms on the mesh of
+  Manta: it grows slowly with the mesh).
+
 Next: validation (histories of Manta and of the prototype, with and
 without the update of the state), then the timings on 2 nodes (Charpy
 refined 3 times, rolling 512 x 128 x 128, 1000 steps, rounds alternating

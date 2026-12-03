@@ -17,7 +17,11 @@
 # A third party already installed by a previous job is skipped (remove
 # tp/<package>/.installed to build it again); Manta is built by each job
 # (its build tree, on the local disk, holds its test and the library of
-# the behaviours of its tests).
+# the behaviours of its tests). With FM_ONLY_CASES=1, only the two
+# programs are built again, against the Manta already installed (after a
+# change of their local modifications), in the directory FM_CASES if it is
+# given (default M/cases; another directory leaves the programs used by
+# the running jobs in place).
 #SBATCH --job-name=fm-charpy-manta-build
 #SBATCH --constraint=MI300
 #SBATCH --nodes=1
@@ -31,11 +35,13 @@
 export FM_MANTA=${FM_MANTA:-$SLURM_SUBMIT_DIR}
 source "$FM_MANTA/scripts/adastra/common.sh"
 S=$M/scripts
+C=${FM_CASES:-$M/cases}
 B=$FM_LOCAL/fm-manta-$SLURM_JOB_ID
 trap 'rm -rf "$B"' EXIT
 mkdir -p "$B" "$M/logs"
 log "start, node $(hostname -s), $(gcc --version | head -1)"
 tar xzf "$M/manta.tgz" -C "$B" || exit 1
+if [ "${FM_ONLY_CASES:-0}" != 1 ]; then
 # third parties. PETSc: BLAS and LAPACK of cray-libsci, no GPU (the module
 # of the compilers loads ROCm), and the Python 3.11 of the system for its
 # configuration (the Python 3.9 has a package `utils`, see
@@ -68,23 +74,33 @@ export PATH=$S/mpirun-srun:$PATH
     --timeout 600
 ) > "$M/logs/rolling-test-$SLURM_JOB_ID.log" 2>&1
 log "rolling test of Manta: status $?, $(grep -E 'tests passed|tests failed' "$M/logs/rolling-test-$SLURM_JOB_ID.log" | tail -1)"
+fi
 # the two programs with the local modifications, and the library of the
 # behaviours of the tests of Manta (rolling test)
 bash "$S/prepare-cases.sh" "$B/manta" "$M/local" \
   > "$M/logs/cases-$SLURM_JOB_ID.log" 2>&1 &&
   cmake -S "$S" -B "$B/cases" -DMANTA_INSTALL_DIR="$M/install" \
-    -DMANTA_CASES_DIR="$M/local" -DCMAKE_C_COMPILER="$CC" \
+    -DMANTA_CASES_DIR="$M/local" -DMANTA_BEHAVIOURS_DIR="$C/charpy" \
+    -DCMAKE_C_COMPILER="$CC" \
     -DCMAKE_CXX_COMPILER="$CXX" -DMPI_C_COMPILER="$MPICC" \
     -DMPI_CXX_COMPILER="$MPICXX" >> "$M/logs/cases-$SLURM_JOB_ID.log" 2>&1 &&
   cmake --build "$B/cases" -j 16 >> "$M/logs/cases-$SLURM_JOB_ID.log" 2>&1
 status=$?
 if [ $status = 0 ]; then
-  mkdir -p "$M/cases/charpy" "$M/cases/rolling"
+  mkdir -p "$C/charpy" "$C/rolling"
   cp "$B/cases/charpy/manta-charpy" "$B"/cases/charpy/libCharpyBehaviours-generic.so \
-    "$M/local/charpy/input_data.xml" "$M/local/charpy/charpy.geo" "$M/cases/charpy/"
+    "$B/cases/libTimedBehaviour.so" \
+    "$M/local/charpy/input_data.xml" "$M/local/charpy/charpy.geo" "$C/charpy/"
   cp "$B/cases/rolling/manta-rolling" "$M/local/rolling/input_data.xml" \
-    "$B/build/thirdparties/install/mfront_lib/lib/libSolidBehaviours-generic.so" \
-    "$M/cases/rolling/"
+    "$C/rolling/"
+  # library of the behaviours of the tests of Manta, from its build tree
+  # or from the directory of the first build
+  if [ "${FM_ONLY_CASES:-0}" != 1 ]; then
+    cp "$B/build/thirdparties/install/mfront_lib/lib/libSolidBehaviours-generic.so" \
+      "$C/rolling/"
+  elif [ "$C" != "$M/cases" ]; then
+    cp "$M/cases/rolling/libSolidBehaviours-generic.so" "$C/rolling/"
+  fi
 fi
 log "the two programs: status $status"
 log "end"

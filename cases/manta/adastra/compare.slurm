@@ -20,9 +20,26 @@
 #   cores-same cores gpu"), among
 #   - manta: Manta, with the behaviour of its case (rolling: the behaviour
 #     `plasticflow_gl` of the library of its tests);
-#   - manta-log: as manta, with the log of PETSc (-log_view: time of the
-#     operations of PETSc, among which the resolution of the contact
-#     conditions), not to be used as a measurement;
+#   a name followed by -log (manta-log, manta-same-log): the same
+#   computation of Manta with the log of PETSc (-log_view: time of the
+#   operations of PETSc, among which the set up and the resolution of the
+#   system of the constraints), or by -stages: with the stages that Manta
+#   declares to PETSc too (-saveLogStage); not to be used as measurements
+#   of the step;
+#   a name followed by -timed (manta-timed for the Charpy impact test,
+#   manta-same-timed for the rolling, cores-same-timed): the same
+#   computation with the library libTimedBehaviour.so, which stands for
+#   the library of Manta and measures the time spent in the behaviour
+#   (cases/manta/timed-behaviour.cxx); the sums over the processes of the
+#   numbers of calls and of this time are added to the line of the
+#   computation (behaviour_calls, behaviour_seconds); not a measurement
+#   of the step either;
+#   a name followed by -windows (cores-same-windows, gpu-windows): the
+#   same computation of the prototype with a line of history every
+#   FM_WINDOW steps (wall time of the loop at these steps: time per step
+#   over windows of steps, see windows.py of cases/charpy/adastra), without
+#   the energies; Manta prints these times at the end of all its
+#   computations, without any output during the loop;
 #   - manta-same (rolling): Manta with the behaviour of its Charpy example
 #     (IsotropicLinearHardeningPlasticity, the one of the two cases of the
 #     prototype), from the library built by Manta for this example;
@@ -35,7 +52,10 @@
 #   - gpu: the prototype on the GPUs, SoA (generic-parallel interface);
 #   without history, the prototype does not compute its energies at each
 #   step (--no-energies), which Manta does not compute either;
-# - FM_ROUNDS: number of rounds (default 1);
+# - FM_ROUNDS: number of rounds (default 1); FM_ONCE: computations run
+#   once after the rounds (for instance "manta-log cores-same-windows
+#   gpu-windows");
+# - FM_WINDOW: steps of a window of the times per step (default 50);
 # - FM_STEPS: number of time steps (default 1000; 0: up to the end time of
 #   the case);
 # - FM_CFL: time step divided by its critical estimate (default: 0.5 for
@@ -55,8 +75,15 @@
 # - FM_GRID: elements of the billet along x, y and z (rolling; default "512
 #   128 128");
 # - FM_PROCESSES: processes of the computations on the cores (default: all
-#   the cores of the nodes);
+#   the cores of the nodes), for Manta and for the prototype. A smaller
+#   number is spread evenly over the nodes and over the four sockets of
+#   each node. The grid generator of Manta, used by its rolling test, needs
+#   a number of processes which cuts the grid in equal bricks (a product
+#   px py pz, each factor dividing the number of elements of its
+#   direction): 192 processes do not cut 512 x 128 x 128, 128 do;
 # - FM_TIMEOUT: time limit of a computation in s (default 900);
+# - FM_CASES: directory of the two programs of Manta (default M/cases,
+#   see build.slurm);
 # - FM_PROTOTYPE: directory of the campaign of the prototype whose
 #   executables and libraries are used (default: the build kept for the
 #   tables of 02/12/2026).
@@ -71,6 +98,7 @@
 export FM_MANTA=${FM_MANTA:-$SLURM_SUBMIT_DIR}
 source "$FM_MANTA/scripts/adastra/common.sh"
 S=$M/scripts
+C=${FM_CASES:-$M/cases}
 tag=${FM_TAG:?}
 case=${FM_CASE:?}
 nodes=$SLURM_JOB_NUM_NODES
@@ -82,9 +110,18 @@ runs=${FM_RUNS:-manta cores-same cores gpu}
 steps=${FM_STEPS:-1000}
 update=${FM_UPDATE:-1}
 history=${FM_HISTORY:-0}
+window=${FM_WINDOW:-50}
+windows=0
 r=${FM_REFINEMENT:-3}
 np=${FM_PROCESSES:-$((nodes * 96))}
-same=$M/cases/charpy/libCharpyBehaviours-generic.so
+# options of srun for the computations on the cores (mpirun of the
+# prototype for srun)
+cores_options=
+[ "$np" = $((nodes * 96)) ] ||
+  cores_options="--ntasks-per-node=$((np / nodes)) --distribution=block:cyclic"
+same=$C/charpy/libCharpyBehaviours-generic.so
+timed=$C/charpy/libTimedBehaviour.so
+library=$same
 behaviour=IsotropicLinearHardeningPlasticity
 export PATH=$S/mpirun-srun:$PATH
 if [ "$case" = charpy ]; then
@@ -113,9 +150,10 @@ else
   exit 1
 fi
 log "start, nodes $SLURM_JOB_NODELIST, case $case, runs $runs," \
-  "rounds ${FM_ROUNDS:-1}, steps $steps, cfl $cfl, update $update," \
+  "rounds ${FM_ROUNDS:-1}, then ${FM_ONCE:-nothing}, steps $steps," \
+  "cfl $cfl, update $update, window $window," \
   "history $history, refinement $r, grid ${FM_GRID:-}, processes $np," \
-  "Manta $(sha256sum "$M/cases/$case/manta-$case" | cut -c1-12)," \
+  "Manta $(sha256sum "$C/$case/manta-$case" | cut -c1-12)," \
   "prototype $prototype $(sha256sum "$prototype" | cut -c1-12)," \
   "library of Manta $(sha256sum "$same" | cut -c1-12)"
 failed=0
@@ -135,6 +173,13 @@ finish() {
     values=$(python3 -I "$P/scripts/summary.py" --line "$out/$name.txt")
   fi
   [ "$status" = 0 ] || failed=1
+  # time spent in the behaviour (libTimedBehaviour.so), summed over the
+  # processes
+  if grep -q "^timed behaviour: calls" "$out/$name.txt"; then
+    values="$values $(awk '/^timed behaviour: calls/ { n += $4; t += $6 }
+      END { printf "behaviour_calls=%d behaviour_seconds=%.3f", n, t }' \
+      "$out/$name.txt")"
+  fi
   echo "$name $code $processes $status $(echo "$t1 - $t0" | bc) $values" \
     >> "$out/series.txt"
   log "$(tail -1 "$out/series.txt")"
@@ -150,14 +195,17 @@ manta_run() {
   local name=$1 t0 status
   shift
   mkdir -p "$out/$name"
-  python3 -I "$S/set-input.py" "$M/cases/$case/input_data.xml" \
-    "$out/$name/input_data.xml" "cfl=$cfl" "maxSteps=$steps" "$@" || return 1
-  [ "$case" != charpy ] || ln -sf "$same" "$out/$name/"
+  python3 -I "$S/set-input.py" "$C/$case/input_data.xml" \
+    "$out/$name/input_data.xml" "cfl=$cfl" "maxSteps=$steps" \
+    "timingPeriod=$window" "$@" || return 1
+  [ "$case" != charpy ] ||
+    ln -sf "$library" "$out/$name/libCharpyBehaviours-generic.so"
   t0=$(date +%s.%N)
   (
     cd "$out/$name" || exit 1
-    export MFRONT_THIRDPARTIES_LIBRARIES_PATH=$M/cases/rolling
-    timeout "${FM_TIMEOUT:-900}" mpirun -n "$np" "$M/cases/$case/manta-$case" \
+    export MFRONT_THIRDPARTIES_LIBRARIES_PATH=$C/rolling
+    export PROTO_SRUN_OPTIONS=$cores_options
+    timeout "${FM_TIMEOUT:-900}" mpirun -n "$np" "$C/$case/manta-$case" \
       "${manta_options[@]}" < /dev/null > "$out/$name.txt" 2>&1
   )
   status=$?
@@ -178,7 +226,9 @@ prototype_run() {
   [ "$update" = 1 ] || options="$options --no-update"
   # the energies of the prototype (one more reduction per step) are only
   # computed for its history: Manta does not compute them
-  if [ "$history" = 0 ]; then
+  if [ "$windows" = 1 ]; then
+    options="$options --no-energies -op $window"
+  elif [ "$history" = 0 ]; then
     options="$options --no-energies"
   else
     options="$options -op $history"
@@ -203,6 +253,7 @@ prototype_run() {
       export FM_CHARPY=$P
       source "$P/scripts/common.sh" > /dev/null
       # shellcheck disable=SC2086
+      export PROTO_SRUN_OPTIONS="${PROTO_SRUN_OPTIONS:-} $cores_options"
       env MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint OMP_NUM_THREADS=1 \
         timeout "${FM_TIMEOUT:-900}" mpirun -n "$processes" "$prototype" \
         $prototype_mesh -l "$library" -ord byNODES $options \
@@ -214,39 +265,66 @@ prototype_run() {
   finish "$name" "prototype-$mode" "$processes" $status "$t0"
 }
 
+# usage: one name run
+# one computation of a kind (see FM_RUNS)
+one() {
+  local name=$1 run=$2
+  manta_options=()
+  windows=0
+  library=$same
+  case $run in
+    *-timed)
+      run=${run%-timed}
+      library=$timed
+      ;;
+    *-log)
+      run=${run%-log}
+      manta_options=(--petsc-options " -log_view")
+      ;;
+    *-stages)
+      run=${run%-stages}
+      manta_options=(--petsc-options " -log_view -saveLogStage true")
+      ;;
+    *-windows)
+      run=${run%-windows}
+      windows=1
+      ;;
+  esac
+  case $run in
+    manta)
+      if [ "$case" = charpy ]; then
+        manta_run "$name" "updateState=$update" "historyPeriod=$history" \
+          "meshFile=$mesh"
+      else
+        manta_run "$name" "Nx=$nx" "Ny=$ny" "Nz=$nz"
+      fi
+      ;;
+    manta-same)
+      manta_run "$name" "Nx=$nx" "Ny=$ny" "Nz=$nz" \
+        "behaviorLibrary=$library" "behaviorOfBillet=$behaviour"
+      ;;
+    cores-same) prototype_run "$name" cpu "$library" ;;
+    cores) prototype_run "$name" cpu "$behaviours/libBehaviour.so" ;;
+    cores-tables)
+      history=50 prototype_run "$name" cpu "$behaviours/libBehaviour.so"
+      ;;
+    gpu)
+      prototype_run "$name" gpu \
+        "$behaviours/libGenericParallelBehaviour-hip.so"
+      ;;
+    *)
+      echo "unknown computation $run" >&2
+      failed=1
+      ;;
+  esac
+}
 for i in $(seq "${FM_ROUNDS:-1}"); do
   for run in $runs; do
-    name=$run-round$i
-    manta_options=()
-    [ "$run" != manta-log ] || manta_options=(--petsc-options " -log_view")
-    case $run in
-      manta | manta-log)
-        if [ "$case" = charpy ]; then
-          manta_run "$name" "updateState=$update" "historyPeriod=$history" \
-            "meshFile=$mesh"
-        else
-          manta_run "$name" "Nx=$nx" "Ny=$ny" "Nz=$nz"
-        fi
-        ;;
-      manta-same)
-        manta_run "$name" "Nx=$nx" "Ny=$ny" "Nz=$nz" \
-          "behaviorLibrary=$same" "behaviorOfBillet=$behaviour"
-        ;;
-      cores-same) prototype_run "$name" cpu "$same" ;;
-      cores) prototype_run "$name" cpu "$behaviours/libBehaviour.so" ;;
-      cores-tables)
-        history=50 prototype_run "$name" cpu "$behaviours/libBehaviour.so"
-        ;;
-      gpu)
-        prototype_run "$name" gpu \
-          "$behaviours/libGenericParallelBehaviour-hip.so"
-        ;;
-      *)
-        echo "unknown computation $run" >&2
-        failed=1
-        ;;
-    esac
+    one "$run-round$i" "$run"
   done
+done
+for run in ${FM_ONCE:-}; do
+  one "$run" "$run"
 done
 sacct -j "$SLURM_JOB_ID" -P \
   --format=JobID,JobName%30,NNodes,NTasks,Elapsed,ConsumedEnergyRaw,State \
