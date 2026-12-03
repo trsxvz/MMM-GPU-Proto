@@ -22,6 +22,13 @@ results, the meshes and the versions of the scripts are therefore on
   (compilers and `mpirun` of the machine profile), `behaviour_targets` and
   `test_settings` (variables of the runs of the tests by `ctest`: host or
   GPU, kernels forced or not).
+- `startup-cpu.slurm`: start-up of the polycrystal on the cores of a node
+  with the executable built for the GPUs, which initialises the runtime of
+  HIP in each process, and with the one built without the runtime of the
+  GPUs (`cases/charpy/adastra/build-cpu.slurm`, `FM_CASES=polycrystal`),
+  each launched twice, with the time of each line of their output
+  (results/manta-cpu-2026-12-03: 6.6 to 9.3 s before the first line
+  instead of 65 to 140 s, 96 processes).
 - `deploy-overlay.sh <commit> <archive>`: a version of the scripts of
   `cases/`, with links to the rest of the deployed prototype.
   - The jobs take it with `FM_PROTO`.
