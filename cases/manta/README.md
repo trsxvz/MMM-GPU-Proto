@@ -53,8 +53,13 @@ Third parties (versions pinned by Manta at this commit):
 | GEODE | revision of 11/10/2026 | required by Manta as soon as the compiler is GCC 12 or newer |
 
 MUMPS is needed: the two programs have a diagonal mass matrix, but Manta
-solves their contact conditions (and the other constraints) with Lagrange
-multipliers, whose system (`C M⁻¹ Cᵀ`) is factorised by MUMPS at each step.
+solves their contact conditions and their other constraints (the
+symmetries and the pushed face of the rolling test) with Lagrange
+multipliers, whose system (`C M⁻¹ Cᵀ`) is analysed and factorised by MUMPS
+at each step where a constraint is active. The MUMPS of the recipe of
+Manta has neither METIS nor Scotch (`petsc~metis`, default variants of the
+package of Spack), and is built in the same way here: its analysis uses
+its own orderings, on one process.
 
 Modules of Manta: only `components/modeling` is asked for; its
 dependencies follow (`system`, `parameters`, `xml_data_reader`, `core`,
@@ -180,6 +185,22 @@ elements of its direction. The 192 cores of two nodes (2⁶ x 3) do not cut
 the grid of the tables of the prototype (512 x 128 x 128): Manta is run
 there with 128 processes, 64 per node, 16 per socket, and the prototype
 with the same processes on the same cores (and with 192).
+
+Library of Manta, for the mesh refined three times only
+(`src/components/system/manta/components-system/decl/mpi_tools.h`,
+function `allToAll`): for the types which are not fundamental, Manta
+multiplies the counts and the displacements of the messages (32-bit
+integers) by the size of the type and sends bytes. `readAndPartition`
+reads the mesh on one process, which then sends to the others, among other
+buffers, 26 records of 16 bytes per hexahedron (its faces, edges and nodes
+with their owner): beyond 5.16 million hexahedra the byte displacements
+exceed 2³¹ and the distribution of the mesh fails (error of MPI in
+`Mesh::migrateEntities_`; on two nodes, `cxil_map: write error` of the
+network library). The mesh refined three times has 8.8 million hexahedra.
+The modification uses an MPI data type of the size of the type and leaves
+the counts and the displacements as they are. Manta built with it passes
+its rolling test; the computations on the smaller meshes use the
+unmodified library (`FM_MANTA_PATCHES` of `adastra/build.slurm`).
 
 The time per step of Manta is the wall time of the loop without its first
 step, divided by the number of steps minus one; the one of the prototype is

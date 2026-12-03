@@ -12,8 +12,12 @@ histories of the prototype, <name>.hist). The computations are grouped by
 kind (the name without `-round<i>`). Prints, in Markdown:
 
 - the time per step of each kind (number of computations, mean, smallest
-  and largest; first step; norm of the displacements and deflection of the
-  first computation, which the codes must share);
+  and largest; first step; time of the loop over the steps, of the
+  whole launch, from the command to its end (start of the processes,
+  loading of the libraries, mesh, set up, loop, end of the program), and
+  their difference, the start and the end of the program; norm of the
+  displacements and deflection of the first computation, which the codes
+  must share);
 - the ratios between the kinds;
 - with --windows, the time per step between two steps (wall time of the
   loop at these steps: lines `manta wall:` of Manta, histories of the
@@ -130,16 +134,17 @@ def main():
     kinds = load(arguments)
     per_step = OrderedDict()
     print("| computation | code | processes | runs | per step (ms) "
-          "| smallest | largest | first step (s) | steps | ‖u‖ "
-          "| deflection (m) |")
-    print("|" + "---|" * 11)
+          "| smallest | largest | first step (s) | loop (s) | launch (s) "
+          "| launch - loop (s) | steps | ‖u‖ | deflection (m) |")
+    print("|" + "---|" * 14)
     for kind, runs in kinds.items():
         good = [r for r in runs if r["status"] == "0"
                 and number(r.get("per_step")) is not None]
         if not good:
             states = ", ".join(r["status"] for r in runs)
             print(f"| {kind} | {runs[0]['code']} | {runs[0]['processes']} "
-                  f"| 0 of {len(runs)} (status {states}) | | | | | | | |")
+                  f"| 0 of {len(runs)} (status {states}) | | | | | | | | "
+                  f"| | |")
             continue
         times = [float(r["per_step"]) for r in good]
         r = good[0]
@@ -148,6 +153,9 @@ def main():
         print(f"| {kind} | {r['code']} | {r['processes']} | {len(good)} "
               f"| {mean(times):.4g} | {min(times):.4g} | {max(times):.4g} "
               f"| {mean([float(x['first']) for x in good]):.3g} "
+              f"| {', '.join(format(float(x['time']), '.4g') for x in good)} "
+              f"| {', '.join(format(x['wall'], '.4g') for x in good)} "
+              f"| {', '.join(format(x['wall'] - float(x['time']), '.3g') for x in good)} "
               f"| {r.get('steps', '')} | {r.get('unorm', '')} "
               f"| {r.get('deflection', '')} |")
     names = list(per_step)
