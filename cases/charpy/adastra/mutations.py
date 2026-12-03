@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Mutations of the explicit dynamics of mfem-mgis (lumped mass matrix,
 critical time step, central difference scheme), of the update of the
-states of the materials by exchange of their arrays, of the kernels of the
+states of the materials by exchange of their arrays, of the layouts of the
+arrays of the kernels over the points of the mesh and of the kernels of the
+gradients computing the derivatives of the unknowns, of the kernels of the
 Charpy impact test and of the rolling case.
 
 usage: mutations.py list
@@ -12,7 +14,8 @@ usage: mutations.py list
 cases/): the text replaced must be found exactly once, otherwise nothing is
 written and the command fails. `tests` prints where the mutation must be
 detected: `unit` (tests of mfem-mgis: CentralDifferenceTimeIntegratorTest,
-MaterialArraysTest), `charpy` or `rolling` (tests of the case of this
+MaterialArraysTest, GradientsKernelsTest), `charpy` or `rolling` (tests of
+the case of this
 name), followed by the regular expression of the tests of ctest. `list` prints the mutations with where their code runs:
 `host` (also detected without GPU) or `gpu` (code only run by the kernels
 on a GPU).
@@ -52,6 +55,11 @@ BEHAVIOUR_INTEGRATOR = "mfem-mgis/src/BehaviourIntegratorBase.cxx"
 # semantics of the exchange of the states, on the host and on the debug
 # device of MFEM
 EXCHANGE = "unit ^MaterialArraysTest"
+GRADIENTS = "mfem-mgis/src/Batch/Gradients.cxx"
+# gradients of the kernels compared to the computations element by element,
+# and bit for bit with the arrays over the points of the mesh in the other
+# layout and with the derivatives computed by the kernels of the gradients
+GRADIENTS_TEST = "unit ^GradientsKernelsTest$"
 
 # name: (where, description, file, old, new, tests)
 MUTATIONS = {
@@ -396,6 +404,35 @@ MUTATIONS = {
            "StatesUpdatePolicy::EXCHANGE) {",
            "    if (false) {",
            EXCHANGE),
+    "g1": ("host", "gradients computing the derivatives of the unknowns: "
+           "derivatives with respect to the reference coordinates "
+           "transposed",
+           GRADIENTS_KERNELS,
+           "        dr[c + vdim * r] = v;",
+           "        dr[r + dim * c] = v;",
+           GRADIENTS_TEST),
+    "g2": ("host", "gradients: layout of the stored derivatives of the "
+           "unknowns ignored (point by point)",
+           GRADIENTS,
+           "      std::tie(a.derivatives_point_stride, "
+           "a.derivatives_component_stride) =\n"
+           "          getDerivativesStrides(d);\n"
+           "    } else {",
+           "      std::tie(a.derivatives_point_stride, "
+           "a.derivatives_component_stride) =\n"
+           "          getDenseStrides(mgis::FieldLayout::POINT_BY_POINT,\n"
+           "                          std::int64_t{d.nq} * d.ne,\n"
+           "                          std::int64_t{d.vdim} * d.dim);\n"
+           "    } else {",
+           GRADIENTS_TEST),
+    "g3": ("host", "gradients computing the derivatives of the unknowns: "
+           "values of the unknowns of another element",
+           GRADIENTS_KERNELS,
+           "            dr, a.element_values + nd * static_cast<std::size_t>(V) "
+           "* e,",
+           "            dr, a.element_values + nd * static_cast<std::size_t>(V) "
+           "* (e / 2),",
+           GRADIENTS_TEST),
 }
 
 
