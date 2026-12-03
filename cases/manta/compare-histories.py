@@ -13,7 +13,8 @@ kinetic energy, momentum along y.
 
 Prints `n` lines equally spaced of all the histories (default 10), then,
 for each history, its differences to the reference over the common lines
-(same steps; otherwise the reference is interpolated in time): the largest
+(same steps and times; otherwise the history is interpolated in time at
+the times of the reference): the largest
 and the mean absolute difference of each quantity, relative to the largest
 absolute value of the quantity in the reference.
 """
@@ -93,14 +94,20 @@ def main():
     print("| | lines | " + " | ".join(q[0] for q in QUANTITIES) + " |")
     print("|" + "---|" * (2 + len(QUANTITIES)))
     for name, h in zip(names[1:], histories[1:]):
-        same = h["step"] == reference["step"][:len(h["step"])]
         end = h["time"][-1] * (1 + 1e-12)
         lines = [i for i in range(n) if reference["time"][i] <= end]
+        # same steps: the lines of the reference are lines of the history
+        index = {step: j for j, step in enumerate(h["step"])}
+        same = all(reference["step"][i] in index and
+                   abs(h["time"][index[reference["step"][i]]]
+                       - reference["time"][i]) <= 1e-12 * end for i in lines)
         cells = []
         for key, _, _ in QUANTITIES:
             scale = max(abs(reference[key][i]) for i in lines) or 1.0
             if same:
-                d = [abs(reference[key][i] - h[key][i]) for i in lines]
+                d = [abs(reference[key][i]
+                         - h[key][index[reference["step"][i]]])
+                     for i in lines]
             else:
                 d = [abs(reference[key][i]
                          - interpolate(reference["time"][i], h["time"],

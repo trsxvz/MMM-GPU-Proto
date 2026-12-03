@@ -35,6 +35,8 @@ installation (`<PACKAGE>_INSTALL_PATH`). The scripts use it:
 | `build-manta.sh <Manta> <third parties> <build> <install>` | configures Manta with the smallest set of modules which holds the two programs, builds and installs it |
 | `prepare-cases.sh <Manta> <directory>` and `CMakeLists.txt` | the two programs with the local modifications, built against the installed Manta as Manta builds its examples |
 | `set-input.py` | values of the parameters of an input file of Manta |
+| `timed-behaviour.cxx` | library which stands for the one of the behaviours and measures the time spent in the behaviour, for Manta and for the prototype (see below) |
+| `compare-histories.py` | histories of the Charpy impact test of the two codes |
 | `refine-mesh.py` | uniform refinements of the mesh of the Charpy specimen (each hexahedron cut in 8, new nodes at the middles: the refinement of MFEM), in the format of gmsh that Manta reads |
 | `adastra/` | jobs of the MI300A partition of Adastra: build (`build.slurm`), Manta and the prototype in the same allocation (`compare.slurm`) |
 
@@ -146,7 +148,9 @@ Charpy impact test (`examples/commented_examples/charpy/main.cpp`):
    (`updateReactionField`, `innerProduct`, `lhsInnerProduct`); nothing is
    computed when there is no history.
 7. Wall time of the loop (`MPI_Wtime`), of its first step, and norm of the
-   displacements, printed at the end.
+   displacements, printed at the end; wall time of the loop printed by
+   the first process every `timingPeriod` steps (one line; time per step
+   over windows of steps, before and after the impact).
 
 Rolling test (`src/components/modeling/tests/e2e/nr/rolling/main.cpp`):
 
@@ -165,17 +169,40 @@ Rolling test (`src/components/modeling/tests/e2e/nr/rolling/main.cpp`):
    plasticity with linear isotropic hardening in the Green-Lagrange
    strain, integrated in closed form), which is the behaviour of the two
    cases of the prototype.
-5. New parameter `maxSteps`; wall time of the loop, of its first step, and
-   norm of the displacements printed at the end.
+5. New parameters `maxSteps` and `timingPeriod`; wall time of the loop, of
+   its first step, and norm of the displacements printed at the end; wall
+   time of the loop printed every `timingPeriod` steps.
+
+The grid of the rolling test is made by the grid generator of Manta, which
+gives each process a brick of the same number of elements: the number of
+processes must be a product `px py pz`, each factor dividing the number of
+elements of its direction. The 192 cores of two nodes (2⁶ x 3) do not cut
+the grid of the tables of the prototype (512 x 128 x 128): Manta is run
+there with 128 processes, 64 per node, 16 per socket, and the prototype
+with the same processes on the same cores (and with 192).
 
 The time per step of Manta is the wall time of the loop without its first
 step, divided by the number of steps minus one; the one of the prototype is
 measured in the same way (its first step and its outputs are timed apart).
-Manta has no timers of its own for the steps of these programs (its
-Caliper annotations need a build with Caliper; the stages it declares to
-PETSc are not entered here): the log of PETSc (`--petsc-options
-' -log_view'`) gives the time of the operations of PETSc, among which the
-resolution of the constraints.
+
+Timers of Manta: its Caliper annotations (five, in its Newton solver and
+its eigenvalue problem) are not on the path of these programs. Its linear
+system declares stages to PETSc (assembly of the main system, assembly of
+the constraints, set up and resolution of their system), entered with the
+option `-saveLogStage` and printed by the log of PETSc (`--petsc-options
+' -log_view -saveLogStage true'`): they give the time of the treatment of
+the constraints, not the one of the behaviour nor of the internal forces,
+which are computed outside of them.
+
+Time spent in the behaviour: `timed-behaviour.cxx` is a library which
+stands for the one of the behaviours (it depends on it, so that MGIS finds
+the description of the behaviour in the real library) and whose function of
+the behaviour calls the real one between two readings of the time stamp
+counter of the processor. Loaded by Manta and by the prototype in place of
+the library, it gives for each code the number of calls of the behaviour
+and the time spent in it, measured in the same way. The computations which
+use it are not measurements of the step (the two readings cost about 20 ns
+per call).
 
 ## Like with like
 
