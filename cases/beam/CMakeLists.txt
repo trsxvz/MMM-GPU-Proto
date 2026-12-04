@@ -53,7 +53,32 @@ if(MFEM_USE_PETSC STREQUAL "YES")
   set_tests_properties(beam-petsc-format-hypre-solver PROPERTIES
     ENVIRONMENT "${_kernels};MFEM_MGIS_TANGENT_OPERATOR_FORMAT=PETSc"
     WILL_FAIL TRUE)
+  # the product PtAP of PETSc at each assembly instead of the kept pattern
+  # (patch 0325), and the reverse Cuthill-McKee numbering of the unknowns
+  add_test(NAME beam-petsc-kernels-product
+    COMMAND mpirun -n 2 ${_petsc_beam} -tf PETScProduct)
+  add_test(NAME beam-petsc-kernels-rcm COMMAND mpirun -n 2 ${_petsc_beam} -num rcm)
+  set_tests_properties(beam-petsc-kernels-product beam-petsc-kernels-rcm
+    PROPERTIES ENVIRONMENT "${_kernels}")
 endif()
+# the reverse Cuthill-McKee numbering of the unknowns of the linear systems
+# (patch 0325) with the conjugate gradient of hypre, by vector dimension and
+# by nodes, and with NewtonK0
+set(_rcm_kernels "MFEM_MGIS_BEHAVIOUR_INTEGRATION=Batch"
+  "MFEM_MGIS_GRADIENTS_COMPUTATION=Kernels"
+  "MFEM_MGIS_INNER_FORCES_COMPUTATION=Kernels"
+  "MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION=Kernels")
+add_test(NAME beam-rcm-byvdim
+  COMMAND mpirun -n 2 ./beam -r 1 -n 2 -ls pcg-amg -ord byVDIM -num rcm
+          -en ${norm})
+add_test(NAME beam-rcm-bynodes
+  COMMAND mpirun -n 2 ./beam -r 1 -n 2 -ls pcg-amg -ord byNODES -num rcm
+          -en ${norm})
+add_test(NAME beam-rcm-newton-k0
+  COMMAND mpirun -n 2 ./beam -r 1 -n 2 -nls fixed-point -fpm newton-k0
+          -tls CGSolver -els amg -k0 -ls pcg-amg -num rcm -en ${norm})
+set_tests_properties(beam-rcm-byvdim beam-rcm-bynodes beam-rcm-newton-k0
+  PROPERTIES ENVIRONMENT "${_rcm_kernels}")
 # sequential computations: with UMFPACK, which is not available with MFEM in
 # single precision (no SuiteSparse), or with the conjugate gradient of MFEM
 # and a Jacobi preconditioner. The comparison of the norm detects a wrong
