@@ -428,7 +428,8 @@ refined 3 times by both codes, 27,551,475 unknowns (9,183,825 nodes,
 `beam-mesh`, the partition of the prototype). Manta peaks at 3.90 GB per
 process on average, 4.07 GB at most (its memory report, job 6161724): 374
 GB for the 96 processes of a node out of 538 GB; the prototype on the
-cores 2.47 and 2.61 GB.
+cores 2.47 and 2.61 GB (the line `petsc` of the same job, products PᵀAP
+of PETSc).
 
 **Protocol** (the same for the seven cells): two nodes, 10 steps, the
 classical Newton (tangent operator at each iteration, elastic prediction,
