@@ -12,13 +12,23 @@ resolutions of the predictions apart, in brackets when the output gives
 them: the prototype with the solvers of hypre only prints the ones of the
 corrections).
 
-usage: beam-cells.py [--lines a,b,...] [--reference line] runs/*/series.txt
+usage: beam-cells.py [--lines a,b,...] [--reference line] [--bootstrap n]
+                     runs/*/series.txt
 (--lines: the lines kept, all by default; --reference: the line of the
 ratios, the fastest kept line by default, whose mean and interval are then
-taken among all the lines read)
+taken among all the lines read; --bootstrap n: the intervals of the means
+and of the ratios by a bootstrap of n resamples instead of Student's
+intervals: two stages, the allocations (the series files, one per job) of
+a line drawn with replacement, then its runs in each drawn allocation, the
+2.5 and 97.5 % percentiles; the ratio from independent resamples of the
+two lines; the generator seeded, so that the table is reproducible;
+Student's intervals are printed too: with three runs, each in its own
+allocation, the bootstrap interval of a mean is about the range of the
+runs)
 """
 
 import math
+import random
 import re
 import sys
 
@@ -67,8 +77,24 @@ def krylov(v):
     return (None if corrections is None else int(corrections)), predictions
 
 
-def main(paths, lines=None, reference=None):
+def resample(runs, rng):
+    """mean of a two-stage resample of the runs of a line: runs is a list of
+    lists, the loops of each allocation"""
+    drawn = [runs[rng.randrange(len(runs))] for _ in runs]
+    values = [a[rng.randrange(len(a))] for a in drawn for _ in a]
+    return sum(values) / len(values)
+
+
+def percentiles(x):
+    """2.5 and 97.5 % percentiles"""
+    x = sorted(x)
+    return x[int(0.025 * (len(x) - 1))], x[int(0.975 * (len(x) - 1))]
+
+
+def main(paths, lines=None, reference=None, bootstrap=0):
     cells = {}
+    # loops of each line by allocation (series file)
+    allocations = {}
     for path in paths:
         for line in open(path):
             f = line.split()
@@ -86,6 +112,8 @@ def main(paths, lines=None, reference=None):
             cells.setdefault(name, []).append(
                 (float(v["loop"]), a, s, v.get("total", ""), k,
                  v.get("unorm", "")))
+            allocations.setdefault(name, {}).setdefault(path, []).append(
+                float(v["loop"]))
     stats = {}
     for name, runs in cells.items():
         loops = [r[0] for r in runs]
@@ -103,7 +131,14 @@ def main(paths, lines=None, reference=None):
     shown = [k for k in stats if lines is None or k in lines]
     fastest = reference or min(shown, key=lambda k: stats[k][1])
     mf, hf = stats[fastest][1], stats[fastest][2]
-    print(f"| line | runs | loop (s), mean ± 95 % | min-max | / {fastest} (95 %) "
+    boot = {}
+    if bootstrap > 0:
+        rng = random.Random(20261204)
+        for name in sorted(set(shown) | {fastest}):
+            runs = list(allocations[name].values())
+            boot[name] = [resample(runs, rng) for _ in range(bootstrap)]
+    mean = "± 95 % (Student; bootstrap)" if bootstrap > 0 else "± 95 %"
+    print(f"| line | runs | loop (s), mean {mean} | min-max | / {fastest} (95 %{': Student; bootstrap' if bootstrap > 0 else ''}) "
           "| assembly with the behaviour | solves | rest | Newton iterations "
           "| Krylov iterations of the corrections (of the predictions) "
           "| norm |")
@@ -114,7 +149,16 @@ def main(paths, lines=None, reference=None):
         rh = r * math.sqrt((h / m) ** 2 + (hf / mf) ** 2)
         ratio = "1.00" if name == fastest else (
             f"{r:.2f} ({r - rh:.2f}-{r + rh:.2f})")
-        print(f"| {name} | {n} | {m:.1f} ± {h:.1f} | {lo:.1f}-{hi:.1f} | "
+        interval = f"{m:.1f} ± {h:.1f}"
+        if bootstrap > 0:
+            b0, b1 = percentiles(boot[name])
+            interval = f"{m:.1f} ± {h:.1f} ({b0:.1f}-{b1:.1f})"
+            if name != fastest:
+                q0, q1 = percentiles([x / y for x, y in
+                                      zip(boot[name], boot[fastest])])
+                ratio = f"{r:.2f} ({r - rh:.2f}-{r + rh:.2f}; {q0:.2f}-{q1:.2f})"
+        n = f"{n} ({len(allocations[name])} allocations)"
+        print(f"| {name} | {n} | {interval} | {lo:.1f}-{hi:.1f} | "
               f"{ratio} | {a:.1f} | {s:.1f} | "
               f"{m - a - s:.1f} | {', '.join(newton)} | {'; '.join(its)} | "
               f"{', '.join(norm)} |")
@@ -123,11 +167,13 @@ def main(paths, lines=None, reference=None):
 if __name__ == "__main__":
     args = sys.argv[1:]
     options = {}
-    while args and args[0] in ("--lines", "--reference") and len(args) > 1:
+    while args and args[0] in ("--lines", "--reference", "--bootstrap") \
+            and len(args) > 1:
         options[args[0][2:]] = args[1]
         args = args[2:]
     if not args:
         sys.exit(__doc__)
     main(args,
          lines=options["lines"].split(",") if "lines" in options else None,
-         reference=options.get("reference"))
+         reference=options.get("reference"),
+         bootstrap=int(options.get("bootstrap", 0)))
