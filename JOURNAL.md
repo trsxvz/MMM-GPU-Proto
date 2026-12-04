@@ -11157,3 +11157,34 @@ impact test of the gallery of Manta).
   computation), the prototype still making 8 % more iterations.
 - Results in results/manta-beam-2026-12-04 (section "The mesh refined 7
   times"). Node-hours: 2.4.
+
+### 2026-12-04 (afternoon), the layout campaign on the cores; Manta's rolling profiled
+
+- Request (user, via the coordinator): the configurations A to D on the
+  cores for the implicit and explicit cases, on the same footing as on the
+  GPUs; then the same 1000 steps as the GPU cells, the GPU cells of the
+  polycrystal at the size measured on the cores, and the profile of Manta
+  on its rolling test by phases.
+- Explicit, 1000 steps, 2 nodes, CPU-only executable, 3 rounds (jobs
+  6162284, 6162384): D / C (Manta-like against AoS everywhere) 1.08
+  (Charpy) and 1.11 (rolling), SoA 1.6 times AoS; the GPUs in SoA 22 and
+  18 times faster than the best configuration of the cores.
+- Polycrystal at 400 grains (1200 does not fit a round of A to D on the
+  cores in an hour): cores 594 to 624 s, GPUs 32.6 to 34.4 s; the ordering
+  by dimension helps on the GPUs (5 %), not on the cores (5 % slower,
+  more CG iterations); the layouts within the spread on both.
+- Manta, rolling, 128 processes (job 6162777): 97.8 % of its 60.9 s step
+  in the constraints (the analysis of MUMPS, sequential on process 0:
+  PORD's `minBucket`); without them, the same shares as on the Charpy
+  impact test; the prototype 187.0 ms per step on the same cores.
+- Traps: (1) the watchdog of the histories stops the computations on the
+  cores of 300 steps (no history line written for 90 s): not used on the
+  cores; (2) some allocations make SoA 1.6 to 1.7 times slower on the
+  cores (AoS 5 to 10 %), cause not found, the GPUs being idle ruled out:
+  the state of the nodes is recorded before each computation
+  (`FM_GPU_STATE=1`) and such nodes were excluded; (3) the first
+  computation of a job on the cores is 5 to 8 % slower: a warm-up
+  computation where the hour allows it; (4) `partition.slurm` needs
+  `FM_RUN` and `FM_PROTO` (common.sh of fm-chain); (5) the Manta rolling
+  input of the campaign lacked `timingPeriod`.
+- Node-hours: 11.7.

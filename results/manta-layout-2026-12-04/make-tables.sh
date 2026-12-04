@@ -31,3 +31,41 @@ for case in charpy rolling; do
   python3 -I ../../cases/charpy/adastra/settings-variants.py \
     --pairs "$pairs" runs/ev-$case-* > statistics-everywhere-$case.md
 done
+# the configurations A to E on the cores (section 4, "Cores, 3 rounds"):
+# the computations on the cores only, CPU-only executable, 300 steps,
+# a warm-up computation left out; jobs 6161887 and 6161937 (runs/cores2-*),
+# and the first jobs 6161722 and 6161723 (runs/cores-*), whose allocations
+# made SoA 1.6 to 1.7 times slower (section 4)
+pairs="A:soa/C:aos,B:soa/C:aos,D:rec/C:aos,E:aos/C:aos,B:soa/A:soa"
+pairs="$pairs,D:rec/E:aos"
+for case in charpy rolling; do
+  python3 -I ../../cases/charpy/adastra/settings-variants.py --mode cpu \
+    --pairs "$pairs" runs/cores2-$case-* > statistics-cores-$case.md
+  python3 -I ../../cases/charpy/adastra/settings-variants.py --mode cpu \
+    --pairs "$pairs" runs/cores-$case-* > statistics-cores-first-$case.md
+done
+# the polycrystal at 400 grains (section 5), configurations A to D on the
+# GPUs (job 6162267, 3 rounds) and on the cores (jobs 6161932 to 6161934,
+# one round each, CPU-only executable): loop and its parts
+# (implicit-sections.py), ratios with a bootstrap interval
+for mode in gpu cpu; do
+  args=()
+  for f in runs/poly-$mode-g400-616*/g400c-new-[ABCD]-*-r0-$mode-n2-best.txt; do
+    [ "$(basename "$(dirname "$f")")" != poly-cpu-g400-6161830 ] || continue
+    c=$(basename "$f" | cut -d- -f3)
+    args+=("$c=$f")
+  done
+  python3 -I implicit-sections.py --ratios A/B,C/B,D/B,B/A,C/A,D/A \
+    "${args[@]}" > statistics-polycrystal-g400-$mode.md
+done
+# the configurations A to D on the cores over the same 1000 steps as the
+# GPUs (section 4, "Cores, 1000 steps"): jobs 6162284 (Charpy) and 6162384
+# (rolling; its first job 6162285, cancelled in an allocation where SoA was
+# 1.7 times slower, is left out)
+pairs="A:soa/C:aos,B:soa/C:aos,D:rec/C:aos,B:soa/A:soa,D:rec/A:soa,D:rec/B:soa"
+python3 -I ../../cases/charpy/adastra/settings-variants.py --mode cpu \
+  --pairs "$pairs" runs/cores1000-charpy-*-6162284 \
+  > statistics-cores1000-charpy.md
+python3 -I ../../cases/charpy/adastra/settings-variants.py --mode cpu \
+  --pairs "$pairs" runs/cores1000-rolling-*-6162384 \
+  > statistics-cores1000-rolling.md

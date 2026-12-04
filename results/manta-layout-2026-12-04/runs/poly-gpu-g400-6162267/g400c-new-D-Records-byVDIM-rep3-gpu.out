@@ -1,0 +1,13 @@
+date: 2026-12-04 13:41:53
+case: polycrystal
+machine: 192 cores, 501 GB
+load: 5.77 19.67 52.19
+mfem-mgis: cf977dec1b
+mesh: /lus/scratch/RES1/genden15/tchenaille/meshes/part/v400-np8/mesh., refinement 0, order 2
+steps: 20 over 20 s, nodes: 2
+solvers-best: GPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01; CPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01
+== g400c-new-D-Records-byVDIM-rep3-r0-gpu-n2-best: 8 processes, 24 threads, hip, MFEM_MGIS_BEHAVIOUR_INTEGRATION=Batch MFEM_MGIS_GRADIENTS_COMPUTATION=Kernels MFEM_MGIS_INNER_FORCES_COMPUTATION=Kernels MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION=Kernels LD_LIBRARY_PATH=/lus/scratch/RES1/genden15/tchenaille/poly-ordering-2026-12-04/lib:/var/tmp/fm-charpy-tfel/lib:/opt/software/gaia/prod/6.0.0/suite-sparse-7.8.3-gcc-14.2.1-zsqr/lib64:/opt/software/gaia/prod/6.0.0/metis-5.1.0-gcc-14.2.1-kwr3/lib:/opt/rocm-6.4.3/lib64:/opt/rocm-6.4.3/lib/roctracer:/opt/rocm-6.4.3/lib/rocprofiler:/opt/rocm-6.4.3/lib:/opt/cray/pe/libsci/25.09.0/GNU/12.2/x86_64/lib:/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib:/opt/cray/pe/mpich/9.0.1/gtl/lib:/opt/cray/pe/dsmml/0.3.1/dsmml/lib:/opt/cray/pe/lib64:/opt/cray/lib64:/opt/cray/libfabric/2.2.0rc1/lib64
+   status 0
+Info problem: number of finite element unknowns:  13172604
+g400c-new-D-Records-byVDIM-rep3 gpu 2 8 0 13172604 38.03 71262508.384109 20 46 161 0 best 3.518474 32.746175 194136 46 0.020269 0.044780 23.6 1914
+results in /lus/scratch/RES1/genden15/tchenaille/fm/poly-ordering-2026-12-04/layout-ab-g400-6162267

@@ -1,0 +1,2 @@
+manta-same-perf-round1 manta 128 0 928.144607618 steps=15 dt=9.757809372e-07 end=1.463671406e-05 time=914.8183993 first=62.01106297 per_step=60914.80974 unorm=0.2138266061 deflection=
+cores-same-round1 prototype-cpu 128 0 14.478156165 elements=8388608 dofs=25610499 dt=9.757809372e-07 steps=15 unorm=0.2138266061 roll_force=-11049.98244 push_force=5.302235804e-23 time=2.907 first=0.289 per_step=186.9779 after=0.003 predict=0.007177 setup=0.016046 integrate=2.161214 residual=0.684862 accelerations=0.007558 constraints_time=0.011354 correct=0.005545 update=0.008983

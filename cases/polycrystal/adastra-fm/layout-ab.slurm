@@ -23,7 +23,13 @@
 #   prototype, for instance Mono_UO2_SaintVenantKirchhoff and the libraries
 #   built by fm-chain/build-laws.slurm;
 # - FM_GPU_REPS, FM_CPU_REPS: repetitions on all the GPUs (default 3) and on
-#   all the cores (default 0);
+#   all the cores (default 0), numbered from FM_FIRST_REP (default 1: a
+#   series of jobs of one repetition each keeps the rotation of the
+#   configurations); FM_EXECUTABLES_CPU: executables of the computations on
+#   the cores (default FM_EXECUTABLES), for instance built without the
+#   runtime of the GPUs (cpu_environment=MPICH_GPU_SUPPORT_ENABLED=0 then);
+#   FM_CPU_WARMUP=1: a first computation on the cores (the first
+#   configuration, named ...-repwarmup), left out of the statistics;
 # - FM_CONFIGURATIONS: instead of FM_LAYOUTS, the configurations of the
 #   explicit cases (results/manta-layout-2026-12-04, section 4), for instance
 #   "A B C D": A, SoA, unknowns by nodes, inverse jacobians component by
@@ -66,6 +72,7 @@ out=$R/layout-ab-g$n-$SLURM_JOB_ID
 mkdir -p "$out"
 layouts=${FM_LAYOUTS:-PointByPoint ComponentByComponent}
 executables=${FM_EXECUTABLES:-new=$W/perfimpl9/bin/uniaxial-polycrystal-umpire}
+executables_cpu=${FM_EXECUTABLES_CPU:-$executables}
 export vectors=$MESHES/v$n/vectors_${n}crystals.txt
 export refinement=0 nsteps=${FM_NSTEPS:-20} duration=${FM_DURATION:-20}
 export solver_label=best
@@ -168,7 +175,13 @@ PY
   fi
 }
 read -r -a configurations <<< "${FM_CONFIGURATIONS:-}"
-for i in $(seq "${FM_GPU_REPS:-3}"); do
+# usage: repetition mode number: the computations of a repetition, the
+# configurations of FM_CONFIGURATIONS in turn (rotated with the number of
+# the repetition), or else the layouts
+repetition() {
+  local mode=$1 i=$2 k j c setting l e list
+  list=$executables
+  [ "$mode" = gpu ] || list=$executables_cpu
   if [ ${#configurations[@]} -gt 0 ]; then
     k=${#configurations[@]}
     for j in $(seq 0 $((k - 1))); do
@@ -179,24 +192,34 @@ for i in $(seq "${FM_GPU_REPS:-3}"); do
         continue
       fi
       read -r l _ <<< "$setting"
-      for e in $executables; do
-        run_layout "$e" "$l" gpu "$i" "$c"
+      for e in $list; do
+        run_layout "$e" "$l" "$mode" "$i" "$c"
       done
     done
-    continue
+    return
   fi
   for l in $layouts; do
-    for e in $executables; do
-      run_layout "$e" "$l" gpu "$i"
+    for e in $list; do
+      run_layout "$e" "$l" "$mode" "$i"
     done
   done
+}
+first=${FM_FIRST_REP:-1}
+for i in $(seq "$first" $((first + ${FM_GPU_REPS:-3} - 1))); do
+  repetition gpu "$i"
 done
-for i in $(seq "${FM_CPU_REPS:-0}"); do
-  for l in $layouts; do
-    for e in $executables; do
-      run_layout "$e" "$l" cpu "$i"
-    done
-  done
+if [ "${FM_CPU_WARMUP:-0}" = 1 ] && [ "${FM_CPU_REPS:-0}" -gt 0 ]; then
+  # a first computation on the cores, left out of the statistics
+  c=${configurations[0]:-}
+  if [ -n "$c" ]; then
+    read -r l _ <<< "$(settings "$c")"
+  else
+    l=${layouts%% *}
+  fi
+  run_layout "${executables_cpu%% *}" "$l" cpu warmup ${c:+"$c"}
+fi
+for i in $(seq "$first" $((first + ${FM_CPU_REPS:-0} - 1))); do
+  repetition cpu "$i"
 done
 energy "$out/energy.txt"
 # axial stresses of the GPU computations (column 8 of series.txt) compared
@@ -208,6 +231,17 @@ if ! awk -v tol="${FM_TOLERANCE:-1e-5}" '$2 == "gpu" {
     if (d > tol) { print $1, $8, "differs from", ref; bad = 1 } }
   END { exit bad }' "$out/series.txt" > "$out/stresses.txt" 2>&1; then
   log "axial stresses: $(tr '\n' ';' < "$out/stresses.txt")"
+  failed=1
+fi
+# axial stresses of the CPU computations compared to the first one (the
+# orderings of the unknowns change the iterations of BoomerAMG: the output
+# files of two orderings are not the same bit for bit)
+if ! awk -v tol="${FM_TOLERANCE:-1e-5}" '$2 == "cpu" {
+    if (ref == "") ref = $8
+    d = ($8 - ref) / ref; if (d < 0) d = -d
+    if (d > tol) { print $1, $8, "differs from", ref; bad = 1 } }
+  END { exit bad }' "$out/series.txt" > "$out/stresses-cpu.txt" 2>&1; then
+  log "axial stresses on the cores: $(tr '\n' ';' < "$out/stresses-cpu.txt")"
   failed=1
 fi
 # main output files of the CPU computations compared to the first one

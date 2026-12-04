@@ -4,13 +4,15 @@ measured in turn on the same nodes by variants.slurm (variants of the same
 campaign directory differing by their environment, for instance the
 layouts of the arrays of the kernels over the points of the mesh).
 
-usage: settings-variants.py [--steps <n>] [--pairs <pairs>]
+usage: settings-variants.py [--steps <n>] [--pairs <pairs>] [--mode <mode>]
                             [--without <directory>/<run>]... <runs>...
 
 Each argument is a results directory of measure.slurm run by
 variants.slurm (<tag>-<variant>-round<k>-<job>): the variant is the name
-between the tag and `-round`. The runs on the GPUs are grouped by variant
-and layout (aos, soa, rec). Prints (Markdown):
+between the tag and `-round`. The runs on the GPUs (or on the cores, with
+`--mode cpu`) are grouped by variant and layout (aos, soa, rec); the
+warm-up directories (<tag>-<variant>-warmup-<job>) are not read. Prints
+(Markdown):
 
 - per group: number of runs, mean, median, smallest and largest time per
   step (ms), standard deviation, and the same for the section
@@ -69,7 +71,7 @@ def variant_of(directory):
     return (m[1], int(m[2])) if m else (None, None)
 
 
-def load(directories, without=()):
+def load(directories, without=(), mode="gpu"):
     groups = OrderedDict()
     kernels = OrderedDict()
     for directory in directories:
@@ -80,7 +82,7 @@ def load(directories, without=()):
         if os.path.exists(path):
             for line in open(path):
                 fields = line.split()
-                if len(fields) < 7 or fields[1] != "gpu":
+                if len(fields) < 7 or fields[1] != mode:
                     continue
                 if fields[0].endswith("-trace") or "warmup" in fields[0]:
                     continue
@@ -155,6 +157,7 @@ def main():
     steps = 1000
     pairs = None
     without = []
+    mode = "gpu"
     while arguments and arguments[0].startswith("--"):
         if arguments[0] == "--steps":
             steps = int(arguments[1])
@@ -162,16 +165,18 @@ def main():
             pairs = [p.split("/") for p in arguments[1].split(",")]
         elif arguments[0] == "--without":
             without.append(arguments[1])
+        elif arguments[0] == "--mode" and arguments[1] in ("gpu", "cpu"):
+            mode = arguments[1]
         else:
             sys.exit(__doc__)
         del arguments[:2]
     if not arguments:
         sys.exit(__doc__)
-    groups, kernels = load(arguments, without)
+    groups, kernels = load(arguments, without, mode)
     if without:
         print("Runs left out: " + ", ".join(without) + "\n")
-    print("Time per step (ms), GPUs, and section CDTI::integrate (ms per "
-          "step, mean over the processes)\n")
+    print(f"Time per step (ms), {'GPUs' if mode == 'gpu' else 'cores'}, and "
+          "section CDTI::integrate (ms per step, mean over the processes)\n")
     print("| variant | layout | runs | mean | median | smallest | largest "
           "| sd | integrate: runs | mean | median | smallest | largest "
           "| sd |")

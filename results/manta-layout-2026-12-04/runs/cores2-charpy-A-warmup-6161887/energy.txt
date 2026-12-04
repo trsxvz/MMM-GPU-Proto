@@ -1,0 +1,6 @@
+JobID|JobName|NNodes|NTasks|Elapsed|ConsumedEnergyRaw|State
+6161887|fm-cores2-charpy|2||00:01:14||RUNNING
+6161887.batch|batch|1|1|00:01:14|0|RUNNING
+6161887.extern|extern|2|2|00:01:14|0|RUNNING
+6161887.0|bash|2|2|00:00:01|445|COMPLETED
+6161887.1|charpy|2|192|00:01:07|173991|COMPLETED

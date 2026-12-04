@@ -1,0 +1,5 @@
+JobID|JobName|NNodes|NTasks|Elapsed|ConsumedEnergyRaw|State
+6161723|fm-cores-rolling|2||00:01:43||RUNNING
+6161723.batch|batch|1|1|00:01:43|0|RUNNING
+6161723.extern|extern|2|2|00:01:43|0|RUNNING
+6161723.0|rolling|2|192|00:01:37|249015|COMPLETED

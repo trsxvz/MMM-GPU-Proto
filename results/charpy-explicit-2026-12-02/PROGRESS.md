@@ -24,6 +24,55 @@ Times are the ones of Adastra (CET).
   sensitivity study; non-law point kernels reported separately; TFEL of the
   repository (20-24/11) as a lever (done, see below).
 
+## Phase 19 (Opus continuation): the layout campaign on the cores
+
+Requested (04/12, about 12:00, user via the coordinator): the implicit
+cases had been measured on the GPUs only and the explicit cases on the
+cores with one run per configuration and no B; (1) the polycrystal on the
+cores (CPU-only executable, same sources and patches, A to D, at 1200
+grains if a round fits in a job of one hour, otherwise the largest number
+of grains where it does), (2) Charpy and rolling on the cores, A to D (E),
+3 rounds rotated; then (14:00) the same 1000 steps as the GPU cells, the
+GPU A to D at 400 grains for an 8-cell table, and (14:05) a profile of
+Manta on the rolling test by phases, as the Charpy one.
+
+State (04/12, about 15:00): done.
+
+- Explicit on the cores, the same 1000 steps as the GPUs (jobs 6162284,
+  6162384): A 191.1 / 172.6, B 188.0 / 172.3, C 117.8 / 104.6, D 127.7 /
+  115.5 ms per step (Charpy / rolling); D / C = 1.084 (1.076 to 1.093) and
+  1.105 (1.074 to 1.137); the GPUs in SoA 22 and 18 times faster than C.
+  Over 300 steps (jobs 6161887, 6161937; Charpy before the impact): D / C
+  = 1.143 and 1.053. Same histories to the bit at equal ordering.
+- Two allocations made SoA 1.6 to 1.7 times slower on the cores (jobs
+  6161722, 6161723; a third one, 6162285, cancelled); a diagnostic (job
+  6161847) rules out the GPUs being idle; the cause is not found; the
+  state of the nodes is recorded before each computation since.
+- Polycrystal: 1200 grains does not fit on the cores (A: about 42 min for
+  20 steps); 400 grains (13.2 M unknowns, new partitions for 192 and 8
+  processes): cores A 594.0, B 624.0, C 606.0, D 595.1 s (3 jobs of one
+  round each; the first run of each job 5 to 8 % slower); GPUs A 34.4, B
+  32.7, C 33.3, D 32.6 s (one job of 3 rounds); GPUs 18 to 19 times the
+  cores. On the cores the ordering by dimension does not help (B / A =
+  1.05, more CG iterations); on the GPUs it does (A / B = 1.055). Final
+  stresses: cores the same to the bit per ordering, 4.4e-7 between the
+  orderings; GPUs within 1.7e-6; tolerances 1e-4 and 1e4 Pa.
+- Manta on the rolling test, 128 processes, 15 steps, perf on two
+  processes (job 6162777): constraints (MUMPS, its analysis sequential on
+  process 0, mostly the ordering PORD) 97.8 % of the 60.9 s step; without
+  them (1.3 to 1.7 s) behaviour 15 %, around it 33 %, update of the
+  states 20 %, element loop 11 % (process 1); the prototype on the same
+  cores 187.0 ms per step. The input of the rolling in the campaign of
+  Manta lacked the local parameter `timingPeriod` (added; not a source of
+  Manta).
+- Scripts: `measure.slurm` (`FM_GPU=0`, the state of the nodes before the
+  computations on the cores), `variants.slurm` (`FM_CPU_ONLY`,
+  `FM_CPU_WARMUP`), `settings-variants.py` (`--mode cpu`),
+  `layout-ab.slurm` (`FM_EXECUTABLES_CPU`, `FM_FIRST_REP`,
+  `FM_CPU_WARMUP`, configurations on the cores, stresses of the cores
+  compared), `implicit-sections.py` (`--ratios`).
+- Node-hours of phase 19: 11.7.
+
 ## Phase 16 (Opus continuation): Manta's beam in the documents, consistency pass
 
 Requested (04/12, coordinator; main = 12d3ac95): the results of

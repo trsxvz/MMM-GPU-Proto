@@ -1,0 +1,29 @@
+event cycles:u, 3.262e+12 in all
+| phase | share | ms per step |
+|---|---|---|
+| behaviour (function of the MFront library) | 0.2 % | 113.1 |
+| update of the states at the end of the step (copies) | 0.3 % | 188.4 |
+| synchronisation of the exit status (MPI_Allreduce after the elementary terms: waiting for the other processes) | 0.6 % | 395.6 |
+| constraints: set up of their system and resolution (field split, MUMPS) | 78.4 % | 47785.8 |
+| around the behaviour, at each point (data, copies, F, G, P) | 0.5 % | 290.2 |
+| element loop: gather, elementary terms, assembly in PETSc | 0.2 % | 111.7 |
+| mesh moved to the new configurations (MOAB coordinates) | 0.1 % | 66.0 |
+| resolution without constraints and update of the nodal fields | 0.1 % | 76.7 |
+| other | 19.5 % | 11887.3 |
+
+other, the functions sampled the most:
+   9.41 % constructLevelSep (/lus/scratch/RES1/genden15/tchenaille/manta-2026-12-03/tp/petsc/lib/libpetsc.so.3.24.1)
+   9.37 % __memset_avx512_unaligned_erms (/usr/lib64/libc.so.6)
+   0.23 % _int_free (/usr/lib64/libc.so.6)
+   0.15 % malloc (/usr/lib64/libc.so.6)
+   0.08 % [unknown] (/opt/cray/libfabric/2.2.0rc1/lib64/libfabric.so.1.28.0)
+   0.05 % _int_malloc (/usr/lib64/libc.so.6)
+   0.03 % [unknown] ([unknown])
+   0.02 % initialDomainDecomposition (/lus/scratch/RES1/genden15/tchenaille/manta-2026-12-03/tp/petsc/lib/libpetsc.so.3.24.1)
+   0.02 % MPIDI_NM_progress.part.0 (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.02 % MPIDI_POSIX_progress.constprop.0 (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.01 % unlink_chunk.constprop.0 (/usr/lib64/libc.so.6)
+   0.01 % MPID_ST_progress_queue (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.01 % distributionCounting (/lus/scratch/RES1/genden15/tchenaille/manta-2026-12-03/tp/petsc/lib/libpetsc.so.3.24.1)
+   0.01 % MPIDI_POSIX_progress_recv.constprop.0 (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)
+   0.01 % MPIDI_progress_test (/opt/cray/pe/mpich/9.0.1/ofi/gnu/11.2/lib/libmpi_gnu_112.so.12.0.0)

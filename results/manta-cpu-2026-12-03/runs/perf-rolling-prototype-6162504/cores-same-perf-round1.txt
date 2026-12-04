@@ -1,0 +1,35 @@
+Events disabled
+Events disabled
+Events enabled
+Events enabled
+elements 8388608 | dofs 25610499 | smallest edge 0.0001953125 m | critical time step 1.219726172e-06 s | time step 9.757809372e-07 s
+steps 300 | time 0.0002927342812 s | ||u|| 4.275958491 | roll force -49984.16784 N along y and -20323.87466 N along x on 1027 nodes | push force 1.133650164e-07 N
+momentum along x 9746.310829 kg.m/s | impulse of the constraints -3.689170715 N.s | balance 2.663735899e-11 kg.m/s
+norms of Manta | ||Ux||1 0.0014634614756905877 | ||Uy||1 5.6585623390412837e-07 | ||Uz||1 7.1923862358440168e-08 | ||Ux||inf 1.8786191375127275e-10 | ||Uy||inf 7.0548707999549376e-11 | ||Uz||inf 5.518249097305783e-11
+time 49.053 s | first step 0.235 s | outputs 0.000 s | per step 163.2723 ms | after the loop 0.002 s
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+ |-- start timetable -----------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                      |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                      |                  1 |          49.067282 |          49.079867 |          49.124975 |        100.000000% |          0.091906% |
+ | |--> FED::Constructor       |                  1 |           0.017292 |           0.030044 |           0.043478 |          0.088504% |         44.716038% |
+ | |--> CDTI::advance          |                300 |          48.869332 |          48.883812 |          48.901438 |         99.544964% |          0.036058% |
+ |    |--> CDTI::predict       |                300 |           0.113240 |           0.141782 |           0.173998 |          0.354194% |         22.722433% |
+ |    |--> CDTI::setup         |                300 |           0.038384 |           0.093977 |           0.163368 |          0.332556% |         73.838596% |
+ |       |--> NLEPIB::setup    |                300 |           0.038076 |           0.093480 |           0.162643 |          0.331079% |         73.986577% |
+ |    |--> CDTI::integrate     |                300 |          38.018007 |          38.029669 |          38.041379 |         77.437962% |          0.030793% |
+ |    |--> CDTI::residual      |                300 |          10.045622 |          10.165355 |          10.316411 |         21.000339% |          1.485989% |
+ |    |--> CDTI::accelerations |                300 |           0.085732 |           0.148005 |           0.200455 |          0.408052% |         35.437973% |
+ |    |--> CDTI::constraints   |                300 |           0.048393 |           0.183108 |           0.301823 |          0.614398% |         64.833284% |
+ |    |--> CDTI::correct       |                300 |           0.089730 |           0.117392 |           0.145099 |          0.295366% |         23.602141% |
+ | |--> NLEPIB::update         |                300 |           0.147098 |           0.165663 |           0.180058 |          0.366531% |          8.689680% |
+ |-- end timetable -------------------------------------------------------------------------------------------------------------------------------------------|
+[ perf record: Woken up 129 times to write data ]
+[ perf record: Woken up 129 times to write data ]
+[ perf record: Captured and wrote 32.137 MB /var/tmp/perf-6162504-cores-same-perf-round1/rank00001-a1074/perf.data (15228 samples) ]
+[ perf record: Captured and wrote 32.118 MB /var/tmp/perf-6162504-cores-same-perf-round1/rank00000-a1074/perf.data (15218 samples) ]
