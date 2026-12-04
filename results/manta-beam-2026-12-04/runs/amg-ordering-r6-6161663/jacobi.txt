@@ -1,0 +1,24 @@
+KSP final norm of residual 2.08275e+07
+amg-ordering: manta-jacobi system 0 natural: iterations 200 (DIVERGED_ITS) | setup 0.003 s | solve 0.679 s | 3.38 ms per iteration | true residual 1.595e-02 | locality 1485.1, outside 0.0660
+KSP final norm of residual 2.08275e+07
+amg-ordering: manta-jacobi system 0 map:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/manta-in-proto.q:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/proto-layout.txt: iterations 200 (DIVERGED_ITS) | setup 0.000 s | solve 0.587 s | 2.92 ms per iteration | true residual 1.595e-02 | locality 7780.3, outside 0.0660
+KSP final norm of residual 2.08275e+07
+amg-ordering: manta-jacobi system 0 rcm: iterations 200 (DIVERGED_ITS) | setup 0.000 s | solve 0.594 s | 2.95 ms per iteration | true residual 1.595e-02 | locality 580.3, outside 0.0660
+KSP final norm of residual 2.08275e+07
+amg-ordering: manta-jacobi system 0 random:1: iterations 200 (DIVERGED_ITS) | setup 0.000 s | solve 0.601 s | 2.99 ms per iteration | true residual 1.595e-02 | locality 10466.4, outside 0.0660
+WARNING! There are options you set that were not used!
+WARNING! could be spelling mistake, etc!
+There are 13 unused database options. They are:
+Option left: name:-pc_hypre_boomeramg_agg_nl value: 0 source: file
+Option left: name:-pc_hypre_boomeramg_coarsen_type value: HMIS source: file
+Option left: name:-pc_hypre_boomeramg_grid_sweeps_all value: 1 source: file
+Option left: name:-pc_hypre_boomeramg_interp_type value: ext+i source: file
+Option left: name:-pc_hypre_boomeramg_max_levels value: 25 source: file
+Option left: name:-pc_hypre_boomeramg_no_CF (no value) source: file
+Option left: name:-pc_hypre_boomeramg_numfunctions value: 3 source: file
+Option left: name:-pc_hypre_boomeramg_P_max value: 4 source: file
+Option left: name:-pc_hypre_boomeramg_print_statistics value: 1 source: command line
+Option left: name:-pc_hypre_boomeramg_relax_type_all value: l1scaled-SOR/Jacobi source: file
+Option left: name:-pc_hypre_boomeramg_relax_type_coarse value: Gaussian-elimination source: file
+Option left: name:-pc_hypre_boomeramg_strong_threshold value: 0.5 source: file
+Option left: name:-pc_hypre_type value: boomeramg source: file

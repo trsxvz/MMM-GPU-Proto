@@ -1,0 +1,12 @@
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 24
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 58
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 24
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 58
+manta beam: dofs 6502275 | method newton | ||u|| 71.81578492 | iterations per step: 1 1 | total 2
+manta beam: loop 51.829 s | mesh 2.454 s | start 3.222 s | prediction assembly 2.786 s (2) | prediction solve 20.913 s | k0 setup 0.000 s | assembly 1.868 s (4) | solve 25.812 s (2) | update 0.061 s | other 0.390 s | k0 iterations 0
+WARNING! There are options you set that were not used!
+WARNING! could be spelling mistake, etc!
+There are 2 unused database options. They are:
+Option left: name:-mfem_mgis_ksp0_ksp_view_mat value: binary:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/proto-A.bin::append source: environment
+Option left: name:-mfem_mgis_ksp0_ksp_view_rhs value: binary:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/proto-b.bin::append source: environment
+(1152 lines of information of gmsh removed)

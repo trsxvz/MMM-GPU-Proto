@@ -1,0 +1,62 @@
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 23
+Newton iteration  0 : ||r|| = 165936, ||r||/||r_0|| = 0.000127062
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 57
+Newton iteration  0 : 57 iterations of the linear solver
+Newton iteration  1 : ||r|| = 17.0007, ||r||/||r_0|| = 1.30179e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 59
+Newton iteration  1 : 59 iterations of the linear solver
+Newton iteration  2 : ||r|| = 0.0013223, ||r||/||r_0|| = 1.01253e-12
+Convergence order 1.02999
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 18
+Newton iteration  0 : ||r|| = 211052, ||r||/||r_0|| = 0.000161609
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 59
+Newton iteration  0 : 59 iterations of the linear solver
+Newton iteration  1 : ||r|| = 19.0703, ||r||/||r_0|| = 1.46027e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 50
+Newton iteration  1 : 50 iterations of the linear solver
+Newton iteration  2 : ||r|| = 0.00167342, ||r||/||r_0|| = 1.28139e-12
+Convergence order 1.00315
+
+dofs 6502275 | nls newton | ls petsc | ||u|| 71.81578585 | iterations per step: 2 2 | total 4
+time 77.058 s
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+ |-- start timetable -------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                                          |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                                          |                  1 |          77.342479 |          77.359137 |          77.400031 |        100.000000% |          0.052864% |
+ | |--> Mesh::Constructor                          |                  1 |           0.246680 |           0.258202 |           0.270167 |          0.349052% |          4.633924% |
+ |    |--> Mesh::LoadMesh                          |                  1 |           0.045670 |           0.057657 |           0.067828 |          0.087633% |         17.640816% |
+ |    |--> Mesh::Run_ParUniformRefinement          |                  4 |           0.077104 |           0.086404 |           0.096702 |          0.124938% |         11.917907% |
+ | |--> FED::Constructor                           |                  1 |           0.031917 |           0.048794 |           0.065645 |          0.084812% |         34.533843% |
+ | |--> NLEPIB::updateLinearSolver                 |                  1 |           0.000003 |           0.000050 |           0.000705 |          0.000911% |       1317.085407% |
+ | |--> NLEP::solve                                |                  2 |          77.037524 |          77.042974 |          77.052170 |         99.550567% |          0.011936% |
+ |    |--> NLEPIB::setup                           |                  2 |           0.009653 |           0.015118 |           0.024335 |          0.031441% |         60.971361% |
+ |    |--> NLEPIB::solve                           |                  2 |          77.027825 |          77.027849 |          77.027979 |         99.519312% |          0.000168% |
+ |       |--> NLEPIB::computePrediction            |                  2 |          21.860707 |          21.862655 |          21.864204 |         28.248314% |          0.007083% |
+ |          |--> PRED::integrate                   |                  2 |           0.023604 |           0.026919 |           0.031406 |          0.040576% |         16.666708% |
+ |          |--> PRED::forms                       |                  2 |           0.010622 |           0.011862 |           0.012770 |          0.016499% |          7.656093% |
+ |          |--> PRED::assemble                    |                  2 |           1.372006 |           1.374605 |           1.378863 |          1.781476% |          0.309809% |
+ |          |--> PRED::solve                       |                  2 |          20.432323 |          20.432339 |          20.433189 |         26.399458% |          0.004160% |
+ |       |--> NS::Mult                             |                  2 |          55.161790 |          55.163399 |          55.165313 |         71.272985% |          0.003469% |
+ |          |--> NS::processNewUnknownsEstimate    |                  2 |           0.030389 |           0.032012 |           0.033931 |          0.043838% |          5.994851% |
+ |          |--> NS::computeResidual               |                  2 |           0.032461 |           0.032605 |           0.032870 |          0.042468% |          0.813828% |
+ |          |--> NS::Mult::WhileLoop               |                  6 |          55.098145 |          55.098212 |          55.098289 |         71.186391% |          0.000140% |
+ |             |--> NS::computeNewtonCorrection    |                  4 |          54.971273 |          54.972557 |          54.975560 |         71.027827% |          0.005463% |
+ |                |--> NS::getJacobian             |                  4 |           2.014317 |           2.017775 |           2.027884 |          2.620004% |          0.501025% |
+ |                |--> NS::setLinearSolverOperator |                  4 |           0.001638 |           0.004471 |           0.006915 |          0.008934% |         54.663567% |
+ |                |--> MFEM::Mult(r,c)             |                  4 |          52.942670 |          52.950224 |          52.953532 |         68.415388% |          0.006248% |
+ |             |--> NS::processNewUnknownsEstimate |                  4 |           0.056000 |           0.057793 |           0.057939 |          0.074857% |          0.252939% |
+ |             |--> NS::computeResidual            |                  4 |           0.063710 |           0.063984 |           0.064496 |          0.083328% |          0.799850% |
+ | |--> NLEPIB::update                             |                  2 |           0.005131 |           0.008883 |           0.011345 |          0.014657% |         27.708156% |
+ |-- end timetable ---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+WARNING! There are options you set that were not used!
+WARNING! could be spelling mistake, etc!
+There are 2 unused database options. They are:
+Option left: name:-fieldsplit_u_ksp_view_mat value: binary:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/manta-A.bin::append source: environment
+Option left: name:-fieldsplit_u_ksp_view_rhs value: binary:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/manta-b.bin::append source: environment
