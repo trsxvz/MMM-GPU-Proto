@@ -16,7 +16,9 @@
 # the layouts (beam/behaviours/libGenericParallelBehaviour-hip.so).
 #
 # usage: F=<directory> sbatch -A <account> scripts/adastra/beam-build-gpu.slurm
-#   (from the campaign directory, FM_MANTA)
+#   (from the campaign directory, FM_MANTA), or, on a login node,
+#   F=<directory> FM_MANTA=<campaign> FM_BUILD_JOBS=16 nice bash
+#   scripts/adastra/beam-build-gpu.slurm
 #SBATCH --job-name=fm-beam-build-gpu
 #SBATCH --constraint=MI300
 #SBATCH --nodes=1
@@ -36,7 +38,11 @@ set +u
 source "$PROTO_DEPLOY/MMM-GPU-Proto/scripts/env.sh" > /dev/null
 set -u
 export PATH=${PROTO_MPI_LAUNCHERS:+$PROTO_MPI_LAUNCHERS:}$PATH
-J=48
+J=${FM_BUILD_JOBS:-48}
+# architecture of the GPUs, given to CMake (which detects it on a node with
+# GPUs, not on a login node: the script also runs there, with bash, outside
+# of any job)
+GPU=${FM_GPU_TARGETS:-gfx942}
 B=/var/tmp/beam-build-gpu-${SLURM_JOB_ID:-$$}
 trap 'rm -rf "$B"' EXIT
 mkdir -p "$B/src" "$F/bin" "$F/lib" "$F/logs"
@@ -90,10 +96,11 @@ fi
     -DCMAKE_CXX_COMPILER="$PROTO_CXX" -DMPI_C_COMPILER="$PROTO_MPI_CC" \
     -DMPI_CXX_COMPILER="$PROTO_MPI_CXX" "${PROTO_CMAKE_OPTIONS[@]}" \
     -DMFEM_DIR="$MFEM" -Denable-openmp=ON -Denable-petsc=ON \
+    -DGPU_TARGETS="$GPU" \
     -DMFrontGenericInterface_DIR="$B/install/mgis/share/mgis/cmake" \
     -DTFEL_DIR="$PROTO_TFEL_INSTALL/share/tfel/cmake" \
     -DCMAKE_INSTALL_PREFIX="$B/install/mfem-mgis" > "$L/cmake-mfem-mgis.log"
-  grep -q '^GPU_TARGETS:STRING=gfx942' "$B/build/mfem-mgis/CMakeCache.txt"
+  grep -q "^GPU_TARGETS:[A-Z]*=$GPU\$" "$B/build/mfem-mgis/CMakeCache.txt"
   cmake --build "$B/build/mfem-mgis" -j "$J" > "$L/build-mfem-mgis.log" 2>&1
   cmake --install "$B/build/mfem-mgis" > /dev/null
   cmake --build "$B/build/mfem-mgis" -j "$J" --target \
@@ -107,7 +114,7 @@ fi
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER="$PROTO_CC" \
     -DCMAKE_CXX_COMPILER="$PROTO_CXX" -DMPI_C_COMPILER="$PROTO_MPI_CC" \
     -DMPI_CXX_COMPILER="$PROTO_MPI_CXX" "${PROTO_CMAKE_OPTIONS[@]}" \
-    -DMFEM_DIR="$MFEM" \
+    -DMFEM_DIR="$MFEM" -DGPU_TARGETS="$GPU" \
     -DMFEMMGIS_DIR="$B/install/mfem-mgis/share/mfem-mgis/cmake" \
     -DMFrontGenericInterface_DIR="$B/install/mgis/share/mgis/cmake" \
     -DTFEL_DIR="$PROTO_TFEL_INSTALL/share/tfel/cmake" \
