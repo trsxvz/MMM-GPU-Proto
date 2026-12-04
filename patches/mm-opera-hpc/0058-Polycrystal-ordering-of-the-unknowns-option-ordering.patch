@@ -1,0 +1,87 @@
+From 5b57dd4309866e6489d588b35696ae2874f5e382 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Fri, 4 Dec 2026 03:18:31 +0100
+Subject: [PATCH] Polycrystal: ordering of the unknowns (option --ordering)
+
+The option `-ord, --ordering` of UniaxialPolycrystal gives the ordering of
+the unknowns to mfem-mgis (parameter `FiniteElementSpaceOrdering` of the
+finite element discretization), as the option of the same name of the
+other cases: `byNODES` (default, the values of a component are
+contiguous) or `byVDIM` (the components of a node are contiguous). Any
+other value is refused. The description of the unknowns given to
+BoomerAMG (`SetSystemsOptions`) and the periodic boundary conditions of
+mfem-mgis follow the ordering of the space. Documented in the README of
+the polycrystal.
+---
+ polycrystal/README.md               |  1 +
+ polycrystal/UniaxialPolycrystal.cxx | 21 +++++++++++++++++++++
+ 2 files changed, 22 insertions(+)
+
+diff --git a/polycrystal/README.md b/polycrystal/README.md
+index 1d17afe..8e0f8ca 100644
+--- a/polycrystal/README.md
++++ b/polycrystal/README.md
+@@ -77,6 +77,7 @@ Usage: ./uniaxial-polycrystal --help
+ | `-b <string>, --behaviour <string>`         | string | `Mono_UO2_Cosh_Jaco3`        | Mechanical behaviour: `Mono_UO2_Cosh_Jaco3` (crystal plasticity), `Mono_UO2_Cosh_Jaco`, or `Mono_UO2_SaintVenantKirchhoff` (elastic part of the crystal plasticity law). |
+ | `-o <int>, --order <int>`                   | int    | `1`                          | Finite element order (polynomial degree).                                                                                                     |
+ | `-r <int>, --refinement <int>`              | int    | `0`                          | Refinement level of the mesh (default = 0).                                                                                                   |
++| `-ord <string>, --ordering <string>`        | string | `byNODES`                    | Ordering of the unknowns (parameter `FiniteElementSpaceOrdering` of mfem-mgis): `byNODES` (the values of a component are contiguous) or `byVDIM` (the components of a node are contiguous). The description of the unknowns given to BoomerAMG (`SetSystemsOptions`) and the periodic boundary conditions follow it. |
+ | `-v <int>, --verbosity-level <int>`         | int    | `0`                          | Verbosity level of the output.                                                                                                                |
+ | `-d <double>, --duration <double>`          | double | `200`                        | Duration of the simulation.                                                                                                                   |
+ | `-n <int>, --nstep <int>`                   | int    | `200`                        | Number of simulation steps.                                                                                                                   |
+diff --git a/polycrystal/UniaxialPolycrystal.cxx b/polycrystal/UniaxialPolycrystal.cxx
+index 24a5019..ab2afee 100644
+--- a/polycrystal/UniaxialPolycrystal.cxx
++++ b/polycrystal/UniaxialPolycrystal.cxx
+@@ -68,6 +68,12 @@ struct MeshParameters {
+ struct NumericalParameters {
+   //! \brief polynomial order of the finite element used
+   int order = 1;
++  /*!
++   * \brief ordering of the unknowns: `byNODES` (the values of a component
++   * are contiguous) or `byVDIM` (the components of a node are contiguous),
++   * parameter `FiniteElementSpaceOrdering` of mfem-mgis
++   */
++  const char *ordering = "byNODES";
+   /*!
+    * \brief secant acceleration of the fixed point on the lateral macroscopic
+    * stresses (see UniaxialMacroscopicStressPeriodicSimulation)
+@@ -319,6 +325,8 @@ int main(int argc, char *argv[]) {
+                                 {"FiniteElementOrder", p.order},
+                                 {"UnknownsSize", mfem_mgis::size_type{3}},
+                                 {"NumberOfUniformRefinements", p.refinement},
++                                {"FiniteElementSpaceOrdering",
++                                 std::string{p.ordering}},
+                                 {"Parallel", true}}) |
+       or_die;
+   // one material for all the grains: the elements are given the attribute 1
+@@ -682,6 +690,11 @@ static void parseCommandLineArguments(mfem::OptionsParser &args,
+                  "Finite element order (polynomial degree).");
+   args.AddOption(&p.refinement, "-r", "--refinement",
+                  "refinement level of the mesh, default = 0");
++  args.AddOption(&p.ordering, "-ord", "--ordering",
++                 "Ordering of the unknowns: byNODES (default, the values of a "
++                 "component are contiguous) or byVDIM (the components of a "
++                 "node are contiguous). The description of the unknowns "
++                 "given to BoomerAMG follows it.");
+   args.AddOption(&p.export_von_Mises_stress, "",
+                  "--enable-export-von-Mises-stress", "",
+                  "--disable-export-von-Mises-stress",
+@@ -754,6 +767,14 @@ static void parseCommandLineArguments(mfem::OptionsParser &args,
+     }
+     mfem_mgis::abort(EXIT_FAILURE);
+   }
++  if ((std::string_view{p.ordering} != "byNODES") &&
++      (std::string_view{p.ordering} != "byVDIM")) {
++    if (mfem_mgis::isMPIMainProcessForDefaultCommunicator()) {
++      std::cout << "ERROR: invalid ordering '" << p.ordering
++                << "' (expected byNODES or byVDIM)" << std::endl;
++    }
++    mfem_mgis::abort(EXIT_FAILURE);
++  }
+   if (mfem_mgis::isMPIMainProcessForDefaultCommunicator())
+     args.PrintOptions(std::cout);
+   // behaviour library: given by --library, or else the library built with
+-- 
+2.34.1
+

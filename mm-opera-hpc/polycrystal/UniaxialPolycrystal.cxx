@@ -69,6 +69,12 @@ struct NumericalParameters {
   //! \brief polynomial order of the finite element used
   int order = 1;
   /*!
+   * \brief ordering of the unknowns: `byNODES` (the values of a component
+   * are contiguous) or `byVDIM` (the components of a node are contiguous),
+   * parameter `FiniteElementSpaceOrdering` of mfem-mgis
+   */
+  const char *ordering = "byNODES";
+  /*!
    * \brief secant acceleration of the fixed point on the lateral macroscopic
    * stresses (see UniaxialMacroscopicStressPeriodicSimulation)
    */
@@ -319,6 +325,8 @@ int main(int argc, char *argv[]) {
                                 {"FiniteElementOrder", p.order},
                                 {"UnknownsSize", mfem_mgis::size_type{3}},
                                 {"NumberOfUniformRefinements", p.refinement},
+                                {"FiniteElementSpaceOrdering",
+                                 std::string{p.ordering}},
                                 {"Parallel", true}}) |
       or_die;
   // one material for all the grains: the elements are given the attribute 1
@@ -682,6 +690,11 @@ static void parseCommandLineArguments(mfem::OptionsParser &args,
                  "Finite element order (polynomial degree).");
   args.AddOption(&p.refinement, "-r", "--refinement",
                  "refinement level of the mesh, default = 0");
+  args.AddOption(&p.ordering, "-ord", "--ordering",
+                 "Ordering of the unknowns: byNODES (default, the values of a "
+                 "component are contiguous) or byVDIM (the components of a "
+                 "node are contiguous). The description of the unknowns "
+                 "given to BoomerAMG follows it.");
   args.AddOption(&p.export_von_Mises_stress, "",
                  "--enable-export-von-Mises-stress", "",
                  "--disable-export-von-Mises-stress",
@@ -751,6 +764,14 @@ static void parseCommandLineArguments(mfem::OptionsParser &args,
     if (mfem_mgis::isMPIMainProcessForDefaultCommunicator()) {
       std::cout << "ERROR: Mesh file missing" << std::endl;
       args.PrintUsage(std::cout);
+    }
+    mfem_mgis::abort(EXIT_FAILURE);
+  }
+  if ((std::string_view{p.ordering} != "byNODES") &&
+      (std::string_view{p.ordering} != "byVDIM")) {
+    if (mfem_mgis::isMPIMainProcessForDefaultCommunicator()) {
+      std::cout << "ERROR: invalid ordering '" << p.ordering
+                << "' (expected byNODES or byVDIM)" << std::endl;
     }
     mfem_mgis::abort(EXIT_FAILURE);
   }

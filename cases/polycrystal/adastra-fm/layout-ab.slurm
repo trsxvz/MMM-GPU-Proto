@@ -24,6 +24,15 @@
 #   built by fm-chain/build-laws.slurm;
 # - FM_GPU_REPS, FM_CPU_REPS: repetitions on all the GPUs (default 3) and on
 #   all the cores (default 0);
+# - FM_CONFIGURATIONS: instead of FM_LAYOUTS, the configurations of the
+#   explicit cases (results/manta-layout-2026-12-04, section 4), for instance
+#   "A B C D": A, SoA, unknowns by nodes, inverse jacobians component by
+#   component; B, SoA, unknowns by vector dimension (option --ordering
+#   byVDIM of the polycrystal), inverse jacobians component by component; C,
+#   arrays point by point (AoS), byVDIM, inverse jacobians point by point; D,
+#   records (layout Records), byVDIM, inverse jacobians point by point; the
+#   order of the configurations rotated at each repetition (the first one
+#   of a repetition is the second one of the previous repetition);
 # - FM_TRACE=1: the GPU computations run under rocprofv3 (table of the
 #   kernels, FM_TRACE_OPTIONS) for the processes FM_TRACE_RANKS (default
 #   `node:0`, see fm-chain/trace-ranks.sh); the kernels of each computation
@@ -71,6 +80,7 @@ export behaviour_library_cpu=${FM_LIBRARY_CPU:-}
 export MFEM_MGIS_POST_PROCESSINGS_COMPUTATION=Kernels
 log "start, $n grains, $nodes nodes, $nsteps steps," \
   "GPU x${FM_GPU_REPS:-3}, CPU x${FM_CPU_REPS:-0}, layouts $layouts," \
+  "${FM_CONFIGURATIONS:+configurations $FM_CONFIGURATIONS (rotated),}" \
   "executables $executables, behaviour ${behaviour:-default}" \
   "${behaviour_library_gpu:+(GPU $behaviour_library_gpu, CPU $behaviour_library_cpu)}," \
   "options $extra_options, solver $solver, trace ${FM_TRACE:-0}, scripts $P"
@@ -83,10 +93,29 @@ short() {
     *) echo "$1" ;;
   esac
 }
-# usage: run_layout executable layout mode repetition
+# usage: settings configuration: layout, ordering and layout of the inverse
+# jacobians of a configuration of FM_CONFIGURATIONS
+settings() {
+  case $1 in
+    A) echo ComponentByComponent byNODES ComponentByComponent ;;
+    B) echo ComponentByComponent byVDIM ComponentByComponent ;;
+    C) echo PointByPoint byVDIM PointByPoint ;;
+    D) echo Records byVDIM PointByPoint ;;
+    *) return 1 ;;
+  esac
+}
+# usage: run_layout executable layout mode repetition [configuration]
+# (with a configuration of FM_CONFIGURATIONS, the layout is the one of the
+# configuration)
 run_layout() {
-  local e=${1#*=} name line profiler=
+  local e=${1#*=} name line profiler= ordering=byNODES jacobians= options
+  options=$extra_options
   name=g${n}c-${1%%=*}-$(short "$2")-rep$4
+  if [ -n "${5:-}" ]; then
+    read -r _ ordering jacobians <<< "$(settings "$5")"
+    name=g${n}c-${1%%=*}-$5-$(short "$2")-$ordering-rep$4
+    options="$options --ordering $ordering"
+  fi
   if [ ! -x "$e" ]; then
     log "executable $e missing"
     failed=1
@@ -104,10 +133,11 @@ run_layout() {
     export mesh=${FM_MESH_CPU:-$W/meshes/part/v$n-np$((nodes * 96))/mesh.}
   fi
   env MFEM_MGIS_QUADRATURE_DATA_LAYOUT="$2" executable="$e" label="$name" \
-    modes="$3" profiler="$profiler" \
+    ${jacobians:+MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT=$jacobians} \
+    extra_options="$options" modes="$3" profiler="$profiler" \
     "$P/cases/measure-polycrystal-grains.sh" "$out" > "$out/$name-$3.out" 2>&1
   line=$(tail -1 "$out/series.txt")
-  log "$3 ${1%%=*} $2 rep $4: $line"
+  log "$3 ${1%%=*} ${5:+configuration $5, }$2 $ordering rep $4: $line"
   # status 0 and all the steps
   [ "$(awk '{print $5, $9}' <<< "$line")" = "0 $nsteps" ] || failed=1
   # time of the main sections (mean over the processes)
@@ -137,7 +167,24 @@ PY
     [ "${FM_KEEP_TRACES:-0}" = 1 ] || rm -rf "$FM_TRACE_DIR"
   fi
 }
+read -r -a configurations <<< "${FM_CONFIGURATIONS:-}"
 for i in $(seq "${FM_GPU_REPS:-3}"); do
+  if [ ${#configurations[@]} -gt 0 ]; then
+    k=${#configurations[@]}
+    for j in $(seq 0 $((k - 1))); do
+      c=${configurations[$(((j + i - 1) % k))]}
+      if ! setting=$(settings "$c"); then
+        log "invalid configuration $c"
+        failed=1
+        continue
+      fi
+      read -r l _ <<< "$setting"
+      for e in $executables; do
+        run_layout "$e" "$l" gpu "$i" "$c"
+      done
+    done
+    continue
+  fi
   for l in $layouts; do
     for e in $executables; do
       run_layout "$e" "$l" gpu "$i"
