@@ -1,0 +1,311 @@
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 29
+KSP Object: (mfem_mgis_ksp0_) 4 MPI processes
+  type: cg
+  maximum iterations=2000, initial guess is zero
+  tolerances: relative=0.0001, absolute=0., divergence=10000.
+  left preconditioning
+  using NATURAL norm type for convergence test
+PC Object: (mfem_mgis_ksp0_) 4 MPI processes
+  type: hypre
+    HYPRE BoomerAMG preconditioning
+      Cycle type V
+      Maximum number of levels 25
+      Maximum number of iterations PER hypre call 1
+      Convergence tolerance PER hypre call 0.
+      Threshold for strong coupling 0.5
+      Interpolation truncation factor 0.
+      Interpolation: max elements per row 4
+      Number of levels of aggressive coarsening 0
+      Number of paths for aggressive coarsening 1
+      Maximum row sums 0.9
+      Sweeps down         1
+      Sweeps up           1
+      Sweeps on coarse    1
+      Relax down          l1scaled-Jacobi
+      Relax up            l1scaled-Jacobi
+      Relax on coarse     l1scaled-Jacobi
+      Relax weight  (all)      1.
+      Outer relax weight (all) 1.
+      Maximum size of coarsest grid 9
+      Minimum size of coarsest grid 1
+      Not using CF-relaxation
+      Not using more complex smoothers.
+      Measure type        local
+      Coarsen type        PMIS
+      Interpolation type  ext+i
+      SpGEMM type         cusparse
+  linear system matrix = precond matrix:
+  Mat Object: 4 MPI processes
+    type: mpiaijhipsparse
+    rows=839619, cols=839619
+    total: nonzeros=36494793, allocated nonzeros=36494793
+    total number of mallocs used during MatSetValues calls=0
+      not using I-node (on process 0) routines
+Newton iteration  0 : ||r|| = 1.01847e+07, ||r||/||r_0|| = 0.000779919
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 83
+KSP Object: (mfem_mgis_ksp0_) 4 MPI processes
+  type: cg
+  maximum iterations=2000, initial guess is zero
+  tolerances: relative=0.0001, absolute=0., divergence=10000.
+  left preconditioning
+  using NATURAL norm type for convergence test
+PC Object: (mfem_mgis_ksp0_) 4 MPI processes
+  type: hypre
+    HYPRE BoomerAMG preconditioning
+      Cycle type V
+      Maximum number of levels 25
+      Maximum number of iterations PER hypre call 1
+      Convergence tolerance PER hypre call 0.
+      Threshold for strong coupling 0.5
+      Interpolation truncation factor 0.
+      Interpolation: max elements per row 4
+      Number of levels of aggressive coarsening 0
+      Number of paths for aggressive coarsening 1
+      Maximum row sums 0.9
+      Sweeps down         1
+      Sweeps up           1
+      Sweeps on coarse    1
+      Relax down          l1scaled-Jacobi
+      Relax up            l1scaled-Jacobi
+      Relax on coarse     l1scaled-Jacobi
+      Relax weight  (all)      1.
+      Outer relax weight (all) 1.
+      Maximum size of coarsest grid 9
+      Minimum size of coarsest grid 1
+      Not using CF-relaxation
+      Not using more complex smoothers.
+      Measure type        local
+      Coarsen type        PMIS
+      Interpolation type  ext+i
+      SpGEMM type         cusparse
+  linear system matrix = precond matrix:
+  Mat Object: 4 MPI processes
+    type: mpiaijhipsparse
+    rows=839619, cols=839619
+    total: nonzeros=36494793, allocated nonzeros=36494793
+    total number of mallocs used during MatSetValues calls=0
+      not using I-node (on process 0) routines
+Newton iteration  0 : 83 iterations of the linear solver
+Newton iteration  1 : ||r|| = 3.34071e+06, ||r||/||r_0|| = 0.000255824
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 78
+KSP Object: (mfem_mgis_ksp0_) 4 MPI processes
+  type: cg
+  maximum iterations=2000, initial guess is zero
+  tolerances: relative=0.0001, absolute=0., divergence=10000.
+  left preconditioning
+  using NATURAL norm type for convergence test
+PC Object: (mfem_mgis_ksp0_) 4 MPI processes
+  type: hypre
+    HYPRE BoomerAMG preconditioning
+      Cycle type V
+      Maximum number of levels 25
+      Maximum number of iterations PER hypre call 1
+      Convergence tolerance PER hypre call 0.
+      Threshold for strong coupling 0.5
+      Interpolation truncation factor 0.
+      Interpolation: max elements per row 4
+      Number of levels of aggressive coarsening 0
+      Number of paths for aggressive coarsening 1
+      Maximum row sums 0.9
+      Sweeps down         1
+      Sweeps up           1
+      Sweeps on coarse    1
+      Relax down          l1scaled-Jacobi
+      Relax up            l1scaled-Jacobi
+      Relax on coarse     l1scaled-Jacobi
+      Relax weight  (all)      1.
+      Outer relax weight (all) 1.
+      Maximum size of coarsest grid 9
+      Minimum size of coarsest grid 1
+      Not using CF-relaxation
+      Not using more complex smoothers.
+      Measure type        local
+      Coarsen type        PMIS
+      Interpolation type  ext+i
+      SpGEMM type         cusparse
+  linear system matrix = precond matrix:
+  Mat Object: 4 MPI processes
+    type: mpiaijhipsparse
+    rows=839619, cols=839619
+    total: nonzeros=36494793, allocated nonzeros=36494793
+    total number of mallocs used during MatSetValues calls=0
+      not using I-node (on process 0) routines
+Newton iteration  1 : 78 iterations of the linear solver
+Newton iteration  2 : ||r|| = 264566, ||r||/||r_0|| = 2.02599e-05
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 97
+KSP Object: (mfem_mgis_ksp0_) 4 MPI processes
+  type: cg
+  maximum iterations=2000, initial guess is zero
+  tolerances: relative=0.0001, absolute=0., divergence=10000.
+  left preconditioning
+  using NATURAL norm type for convergence test
+PC Object: (mfem_mgis_ksp0_) 4 MPI processes
+  type: hypre
+    HYPRE BoomerAMG preconditioning
+      Cycle type V
+      Maximum number of levels 25
+      Maximum number of iterations PER hypre call 1
+      Convergence tolerance PER hypre call 0.
+      Threshold for strong coupling 0.5
+      Interpolation truncation factor 0.
+      Interpolation: max elements per row 4
+      Number of levels of aggressive coarsening 0
+      Number of paths for aggressive coarsening 1
+      Maximum row sums 0.9
+      Sweeps down         1
+      Sweeps up           1
+      Sweeps on coarse    1
+      Relax down          l1scaled-Jacobi
+      Relax up            l1scaled-Jacobi
+      Relax on coarse     l1scaled-Jacobi
+      Relax weight  (all)      1.
+      Outer relax weight (all) 1.
+      Maximum size of coarsest grid 9
+      Minimum size of coarsest grid 1
+      Not using CF-relaxation
+      Not using more complex smoothers.
+      Measure type        local
+      Coarsen type        PMIS
+      Interpolation type  ext+i
+      SpGEMM type         cusparse
+  linear system matrix = precond matrix:
+  Mat Object: 4 MPI processes
+    type: mpiaijhipsparse
+    rows=839619, cols=839619
+    total: nonzeros=36494793, allocated nonzeros=36494793
+    total number of mallocs used during MatSetValues calls=0
+      not using I-node (on process 0) routines
+Newton iteration  2 : 97 iterations of the linear solver
+Newton iteration  3 : ||r|| = 11730.8, ||r||/||r_0|| = 8.98321e-07
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 71
+KSP Object: (mfem_mgis_ksp0_) 4 MPI processes
+  type: cg
+  maximum iterations=2000, initial guess is zero
+  tolerances: relative=0.0001, absolute=0., divergence=10000.
+  left preconditioning
+  using NATURAL norm type for convergence test
+PC Object: (mfem_mgis_ksp0_) 4 MPI processes
+  type: hypre
+    HYPRE BoomerAMG preconditioning
+      Cycle type V
+      Maximum number of levels 25
+      Maximum number of iterations PER hypre call 1
+      Convergence tolerance PER hypre call 0.
+      Threshold for strong coupling 0.5
+      Interpolation truncation factor 0.
+      Interpolation: max elements per row 4
+      Number of levels of aggressive coarsening 0
+      Number of paths for aggressive coarsening 1
+      Maximum row sums 0.9
+      Sweeps down         1
+      Sweeps up           1
+      Sweeps on coarse    1
+      Relax down          l1scaled-Jacobi
+      Relax up            l1scaled-Jacobi
+      Relax on coarse     l1scaled-Jacobi
+      Relax weight  (all)      1.
+      Outer relax weight (all) 1.
+      Maximum size of coarsest grid 9
+      Minimum size of coarsest grid 1
+      Not using CF-relaxation
+      Not using more complex smoothers.
+      Measure type        local
+      Coarsen type        PMIS
+      Interpolation type  ext+i
+      SpGEMM type         cusparse
+  linear system matrix = precond matrix:
+  Mat Object: 4 MPI processes
+    type: mpiaijhipsparse
+    rows=839619, cols=839619
+    total: nonzeros=36494793, allocated nonzeros=36494793
+    total number of mallocs used during MatSetValues calls=0
+      not using I-node (on process 0) routines
+Newton iteration  3 : 71 iterations of the linear solver
+Newton iteration  4 : ||r|| = 446.158, ||r||/||r_0|| = 3.41658e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 76
+KSP Object: (mfem_mgis_ksp0_) 4 MPI processes
+  type: cg
+  maximum iterations=2000, initial guess is zero
+  tolerances: relative=0.0001, absolute=0., divergence=10000.
+  left preconditioning
+  using NATURAL norm type for convergence test
+PC Object: (mfem_mgis_ksp0_) 4 MPI processes
+  type: hypre
+    HYPRE BoomerAMG preconditioning
+      Cycle type V
+      Maximum number of levels 25
+      Maximum number of iterations PER hypre call 1
+      Convergence tolerance PER hypre call 0.
+      Threshold for strong coupling 0.5
+      Interpolation truncation factor 0.
+      Interpolation: max elements per row 4
+      Number of levels of aggressive coarsening 0
+      Number of paths for aggressive coarsening 1
+      Maximum row sums 0.9
+      Sweeps down         1
+      Sweeps up           1
+      Sweeps on coarse    1
+      Relax down          l1scaled-Jacobi
+      Relax up            l1scaled-Jacobi
+      Relax on coarse     l1scaled-Jacobi
+      Relax weight  (all)      1.
+      Outer relax weight (all) 1.
+      Maximum size of coarsest grid 9
+      Minimum size of coarsest grid 1
+      Not using CF-relaxation
+      Not using more complex smoothers.
+      Measure type        local
+      Coarsen type        PMIS
+      Interpolation type  ext+i
+      SpGEMM type         cusparse
+  linear system matrix = precond matrix:
+  Mat Object: 4 MPI processes
+    type: mpiaijhipsparse
+    rows=839619, cols=839619
+    total: nonzeros=36494793, allocated nonzeros=36494793
+    total number of mallocs used during MatSetValues calls=0
+      not using I-node (on process 0) routines
+Newton iteration  4 : 76 iterations of the linear solver
+Newton iteration  5 : ||r|| = 0.0421619, ||r||/||r_0|| = 3.22866e-12
+Convergence order 2.83452
+
+dofs 839619 | nls newton | ls petsc | ||u|| 133.7005796 | iterations per step: 5 | total 5
+time 4.348 s
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+ |-- start timetable -------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                                          |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                                          |                  1 |           4.885386 |           4.896478 |           4.923915 |        100.000000% |          0.560351% |
+ | |--> Mesh::Constructor                          |                  1 |           0.474468 |           0.482140 |           0.490020 |          9.951836% |          1.634281% |
+ |    |--> Mesh::LoadMesh                          |                  1 |           0.000863 |           0.000935 |           0.000977 |          0.019839% |          4.502337% |
+ |    |--> Mesh::Run_ParUniformRefinement          |                  5 |           0.472692 |           0.478820 |           0.486567 |          9.881711% |          1.618046% |
+ | |--> FED::Constructor                           |                  1 |           0.048873 |           0.062436 |           0.085591 |          1.738274% |         37.087011% |
+ | |--> NLEPIB::updateLinearSolver                 |                  1 |           0.000008 |           0.000009 |           0.000011 |          0.000215% |         21.660784% |
+ | |--> NLEP::solve                                |                  1 |           4.346987 |           4.347039 |           4.347110 |         88.285631% |          0.001620% |
+ |    |--> NLEPIB::setup                           |                  1 |           0.000200 |           0.000253 |           0.000314 |          0.006379% |         24.233807% |
+ |    |--> NLEPIB::solve                           |                  1 |           4.346775 |           4.346782 |           4.346792 |         88.279180% |          0.000219% |
+ |       |--> NLEPIB::computePrediction            |                  1 |           1.600808 |           1.600963 |           1.601143 |         32.517684% |          0.011260% |
+ |          |--> PRED::integrate                   |                  1 |           0.024681 |           0.024712 |           0.024743 |          0.502510% |          0.125740% |
+ |          |--> PRED::forms                       |                  1 |           0.004989 |           0.005019 |           0.005030 |          0.102152% |          0.224420% |
+ |          |--> PRED::assemble                    |                  1 |           0.697506 |           0.697574 |           0.697687 |         14.169358% |          0.016161% |
+ |          |--> PRED::solve                       |                  1 |           0.844597 |           0.844692 |           0.844973 |         17.160592% |          0.033305% |
+ |       |--> NS::Mult                             |                  1 |           2.745607 |           2.745786 |           2.745933 |         55.767274% |          0.005354% |
+ |          |--> NS::processNewUnknownsEstimate    |                  1 |           0.004987 |           0.005165 |           0.005313 |          0.107901% |          2.865921% |
+ |          |--> NS::computeResidual               |                  1 |           0.000500 |           0.000529 |           0.000576 |          0.011707% |          8.956503% |
+ |          |--> NS::Mult::WhileLoop               |                  6 |           2.739964 |           2.739967 |           2.739969 |         55.646141% |          0.000060% |
+ |             |--> NS::computeNewtonCorrection    |                  5 |           2.735747 |           2.735756 |           2.735768 |         55.560829% |          0.000435% |
+ |                |--> NS::getJacobian             |                  5 |           0.010593 |           0.010758 |           0.010834 |          0.220029% |          0.703816% |
+ |                |--> NS::setLinearSolverOperator |                  5 |           0.000026 |           0.000035 |           0.000044 |          0.000892% |         24.314686% |
+ |                |--> MFEM::Mult(r,c)             |                  5 |           2.724856 |           2.724937 |           2.725106 |         55.344301% |          0.006227% |
+ |             |--> NS::processNewUnknownsEstimate |                  5 |           0.001962 |           0.002028 |           0.002067 |          0.041981% |          1.948006% |
+ |             |--> NS::computeResidual            |                  5 |           0.001469 |           0.001579 |           0.001675 |          0.034026% |          6.103950% |
+ | |--> NLEPIB::update                             |                  1 |           0.000625 |           0.000826 |           0.001184 |          0.024044% |         43.299610% |
+ |-- end timetable ---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ copies of the arrays of the materials
+ host to device: 24 copies, 478.151 MB, 0.0127789 s
+ device to host: 0 copies, 0 MB, 0 s

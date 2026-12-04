@@ -1,0 +1,183 @@
+srun: Job step's --cpus-per-task value exceeds that of job (24 > 1). Job step may never run.
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 32
+Newton iteration  0 : ||r|| = 269599, ||r||/||r_0|| = 0.000206438
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 87
+Newton iteration  0 : 87 iterations of the linear solver
+Newton iteration  1 : ||r|| = 28.3694, ||r||/||r_0|| = 2.1723e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 93
+Newton iteration  1 : 93 iterations of the linear solver
+Newton iteration  2 : ||r|| = 0.00297125, ||r||/||r_0|| = 2.27515e-12
+Convergence order 1.00051
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 32
+Newton iteration  0 : ||r|| = 263905, ||r||/||r_0|| = 0.000202077
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 89
+Newton iteration  0 : 89 iterations of the linear solver
+Newton iteration  1 : ||r|| = 486.1, ||r||/||r_0|| = 3.72217e-07
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 62
+Newton iteration  1 : 62 iterations of the linear solver
+Newton iteration  2 : ||r|| = 0.502977, ||r||/||r_0|| = 3.8514e-10
+Convergence order 1.09158
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 31
+Newton iteration  0 : ||r|| = 319133, ||r||/||r_0|| = 0.000244366
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 89
+Newton iteration  0 : 89 iterations of the linear solver
+Newton iteration  1 : ||r|| = 4862.76, ||r||/||r_0|| = 3.72352e-06
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 80
+Newton iteration  1 : 80 iterations of the linear solver
+Newton iteration  2 : ||r|| = 84.6602, ||r||/||r_0|| = 6.4826e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 79
+Newton iteration  2 : 79 iterations of the linear solver
+Newton iteration  3 : ||r|| = 0.217694, ||r||/||r_0|| = 1.66692e-10
+Convergence order 1.47216
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 30
+Newton iteration  0 : ||r|| = 330020, ||r||/||r_0|| = 0.000252703
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 86
+Newton iteration  0 : 86 iterations of the linear solver
+Newton iteration  1 : ||r|| = 26287, ||r||/||r_0|| = 2.01285e-05
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 84
+Newton iteration  1 : 84 iterations of the linear solver
+Newton iteration  2 : ||r|| = 763.636, ||r||/||r_0|| = 5.84732e-07
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 64
+Newton iteration  2 : 64 iterations of the linear solver
+Newton iteration  3 : ||r|| = 9.02078, ||r||/||r_0|| = 6.90739e-09
+Convergence order 1.25428
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 30
+Newton iteration  0 : ||r|| = 466544, ||r||/||r_0|| = 0.000357242
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 94
+Newton iteration  0 : 94 iterations of the linear solver
+Newton iteration  1 : ||r|| = 56454.3, ||r||/||r_0|| = 4.32282e-05
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 87
+Newton iteration  1 : 87 iterations of the linear solver
+Newton iteration  2 : ||r|| = 1474.2, ||r||/||r_0|| = 1.12882e-06
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 88
+Newton iteration  2 : 88 iterations of the linear solver
+Newton iteration  3 : ||r|| = 24.7359, ||r||/||r_0|| = 1.89408e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 38
+Newton iteration  3 : 38 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.0117912, ||r||/||r_0|| = 9.02874e-12
+Convergence order 1.87118
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 33
+Newton iteration  0 : ||r|| = 595958, ||r||/||r_0|| = 0.000456337
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 95
+Newton iteration  0 : 95 iterations of the linear solver
+Newton iteration  1 : ||r|| = 131246, ||r||/||r_0|| = 0.000100498
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 92
+Newton iteration  1 : 92 iterations of the linear solver
+Newton iteration  2 : ||r|| = 3637.33, ||r||/||r_0|| = 2.78518e-06
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 51
+Newton iteration  2 : 51 iterations of the linear solver
+Newton iteration  3 : ||r|| = 70.2957, ||r||/||r_0|| = 5.38268e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 85
+Newton iteration  3 : 85 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.715762, ||r||/||r_0|| = 5.48073e-10
+Convergence order 1.16239
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 32
+Newton iteration  0 : ||r|| = 639539, ||r||/||r_0|| = 0.000489708
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 89
+Newton iteration  0 : 89 iterations of the linear solver
+Newton iteration  1 : ||r|| = 170199, ||r||/||r_0|| = 0.000130325
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 102
+Newton iteration  1 : 102 iterations of the linear solver
+Newton iteration  2 : ||r|| = 4064.22, ||r||/||r_0|| = 3.11206e-06
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 44
+Newton iteration  2 : 44 iterations of the linear solver
+Newton iteration  3 : ||r|| = 100.612, ||r||/||r_0|| = 7.70408e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 78
+Newton iteration  3 : 78 iterations of the linear solver
+Newton iteration  4 : ||r|| = 1.00813, ||r||/||r_0|| = 7.71948e-10
+Convergence order 1.24454
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 31
+Newton iteration  0 : ||r|| = 655170, ||r||/||r_0|| = 0.000501677
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 98
+Newton iteration  0 : 98 iterations of the linear solver
+Newton iteration  1 : ||r|| = 181154, ||r||/||r_0|| = 0.000138714
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 103
+Newton iteration  1 : 103 iterations of the linear solver
+Newton iteration  2 : ||r|| = 5280.29, ||r||/||r_0|| = 4.04322e-06
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 57
+Newton iteration  2 : 57 iterations of the linear solver
+Newton iteration  3 : ||r|| = 97.9964, ||r||/||r_0|| = 7.50378e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 92
+Newton iteration  3 : 92 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.208467, ||r||/||r_0|| = 1.59627e-10
+Convergence order 1.54332
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 31
+Newton iteration  0 : ||r|| = 649253, ||r||/||r_0|| = 0.000497146
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 95
+Newton iteration  0 : 95 iterations of the linear solver
+Newton iteration  1 : ||r|| = 182396, ||r||/||r_0|| = 0.000139664
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 91
+Newton iteration  1 : 91 iterations of the linear solver
+Newton iteration  2 : ||r|| = 6031.96, ||r||/||r_0|| = 4.61879e-06
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 58
+Newton iteration  2 : 58 iterations of the linear solver
+Newton iteration  3 : ||r|| = 103.25, ||r||/||r_0|| = 7.90608e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 102
+Newton iteration  3 : 102 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.352161, ||r||/||r_0|| = 2.69657e-10
+Convergence order 1.39658
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 32
+Newton iteration  0 : ||r|| = 654279, ||r||/||r_0|| = 0.000500995
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 108
+Newton iteration  0 : 108 iterations of the linear solver
+Newton iteration  1 : ||r|| = 180056, ||r||/||r_0|| = 0.000137873
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 101
+Newton iteration  1 : 101 iterations of the linear solver
+Newton iteration  2 : ||r|| = 5941, ||r||/||r_0|| = 4.54914e-06
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 95
+Newton iteration  2 : 95 iterations of the linear solver
+Newton iteration  3 : ||r|| = 101.331, ||r||/||r_0|| = 7.7591e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 45
+Newton iteration  3 : 45 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.300641, ||r||/||r_0|| = 2.30207e-10
+Convergence order 1.42959
+
+dofs 27551475 | nls newton | ls petsc | ||u|| 765.2638971 | iterations per step: 2 2 3 3 4 4 4 4 4 4 | total 34
+time 88.599 s
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+ |-- start timetable -------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                                          |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                                          |                  1 |          96.803934 |          96.859252 |          97.182636 |        100.000000% |          0.333870% |
+ | |--> Mesh::Constructor                          |                  1 |           6.923953 |           7.059903 |           7.301592 |          7.513268% |          3.423408% |
+ |    |--> Mesh::LoadMesh                          |                  1 |           0.094102 |           0.098775 |           0.102765 |          0.105744% |          4.039270% |
+ |    |--> Mesh::Run_ParUniformRefinement          |                  3 |           6.752269 |           6.884398 |           7.127606 |          7.334238% |          3.532742% |
+ | |--> FED::Constructor                           |                  1 |           0.904045 |           1.153748 |           1.282246 |          1.319419% |         11.137408% |
+ | |--> NLEPIB::updateLinearSolver                 |                  1 |           0.000007 |           0.000010 |           0.000012 |          0.000012% |         21.401987% |
+ | |--> NLEP::solve                                |                 10 |          88.589312 |          88.589548 |          88.589794 |         91.158048% |          0.000277% |
+ |    |--> NLEPIB::setup                           |                 10 |           0.007218 |           0.007440 |           0.007728 |          0.007952% |          3.867511% |
+ |    |--> NLEPIB::solve                           |                 10 |          88.582017 |          88.582059 |          88.582186 |         91.150220% |          0.000144% |
+ |       |--> NLEPIB::computePrediction            |                 10 |          25.302823 |          25.341389 |          25.358232 |         26.093378% |          0.066465% |
+ |          |--> PRED::integrate                   |                 10 |           0.289647 |           0.289737 |           0.289809 |          0.298210% |          0.024855% |
+ |          |--> PRED::forms                       |                 10 |           0.102138 |           0.104565 |           0.107253 |          0.110362% |          2.570830% |
+ |          |--> PRED::assemble                    |                 10 |           9.818272 |           9.823269 |           9.830948 |         10.115951% |          0.078168% |
+ |          |--> PRED::solve                       |                 10 |          14.692154 |          14.692231 |          14.692340 |         15.118277% |          0.000743% |
+ |       |--> NS::Mult                             |                 10 |          63.223656 |          63.240500 |          63.279042 |         65.113528% |          0.060945% |
+ |          |--> NS::processNewUnknownsEstimate    |                 10 |           0.086673 |           0.103493 |           0.142050 |          0.146168% |         37.255689% |
+ |          |--> NS::computeResidual               |                 10 |           0.072305 |           0.074325 |           0.074946 |          0.077118% |          0.834853% |
+ |          |--> NS::Mult::WhileLoop               |                 44 |          63.058833 |          63.058925 |          63.059036 |         64.887144% |          0.000176% |
+ |             |--> NS::computeNewtonCorrection    |                 34 |          62.714414 |          62.714945 |          62.715117 |         64.533254% |          0.000274% |
+ |                |--> NS::getJacobian             |                 34 |           1.175191 |           1.179748 |           1.184467 |          1.218805% |          0.400026% |
+ |                |--> NS::setLinearSolverOperator |                 34 |           0.000397 |           0.000543 |           0.000747 |          0.000769% |         37.564874% |
+ |                |--> MFEM::Mult(r,c)             |                 34 |          61.529211 |          61.534177 |          61.538823 |         63.322859% |          0.007550% |
+ |             |--> NS::processNewUnknownsEstimate |                 34 |           0.147905 |           0.148477 |           0.148985 |          0.153305% |          0.342105% |
+ |             |--> NS::computeResidual            |                 34 |           0.182890 |           0.185464 |           0.188843 |          0.194318% |          1.821874% |
+ | |--> NLEPIB::update                             |                 10 |           0.008574 |           0.008793 |           0.008991 |          0.009252% |          2.253847% |
+ |-- end timetable ---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ copies of the arrays of the materials
+ host to device: 60 copies, 16414 MB, 0.150557 s
+ device to host: 0 copies, 0 MB, 0 s

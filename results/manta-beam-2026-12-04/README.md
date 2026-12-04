@@ -14,6 +14,30 @@ options, read by both codes from the options database of PETSc.
 
 ## Headline numbers
 
+**The seven cells** (see the section of that name): 27,551,475 unknowns
+(the largest mesh Manta holds with a margin on two nodes), two nodes, 10
+steps, the same classical Newton, the conjugate gradient of PETSc and
+BoomerAMG through `PCHYPRE`, set up again at each resolution, in every
+cell (on the GPUs, with the settings of BoomerAMG that hypre supports
+there: PMIS coarsening, l1-Jacobi relaxation on all the levels); at least
+three computations per cell in different allocations; loop in s, mean ±
+95 %, and its ratio to the fastest cell:
+
+| | 8 GPUs, D | 8 GPUs, B | 8 GPUs, C | 192 cores, prototype C | 192 cores, prototype D | 192 cores, prototype B | 192 cores, Manta |
+|---|---|---|---|---|---|---|---|
+| loop | **92.1** ± 14.7 | **93.9** ± 4.9 | **93.9** ± 6.6 | **849.9** ± 56.1 | **856.2** ± 47.5 | **904.9** ± 212.4 | **905.3** ± 79.7 |
+| / fastest cell | 1.00 | 1.02 (0.85-1.19) | 1.02 (0.84-1.20) | 9.23 (7.64-10.83) | 9.30 (7.73-10.87) | 9.83 (7.04-12.62) | 9.83 (8.04-11.63) |
+| assembly with the behaviour | 12.7 | 12.7 | 12.6 | 32.4 | 33.3 | 49.5 | 71.7 |
+| solves | 78.9 | 80.6 | 80.9 | 817.2 | 822.5 | 855.0 | 832.2 |
+
+The same norm (765.2638971) and the same 34 Newton iterations in every
+computation. The GPUs are 9.2 to 9.8 times faster than the cores; on the
+cores, Manta and the prototype are within their spread (Manta / prototype
+B in the same allocations: 0.99 to 1.04); the configurations B, C, D do
+not matter on the GPUs. On the GPUs, the CG of PETSc is 1.23 times slower
+than the PCG of hypre with the same BoomerAMG (one-time setups of PETSc on
+the host, 5 % more iterations), and NewtonK0 takes 66.3 s.
+
 Mesh refined 6 times (6,502,275 unknowns, 12.6 M tetrahedra), 10 steps,
 two nodes (192 cores, 8 MI300A). Loop over the 10 steps, start-up apart,
 mean of the 3 computations of jobs 6158270 (2 alternated rounds) and
@@ -357,8 +381,8 @@ file with the SDK of gmsh:
   margin (estimates, from the memory only; 288 or 384 processes then, the
   prototype on two), outside
   the rule of one or two nodes per job and not an equal footing; or a
-  smaller memory footprint of Manta. The comparison with Manta stays on the
-  mesh refined 6 times (above), the reference of this campaign.
+  smaller memory footprint of Manta. The comparison with Manta goes to the
+  largest mesh it holds with a margin (27.6 M unknowns, "The seven cells").
 
 The prototype on the mesh refined 7 times, two nodes (the lines of the
 comparison on the cores and on the GPUs, the same protocol: same
@@ -393,6 +417,209 @@ partition of Zoltan) and solves in 164.8 s for 43 resolutions and 1,791 conjugat
 gradient iterations, the prototype 183.0 s for 45 and 1,936: with the same
 partition, the prototype still makes 8 % more iterations, the numbering of
 the unknowns inside the parts being different.
+
+## The seven cells: 27.6 M unknowns on two nodes, one solver stack for all
+
+As Manta does not hold the mesh refined 7 times on two nodes (above), the
+comparison takes the largest mesh it holds with a margin: the beam with
+finer cubes, `beam-tet-13.mesh` (`cases/manta/beam-base-mesh.py 13`),
+refined 3 times by both codes, 27,551,475 unknowns (9,183,825 nodes,
+54.0 M tetrahedra), read by Manta split by process (192 parts written by
+`beam-mesh`, the partition of the prototype). Manta peaks at 3.90 GB per
+process on average, 4.07 GB at most (its memory report, job 6161724): 374
+GB for the 96 processes of a node out of 538 GB; the prototype on the
+cores 2.47 and 2.61 GB.
+
+**Protocol** (the same for the seven cells): two nodes, 10 steps, the
+classical Newton (tangent operator at each iteration, elastic prediction,
+relative tolerance 1e-8 on the residual), the conjugate gradient of PETSc
+(`KSPCG`, natural norm, relative tolerance 1e-4) preconditioned by one
+V-cycle of BoomerAMG through `PCHYPRE`, set up again at each resolution,
+with the options of `cases/beam/petsc-cg-amg.txt` on the cores and
+`cases/beam/petsc-cg-amg-gpu.txt` on the GPUs (below); Manta and the
+prototype on the 192 cores (one process per core, the same PETSc 3.24.1
+and hypre 3.2.0 libraries), the prototype on the 8 MI300A (one process
+per GPU, PETSc 3.24.1 built with HIP against the hypre 3.2.0 of the
+prototype for the GPUs). The configurations B, C and D of the campaign of
+the layouts (results/manta-layout-2026-12-04, section 4: layout of the
+data of the materials, ordering of the unknowns, layout of the inverses
+of the jacobians; B: `ComponentByComponent`, `byVDIM`,
+`ComponentByComponent`; C: `PointByPoint`, `byVDIM`, `PointByPoint`; D:
+`Records`, `byVDIM`, `PointByPoint`; the gradients by the fused kernels).
+The configuration A (`byNODES`) has no cell: `PCHYPRE` only gives the
+number of functions to BoomerAMG, not the function of each unknown
+(`HYPRE_BoomerAMGSetDofFunc`), so that BoomerAMG would take the unknowns
+ordered by nodes for interleaved components; A stays an extra line with
+the PCG of hypre, whose BoomerAMG is given the functions by mfem-mgis.
+At least three computations per cell, in different allocations, the order
+of the lines turning from one job to the next; jobs of two nodes, under
+one hour.
+
+**The seven cells** (loop over the 10 steps, start-up apart, in s; the
+ratio to the fastest cell with its 95 % interval, the relative half-widths
+of the two means added in quadrature; `cases/manta/adastra/beam-cells.py`
+on the series of the jobs below; every computation ends with the norm
+765.2638971 and 34 Newton iterations, 2 2 3 3 4 4 4 4 4 4):
+
+| cell | runs (jobs) | loop, mean ± 95 % | min-max | / fastest cell (95 %) | assembly with the behaviour | solves | Krylov iterations of the 34 corrections (of the 10 predictions) |
+|---|---|---|---|---|---|---|---|
+| prototype, 8 GPUs, D | 3 (6163210 to 6163212) | **92.1** ± 14.7 | 85.6-97.1 | **1.00** | 12.7 | 78.9 | 2,636-2,848 (316-325) |
+| prototype, 8 GPUs, B | 6 (6163210 to 6163215) | **93.9** ± 4.9 | 88.6-100.1 | **1.02** (0.85-1.19) | 12.7 | 80.6 | 2,661-2,801 (309-334) |
+| prototype, 8 GPUs, C | 3 (6163210 to 6163212) | **93.9** ± 6.6 | 91.1-96.4 | **1.02** (0.84-1.20) | 12.6 | 80.9 | 2,710-2,811 (315-318) |
+| prototype, 192 cores, C | 3 (6162251, 6162253, 6162255) | **849.9** ± 56.1 | 826.9-872.0 | **9.23** (7.64-10.83) | 32.4 | 817.2 | 1,804-1,904 (218-244) |
+| prototype, 192 cores, D | 3 (the same) | **856.2** ± 47.5 | 844.1-878.3 | **9.30** (7.73-10.87) | 33.3 | 822.5 | 1,853-1,924 (224-233) |
+| prototype, 192 cores, B | 3 (6162217, 6162252, 6162254) | **904.9** ± 212.4 | 842.2-1,002.3 | **9.83** (7.04-12.62) | 49.5 | 855.0 | 1,808-1,941 (224-241) |
+| Manta, 192 cores | 5 (6161724, 6162176, 6162217, 6162252, 6162254) | **905.3** ± 79.7 | 857.9-1,018.0 | **9.83** (8.04-11.63) | 71.7 | 832.2 | 1,911-1,999 (200 each) |
+
+The rest of the loop (updates, output) is 0.4 to 0.5 s for the prototype,
+1.5 s for Manta. Extra lines, the same mesh and protocol unless stated,
+relative to the same fastest cell:
+
+| line | runs (jobs) | loop, mean ± 95 % | min-max | / fastest cell (95 %) | assembly with the behaviour | solves | Krylov iterations of the corrections (of the predictions) |
+|---|---|---|---|---|---|---|---|
+| prototype, 8 GPUs, NewtonK0, A (CG of MFEM, BoomerAMG of mfem-mgis built once on K0) | 3 (6162591, 6162592, 6162594) | 66.3 ± 0.8 | 66.0-66.7 | 0.72 (0.61-0.84) | 8.0 (the loop less the solves) | 58.3 | 2,444-2,655 |
+| prototype, 8 GPUs, A, PCG of hypre (BoomerAMG of mfem-mgis with the functions of the unknowns) | 3 (6163210 to 6163212) | 75.8 ± 5.8 | 73.1-77.2 | 0.82 (0.68-0.97) | 6.8 | 68.7 | 2,503-2,626 |
+| prototype, 8 GPUs, B, PCG of hypre (the same BoomerAMG as the cells, through MFEM) | 3 (the same) | 76.6 ± 9.3 | 73.4-80.7 | 0.83 (0.67-1.00) | 7.2 | 69.1 | 2,603-2,655 |
+| prototype, 8 GPUs, B, RCM | 3 (6163213 to 6163215) | 96.5 ± 8.1 | 94.4-100.3 | 1.05 (0.86-1.24) | 18.2 | 78.1 | 2,594-2,769 (313-315) |
+| prototype, 192 cores, B, RCM | 3 (the same) | 965.4 ± 236.8 | 855.4-1,022.7 | 10.49 (7.42-13.56) | 43.4 | 921.6 | 1,888 (180), the three; 33 Newton iterations (1 2 3 3 4 ...) |
+| prototype, 8 GPUs, B, C, D, first version (prediction in a second matrix, below) | 3 each (6162591, 6162592, 6162594) | 190.0, 190.9, 190.2 | 185.0-201.3 | 2.06 to 2.07 | 21.5 to 21.8 | 167.9 to 168.7 | 2,718-2,815 (310-328) |
+
+- **The 8 GPUs are 9.2 to 9.8 times faster than the 192 cores** with the
+  same Newton, the same Krylov solver and the same preconditioner (up to
+  the settings of BoomerAMG that hypre requires on a GPU, below): 92 to
+  94 s against 850 to 905 s. The solves are 86 % of the loop on the GPUs,
+  94 to 96 % on the cores for the prototype, 92 % for Manta.
+- **On the cores, Manta and the prototype are within their spread**:
+  905.3 s for Manta, 849.9 to 904.9 s for the configurations of the
+  prototype. In the same allocations (jobs 6162217, 6162252, 6162254),
+  Manta / prototype B: 1.016, 0.986, 1.039. The allocations weigh more
+  than the codes: job 6162217 is 15 to 17 % slower for both. The configuration
+  matters little on the cores: C and D assemble in 32 to 33 s, B in 49.5 s
+  (the layout `ComponentByComponent`, made for the GPUs: integration of
+  the behaviour 7.8 s against 2.4 to 2.5 s, tangent operators 18.1 s
+  against 11.1 to 11.3 s), Manta in 71.7 s.
+- **On the GPUs, the three configurations are equal** (92.1 to 93.9 s,
+  the intervals overlapping): the solves dominate and the assembly of the
+  three takes the same 12.6 to 12.7 s.
+- **The Krylov iterations**: on the cores, 1,804 to 1,941 for the 34
+  corrections of the prototype, 1,911 to 1,999 for Manta (the gap studied
+  above); they vary between identical computations (1,804 to 1,904 for C)
+  except with RCM (1,888 in the three computations). On the GPUs, 2,636 to
+  2,848 (2,749 on average, 46 % more than the prototype on the cores, 41 %
+  more than Manta): the settings of BoomerAMG of
+  the GPUs (PMIS, l1-Jacobi, no direct solve of the coarsest level) make a
+  weaker preconditioner.
+- **The CG of PETSc against the PCG of hypre on the GPUs** (B: 93.9 s
+  against 76.6 s, 1.23 times): the same preconditioner, the differences
+  being one-time setups on the host and 5 % more iterations. The
+  assembly is 5.5 s longer (`PRED::assemble` 10.6 s against 3.7 s: the
+  `MatSetPreallocationCOO` of the matrix of PETSc, once, on the host; the
+  tangent operators themselves are faster, `NS::getJacobian` 1.2 s
+  against 2.4 s), the solves 11.5 s longer: the predictions 15.8 s against
+  9.8 s (the first setup of `PCHYPRE` builds the pattern of its matrix of
+  hypre on the host), the corrections 64.8 s against 59.3 s (2,661 to
+  2,801 iterations against 2,603 to 2,655). The iterations of the two
+  paths are comparable, as the validation asked.
+- **RCM** (extra lines): on the GPUs, RCM / native in the same
+  allocations 0.960, 1.061 and 1.068 (setup of the numbering 1.5 s on the
+  slowest process; the assemblies of the predictions 5.4 s longer, the
+  first one setting up the matrices in the new numbering); on
+  the cores, 855 to 1,023 s against 842 to 1,002 s for B in other
+  allocations (setup 0.07 s), one Newton iteration less at the first step
+  and 180 iterations for the 10 predictions against 224 to 241. No gain
+  either way, as at -r 6 and in results/rcm-gpu-2026-12-04.
+- **NewtonK0 on the GPUs** stays the fastest line (66.3 s, 0.72 of the
+  fastest cell): BoomerAMG is built once, on K0.
+
+## PETSc on the GPUs
+
+- **Build**: PETSc 3.24.1 (`--with-hip --with-hip-arch=gfx942`, 64-bit
+  indices, the hypre 3.2.0 of the prototype for the GPUs, built with HIP,
+  device memory, Umpire: `PETSC_HAVE_HYPRE_DEVICE`), installed in its own
+  prefix of the campaign directory (`tp/petsc-hip`,
+  `cases/manta/adastra/petsc-hip-build.slurm`); MFEM 4.10 with
+  `MFEM_USE_PETSC` and the options of the machine profile `adastra-mi300`,
+  mfem-mgis with PETSc and the beam against them
+  (`cases/manta/adastra/beam-build-gpu.slurm`, `gpu-petsc/`). The first
+  build installed PETSc in the deployment of the prototype on the work
+  file system (the script used the variable `P`, which the environment of
+  the prototype sets): uninstalled by the `uninstall.py` of PETSc, the
+  deployment checked, the script now takes `PETSC_PREFIX`.
+- **Path**: the vectors of PETSc wrap the memory of MFEM on the GPU
+  (`VecCreateMPIHIPWithArray`, mfem-mgis patch 0271, the vectors of PETSc
+  of MFEM 4.10 being unusable with the memory of Umpire); the tangent
+  operator is a matrix `MATAIJHIPSPARSE` filled on the device with a kept
+  pattern (mfem-mgis patch 0325: `MatSetValuesCOO` reading the values of
+  the local matrix on the GPU, the essential degrees of freedom eliminated
+  by these values), the operator of the prediction too, in the same
+  matrix; `PCHYPRE` gives BoomerAMG a matrix of hypre on the device.
+- **Validation** (`cases/manta/adastra/gpu-petsc-smoke.slurm`, jobs
+  6162789 and 6163208, the latter with the final executable): the tests of
+  mfem-mgis of the global matrices and of the numbering pass on the GPU on
+  1, 2 and 4 processes (the matrices of PETSc compared through copies on
+  the host); the beam refined 5 times on 4 GPUs gives 133.695848 with the
+  PCG of hypre and with the CG of PETSc (native and RCM), 32 Newton
+  iterations each; `-ksp_view` shows the settings of the table below (CG,
+  natural norm, PMIS, l1-scaled Jacobi on all the levels, extended+i,
+  threshold 0.5, SpGEMM of the vendor, matrix `mpiaijhipsparse`); at 27.6
+  M unknowns, the norm 765.2638971 of the cores and their 34 Newton
+  iterations (below).
+- **A change of matrix costs a copy on the host**: the first version
+  assembled the operator of the prediction in a second matrix of PETSc.
+  `PCHYPRE` converts the matrix of PETSc to a matrix of hypre at each
+  setup; when the matrix changes (`DIFFERENT_NONZERO_PATTERN`: the
+  prediction, then the first correction of each step), PETSc builds the
+  matrix of hypre again from scratch (`MatConvert` with
+  `MAT_INITIAL_MATRIX`: the pattern copied on the host,
+  `MatSetPreallocationCOO` of its own matrix, which sorts the entries on
+  the host), otherwise it only copies the values on the device. On the
+  mesh refined twice on 4 GPUs (job 6162794, log of PETSc): 8 such
+  conversions in 4 steps, 9.5 s of `MatConvert` out of a loop of 30.2 s
+  (16.9 s with the PCG of hypre). At 27.6 M unknowns, the cells of PETSc
+  took 185 to 201 s against 74 to 81 s for the PCG of hypre (jobs 6162591,
+  6162592, 6162594, superseded): the prediction alone 6.1 s per
+  resolution against 0.9. The operator of the prediction is now assembled
+  from the local matrix and in the global matrix of the tangent operator
+  (same pattern), so that `PCHYPRE` sees one matrix whose values change
+  and builds the pattern of its matrix of hypre once. A first attempt
+  shared the global matrix only: the kept pattern being recognized by the
+  arrays of the local matrix, the global matrix was set up again at each
+  change (job 6162931: 24 calls of `MatSetPreallocationCOO`, 28.1 s, loop
+  49.3 s). With the shared local matrix (job 6163209, the same mesh): loop
+  19.0 s against 15.6 s for the PCG of hypre in the same allocation, the
+  corrections solved in 12.2 s against 12.3 s, `PCSetUp` 5.0 s instead of
+  13.4 to 13.7 s, `MatConvert` 1.3 s (20 calls, one building the pattern);
+  the difference of the loop is the setup of the matrix of PETSc (its
+  `MatSetPreallocationCOO`, once, on the host: 2.1 s more in
+  `PRED::assemble`) and the first conversion of `PCHYPRE` (1.6 s more in
+  `PRED::solve`). The tangent operators are assembled in 0.12 s with the
+  matrix of PETSc on the device, 0.38 s with the global matrix of hypre
+  (15 assemblies).
+- **Settings of BoomerAMG which differ between the cores and the GPUs**
+  (the options of `petsc-cg-amg.txt` and of `petsc-cg-amg-gpu.txt`, and
+  the defaults of `PCHYPRE` for a matrix on the device, PETSc 3.24.1
+  `PCSetUp_HYPRE`):
+
+  | setting | cores | GPUs | why |
+  |---|---|---|---|
+  | coarsening | HMIS (10) | PMIS (8) | the only coarsening of hypre on the GPU (documentation of hypre 3.2.0, "GPU-supported options") |
+  | relaxation, down and up | l1-scaled hybrid symmetric Gauss-Seidel (8) | l1-scaled Jacobi (18) | not on the GPU (the smoothers there: Jacobi, l1-Jacobi, hybrid Gauss-Seidel 3, 4, 6, two-stage Gauss-Seidel, Chebyshev); l1-Jacobi is the choice of MFEM on a GPU |
+  | coarsest level | Gaussian elimination (9) | l1-scaled Jacobi (18) | not among the options of the GPU; MFEM relaxes the coarsest level as the others |
+  | transposes of the interpolations kept (`keeptranspose`) | no | yes (default of `PCHYPRE` on the device) | performance only |
+  | product RAP in two steps (`mod_rap2`) | no | yes (default of `PCHYPRE` on the device) | performance only |
+  | SpGEMM | hypre | rocSPARSE (default of `PCHYPRE` and of MFEM on the device) | performance only |
+
+  The other settings are the same: extended+i interpolation of at most 4
+  entries per row, strength threshold 0.5, no aggressive coarsening, three
+  functions (interleaved components), one sweep, 25 levels at most, no
+  C/F relaxation, one V-cycle. The settings of the GPU are the ones that
+  mfem-mgis gives to BoomerAMG on a GPU (MFEM 4.10,
+  `HypreBoomerAMG::SetDefaultOptions` then `SetSystemsOptions(3)`), the
+  line `gpu-B` (PCG of hypre) using them through MFEM: the same
+  preconditioner, up to the order of the sums. The coarsening and the
+  relaxations of the GPU are weaker: 2,570 to 2,815 iterations of the
+  conjugate gradient for the 34 corrections on the GPUs, against 1,804 to
+  1,999 on the cores.
 
 ## The gap of conjugate gradient iterations: numbering or code?
 
@@ -631,8 +858,87 @@ with the matrices of PETSc and 9.3 s with the matrices of hypre and their
 copies, the loops 199.8 and 188.9 s (job 6158271: 188.0 and 186.6 s). The
 comparison with Manta uses the matrices of PETSc, as asked: this makes it
 conservative for the prototype (its own assembly saves about 7 s over the
-loop); a matrix of PETSc with a kept pattern, as the global matrix of
-hypre, is not written.
+loop). A matrix of PETSc with a kept pattern, as the global matrix of
+hypre, is written since (next section).
+
+## The tangent operator of PETSc with a kept pattern, and the RCM numbering (mfem-mgis patch 0325)
+
+Patch 0324 assembled the tangent operator of PETSc by the product PᵀAP of
+PETSc at each Newton iteration (11.9 s for 35 tangent operators at -r 6,
+against 3.1 s for the global matrix of hypre whose pattern is kept). Patch
+0325:
+
+- **Kept pattern for PETSc** (`batch::PETScGlobalStiffnessMatrix`): at the
+  first assembly, the global coordinates of the entries of the local matrix
+  (the global numbers of the local degrees of freedom read in the
+  prolongation, as `batch::GlobalStiffnessMatrix` reads them,
+  `batch::getGlobalTrueDegreesOfFreedom`) are given to
+  `MatSetPreallocationCOO`; at the following ones, the values of the local
+  matrix to `MatSetValuesCOO`, and the matrix is handed to the Krylov solver
+  of PETSc without copy. The essential degrees of freedom are eliminated in
+  place by `MatZeroRowsColumns` on the host; on a GPU, by the values given
+  to `MatSetValuesCOO` (a kernel sets to zero the entries of the local
+  matrix in the eliminated rows and columns, and to one the diagonal entry
+  of each eliminated degree of freedom on the process owning it), the
+  matrix being of the type `MATAIJHIPSPARSE` and filled from the memory of
+  the GPU; there, the operator of the prediction is assembled in the same
+  matrix (see "PETSc on the GPUs"). The products remain available:
+  `TangentOperatorFormat` `HypreProduct` and `PETScProduct`.
+- **Numbering of the unknowns of the linear systems** (`LinearSystemNumbering`
+  `Native`, default, or `RCM`; option `-num rcm` of the beam): the reverse
+  Cuthill-McKee ordering of the graph of the nodes owned by each process
+  (written in mfem-mgis, computed once on the host, the couplings with the
+  other processes ignored, the ownership kept), the components of a node
+  keeping their positions (`byVDIM` and `byNODES`, so that the description
+  of the unknowns given to BoomerAMG still holds). The tangent operator and
+  the operator of the prediction are assembled with a kept pattern directly
+  in the new numbering (the prolongation `P Qᵀ` given to the global
+  matrix; the prediction in the local and global matrices of the tangent
+  operator since commits e3206249 and 20bd207e, in a second matrix for
+  the computations below), given to the
+  solvers as `NumberedOperator`, and the linear
+  solvers are wrapped in `NumberedLinearSolver`, which permute the
+  right-hand side and the solution once per resolution (gather kernels, on
+  the GPU if any): every solver (CG of MFEM, PCG of hypre, KSP of PETSc,
+  NewtonK0) works on the renumbered matrix. Refused: the sequential
+  problems, the tangent operator applied without assembly, the stiffness
+  matrices computed element by element, the products.
+- **Tests**: `LinearSystemNumberingTest` of mfem-mgis (orderings of graphs;
+  the matrices of hypre and of PETSc in the new numbering compared to the
+  ones of the space, before and after elimination, P1 and P2, one and
+  three components, `byNODES` and `byVDIM`; resolutions through
+  `NumberedLinearSolver`) passes on 1, 2 and 4 processes on the cores
+  (jobs 6162019, 6162368) and on the GPU; the beam, one process, refined 3
+  times: the same norm (18.3857363) with the kept pattern, the products,
+  RCM with the solvers of PETSc, of hypre and of MFEM, by nodes and by
+  dimension, and NewtonK0; tests of the beam in `cases/beam/CMakeLists.txt`.
+  On the GPU (jobs 6162109 of `results/rcm-gpu-2026-12-04`, 6162789): the
+  two tests pass on 1, 2 and 4 processes, the matrices of PETSc compared
+  through copies on the host.
+
+**Measured at -r 6** (6,502,275 unknowns, 192 cores, the partition of the
+prototype for both codes, 3 alternated rounds in one allocation, job
+6162059; the same norm 371.8571018 everywhere):
+
+| line | loop (s), mean ± 95 % | min-max | / Manta | assembly with the behaviour | of which the tangent operators (`NS::getJacobian`) | copy to the solver | solves | Krylov iterations |
+|---|---|---|---|---|---|---|---|---|
+| Manta | 181.4 ± 4.9 | 179.7-183.5 | 1.00 | 15.6 | | | 165.5 | 1,779-1,836 |
+| prototype, PETSc, kept pattern (`petsc-kept`) | 186.3 ± 9.5 | 183.4-190.6 | 1.03 (0.97-1.09) | 8.0 | 2.9 | 0.006 | 178.2 | 1,884-1,968 |
+| prototype, matrices of hypre copied by the solver of PETSc | 188.5 ± 1.3 | 188.0-189.1 | 1.04 (1.01-1.07) | 9.3 | 3.1 | 1.07 | 179.1 | 1,872 |
+| prototype, PETSc, kept pattern, RCM (`petsc-rcm`) | 191.9 ± 1.3 | 191.5-192.5 | 1.06 (1.03-1.09) | 5.6 | 3.0 | 0.001 | 186.2 | 1,977 |
+
+- The kept pattern assembles the 35 tangent operators in 2.9 s, against
+  11.9 s for the product PᵀAP of PETSc (patch 0324, job 6158337), without
+  copy to the solver; the assembly with the behaviour is 8.0 s for the
+  prototype, 15.6 s for Manta. (The line of the matrices of hypre was
+  meant to be the product of PETSc: `PETScProduct` did not select the
+  format of PETSc, which gave the matrices of hypre copied by the solver;
+  corrected after the job.)
+- RCM costs 0.03 s once, and its kept pattern for the prediction saves 2.3
+  s of assembly, but BoomerAMG takes 4 % more iterations of the conjugate
+  gradient on these systems (1,977 against 1,884 to 1,968): 3 % slower on
+  the cores at -r 6. As measured on the systems solved again (above), the
+  numbering moves the iterations by a few % either way.
 
 ## Findings on Manta
 
@@ -688,9 +994,9 @@ hypre, is not written.
 
 ## Limits
 
-- One mesh for the three lines (refined 6 times): Manta reads the mesh
-  refined 7 times split by process, but does not fit in the memory of two
-  nodes there. The mesh refined 6 times under-fills the GPUs; the
+- Manta reads the mesh refined 7 times split by process, but does not fit
+  in the memory of two nodes there: the seven cells are on 27.6 M unknowns
+  (3.4 M per GPU, 0.14 M per core), the first comparison on 6.5 M; the
   prototype is also given on the mesh refined 7 times (one computation on
   the cores, three for each line on the GPUs).
 - Three computations per configuration on the cores in two allocations,
@@ -715,13 +1021,28 @@ hypre, is not written.
 - The Newton loop of Manta is written in the program with the API of Manta
   (its `NewtonAlgorithm` has neither the prediction nor the criterion of
   the prototype); its element loop and its linear solver are Manta's.
-- The assembly of the prototype with its matrices of PETSc goes through
-  the product PᵀAP of PETSc at each iteration (patch 0324); with its own
-  matrices of hypre it is cheaper (above).
-- The prototype on the GPUs is the executable of the campaign of the
-  layouts (SoA, unknowns by nodes, BoomerAMG with the settings of MFEM for
-  hypre on a GPU: PMIS, l1-Jacobi), not the solver of PETSc: Manta has no
-  GPU path.
+- The assembly of the prototype with its matrices of PETSc went through
+  the product PᵀAP of PETSc at each iteration in the first comparison
+  (patch 0324); with the kept pattern (patch 0325, the seven cells), it
+  costs about what the matrices of hypre cost. On the cores, the operator
+  of the prediction is still the product PᵀAP of PETSc (a new matrix at
+  each step, whose conversion by `PCHYPRE` builds the pattern of the
+  matrix of hypre again, as Manta's does at each resolution: 89 calls of
+  `MatSetPreallocationCOO` for 44 resolutions in job 6158337).
+- In the first comparison, the prototype on the GPUs is the executable of
+  the campaign of the layouts (SoA, unknowns by nodes, the PCG of hypre and
+  BoomerAMG with the settings of MFEM for hypre on a GPU: PMIS,
+  l1-Jacobi); in the seven cells, the CG of PETSc and `PCHYPRE` on the
+  device, with these settings of BoomerAMG, which differ from the ones of
+  the cores (see "PETSc on the GPUs"). Manta has no GPU path.
+- The configuration A has no cell on the GPUs (`PCHYPRE` does not give
+  BoomerAMG the function of each unknown ordered by nodes); it is given
+  with the PCG of hypre. The cells of the cores are B, C and D, as on the
+  GPUs; Manta has one data layout.
+- The ratios of the seven cells mix allocations (cores: Manta and B in
+  three jobs, C and D in three others; GPUs: three jobs, B also in the
+  three jobs of RCM); within one allocation, Manta / B is 0.99 to 1.04,
+  RCM / native on the GPUs 0.96 to 1.07.
 - The time in the behaviour is measured in separate computations (the
   measurement adds about 20 ns per call).
 
@@ -750,14 +1071,57 @@ validations with one process were made on the login node login5.
 | 6158675 | a[1026,1029] | 4 min 30 | Manta on the mesh refined 7 times (killed: memory), Newton on the GPUs |
 | 6158693 | a[1026,1029] | 7 min 12 | Manta (192 parts) and prototype `petsc`, mesh refined 6 times |
 
-2.4 node-hours for these jobs.
+2.4 node-hours for these jobs. Then, for the numbering, the memory and the
+mesh of 27.6 M unknowns:
+
+| job | nodes | duration | content |
+|---|---|---|---|
+| 6161639 | a[1041,1065] | 2 min 59 | the systems of the first two steps written by Manta and by the prototype (mesh refined 6 times, 192 parts) |
+| 6161640 | a[1018,1041] | 8 min 4 | memory per phase: Manta and the prototype `petsc`, mesh refined 6 times, ten steps |
+| 6161663 | a[1065,1077] | 7 min 24 | the systems solved again in other numberings (`amg-ordering.slurm`) |
+| 6161724 | a[1033,1037] | 34 min 5 | 27.6 M unknowns (`beam-tet-13.mesh` refined 3 times): Manta, the prototype `petsc` (product PᵀAP of PETSc), the GPUs (Newton, NewtonK0), memory of both codes |
+| 6161982 | a[1033,1037] | 4 min 15 | kept pattern at -r 6 (cancelled: the libraries of TFEL not found by the new prototype for the cores) |
+| 6162019, 6162368 | a1106, a1111 | 9 s each | tests of mfem-mgis on the cores (global matrices, numbering) |
+| 6162059 | a[1033,1037] | 40 min 39 | -r 6, 3 alternated rounds: Manta, the prototype with the product PᵀAP of PETSc (in fact the matrices of hypre copied), with the kept pattern, with the kept pattern and RCM |
+| 6162176, 6162177 | a[1074,1106], a[1025,1041] | 15 min 25, 2 min 36 | 27.6 M unknowns, the lines of the kept pattern (cancelled for the seven cells; Manta of 6162176 kept) |
+| 6162217 | a[1027,1066] | 34 min 57 | the cells, first job: Manta and `cpu-B` (cancelled after them for the split of the jobs) |
+| 6162251 to 6162255 | 2 nodes each | 28 min 37 to 29 min 51 | the cells on the cores: `cpu-C` and `cpu-D` (r1y, r2y, r3y), `cpu-B` and Manta (r2x, r3x), orders turned |
+| 6162286, 6162315, 6162383 | a1098, a1074, a1025 | 6 s, 3 min 22, 3 min 22 | PETSc 3.24.1 with HIP: failed (variable of the prototype unset), installed in the deployment of the prototype by mistake (uninstalled), installed in `tp/petsc-hip` |
+| 6162424 | a1030 | 2 min 54 | MFEM with PETSc, mfem-mgis and the beam for the GPUs (`gpu-petsc/`) |
+| 6162450, 6162453 | a1030 | 10 s, 2 min 59 | first smoke tests of PETSc on the GPUs |
+| 6162497, 6162498 | a1006 | 2 min 44, 2 min 8 | build of the tests for the GPU (failed to compile: header of PETSc missing, unnoticed by the script), smoke test (the beam only) |
+| 6162499, 6162500, 6162501 | 2 nodes each | 1 min 19 to 1 min 23 | the cells on the GPUs (failed: an old copy of `beam-compare.slurm`; cancelled) |
+| 6162591, 6162592, 6162594 | 2 nodes each | 13 min 49 to 14 min 25 | the cells on the GPUs, first version (the operator of the prediction in a second matrix of PETSc: superseded), `gpu-B`, `gpu-k0-A` |
+| 6162788, 6162789 | a1039, a1008 | 1 min 47, 2 min 47 | build of the tests for the GPU, smoke test (tests on 1, 2, 4 GPUs, the beam refined 5 times) |
+| 6162794 | a1008 | 1 min 27 | log of PETSc on the GPUs, mesh refined twice, 4 steps (first version) |
+| 6162857, 6162858, 6162859 to 6162861, 6162898 to 6162900 | | | cancelled before their start: the build of the GPUs made on the login node instead (the queue), then the executable with the shared global matrix found slower (job 6162931) |
+| 6162931 | a1038 | 1 min 43 | log of PETSc on the GPUs, the prediction in the global matrix of the tangent operator only (set up again at each change of local matrix) |
+| 6163208, 6163209 | a1106, a1009 | 2 min 52, 1 min 16 | final executable: smoke test (tests, beam refined 5 times, `-ksp_view`), log of PETSc on the GPUs (mesh refined twice) |
+| 6163210, 6163211, 6163212 | a[1035,1042], a[1056,1058], a[1002,1004] | 9 min 15, 9 min 32, 9 min 1 | the cells on the GPUs (`gpu-petsc-B`, `-C`, `-D`) and the PCG of hypre (`gpu-A`, `gpu-B`), orders turned |
+| 6163213, 6163214, 6163215 | a[1020,1065], a[1078,1100], a[1101,1111] | 18 min 45, 21 min 21, 21 min 29 | RCM: `cpu-B-rcm`, `gpu-petsc-B-rcm`, and `gpu-petsc-B`, orders turned |
+
+14.9 node-hours for these jobs (2-node jobs unless one node is named; the
+builds for the cores, the second and third builds for the GPUs and the
+one-process tests of the beam were made on the login node login6), plus
+3.7 node-hours of the measurements of RCM on the GPUs
+(results/rcm-gpu-2026-12-04).
 
 ## Files
 
 - `runs/<tag>-<job>/`: `beam-r6-*` and `test-r5-*` (mesh read on one
   process), `split-r5-*` and `split-r6-*` (parts written by
-  `beam-mesh`, `mesh.txt`), `beam-r7-*` (mesh refined 7 times); in the
-  outputs of Manta read with gmsh, the lines `Info` of gmsh are removed;
+  `beam-mesh`, `mesh.txt`), `beam-r7-*` (mesh refined 7 times),
+  `dump-r6-*` (the systems written), `amg-ordering-r6-*` (the systems
+  solved again: `dof-map.txt`, `manta.txt`, `prototype.txt` with the
+  statistics of BoomerAMG, `jacobi.txt`), `memory-r6-*` (memory per phase,
+  log of PETSc with `-log_view_memory`), `beam-n13-*` (27.6 M unknowns:
+  `beam-tet-13.mesh` refined 3 times), `kept-r6-*` (kept pattern and RCM
+  at -r 6), `beam-cells-*`, `beam-gpucells-*` (first version of the
+  cells on the GPUs), `beam-gpucells3-*` and `beam-rcm27b-*` (the seven
+  cells and the extra lines), `gpu-petsc-smoke-*` and
+  `gpu-petsc-profile*` (PETSc on the GPUs); in the outputs of Manta read
+  with gmsh, the lines `Info` of
+  gmsh are removed;
   `series.txt` (one line per computation: name,
   code, processes, status, wall time, values of
   `cases/manta/adastra/beam-values.py`), the output of each computation,
@@ -772,5 +1136,7 @@ validations with one process were made on the login node login5.
   campaign directory also holds the installations of PETSc, gmsh and Manta
   (`tp/`, `install/`, `install-gmsh/`), the prototype for the cores with
   PETSc (`cpu/`), the meshes (`meshes/`; the parts are written again by
-  the jobs, in 14 s for the mesh refined 7 times) and the outputs
-  (`runs/`).
+  the jobs, in 14 s for the mesh refined 7 times; `beam-tet-13.mesh`,
+  written by `cases/manta/beam-base-mesh.py 13`) and the outputs
+  (`runs/`). The systems written for `amg-ordering` (45 GB) were deleted
+  after use.

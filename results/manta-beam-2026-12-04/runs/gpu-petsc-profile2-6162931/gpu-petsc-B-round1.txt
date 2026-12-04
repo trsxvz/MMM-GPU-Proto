@@ -1,0 +1,256 @@
+srun: Job step's --cpus-per-task value exceeds that of job (24 > 1). Job step may never run.
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 29
+Newton iteration  0 : ||r|| = 577673, ||r||/||r_0|| = 0.000176939
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 74
+Newton iteration  0 : 74 iterations of the linear solver
+Newton iteration  1 : ||r|| = 296.192, ||r||/||r_0|| = 9.07222e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 64
+Newton iteration  1 : 64 iterations of the linear solver
+Newton iteration  2 : ||r|| = 0.0440238, ||r||/||r_0|| = 1.34843e-11
+Convergence order 1.16345
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 29
+Newton iteration  0 : ||r|| = 1.0522e+06, ||r||/||r_0|| = 0.000322284
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 78
+Newton iteration  0 : 78 iterations of the linear solver
+Newton iteration  1 : ||r|| = 101985, ||r||/||r_0|| = 3.12375e-05
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 80
+Newton iteration  1 : 80 iterations of the linear solver
+Newton iteration  2 : ||r|| = 3400.84, ||r||/||r_0|| = 1.04166e-06
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 66
+Newton iteration  2 : 66 iterations of the linear solver
+Newton iteration  3 : ||r|| = 66.7849, ||r||/||r_0|| = 2.04559e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 71
+Newton iteration  3 : 71 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.935383, ||r||/||r_0|| = 2.86503e-10
+Convergence order 1.08599
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 30
+Newton iteration  0 : ||r|| = 2.66995e+06, ||r||/||r_0|| = 0.000817792
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 83
+Newton iteration  0 : 83 iterations of the linear solver
+Newton iteration  1 : ||r|| = 765616, ||r||/||r_0|| = 0.000234504
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 49
+Newton iteration  1 : 49 iterations of the linear solver
+Newton iteration  2 : ||r|| = 37824.4, ||r||/||r_0|| = 1.15854e-05
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 43
+Newton iteration  2 : 43 iterations of the linear solver
+Newton iteration  3 : ||r|| = 821.423, ||r||/||r_0|| = 2.51598e-07
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 80
+Newton iteration  3 : 80 iterations of the linear solver
+Newton iteration  4 : ||r|| = 3.18721, ||r||/||r_0|| = 9.76226e-10
+Convergence order 1.4497
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 28
+Newton iteration  0 : ||r|| = 3.02576e+06, ||r||/||r_0|| = 0.000926776
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 88
+Newton iteration  0 : 88 iterations of the linear solver
+Newton iteration  1 : ||r|| = 975196, ||r||/||r_0|| = 0.000298698
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 96
+Newton iteration  1 : 96 iterations of the linear solver
+Newton iteration  2 : ||r|| = 69875.6, ||r||/||r_0|| = 2.14025e-05
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 91
+Newton iteration  2 : 91 iterations of the linear solver
+Newton iteration  3 : ||r|| = 2140.77, ||r||/||r_0|| = 6.55709e-07
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 73
+Newton iteration  3 : 73 iterations of the linear solver
+Newton iteration  4 : ||r|| = 55.8602, ||r||/||r_0|| = 1.71097e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 77
+Newton iteration  4 : 77 iterations of the linear solver
+Newton iteration  5 : ||r|| = 0.247778, ||r||/||r_0|| = 7.58933e-11
+Convergence order 1.486
+
+dofs 3514059 | nls newton | ls petsc | ||u|| 273.4091424 | iterations per step: 2 4 4 5 | total 15
+time 49.261 s
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+ |-- start timetable -------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                                          |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                                          |                  1 |          51.307154 |          51.338881 |          51.430593 |        100.000000% |          0.178640% |
+ | |--> Mesh::Constructor                          |                  1 |           1.717044 |           1.761930 |           1.840135 |          3.577899% |          4.438596% |
+ |    |--> Mesh::LoadMesh                          |                  1 |           0.099819 |           0.104563 |           0.109884 |          0.213656% |          5.089283% |
+ |    |--> Mesh::Run_ParUniformRefinement          |                  2 |           1.533396 |           1.582598 |           1.657633 |          3.223049% |          4.741296% |
+ | |--> FED::Constructor                           |                  1 |           0.207390 |           0.285183 |           0.328856 |          0.639417% |         15.314150% |
+ | |--> NLEPIB::updateLinearSolver                 |                  1 |           0.000008 |           0.000010 |           0.000012 |          0.000023% |         16.345920% |
+ | |--> NLEP::solve                                |                  4 |          49.259110 |          49.259298 |          49.259459 |         95.778516% |          0.000325% |
+ |    |--> NLEPIB::setup                           |                  4 |           0.002064 |           0.002250 |           0.002370 |          0.004608% |          5.333195% |
+ |    |--> NLEPIB::solve                           |                  4 |          49.257014 |          49.257031 |          49.257068 |         95.773868% |          0.000075% |
+ |       |--> NLEPIB::computePrediction            |                  4 |          21.185769 |          21.186459 |          21.186915 |         41.195160% |          0.002152% |
+ |          |--> PRED::integrate                   |                  4 |           0.070314 |           0.070332 |           0.070353 |          0.136793% |          0.030877% |
+ |          |--> PRED::forms                       |                  4 |           0.019099 |           0.019575 |           0.019898 |          0.038690% |          1.652353% |
+ |          |--> PRED::assemble                    |                  4 |          13.948971 |          13.949480 |          13.950166 |         27.124256% |          0.004916% |
+ |          |--> PRED::solve                       |                  4 |           7.067792 |           7.068083 |           7.068929 |         13.744600% |          0.011975% |
+ |       |--> NS::Mult                             |                  4 |          28.070082 |          28.070503 |          28.071182 |         54.580707% |          0.002419% |
+ |          |--> NS::processNewUnknownsEstimate    |                  4 |           0.016177 |           0.016631 |           0.017323 |          0.033681% |          4.161126% |
+ |          |--> NS::computeResidual               |                  4 |           0.008480 |           0.008653 |           0.008754 |          0.017021% |          1.170255% |
+ |          |--> NS::Mult::WhileLoop               |                 19 |          28.044311 |          28.044342 |          28.044366 |         54.528568% |          0.000083% |
+ |             |--> NS::computeNewtonCorrection    |                 15 |          27.999517 |          27.999643 |          27.999740 |         54.441798% |          0.000345% |
+ |                |--> NS::getJacobian             |                 15 |          11.230023 |          11.230312 |          11.230445 |         21.836118% |          0.001181% |
+ |                |--> NS::setLinearSolverOperator |                 15 |           0.060786 |           0.071404 |           0.085604 |          0.166446% |         19.886878% |
+ |                |--> MFEM::Mult(r,c)             |                 15 |          16.683462 |          16.697766 |          16.708352 |         32.487186% |          0.063399% |
+ |             |--> NS::processNewUnknownsEstimate |                 15 |           0.020127 |           0.020402 |           0.020548 |          0.039952% |          0.713325% |
+ |             |--> NS::computeResidual            |                 15 |           0.022059 |           0.022347 |           0.022583 |          0.043909% |          1.055631% |
+ | |--> NLEPIB::update                             |                  4 |           0.001896 |           0.002035 |           0.002132 |          0.004145% |          4.759169% |
+ |-- end timetable ---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ copies of the arrays of the materials
+ host to device: 36 copies, 2051.75 MB, 0.0399283 s
+ device to host: 0 copies, 0 MB, 0 s
+****************************************************************************************************************************************************************
+***                                WIDEN YOUR WINDOW TO 160 CHARACTERS.  Use 'enscript -r -fCourier9' to print this document                                 ***
+****************************************************************************************************************************************************************
+
+------------------------------------------------------------------ PETSc Performance Summary: ------------------------------------------------------------------
+
+
+
+      ##########################################################
+      #                                                        #
+      #                       WARNING!!!                       #
+      #                                                        #
+      #   This code was run with -log_view_gpu_time            #
+      #   This provides accurate timing within the GPU kernels #
+      #   but can slow down the entire computation by a        #
+      #   measurable amount. For fastest runs we recommend     #
+      #   not using this option.                               #
+      #                                                        #
+      ##########################################################
+
+
+Unknown Name on a  named a1038 with 4 processes and HIP architecture 94, by tchenaille on Fri Dec  4 14:48:11 2026
+Using PETSc Release Version 3.24.1, Oct 29, 2025
+
+                         Max       Max/Min     Avg       Total
+Time (sec):           4.949e+01     1.000   4.948e+01
+Objects:              0.000e+00     0.000   0.000e+00
+Flops:                1.060e+11     1.018   1.049e+11  4.196e+11
+Flops/sec:            2.142e+09     1.018   2.120e+09  8.479e+09
+MPI Msg Count:        2.573e+03     2.000   1.930e+03  7.719e+03
+MPI Msg Len (bytes):  2.739e+08     2.009   1.063e+05  8.205e+08
+MPI Reductions:       1.580e+02     1.000
+
+Flop counting convention: 1 flop = 1 real number operation of type (multiply/divide/add/subtract)
+                            e.g., VecAXPY() for real vectors of length N --> 2N flops
+                            and VecAXPY() for complex vectors of length N --> 8N flops
+
+Summary of Stages:   ----- Time ------  ----- Flop ------  --- Messages ---  -- Message Lengths --  -- Reductions --
+                        Avg     %Total     Avg     %Total    Count   %Total     Avg         %Total    Count   %Total
+ 0:      Main Stage: 4.9481e+01 100.0%  4.1955e+11 100.0%  7.719e+03 100.0%  1.063e+05      100.0%  1.400e+02  88.6%
+
+------------------------------------------------------------------------------------------------------------------------
+See the 'Profiling' chapter of the users' manual for details on interpreting output.
+Phase summary info:
+   Count: number of times phase was executed
+   Time and Flop: Max - maximum over all processes
+                  Ratio - ratio of maximum to minimum over all processes
+   Mess: number of messages sent
+   AvgLen: average message length (bytes)
+   Reduct: number of global reductions
+   Global: entire computation
+   Stage: stages of a computation. Set stages with PetscLogStagePush() and PetscLogStagePop().
+      %T - percent time in this phase         %F - percent flop in this phase
+      %M - percent messages in this phase     %L - percent message lengths in this phase
+      %R - percent reductions in this phase
+   Total Mflop/s: 1e-6 * (sum of flop over all processes)/(max time over all processes)
+   GPU Mflop/s: 1e-6 * (sum of flop on GPU over all processes)/(max GPU time over all processes)
+   CpuToGpu Count: total number of CPU to GPU copies per processor
+   CpuToGpu Size (Mbytes): 1e-6 * (total size of CPU to GPU copies per processor)
+   GpuToCpu Count: total number of GPU to CPU copies per processor
+   GpuToCpu Size (Mbytes): 1e-6 * (total size of GPU to CPU copies per processor)
+   GPU %F: percent flops on GPU in this event
+------------------------------------------------------------------------------------------------------------------------
+Event                Count      Time (sec)     Flop                              --- Global ---  --- Stage ----  Total   GPU    - CpuToGpu -   - GpuToCpu - GPU
+                   Max Ratio  Max     Ratio   Max  Ratio  Mess   AvgLen  Reduct  %T %F %M %L %R  %T %F %M %L %R Mflop/s Mflop/s Count   Size   Count   Size  %F
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+--- Event Stage 0: Main Stage
+
+BuildTwoSided         24 1.0 7.1463e+00 2.3 0.00e+00 0.0 9.6e+01 8.0e+00 0.0e+00 11  0  1  0  0  11  0  1  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+MatMult             1229 1.0 6.1501e-01 1.1 9.50e+10 1.0 7.4e+03 7.1e+04 0.0e+00  1 90 96 64  0   1 90 96 64  0 611534   983882      0 0.00e+00    0 0.00e+00  100
+MatConvert            35 1.0 9.4619e+00 1.0 0.00e+00 0.0 0.0e+00 0.0e+00 1.6e+01 19  0  0  0 10  19  0  0  0 11     0       0     16 3.74e+03    0 0.00e+00  0
+MatAssemblyBegin      81 1.0 5.0162e-05 1.2 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+MatAssemblyEnd        81 1.0 2.8690e+00 1.1 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  6  0  0  0  0   6  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+MatGetRowIJ           32 1.0 4.5768e-04 1.1 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+MatHIPSPARSCopyTo      32 1.0 2.6395e+00 1.0 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  5  0  0  0  0   5  0  0  0  0     0       0     32 7.49e+03    0 0.00e+00  0
+MatSetPreallCOO       24 1.0 2.8094e+01 1.0 0.00e+00 0.0 2.9e+02 5.8e+05 8.0e+00 56  0  4 21  5  56  0  4 21  6     0       0     32 7.49e+03    0 0.00e+00  0
+MatSetValuesCOO       57 1.0 2.5810e-01 1.0 0.00e+00 0.0 5.7e+01 2.3e+06 0.0e+00  1  0  1 16  0   1  0  1 16  0     0       0      0 0.00e+00    0 0.00e+00  0
+KSPSetUp              19 1.0 9.8095e-04 1.0 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+KSPSolve              19 1.0 1.0239e+01 1.0 1.06e+11 1.0 7.4e+03 7.1e+04 0.0e+00 21 100 96 64  0  21 100 96 64  0 40974   707133      0 0.00e+00    0 0.00e+00  100
+PCSetUp               19 1.0 1.3415e+01 1.0 0.00e+00 0.0 0.0e+00 0.0e+00 1.6e+01 27  0  0  0 10  27  0  0  0 11     0       0     16 3.74e+03    0 0.00e+00  0
+PCApply             1248 1.0 9.2625e+00 1.0 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00 19  0  0  0  0  19  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+hipBLAS Init           1 1.0 5.7867e-03 1.1 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+DCtxCreate             2 1.0 4.1190e-05 1.2 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+DCtxDestroy            2 1.0 8.5988e-04 11.7 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+DCtxSetUp              2 1.0 1.3468e-03 1.0 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+DCtxSetDevice          2 1.0 9.0111e-05 2.4 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+DCtxSync               8 1.0 6.5000e-04 1.1 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+SFSetGraph            24 1.0 1.0851e-03 2.1 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+SFSetUp               24 1.0 7.1551e+00 2.2 0.00e+00 0.0 1.9e+02 3.0e+05 0.0e+00 11  0  2  7  0  11  0  2  7  0     0       0      0 0.00e+00    0 0.00e+00  0
+SFReduceBegin         35 1.0 6.1728e-03 1.1 0.00e+00 0.0 1.0e+02 2.3e+06 0.0e+00  0  0  1 29  0   0  0  1 29  0     0       0      0 0.00e+00    0 0.00e+00  0
+SFReduceEnd           35 1.0 5.6935e-02 1.1 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+SFFetchOpBegin         8 1.0 4.9881e-03 1.0 0.00e+00 0.0 2.4e+01 8.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+SFFetchOpEnd           8 1.0 2.2696e-03 1.6 0.00e+00 0.0 2.4e+01 8.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+SFPack              1272 1.0 9.3412e-02 1.0 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+SFUnpack            1280 1.0 1.4111e-03 2.2 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+VecTDot             2515 1.0 3.2390e-01 1.4 4.47e+09 1.0 0.0e+00 0.0e+00 0.0e+00  1  4  0  0  0   1  4  0  0  0 54572   122871      0 0.00e+00    0 0.00e+00  100
+VecCopy               38 1.0 4.2354e-03 1.0 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+VecSet              1267 1.0 9.9123e-03 1.1 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+VecAXPY             2458 1.0 6.9791e-02 1.1 4.37e+09 1.0 0.0e+00 0.0e+00 0.0e+00  0  4  0  0  0   0  4  0  0  0 247526   389661      0 0.00e+00    0 0.00e+00  100
+VecAYPX             1210 1.0 4.9848e-02 1.1 2.15e+09 1.0 0.0e+00 0.0e+00 0.0e+00  0  2  0  0  0   0  2  0  0  0 170598   253659      0 0.00e+00    0 0.00e+00  100
+VecScatterBegin     1229 1.0 1.3847e-01 1.1 0.00e+00 0.0 7.4e+03 7.1e+04 0.0e+00  0  0 96 64  0   0  0 96 64  0     0       0      0 0.00e+00    0 0.00e+00  0
+VecScatterEnd       1229 1.0 7.9810e-02 2.9 0.00e+00 0.0 0.0e+00 0.0e+00 0.0e+00  0  0  0  0  0   0  0  0  0  0     0       0      0 0.00e+00    0 0.00e+00  0
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Object Type          Creations   Destructions. Reports information only for process 0.
+
+--- Event Stage 0: Main Stage
+
+           Container    52             52
+       Krylov Solver     1              1
+              Matrix    56             56
+      Preconditioner     1              1
+  PetscDeviceContext     2              0
+   Star Forest Graph    24             24
+              Vector    65             65
+           Index Set    16             16
+              Viewer     1              1
+========================================================================================================================
+Average time to get PetscTime(): 2.8e-08
+Average time for MPI_Barrier(): 5.9422e-06
+Average time for zero size MPI_Send(): 1.52103e-05
+#PETSc Option Table entries:
+-device_select_hip 0 # (source: code)
+-ksp_view # (source: environment)
+-log_view # (source: environment)
+-log_view_gpu_time # (source: environment)
+#End of PETSc Option Table entries
+Compiled without FORTRAN kernels
+Compiled with 64-bit PetscInt
+Compiled with full precision matrices (default)
+sizeof(short) 2 sizeof(int) 4 sizeof(long) 8 sizeof(void*) 8 sizeof(PetscScalar) 8 sizeof(PetscInt) 8
+Configure options: --prefix=/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/tp/petsc-hip PETSC_ARCH=arch-hip --with-cc=cc --with-cxx=CC --with-fc=0 --with-debugging=0 --with-shared-libraries=1 --with-x=0 --with-64-bit-indices=1 --with-scalar-type=real --with-precision=double --with-hip=1 --with-hip-dir=/opt/rocm-6.4.3 --with-hip-arch=gfx942 --with-hipc=/opt/rocm-6.4.3/bin/hipcc --with-cuda=0 --with-hypre-dir=/lus/work/RES1/genden15/tchenaille/mmm/install/hypre --with-blaslapack-lib=/opt/cray/pe/libsci/25.09.0/GNU/12.2/x86_64/lib/libsci_gnu.so --with-mumps=0 --with-superlu_dist=0 --with-hdf5=0 --with-metis=0 --with-parmetis=0 --with-ptscotch=0 --with-ssl=0 --with-kokkos=0 CPPFLAGS="-I/opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/include -I/opt/software/gaia/prod/6.0.0/camp-2026.07.1-gcc-14.2.1-qzr6/include" CXXPPFLAGS="-I/opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/include -I/opt/software/gaia/prod/6.0.0/camp-2026.07.1-gcc-14.2.1-qzr6/include" HIPPPFLAGS="-I/opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/include -I/opt/software/gaia/prod/6.0.0/camp-2026.07.1-gcc-14.2.1-qzr6/include" COPTFLAGS="-O3 -march=native" CXXOPTFLAGS="-O3 -march=native" HIPOPTFLAGS="-O3 --gcc-install-dir=/opt/rh/gcc-toolset-14/root/usr/lib/gcc/x86_64-redhat-linux/14" LIBS="-L/opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64 -Wl,-rpath,/opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64 -lumpire -L/opt/cray/pe/mpich/9.0.1/gtl/lib -lmpi_gtl_hsa"
+-----------------------------------------
+Libraries compiled on 2026-12-04 12:46:28 on a1025
+Machine characteristics: Linux-5.14.0-570.156.1.el9_6.x86_64-x86_64-with-glibc2.34
+Using PETSc directory: /lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/tp/petsc-hip
+Using PETSc arch: 
+-----------------------------------------
+
+Using C compiler: cc  -fPIC -Wall -Wwrite-strings -Wno-unknown-pragmas -Wno-lto-type-mismatch -Wno-stringop-overflow -fstack-protector -fvisibility=hidden -O3 -march=native -I/opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/include -I/opt/software/gaia/prod/6.0.0/camp-2026.07.1-gcc-14.2.1-qzr6/include
+-----------------------------------------
+
+Using include paths: -I/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/tp/petsc-hip/include -I/lus/work/RES1/genden15/tchenaille/mmm/install/hypre/include -I/opt/rocm-6.4.3/include
+-----------------------------------------
+
+Using C linker: cc
+Using libraries: -Wl,-rpath,/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/tp/petsc-hip/lib -L/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/tp/petsc-hip/lib -lpetsc -Wl,-rpath,/lus/work/RES1/genden15/tchenaille/mmm/install/hypre/lib -L/lus/work/RES1/genden15/tchenaille/mmm/install/hypre/lib -Wl,-rpath,/opt/cray/pe/libsci/25.09.0/GNU/12.2/x86_64/lib -L/opt/cray/pe/libsci/25.09.0/GNU/12.2/x86_64/lib -Wl,-rpath,/opt/rocm-6.4.3/lib -L/opt/rocm-6.4.3/lib -Wl,-rpath,/opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64 -L/opt/software/gaia/prod/6.0.0/umpire-2026.07.1-gcc-14.2.1-u2hy/lib64 -Wl,-rpath,/opt/cray/pe/mpich/9.0.1/gtl/lib -L/opt/cray/pe/mpich/9.0.1/gtl/lib -lHYPRE -lsci_gnu -lhipsparse -lhipblas -lhipsolver -lrocsparse -lrocsolver -lrocblas -lrocrand -lamdhip64 -lhsa-runtime64 -lstdc++ -lquadmath -lumpire -lmpi_gtl_hsa
+-----------------------------------------
+
+WARNING! There are options you set that were not used!
+WARNING! could be spelling mistake, etc!
+There is one unused database option. It is:
+Option left: name:-ksp_view (no value) source: environment
