@@ -1,4 +1,4 @@
-From 500659c1cf0eca7eb0105ef5b1d1c95093420783 Mon Sep 17 00:00:00 2001
+From a4174a537a46e3d6a77704e1fb34ffd793838394 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:49 +0100
 Subject: [PATCH] generic-parallel: OpenMP backend

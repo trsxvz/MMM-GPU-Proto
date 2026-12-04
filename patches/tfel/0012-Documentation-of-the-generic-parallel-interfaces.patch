@@ -1,4 +1,4 @@
-From fe4de62c187a05aa228af0309631d7ff886d9839 Mon Sep 17 00:00:00 2001
+From 736e692fec31e55f032bcaf9de20056e4cfa9fe0 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:52 +0100
 Subject: [PATCH] Documentation of the generic-parallel interfaces
@@ -42,8 +42,8 @@ and options of the DSLs, release notes.
  docs/web/behaviour-variable.md                |   17 +
  docs/web/documentations.md                    |    1 +
  docs/web/generic-behaviours-interface.md      |  102 +-
- .../generic-parallel-behaviour-interface.md   | 1461 +++++++++++++++++
- ...ic-parallel-material-property-interface.md |  411 ++++-
+ .../generic-parallel-behaviour-interface.md   | 1460 +++++++++++++++++
+ ...ic-parallel-material-property-interface.md |  412 ++++-
  docs/web/initializers.md                      |   10 +-
  docs/web/install.md                           |   13 +
  docs/web/mfront-template.html                 |    2 +
@@ -2121,10 +2121,10 @@ index b135f5240..5b5bc2e88 100644
 +version 5.2 for the writing of behaviours usable with `float`.
 diff --git a/docs/web/generic-parallel-behaviour-interface.md b/docs/web/generic-parallel-behaviour-interface.md
 new file mode 100644
-index 000000000..aafebd42a
+index 000000000..a0f0e971d
 --- /dev/null
 +++ b/docs/web/generic-parallel-behaviour-interface.md
-@@ -0,0 +1,1461 @@
+@@ -0,0 +1,1460 @@
 +---
 +title: The `generic-parallel` interface for behaviours
 +lang: en-EN
@@ -3233,8 +3233,8 @@ index 000000000..aafebd42a
 +standard library. The libraries are linked with the shared libraries of
 +Arccore (`TFEL_ARCANE_LINKER_FLAGS` substitution). The `arcane`
 +configuration requires an Arccore providing `RunQueue::deviceId()` and the
-+atomic operations of the accelerators on `unsigned long long` (main branch
-+of Arcane since its commit `51b90b8` of 16/11/2026, Arccore 2.8.0), built with
++atomic operations of the accelerators on `unsigned long long` (Arcane
++4.2.4.0 or later, with the PR #2871 of Arcane for `HIP`), built with
 +`CUDA`, `HIP` or `SYCL` (`ARCCORE_ACCELERATOR_MODE`) as shared libraries, found in
 +`Arccore_ROOT`.
 +
@@ -3509,9 +3509,8 @@ index 000000000..aafebd42a
 +The configurations have been tested with `nvcc` 13.0, `hipcc` 5.7 and 7.2
 +on top of `nvcc` (NVIDIA platform), `clang` 20 (with `CUDA` 12.9), `g++`
 +14, `icpx` 2026.1, `nvc++` 25.11 (also for OpenACC), Kokkos 5.0 and 5.2,
-+RAJA 2026.07, AdaptiveCpp 25.10 and Arccore 2.8 (main branch of Arcane,
-+commit `51b90b8`, with
-+`clang` 20 and `CUDA` 12.9).
++RAJA 2026.07, AdaptiveCpp 25.10 and Arcane 4.2.4.0 (with `clang` 20 and
++`CUDA` 12.9, and with AdaptiveCpp 25.10).
 +Some compiler defects found during these tests are
 +worked around in the generated code and the headers (see the comments of
 +the headers of `MFront/GenericParallelBehaviour` and
@@ -3587,7 +3586,7 @@ index 000000000..aafebd42a
 +policy being copied in the generated code
 +(`check-execution-policies.sh` script, generation of the sources only).
 diff --git a/docs/web/generic-parallel-material-property-interface.md b/docs/web/generic-parallel-material-property-interface.md
-index 96bea2db8..8160a91e3 100644
+index 96bea2db8..993b52b6f 100644
 --- a/docs/web/generic-parallel-material-property-interface.md
 +++ b/docs/web/generic-parallel-material-property-interface.md
 @@ -18,7 +18,12 @@ This page describes the `generic-parallel` interface for material
@@ -4188,7 +4187,7 @@ index 96bea2db8..8160a91e3 100644
  
  The following tests configurations are currently supported:
  
-@@ -829,6 +1104,22 @@ The following tests configurations are currently supported:
+@@ -829,6 +1104,23 @@ The following tests configurations are currently supported:
    compiler on the CPU.
  - `sycl-gpu-acpp`: compilation of `SYCL` files using the `acpp`
    compiler on the GPU using the `generic` target.
@@ -4197,8 +4196,9 @@ index 96bea2db8..8160a91e3 100644
 +- `raja`: compilation by `nvcc` (RAJA built with `CUDA`) or the `C++`
 +  compiler of `TFEL`, tests with the default execution policy and with the
 +  default host execution policy.
-+- `arcane`: compilation by `clang++` as a `CUDA` compiler (Arccore built
-+  with `CUDA`), tests with a `CUDA` queue, a `Thread` queue and a
++- `arcane`: compilation by `clang++` as a `CUDA` compiler, by `hipcc` or
++  by the `SYCL` compiler of Arccore, depending on its accelerator mode,
++  tests with a queue of this accelerator, a `Thread` queue and a
 +  `Sequential` queue.
 +- `openmp-host-gcc`: compilation with `g++ -fopenmp`, computations on the
 +  threads of the host.
@@ -5428,5 +5428,5 @@ index c72d8afb1..3c8c0f541 100644
 +
  # References
 -- 
-2.34.1
+2.43.0
 

@@ -127,11 +127,13 @@ namespace mfront::generic_parallel {
    * the material properties
    */
   template <typename Statistics>
-  inline constexpr bool hasTimeStepScalingFactor =
-      requires(Statistics& s) { s.rdt; };
+  inline constexpr bool hasTimeStepScalingFactor = requires(Statistics& s) {
+    s.rdt;
+  };
 
   /*!
-   * \brief signal to the host that the statistics of a block were updated.
+   * \brief signal to the host that the statistics of a block were updated
+   * (see `StatisticsBlock`).
    *
    * The first thread which sets the flag of the device sets the flag read
    * by the host: one store to the memory of the host per call, whatever the
@@ -226,16 +228,11 @@ namespace mfront::generic_parallel {
    * \brief block of statistics of the synchronous computations on a device,
    * reused from one call to another (see `StatusBlockPool`).
    *
-   * The block lives in pinned host memory, accessible by the host and by the
-   * device, and the statistics in device memory: the atomic operations of
-   * the kernels are thus performed in device memory, which every system
-   * supports. The atomic operations on host memory are not reliable: the
-   * PCI Express bus only provides the atomic addition, exchange and
-   * compare-and-swap operations, and the other ones are not performed on
-   * the AMD GPUs connected by PCI Express without page migration (XNACK),
-   * where managed memory is host memory. Managed memory may also not be
-   * accessed by the host while kernels run (devices without concurrent
-   * access to managed memory, for instance under Windows).
+   * The statistics live in device memory, where the atomic operations of
+   * the kernels are performed, and the host only accesses them by copies.
+   * The block lives in host memory accessible by the device (pinned memory,
+   * or host allocation of the unified shared memory), where a call performs
+   * at most one store, to `events`, and no atomic operation.
    *
    * Between two calls, `neutral` tells if the statistics of the device hold
    * their neutral value (see `getNeutralStatistics`). The first thread
@@ -244,10 +241,11 @@ namespace mfront::generic_parallel {
    * `events` is set: a call without event performs neither copy nor
    * additional synchronization.
    *
-   * `neutral` is only set by a call which completed without event.
-   * Otherwise (allocation of the block, events, failure of the call), the
-   * next call resets the statistics of the device, by a copy performed
-   * before its computations.
+   * `neutral` is only accessed by the host. It is cleared before each
+   * launch and only set by a call which completed without event. Otherwise
+   * (allocation of the block, events, failure of the call), the next call
+   * resets the statistics of the device, by a copy performed before its
+   * computations.
    *
    * \tparam Statistics: statistics updated by the devices
    */

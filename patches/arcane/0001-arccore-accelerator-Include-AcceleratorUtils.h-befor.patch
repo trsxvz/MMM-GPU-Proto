@@ -1,0 +1,30 @@
+From 17029ae2720032a53efbb68b031be03f3c19b2b4 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Fri, 4 Dec 2026 19:44:40 +0100
+Subject: [PATCH] [arccore,accelerator] Include 'AcceleratorUtils.h' before
+ 'CommonCudaHipAtomicImpl.h' in 'Atomic.h'.
+
+---
+ arccore/src/accelerator/arccore/accelerator/Atomic.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/arccore/src/accelerator/arccore/accelerator/Atomic.h b/arccore/src/accelerator/arccore/accelerator/Atomic.h
+index 8d1b6b921..4be5b476c 100644
+--- a/arccore/src/accelerator/arccore/accelerator/Atomic.h
++++ b/arccore/src/accelerator/arccore/accelerator/Atomic.h
+@@ -15,11 +15,11 @@
+ /*---------------------------------------------------------------------------*/
+ 
+ #include "arccore/accelerator/AcceleratorGlobal.h"
++#include "arccore/accelerator/AcceleratorUtils.h"
+ 
+ #if defined(ARCCORE_DEVICE_TARGET_CUDA) || defined(ARCCORE_DEVICE_TARGET_HIP)
+ #include "arccore/accelerator/CommonCudaHipAtomicImpl.h"
+ #endif
+-#include "arccore/accelerator/AcceleratorUtils.h"
+ 
+ #include <atomic>
+ #include <concepts>
+-- 
+2.43.0
+

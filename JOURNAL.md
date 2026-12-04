@@ -11271,3 +11271,80 @@ impact test of the gallery of Manta).
   same allocations 0.95 to 1.00; the GPUs 9.1 to 9.7 times faster. The old
   cells on the cores are kept apart in a note on the slow allocations.
 - Node-hours: 6.2.
+### 2026-12-04 (evening), Arcane 4.2.4.0 for the `arcane` configuration
+
+The statistics of the batches are merged in the master of TFEL (#1511).
+The `arcane` backend can now be proposed upstream. Its requirements are
+aligned on the first release of Arcane which provides them.
+
+- Arccore is built from the tag `arcane-v4.2.4.0` (`0fa2792`) instead of
+  the commit `51b90b8` of the main branch. This release provides
+  `RunQueue::deviceId()` (PR #2859) and the atomic operations on
+  `unsigned long long` (PR #2861). Its Arccore is still numbered 2.8.0:
+  CMake keeps looking for these declarations in the headers. The messages
+  and the documentation ask for Arcane 4.2.4.0 or later.
+- The comments of `Batch.hxx` and `GPU.hxx` are the ones of the master of
+  TFEL, which were reviewed (no change of code). The other commits of
+  master since `753cd76da` do not concern the backends: they are left for
+  the next rebase.
+- With HIP on an AMD GPU, a source which includes
+  `arccore/accelerator/Atomic.h` first does not compile. `Atomic.h` calls
+  the atomic functions of HIP (`CommonCudaHipAtomicImpl.h`) before
+  including `AcceleratorUtils.h`, which includes `hip/hip_runtime.h`.
+  clang and nvcc declare these functions themselves with CUDA: only HIP is
+  concerned. The defect dates from the move of these headers into Arccore
+  (01/12/2025), so it is also in 4.1.16. The PR #2871 of Arcane moves the
+  include. It is not merged yet: `patches/arcane/` holds it, and
+  `scripts/build-arccore.sh` applies it on the tag and refuses sources
+  without it. The backend keeps its own includes.
+- Checks of the patch. With HIP, the libraries of Arccore are identical
+  with and without it. With CUDA, they only differ by the line tables of
+  the debugging information. With SYCL, two builds of the same source
+  already differ: AdaptiveCpp draws a random identifier for the device
+  code of each object (`TargetSeparationPass.cpp`). For three generated
+  behaviours, the state tested before the patch (backend including
+  `AcceleratorUtils.h` first, `Atomic.h` of the tag) and the final state
+  give the same preprocessed source with HIP (host and device) and SYCL,
+  and the same objects with CUDA.
+- `scripts/run-generic-parallel-tests.sh` only applied
+  `GPB_OPTIMIZATION_LEVEL` to the configuration files named after
+  `--configuration-file=`. Since the rebase of 21/11, the tests of the
+  behaviours give their configuration file as an argument of
+  `build-libraries.sh`: they were compiled at -O2 whatever the level. The
+  behaviours of the validation of the series of 24/11 at -O3 were thus
+  compiled at -O2. The material properties were at -O3. The runner now
+  copies every installed configuration file named by a test.
+- The SYCL runtime of Arccore (4.2.4.0 and main) uses the first GPU given
+  by `sycl::gpu_selector_v` and declares only this device:
+  `setCurrentDevice` only prints a warning. All the processes of a node
+  then share one GPU, unless the launcher gives each one a single visible
+  GPU. With CUDA and HIP, Arcane gives one GPU to each process (rank
+  modulo the number of GPUs). The SYCL backend of Arcane is marked
+  experimental.
+
+These changes were made on the series before the commits of 02/12 on the
+private memory of the kernels (`771bb5ee` and `76cd4e20` of this
+repository), then applied on top of them without conflict. Those commits
+touch none of the files changed here, except the documentation page of
+the behaviours, in other paragraphs. The tests below ran on the series before
+02/12. The commits of 02/12 change the code generated for the behaviours
+only: the `arcane` tests of the behaviours are still to be run on the
+combined series. The material properties are not concerned.
+
+Results of the `arcane` tests, with separate builds of TFEL holding only
+this configuration (commands of `tfel-check` passed):
+
+| Mode of Arccore | Behaviours | TDLS | Material properties |
+|---|---|---|---|
+| CUDA (clang 20, CUDA 12.9, RTX 5080) | 7/7 | 4/4 | 18/18 |
+| SYCL (AdaptiveCpp 25.10, RTX 5080) | 7/7 | 4/4 | 18/18 |
+| HIP (ROCm 10.1, gfx1036, -O1) | 6/7 | 4/4 | 18/18 |
+
+With HIP, the failed command is the comparison on the HIP queue: 815
+comparisons pass, and 6 runs of `HenckyImplicitNorton` (3D and plane
+stress) and `GreenLagrangeImplicitNorton` (3D) end with a memory fault of
+the GPU, as on 04/11 with Arcane 4.1.16. At -O2, `SingleCrystal_DD_FCC`
+(tangent operator), `FiniteStrainSingleCrystal` and
+`StandardElastoViscoPlasticityTest` (memory faults) fail instead, and pass
+at -O1. The final installs (patched Arccore, backend without change of its
+includes) passed the material properties again in the three modes.
