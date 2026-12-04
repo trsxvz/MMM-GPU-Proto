@@ -210,10 +210,12 @@ prototype_run() {
       export FM_CHARPY=$L
       source "$L/scripts/common.sh" > /dev/null
       # shellcheck disable=SC2086
+      # (the libraries of TFEL needed by the libraries of TFEL are found in
+      # the directory of the prototype)
       env MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint OMP_NUM_THREADS=1 \
         MPICH_GPU_SUPPORT_ENABLED=0 PROTO_GPU_PER_RANK= $extra_env \
-        timeout "${FM_TIMEOUT:-1800}" mpirun -n "$processes" \
         LD_LIBRARY_PATH=$cpu/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} \
+        timeout "${FM_TIMEOUT:-1800}" mpirun -n "$processes" \
         "$cpu/bin/beam" -m "${base:-$cpu/beam-tet.mesh}" -l "$lib" \
         --profiling --execution cpu $memory_option "$@" \
         < /dev/null > "$out/$name.txt" 2>&1
