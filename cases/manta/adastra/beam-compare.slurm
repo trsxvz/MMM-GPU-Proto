@@ -46,6 +46,8 @@
 #   built with HIP, the executable of FM_GPU, beam-build-gpu.slurm), the
 #   tangent operator of PETSc with a kept pattern on the device, the
 #   settings of BoomerAMG of the GPUs (cases/beam/petsc-cg-amg-gpu.txt);
+# - cpu-B-rcm (C, D), gpu-petsc-B-rcm (C, D): the same lines with the
+#   reverse Cuthill-McKee numbering of the linear systems (-num rcm);
 # a suffix -timed (manta, petsc, k0) loads the library which times the
 # behaviour instead of the library of the behaviour. FM_CPU: directory of
 # the prototype for the cores (cpu/ of the campaign by default), FM_GPU:
@@ -292,20 +294,24 @@ one() {
       prototype_run "$name" cpu "$lib" $newton -ls petsc \
         -petsco "$out/petsc-prototype" -ord byVDIM -tf $format \
         -num $numbering ;;
-    cpu-B | cpu-C | cpu-D)
-      configure "${run#cpu-}"
+    cpu-[BCD] | cpu-[BCD]-rcm)
+      local c=${run#cpu-} numbering=native
+      [ "${c%-rcm}" != "$c" ] && numbering=rcm
+      configure "${c%-rcm}"
       prototype_run "$name" cpu "$lib" $newton -ls petsc \
         -petsco "$out/petsc-prototype" -ord "$ordering" -tf PETSc \
-        -num native
+        -num $numbering
       extra_env= gpu_ordering= ;;
     gpu-A | gpu-B | gpu-C | gpu-D)
       configure "${run#gpu-}"
       prototype_run "$name" gpu "$gpu_lib" $newton -ls pcg-amg -vl 1
       extra_env= gpu_ordering= ;;
-    gpu-petsc-B | gpu-petsc-C | gpu-petsc-D)
-      configure "${run#gpu-petsc-}"
+    gpu-petsc-[BCD] | gpu-petsc-[BCD]-rcm)
+      local c=${run#gpu-petsc-} numbering=native
+      [ "${c%-rcm}" != "$c" ] && numbering=rcm
+      configure "${c%-rcm}"
       prototype_run "$name" gpu "$gpu_lib" $newton -ls petsc \
-        -petsco "$out/petsc-prototype-gpu" -tf PETSc -num native
+        -petsco "$out/petsc-prototype-gpu" -tf PETSc -num $numbering
       extra_env= gpu_ordering= ;;
     gpu-k0-A | gpu-k0-B | gpu-k0-C | gpu-k0-D)
       configure "${run#gpu-k0-}"

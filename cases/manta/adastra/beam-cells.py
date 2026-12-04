@@ -6,7 +6,11 @@ mean loop over the runs with its 95 % confidence interval (Student), its
 minimum and maximum, the ratio of its mean to the mean of the fastest line
 with the 95 % interval of the ratio (relative half-widths of the two means
 added in quadrature), and the means of the assembly with the behaviour, of
-the solves and of the iterations.
+the solves and of the rest of the loop, the Newton iterations and the
+iterations of the Krylov solver in the Newton corrections (the
+resolutions of the predictions apart, in brackets when the output gives
+them: the prototype with the solvers of hypre only prints the ones of the
+corrections).
 
 usage: beam-cells.py runs/*/series.txt
 """
@@ -38,6 +42,28 @@ def phases(v):
     return assembly, solve
 
 
+def krylov(v):
+    """iterations of the Krylov solver in the Newton corrections and in the
+    predictions (None if unknown)"""
+    corrections = v.get("linear_iterations")
+    predictions = None
+    if "ksp_list" in v and "iterations" in v:
+        ks = [int(k) for k in v["ksp_list"].split(",")]
+        steps = [int(n) for n in v["iterations"].split(",")]
+        # one prediction, then the corrections, at each step
+        if len(ks) == len(steps) + sum(steps):
+            i, c, p = 0, 0, 0
+            for n in steps:
+                p += ks[i]
+                c += sum(ks[i + 1:i + 1 + n])
+                i += 1 + n
+            predictions = p
+            if corrections is not None and int(corrections) != c:
+                sys.exit(f"inconsistent iterations: {corrections} and {c}")
+            corrections = c
+    return (None if corrections is None else int(corrections)), predictions
+
+
 def main(paths):
     cells = {}
     for path in paths:
@@ -52,9 +78,10 @@ def main(paths):
             # the lines gpu-newton and gpu-k0 are the configuration A
             name = {"gpu-newton": "gpu-A", "gpu-k0": "gpu-k0-A"}.get(name, name)
             a, s = phases(v)
-            krylov = v.get("ksp_iterations") or v.get("linear_iterations") or ""
+            c, p = krylov(v)
+            k = "" if c is None else (f"{c:,}" + ("" if p is None else f" ({p})"))
             cells.setdefault(name, []).append(
-                (float(v["loop"]), a, s, v.get("total", ""), krylov,
+                (float(v["loop"]), a, s, v.get("total", ""), k,
                  v.get("unorm", "")))
     stats = {}
     for name, runs in cells.items():
@@ -68,21 +95,22 @@ def main(paths):
         stats[name] = (n, m, h, min(loops), max(loops),
                        sum(r[1] for r in runs) / n, sum(r[2] for r in runs) / n,
                        sorted(set(r[3] for r in runs)),
-                       sorted(set(r[4] for r in runs)),
+                       [r[4] for r in runs],
                        sorted(set(r[5] for r in runs)))
     fastest = min(stats, key=lambda k: stats[k][1])
     mf, hf = stats[fastest][1], stats[fastest][2]
     print("| line | runs | loop (s), mean ± 95 % | min-max | / fastest (95 %) "
-          "| assembly with the behaviour | solves | Newton iterations | "
-          "Krylov iterations | norm |")
-    print("|---|---|---|---|---|---|---|---|---|---|")
+          "| assembly with the behaviour | solves | rest | Newton iterations "
+          "| Krylov iterations of the corrections (of the predictions) "
+          "| norm |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
     for name in sorted(stats, key=lambda k: stats[k][1]):
-        n, m, h, lo, hi, a, s, newton, krylov, norm = stats[name]
+        n, m, h, lo, hi, a, s, newton, its, norm = stats[name]
         r = m / mf
         rh = r * math.sqrt((h / m) ** 2 + (hf / mf) ** 2)
         print(f"| {name} | {n} | {m:.1f} ± {h:.1f} | {lo:.1f}-{hi:.1f} | "
               f"{r:.2f} ({r - rh:.2f}-{r + rh:.2f}) | {a:.1f} | {s:.1f} | "
-              f"{', '.join(newton)} | {', '.join(krylov)} | "
+              f"{m - a - s:.1f} | {', '.join(newton)} | {'; '.join(its)} | "
               f"{', '.join(norm)} |")
 
 
