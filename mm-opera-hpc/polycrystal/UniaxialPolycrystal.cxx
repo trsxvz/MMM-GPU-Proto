@@ -17,6 +17,7 @@
 #include <csignal>
 #include <cstdlib>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <functional>
 #include <string_view>
@@ -31,6 +32,7 @@
 #include "MFEMMGIS/Material.hxx"
 #include "MFEMMGIS/NonLinearEvolutionProblem.hxx"
 #include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
+#include "MFEMMGIS/LinearSystemNumbering.hxx"
 #include "MFEMMGIS/Parameters.hxx"
 #include "MFEMMGIS/PartialQuadratureSpace.hxx"
 #include "MFEMMGIS/PartialQuadratureFunction.hxx"
@@ -74,6 +76,13 @@ struct NumericalParameters {
    * parameter `FiniteElementSpaceOrdering` of mfem-mgis
    */
   const char *ordering = "byNODES";
+  /*!
+   * \brief numbering of the unknowns of the linear systems: `native` (the
+   * true degrees of freedom of the space) or `rcm` (reverse Cuthill-McKee
+   * ordering of the nodes of each process), parameter
+   * `LinearSystemNumbering` of mfem-mgis (`Native` or `RCM`)
+   */
+  const char *numbering = "native";
   /*!
    * \brief secant acceleration of the fixed point on the lateral macroscopic
    * stresses (see UniaxialMacroscopicStressPeriodicSimulation)
@@ -336,6 +345,11 @@ int main(int argc, char *argv[]) {
     grains = mergeGrains(fed);
   }
   auto problem_parameters = mfem_mgis::Parameters{};
+  // numbering of the unknowns of the linear systems
+  const auto rcm = std::string_view{p.numbering} == "rcm";
+  problem_parameters.insert(ctx, "LinearSystemNumbering",
+                            std::string{rcm ? "RCM" : "Native"}) |
+      or_die;
   // options of the non linear solver: adaptive tolerance of its linear
   // solver, if required
   auto non_linear_solver_options = mfem_mgis::Parameters{};
@@ -573,6 +587,19 @@ int main(int argc, char *argv[]) {
   mm_opera_hpc::UniaxialMacroscopicStressPeriodicSimulation s(
       problem, Hzz, np, p.post_processings, p.displacement_gradient);
   const auto success = s.run(ctx, out, temporal_sequences);
+  // time of the computation of the numbering of the unknowns (maximum over
+  // the processes)
+  if (rcm) {
+    const auto *const r =
+        problem.getImplementation<true>().getLinearSystemRenumbering();
+    auto setup = (r != nullptr) ? r->getSetupTime() : -1.;
+    MPI_Allreduce(MPI_IN_PLACE, &setup, 1, MPI_DOUBLE, MPI_MAX,
+                  MPI_COMM_WORLD);
+    if (mfem_mgis::isMPIMainProcessForDefaultCommunicator()) {
+      std::cout << std::fixed << std::setprecision(3)
+                << "numbering rcm: setup " << setup << " s\n";
+    }
+  }
 
   if (paraview_exporter != nullptr) {
     delete paraview_exporter;
@@ -695,6 +722,13 @@ static void parseCommandLineArguments(mfem::OptionsParser &args,
                  "component are contiguous) or byVDIM (the components of a "
                  "node are contiguous). The description of the unknowns "
                  "given to BoomerAMG follows it.");
+  args.AddOption(&p.numbering, "-num", "--numbering",
+                 "Numbering of the unknowns of the linear systems: native "
+                 "(default, the true degrees of freedom of the space) or rcm "
+                 "(reverse Cuthill-McKee ordering of the nodes of each "
+                 "process, the components of a node keeping their positions; "
+                 "the tangent operator must be assembled by kernels with a "
+                 "kept pattern).");
   args.AddOption(&p.export_von_Mises_stress, "",
                  "--enable-export-von-Mises-stress", "",
                  "--disable-export-von-Mises-stress",
@@ -772,6 +806,14 @@ static void parseCommandLineArguments(mfem::OptionsParser &args,
     if (mfem_mgis::isMPIMainProcessForDefaultCommunicator()) {
       std::cout << "ERROR: invalid ordering '" << p.ordering
                 << "' (expected byNODES or byVDIM)" << std::endl;
+    }
+    mfem_mgis::abort(EXIT_FAILURE);
+  }
+  if ((std::string_view{p.numbering} != "native") &&
+      (std::string_view{p.numbering} != "rcm")) {
+    if (mfem_mgis::isMPIMainProcessForDefaultCommunicator()) {
+      std::cout << "ERROR: invalid numbering '" << p.numbering
+                << "' (expected native or rcm)" << std::endl;
     }
     mfem_mgis::abort(EXIT_FAILURE);
   }

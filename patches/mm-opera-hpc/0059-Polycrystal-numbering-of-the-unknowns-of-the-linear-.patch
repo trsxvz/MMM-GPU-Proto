@@ -1,0 +1,134 @@
+From 5868e8367322b385c5a02a5341d0020282061478 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Fri, 4 Dec 2026 13:03:19 +0100
+Subject: [PATCH] Polycrystal: numbering of the unknowns of the linear systems
+ (option --numbering)
+
+The option `-num, --numbering` of UniaxialPolycrystal gives the numbering
+of the unknowns of the linear systems to mfem-mgis (parameter
+`LinearSystemNumbering` of the problem), as the option of the same name of
+the beam of the prototype: `native` (default, the true degrees of freedom
+of the space) or `rcm` (reverse Cuthill-McKee ordering of the nodes owned
+by each process, the components of a node keeping their positions). Any
+other value is refused. With `rcm`, mfem-mgis assembles the tangent
+operator and the operator of the prediction by kernels with a kept
+pattern in the new numbering and permutes the vectors at the boundary of
+the linear solvers; the time of the computation of the numbering (maximum
+over the processes) is printed at the end of the computation (line
+`numbering rcm: setup <time> s`). Documented in the README of the
+polycrystal.
+---
+ polycrystal/README.md               |  1 +
+ polycrystal/UniaxialPolycrystal.cxx | 42 +++++++++++++++++++++++++++++
+ 2 files changed, 43 insertions(+)
+
+diff --git a/polycrystal/README.md b/polycrystal/README.md
+index 8e0f8ca..feab503 100644
+--- a/polycrystal/README.md
++++ b/polycrystal/README.md
+@@ -78,6 +78,7 @@ Usage: ./uniaxial-polycrystal --help
+ | `-o <int>, --order <int>`                   | int    | `1`                          | Finite element order (polynomial degree).                                                                                                     |
+ | `-r <int>, --refinement <int>`              | int    | `0`                          | Refinement level of the mesh (default = 0).                                                                                                   |
+ | `-ord <string>, --ordering <string>`        | string | `byNODES`                    | Ordering of the unknowns (parameter `FiniteElementSpaceOrdering` of mfem-mgis): `byNODES` (the values of a component are contiguous) or `byVDIM` (the components of a node are contiguous). The description of the unknowns given to BoomerAMG (`SetSystemsOptions`) and the periodic boundary conditions follow it. |
++| `-num <string>, --numbering <string>`       | string | `native`                     | Numbering of the unknowns of the linear systems (parameter `LinearSystemNumbering` of mfem-mgis): `native` (the true degrees of freedom of the space) or `rcm` (reverse Cuthill-McKee ordering of the nodes owned by each process, the components of a node keeping their positions). With `rcm`, the tangent operator and the operator of the prediction are assembled by kernels with a kept pattern in the new numbering, the vectors being permuted at the boundary of the linear solvers; the time of the computation of the numbering is printed at the end (`numbering rcm: setup`). |
+ | `-v <int>, --verbosity-level <int>`         | int    | `0`                          | Verbosity level of the output.                                                                                                                |
+ | `-d <double>, --duration <double>`          | double | `200`                        | Duration of the simulation.                                                                                                                   |
+ | `-n <int>, --nstep <int>`                   | int    | `200`                        | Number of simulation steps.                                                                                                                   |
+diff --git a/polycrystal/UniaxialPolycrystal.cxx b/polycrystal/UniaxialPolycrystal.cxx
+index ab2afee..60eac5c 100644
+--- a/polycrystal/UniaxialPolycrystal.cxx
++++ b/polycrystal/UniaxialPolycrystal.cxx
+@@ -17,6 +17,7 @@
+ #include <csignal>
+ #include <cstdlib>
+ #include <fstream>
++#include <iomanip>
+ #include <iostream>
+ #include <functional>
+ #include <string_view>
+@@ -31,6 +32,7 @@
+ #include "MFEMMGIS/Material.hxx"
+ #include "MFEMMGIS/NonLinearEvolutionProblem.hxx"
+ #include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
++#include "MFEMMGIS/LinearSystemNumbering.hxx"
+ #include "MFEMMGIS/Parameters.hxx"
+ #include "MFEMMGIS/PartialQuadratureSpace.hxx"
+ #include "MFEMMGIS/PartialQuadratureFunction.hxx"
+@@ -74,6 +76,13 @@ struct NumericalParameters {
+    * parameter `FiniteElementSpaceOrdering` of mfem-mgis
+    */
+   const char *ordering = "byNODES";
++  /*!
++   * \brief numbering of the unknowns of the linear systems: `native` (the
++   * true degrees of freedom of the space) or `rcm` (reverse Cuthill-McKee
++   * ordering of the nodes of each process), parameter
++   * `LinearSystemNumbering` of mfem-mgis (`Native` or `RCM`)
++   */
++  const char *numbering = "native";
+   /*!
+    * \brief secant acceleration of the fixed point on the lateral macroscopic
+    * stresses (see UniaxialMacroscopicStressPeriodicSimulation)
+@@ -336,6 +345,11 @@ int main(int argc, char *argv[]) {
+     grains = mergeGrains(fed);
+   }
+   auto problem_parameters = mfem_mgis::Parameters{};
++  // numbering of the unknowns of the linear systems
++  const auto rcm = std::string_view{p.numbering} == "rcm";
++  problem_parameters.insert(ctx, "LinearSystemNumbering",
++                            std::string{rcm ? "RCM" : "Native"}) |
++      or_die;
+   // options of the non linear solver: adaptive tolerance of its linear
+   // solver, if required
+   auto non_linear_solver_options = mfem_mgis::Parameters{};
+@@ -573,6 +587,19 @@ int main(int argc, char *argv[]) {
+   mm_opera_hpc::UniaxialMacroscopicStressPeriodicSimulation s(
+       problem, Hzz, np, p.post_processings, p.displacement_gradient);
+   const auto success = s.run(ctx, out, temporal_sequences);
++  // time of the computation of the numbering of the unknowns (maximum over
++  // the processes)
++  if (rcm) {
++    const auto *const r =
++        problem.getImplementation<true>().getLinearSystemRenumbering();
++    auto setup = (r != nullptr) ? r->getSetupTime() : -1.;
++    MPI_Allreduce(MPI_IN_PLACE, &setup, 1, MPI_DOUBLE, MPI_MAX,
++                  MPI_COMM_WORLD);
++    if (mfem_mgis::isMPIMainProcessForDefaultCommunicator()) {
++      std::cout << std::fixed << std::setprecision(3)
++                << "numbering rcm: setup " << setup << " s\n";
++    }
++  }
+ 
+   if (paraview_exporter != nullptr) {
+     delete paraview_exporter;
+@@ -695,6 +722,13 @@ static void parseCommandLineArguments(mfem::OptionsParser &args,
+                  "component are contiguous) or byVDIM (the components of a "
+                  "node are contiguous). The description of the unknowns "
+                  "given to BoomerAMG follows it.");
++  args.AddOption(&p.numbering, "-num", "--numbering",
++                 "Numbering of the unknowns of the linear systems: native "
++                 "(default, the true degrees of freedom of the space) or rcm "
++                 "(reverse Cuthill-McKee ordering of the nodes of each "
++                 "process, the components of a node keeping their positions; "
++                 "the tangent operator must be assembled by kernels with a "
++                 "kept pattern).");
+   args.AddOption(&p.export_von_Mises_stress, "",
+                  "--enable-export-von-Mises-stress", "",
+                  "--disable-export-von-Mises-stress",
+@@ -775,6 +809,14 @@ static void parseCommandLineArguments(mfem::OptionsParser &args,
+     }
+     mfem_mgis::abort(EXIT_FAILURE);
+   }
++  if ((std::string_view{p.numbering} != "native") &&
++      (std::string_view{p.numbering} != "rcm")) {
++    if (mfem_mgis::isMPIMainProcessForDefaultCommunicator()) {
++      std::cout << "ERROR: invalid numbering '" << p.numbering
++                << "' (expected native or rcm)" << std::endl;
++    }
++    mfem_mgis::abort(EXIT_FAILURE);
++  }
+   if (mfem_mgis::isMPIMainProcessForDefaultCommunicator())
+     args.PrintOptions(std::cout);
+   // behaviour library: given by --library, or else the library built with
+-- 
+2.34.1
+
