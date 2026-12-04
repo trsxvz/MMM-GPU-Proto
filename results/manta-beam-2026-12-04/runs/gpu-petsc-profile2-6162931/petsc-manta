@@ -1,0 +1,19 @@
+-fieldsplit_u_ksp_type cg
+-fieldsplit_u_ksp_norm_type natural
+-fieldsplit_u_ksp_rtol 1e-4
+-fieldsplit_u_ksp_atol 0
+-fieldsplit_u_ksp_max_it 2000
+-fieldsplit_u_pc_type hypre
+-fieldsplit_u_pc_hypre_type boomeramg
+-fieldsplit_u_pc_hypre_boomeramg_numfunctions 3
+-fieldsplit_u_pc_hypre_boomeramg_coarsen_type HMIS
+-fieldsplit_u_pc_hypre_boomeramg_interp_type ext+i
+-fieldsplit_u_pc_hypre_boomeramg_P_max 4
+-fieldsplit_u_pc_hypre_boomeramg_agg_nl 0
+-fieldsplit_u_pc_hypre_boomeramg_strong_threshold 0.5
+-fieldsplit_u_pc_hypre_boomeramg_relax_type_all l1scaled-SOR/Jacobi
+-fieldsplit_u_pc_hypre_boomeramg_relax_type_coarse Gaussian-elimination
+-fieldsplit_u_pc_hypre_boomeramg_grid_sweeps_all 1
+-fieldsplit_u_pc_hypre_boomeramg_max_levels 25
+-fieldsplit_u_pc_hypre_boomeramg_no_CF
+-fieldsplit_u_ksp_converged_reason

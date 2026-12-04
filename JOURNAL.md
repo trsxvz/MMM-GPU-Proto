@@ -11158,6 +11158,34 @@ impact test of the gallery of Manta).
 - Results in results/manta-beam-2026-12-04 (section "The mesh refined 7
   times"). Node-hours: 2.4.
 
+### 2026-12-04 (noon), the beam: the gap of iterations, the memory of Manta, a mesh it holds
+
+- Request: why the prototype makes 6 to 8 % more iterations of the
+  conjugate gradient than Manta with the same solver stack, and where the
+  memory of Manta goes; then, as -r 7 does not fit, the comparison on the
+  largest mesh Manta holds on two nodes.
+- The systems of the first two steps written by both codes with options of
+  PETSc only, the unknowns matched by the coordinates of the nodes, the
+  systems solved again in each numbering (`cases/manta/amg-ordering.c`):
+  the same matrices to 1.2e-16; the numbering changes the iterations by
+  -6 to +3 % either way (random orders as much); the gap of the
+  computations comes from Newton at the first, almost linear, steps (two
+  corrections for the prototype, one for Manta: products of the residuals
+  left by the two conjugate gradients 1.30e-8 against 0.87e-8, tolerance
+  1e-8), by chance. The numbering of MFEM makes the setups of BoomerAMG 8
+  to 10 % longer (locality); reverse Cuthill-McKee would gain 1 % of the
+  loop: not adopted.
+- Memory per phase (`--memory-report` of the beam, `FM_MEMORY_REPORT` of
+  the program of Manta): the first assembly of Manta makes its peak (COO
+  preallocation of its matrix and its assembly data), 1.07 GB per process
+  at -r 6 against 0.75 for the prototype; about 8 GB at -r 7: nothing in
+  the program of the beam can make it fit.
+- The mesh Manta holds: the beam with finer cubes (`beam-tet-13.mesh`,
+  `cases/manta/beam-base-mesh.py 13`) refined 3 times, 27,551,475
+  unknowns; Manta peaks at 4.07 GB per process (374 GB per node out of
+  538). Results in results/manta-beam-2026-12-04 ("Where the memory goes",
+  "The gap of conjugate gradient iterations"). Node-hours: 0.6.
+
 ### 2026-12-04 (afternoon), the layout campaign on the cores; Manta's rolling profiled
 
 - Request (user, via the coordinator): the configurations A to D on the
@@ -11188,3 +11216,41 @@ impact test of the gallery of Manta).
   `FM_RUN` and `FM_PROTO` (common.sh of fm-chain); (5) the Manta rolling
   input of the campaign lacked `timingPeriod`.
 - Node-hours: 11.7.
+
+### 2026-12-04 (afternoon), the beam: seven cells on one solver stack, PETSc on the GPUs
+
+- Request: a table of seven cells on 27.6 M unknowns, two nodes, ten
+  steps, the same Newton, Krylov solver and preconditioner everywhere:
+  Manta on the cores, the prototype on the cores (configurations B, C, D
+  through PETSc) and on the GPUs, the GPUs also through the CG of PETSc and
+  `PCHYPRE` on the device; at least three computations per cell; the
+  kept pattern for the matrices of PETSc and an optional RCM numbering
+  (mfem-mgis patch 0325) as extra lines, with NewtonK0.
+- mfem-mgis patch 0325: the tangent operator of PETSc with a kept pattern
+  (`MatSetPreallocationCOO` once, `MatSetValuesCOO` after), on the device
+  when the solvers of PETSc compute there (`MATAIJHIPSPARSE`, the
+  essential degrees of freedom eliminated by the values); the numbering
+  `LinearSystemNumbering` `RCM`; tests on the cores and on the GPU. PETSc
+  3.24.1 built with HIP against the hypre of the prototype, in its own
+  prefix of the campaign (the first build went into the deployment of the
+  prototype through the variable `P`: uninstalled, checked).
+- Trap: `PCHYPRE` converts the matrix of PETSc into a matrix of hypre at
+  each setup, and builds its pattern again, on the host, whenever the
+  matrix changes. With the prediction in a second matrix, two such
+  conversions per step: 190 s on the GPUs against 77 s for the PCG of
+  hypre. The prediction is now assembled from the local matrix and in the
+  global matrix of the tangent operator (sharing only the global matrix
+  was worse: the kept pattern is recognized by the arrays of the local
+  matrix, so it was set up again at each change).
+- The cells (loop, s): GPUs D 92.1, B 93.9, C 93.9; cores, prototype C
+  849.9, D 856.2, B 904.9; Manta 905.3; the GPUs 9.2 to 9.8 times faster;
+  Manta and the prototype within their spread on the cores (0.99 to 1.04
+  in the same allocations); same norm 765.2638971 and 34 Newton iterations
+  everywhere. The GPUs make 46 % more conjugate gradient iterations
+  (BoomerAMG with PMIS and l1-Jacobi, the settings hypre supports there).
+  On the GPUs, the CG of PETSc is 1.23 times slower than the PCG of hypre
+  (one-time setups on the host, 5 % more iterations); NewtonK0 66.3 s;
+  RCM gains nothing (0.96 to 1.07 on the GPUs).
+- Results in results/manta-beam-2026-12-04 ("The seven cells", "PETSc on
+  the GPUs"). Node-hours: 14.3 for these jobs, plus 3.7 for RCM on the
+  GPUs (results/rcm-gpu-2026-12-04).
