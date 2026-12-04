@@ -1,0 +1,14 @@
+srun: Job step's --cpus-per-task value exceeds that of job (24 > 1). Job step may never run.
+mpirun-srun: line 5: /lus/scratch/RES1/genden15/tchenaille/manta-layout-2026-12-04/scripts/trace-ranks.sh: No such file or directory
+mpirun-srun: line 5: /lus/scratch/RES1/genden15/tchenaille/manta-layout-2026-12-04/scripts/trace-ranks.sh: No such file or directory
+mpirun-srun: line 5: /lus/scratch/RES1/genden15/tchenaille/manta-layout-2026-12-04/scripts/trace-ranks.sh: No such file or directory
+mpirun-srun: line 5: /lus/scratch/RES1/genden15/tchenaille/manta-layout-2026-12-04/scripts/trace-ranks.sh: No such file or directory
+mpirun-srun: line 5: /lus/scratch/RES1/genden15/tchenaille/manta-layout-2026-12-04/scripts/trace-ranks.sh: No such file or directory
+mpirun-srun: line 5: /lus/scratch/RES1/genden15/tchenaille/manta-layout-2026-12-04/scripts/trace-ranks.sh: No such file or directory
+mpirun-srun: line 5: /lus/scratch/RES1/genden15/tchenaille/manta-layout-2026-12-04/scripts/trace-ranks.sh: No such file or directory
+mpirun-srun: line 5: /lus/scratch/RES1/genden15/tchenaille/manta-layout-2026-12-04/scripts/trace-ranks.sh: No such file or directory
+srun: error: a1093: tasks 4-7: Exited with exit code 127
+srun: Terminating StepId=6157403.21
+[2026-12-04T01:22:44.476] error: *** STEP 6157403.21 ON a1003 CANCELLED AT 2026-12-04T01:22:44 DUE TO TASK FAILURE ***
+[2026-12-04T01:22:44.477] error: --task-epilog failed status=15
+srun: error: a1003: tasks 0-3: Exited with exit code 127

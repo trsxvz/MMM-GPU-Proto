@@ -1,0 +1,36 @@
+srun: Job step's --cpus-per-task value exceeds that of job (24 > 1). Job step may never run.
+elements 8798208 | dofs 27000675 | smallest edge 3.088899291e-05 m | critical time step 6.10008733e-09 s | time step 3.050043665e-09 s
+steps 1000 | time 3.050043665e-06 s | ||u|| 0.0003843158215 | deflection -5.226803908e-06 m | striker force -2534.409422 N on 455 nodes | supports force 0 N on 0 nodes
+kinetic energy 0.0008166165174 J | internal work 0.007102789747 J | constraints work 0.007919351263 J | balance 0 J
+momentum along y -0.00158481129 kg.m/s | impulse of the contact forces -0.00158481129 N.s | balance 4.33680869e-19 kg.m/s
+time 7.791 s | first step 0.559 s | outputs 0.002 s | per step 7.2379 ms | after the loop 0.000 s
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+ |-- start timetable ----------------------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                                 |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                                 |                  1 |           8.967526 |           8.992429 |           9.087952 |        100.000000% |          1.062267% |
+ | |--> Mesh::Constructor                 |                  1 |           0.882950 |           0.911981 |           0.981160 |         10.796267% |          7.585566% |
+ |    |--> Mesh::LoadMesh                 |                  1 |           0.029774 |           0.030538 |           0.031283 |          0.344221% |          2.438762% |
+ |    |--> Mesh::Run_ParUniformRefinement |                  3 |           0.817566 |           0.857942 |           0.931838 |         10.253555% |          8.613232% |
+ | |--> FED::Constructor                  |                  1 |           0.198433 |           0.278172 |           0.313589 |          3.450606% |         12.732345% |
+ | |--> CDTI::advance                     |               1000 |           7.753451 |           7.756867 |           7.758705 |         85.373525% |          0.023694% |
+ |    |--> CDTI::predict                  |               1000 |           0.056036 |           0.059901 |           0.063381 |          0.697415% |          5.809197% |
+ |    |--> CDTI::setup                    |               1000 |           0.018115 |           0.027362 |           0.040249 |          0.442878% |         47.098442% |
+ |       |--> NLEPIB::setup               |               1000 |           0.017510 |           0.026789 |           0.039638 |          0.436156% |         47.962061% |
+ |    |--> CDTI::integrate                |               1000 |           5.127354 |           5.128261 |           5.129015 |         56.437517% |          0.014688% |
+ |    |--> CDTI::residual                 |               1000 |           2.238650 |           2.312975 |           2.394662 |         26.349855% |          3.531716% |
+ |    |--> CDTI::accelerations            |               1000 |           0.038270 |           0.039263 |           0.041472 |          0.456341% |          5.625575% |
+ |    |--> CDTI::constraints              |               1000 |           0.043337 |           0.124736 |           0.199021 |          2.189948% |         59.553668% |
+ |    |--> CDTI::correct                  |               1000 |           0.053241 |           0.059897 |           0.063621 |          0.700057% |          6.216866% |
+ | |--> NLEPIB::update                    |               1000 |           0.029348 |           0.031267 |           0.034498 |          0.379602% |         10.334586% |
+ |-- end timetable ------------------------------------------------------------------------------------------------------------------------------------------------------|
+ copies of the arrays of the materials
+ host to device: 8 copies, 45046.8 MB, 0.469708 s
+ device to host: 0 copies, 0 MB, 0 s
+E20261204 01:27:26.652729 22909023165056 output_stream.cpp:105] Opened result file: /var/tmp/charpy-trace-6157449-rec/rank00000-a1029/trace_kernel_trace.csv
+E20261204 01:27:26.715695 22909023165056 output_stream.cpp:105] Opened result file: /var/tmp/charpy-trace-6157449-rec/rank00000-a1029/trace_agent_info.csv
