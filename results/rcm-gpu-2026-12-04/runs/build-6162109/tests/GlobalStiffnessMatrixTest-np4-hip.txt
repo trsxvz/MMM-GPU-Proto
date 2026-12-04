@@ -1,0 +1,62 @@
+order 1, 1 components, values 1: maximum relative difference 4.93012e-17
+order 1, 1 components, values 1: checksum 1f332b193c5416d0
+order 1, 1 components, values 2: maximum relative difference 0
+order 1, 1 components, values 2: checksum ad1136a8972d8573
+order 1, 1 components, another pattern on one process: maximum relative difference 0
+order 1, 1 components, another pattern on one process: checksum 8ee74a6d4f63dabb
+order 1, 1 components, first pattern again: maximum relative difference 0
+order 1, 1 components, first pattern again: checksum a32658a3b527debd
+order 1, 1 components, columns sorted in other arrays: maximum relative difference 0
+order 1, 1 components, columns sorted in other arrays: checksum 9ff9c37a56c83c66
+order 1, 1 components, first pattern on all the processes: maximum relative difference 0
+order 1, 1 components, first pattern on all the processes: checksum f803998207bb8ab7
+order 1, 1 components, other arrays on one process: maximum relative difference 0
+order 1, 1 components, other arrays on one process: checksum 7c46fecda3058a5b
+order 1, 3 components, values 1: maximum relative difference 5.2388e-17
+order 1, 3 components, values 1: checksum ac7d6d10d2bc64d1
+order 1, 3 components, values 2: maximum relative difference 0
+order 1, 3 components, values 2: checksum 70a373ca8a3087b6
+order 1, 3 components, another pattern on one process: maximum relative difference 0
+order 1, 3 components, another pattern on one process: checksum 93e9aa11f5a16891
+order 1, 3 components, first pattern again: maximum relative difference 7.99447e-17
+order 1, 3 components, first pattern again: checksum 46ce51fc219312fb
+order 1, 3 components, columns sorted in other arrays: maximum relative difference 4.79111e-17
+order 1, 3 components, columns sorted in other arrays: checksum 125bb517842d4ca2
+order 1, 3 components, first pattern on all the processes: maximum relative difference 1.49239e-17
+order 1, 3 components, first pattern on all the processes: checksum 39b75fb3a4f92020
+order 1, 3 components, other arrays on one process: maximum relative difference 8.67117e-17
+order 1, 3 components, other arrays on one process: checksum 1d976098cd401066
+order 2, 1 components, values 1: maximum relative difference 2.06727e-17
+order 2, 1 components, values 1: checksum 7dc9f99cf9d24813
+order 2, 1 components, values 2: maximum relative difference 0
+order 2, 1 components, values 2: checksum 1a7bb4186d2b46e0
+order 2, 1 components, another pattern on one process: maximum relative difference 0
+order 2, 1 components, another pattern on one process: checksum f1a13d6fd824b2b6
+order 2, 1 components, first pattern again: maximum relative difference 0
+order 2, 1 components, first pattern again: checksum 9131a6636d4fcaa
+order 2, 1 components, columns sorted in other arrays: maximum relative difference 0
+order 2, 1 components, columns sorted in other arrays: checksum 6545a90047ba02b9
+order 2, 1 components, first pattern on all the processes: maximum relative difference 0
+order 2, 1 components, first pattern on all the processes: checksum 2486d0a20928d1b2
+order 2, 1 components, other arrays on one process: maximum relative difference 3.49484e-17
+order 2, 1 components, other arrays on one process: checksum 6a6b148e9cebaed8
+order 2, 3 components, values 1: maximum relative difference 1.7515e-16
+order 2, 3 components, values 1: checksum 898dc8a093114b6
+order 2, 3 components, values 2: maximum relative difference 9.61838e-17
+order 2, 3 components, values 2: checksum 2d58c8b96d2a7778
+order 2, 3 components, another pattern on one process: maximum relative difference 0
+order 2, 3 components, another pattern on one process: checksum c671b61b8fbd0402
+order 2, 3 components, first pattern again: maximum relative difference 3.86137e-17
+order 2, 3 components, first pattern again: checksum 9742fef6a08fb627
+order 2, 3 components, columns sorted in other arrays: maximum relative difference 1.5895e-16
+order 2, 3 components, columns sorted in other arrays: checksum b8ac79fd0a577600
+order 2, 3 components, first pattern on all the processes: maximum relative difference 1.39895e-16
+order 2, 3 components, first pattern on all the processes: checksum aeedf5d7a8575da
+order 2, 3 components, other arrays on one process: maximum relative difference 1.33318e-16
+order 2, 3 components, other arrays on one process: checksum 86ce5874b7b2c957
+operations after a second assembly, product: maximum relative difference 0 with the product of hypre (0.501182 for the first values)
+operations after a second assembly, transposed product: maximum relative difference 0 with the product of hypre (0.501182 for the first values)
+operations after a second assembly, Gauss-Seidel smoother: maximum relative difference 0 with the product of hypre (1.00405 for the first values)
+operations after a second assembly, l1 Gauss-Seidel smoother: maximum relative difference 0 with the product of hypre (1.00405 for the first values)
+operations after a second assembly, l1-Jacobi smoother: maximum relative difference 0 with the product of hypre (0.994223 for the first values)
+success
