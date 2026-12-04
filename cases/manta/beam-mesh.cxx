@@ -1,32 +1,154 @@
 /*!
  * \file   beam-mesh.cxx
  * \brief  The mesh of the beam of the prototype (cases/beam) refined by MFEM,
- * written in the format 2.2 of gmsh for Manta.
+ * written in the format 2.2 of gmsh for Manta, in one file or split by
+ * process.
  *
  * The beam of the prototype reads `beam-tet.mesh` of MFEM and refines it
  * uniformly (`NumberOfUniformRefinements`, option -r of the case). Manta
  * reads meshes of gmsh: this tool refines the same mesh with the same
- * function of MFEM (`Mesh::UniformRefinement`, sequential) and writes the
- * result, so that the two codes compute on the same tetrahedra. The
- * tetrahedra are written with a positive volume (two vertices exchanged if
- * needed: the element is the same), in one physical group of dimension 3;
- * the boundary triangles of the attributes asked for are written in one
- * physical group each (numbers 2, 3, ...: Manta reads the numbers of the
- * groups without their dimension).
+ * functions of MFEM and writes the result, so that the two codes compute on
+ * the same tetrahedra. The tetrahedra are written with a positive volume
+ * (two vertices exchanged if needed: the element is the same), in one
+ * physical group of dimension 3; the boundary triangles of the attributes
+ * asked for are written in one physical group each (numbers 2, 3, ...:
+ * Manta reads the numbers of the groups without their dimension).
+ *
+ * - One file (`Mesh::UniformRefinement`, sequential), read by Manta on one
+ *   process (format GMSH of `readAndPartition`).
+ * - Split by process, when the name of the output holds a `*`: the program
+ *   runs with as many MPI processes as the computation of Manta and refines
+ *   and partitions the mesh as the beam of the prototype does with the same
+ *   number of processes (mfem-mgis, `MeshDiscretization`: sequential
+ *   refinements until each process has at least 8 elements, partition of
+ *   METIS by `mfem::ParMesh`, then parallel refinements); each process
+ *   writes its elements and its boundary triangles in the file whose `*` is
+ *   replaced by its rank, with the global numbers of the vertices as tags of
+ *   the nodes (the global numbers of the degrees of freedom of P1 scalar
+ *   elements, plus one), which Manta uses to glue the parts (format
+ *   SPLITTEDGMSH of `readAndPartition`, module io_gmsh, partition kept).
  *
  * usage: beam-mesh <input.mesh> <refinements> <output.msh> <volume name>
  *          <attribute>:<name> [<attribute>:<name>...]
  * for instance: beam-mesh beam-tet.mesh 4 beam-r4.msh beam 1:clamped 2:loaded
+ * or: mpirun -n 192 beam-mesh beam-tet.mesh 7 'beam-r7.*.msh' beam 1:clamped
+ *       2:loaded
  */
 
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <iostream>
 #include <string>
 #include <utility>
 #include <vector>
 #include "mfem.hpp"
+
+namespace {
+
+  //! \brief physical group of boundary triangles: attribute and name
+  using Group = std::pair<int, std::string>;
+
+  /*!
+   * \brief write the tetrahedra and the boundary triangles of the groups of
+   * a mesh in the format 2.2 of gmsh
+   * \return the number of tetrahedra written with two vertices exchanged,
+   * or -1 on failure
+   * \param[in] path: output file
+   * \param[in] mesh: mesh
+   * \param[in] tag: tag of the node of a vertex
+   * \param[in] volume: name of the physical group of the tetrahedra
+   * \param[in] groups: groups of boundary triangles
+   */
+  long write(const std::string& path,
+             const mfem::Mesh& mesh,
+             const std::function<long long(int)>& tag,
+             const std::string& volume,
+             const std::vector<Group>& groups,
+             std::size_t& ntriangles) {
+    for (int e = 0; e != mesh.GetNE(); ++e) {
+      if (mesh.GetElementType(e) != mfem::Element::TETRAHEDRON) {
+        std::cerr << "beam-mesh: only tetrahedra are supported\n";
+        return -1;
+      }
+    }
+    auto* const f = std::fopen(path.c_str(), "w");
+    if (f == nullptr) {
+      std::cerr << "beam-mesh: can't open '" << path << "'\n";
+      return -1;
+    }
+    // boundary triangles of each group
+    auto triangles = std::vector<std::array<int, 4>>{};
+    for (int b = 0; b != mesh.GetNBE(); ++b) {
+      const auto attribute = mesh.GetBdrAttribute(b);
+      for (std::size_t g = 0; g != groups.size(); ++g) {
+        if (groups[g].first != attribute) {
+          continue;
+        }
+        mfem::Array<int> v;
+        mesh.GetBdrElementVertices(b, v);
+        if (v.Size() != 3) {
+          std::cerr << "beam-mesh: only triangles are supported on the "
+                       "boundary\n";
+          std::fclose(f);
+          return -1;
+        }
+        triangles.push_back({static_cast<int>(g) + 2, v[0], v[1], v[2]});
+      }
+    }
+    ntriangles = triangles.size();
+    std::fprintf(f, "$MeshFormat\n2.2 0 8\n$EndMeshFormat\n");
+    std::fprintf(f, "$PhysicalNames\n%zu\n", groups.size() + 1);
+    std::fprintf(f, "3 1 \"%s\"\n", volume.c_str());
+    for (std::size_t g = 0; g != groups.size(); ++g) {
+      std::fprintf(f, "2 %zu \"%s\"\n", g + 2, groups[g].second.c_str());
+    }
+    std::fprintf(f, "$EndPhysicalNames\n$Nodes\n%d\n", mesh.GetNV());
+    for (int i = 0; i != mesh.GetNV(); ++i) {
+      const auto* const x = mesh.GetVertex(i);
+      std::fprintf(f, "%lld %.17g %.17g %.17g\n", tag(i), x[0], x[1], x[2]);
+    }
+    std::fprintf(f, "$EndNodes\n$Elements\n%zu\n",
+                 triangles.size() + static_cast<std::size_t>(mesh.GetNE()));
+    auto id = std::size_t{};
+    for (const auto& t : triangles) {
+      std::fprintf(f, "%zu 2 2 %d %d %lld %lld %lld\n", ++id, t[0], t[0],
+                   tag(t[1]), tag(t[2]), tag(t[3]));
+    }
+    auto inverted = long{};
+    for (int e = 0; e != mesh.GetNE(); ++e) {
+      mfem::Array<int> v;
+      mesh.GetElementVertices(e, v);
+      const auto* const a = mesh.GetVertex(v[0]);
+      const auto* const b = mesh.GetVertex(v[1]);
+      const auto* const c = mesh.GetVertex(v[2]);
+      const auto* const d = mesh.GetVertex(v[3]);
+      double u[3], w[3], z[3];
+      for (int k = 0; k != 3; ++k) {
+        u[k] = b[k] - a[k];
+        w[k] = c[k] - a[k];
+        z[k] = d[k] - a[k];
+      }
+      const auto volume_ = u[0] * (w[1] * z[2] - w[2] * z[1]) -
+                           u[1] * (w[0] * z[2] - w[2] * z[0]) +
+                           u[2] * (w[0] * z[1] - w[1] * z[0]);
+      if (volume_ < 0) {
+        std::swap(v[2], v[3]);
+        ++inverted;
+      }
+      std::fprintf(f, "%zu 4 2 1 1 %lld %lld %lld %lld\n", ++id, tag(v[0]),
+                   tag(v[1]), tag(v[2]), tag(v[3]));
+    }
+    std::fprintf(f, "$EndElements\n");
+    if (std::fclose(f) != 0) {
+      std::cerr << "beam-mesh: can't write '" << path << "'\n";
+      return -1;
+    }
+    return inverted;
+  }  // end of write
+
+}  // end of namespace
 
 int main(int argc, char** argv) {
   if (argc < 6) {
@@ -35,7 +157,8 @@ int main(int argc, char** argv) {
     return EXIT_FAILURE;
   }
   const auto refinements = std::atoi(argv[2]);
-  auto groups = std::vector<std::pair<int, std::string>>{};
+  const auto output = std::string{argv[3]};
+  auto groups = std::vector<Group>{};
   for (int i = 5; i != argc; ++i) {
     const auto a = std::string{argv[i]};
     const auto p = a.find(':');
@@ -45,90 +168,81 @@ int main(int argc, char** argv) {
     }
     groups.emplace_back(std::stoi(a.substr(0, p)), a.substr(p + 1));
   }
-  mfem::Mesh mesh(argv[1], 1, 1);
-  if (mesh.Dimension() != 3) {
-    std::cerr << "beam-mesh: a mesh of dimension 3 is expected\n";
-    return EXIT_FAILURE;
-  }
-  for (int i = 0; i != refinements; ++i) {
-    mesh.UniformRefinement();
-  }
-  for (int e = 0; e != mesh.GetNE(); ++e) {
-    if (mesh.GetElementType(e) != mfem::Element::TETRAHEDRON) {
-      std::cerr << "beam-mesh: only tetrahedra are supported\n";
+  const auto star = output.find('*');
+  if (star == std::string::npos) {
+    // one file
+    mfem::Mesh mesh(argv[1], 1, 1);
+    if (mesh.Dimension() != 3) {
+      std::cerr << "beam-mesh: a mesh of dimension 3 is expected\n";
       return EXIT_FAILURE;
     }
+    for (int i = 0; i != refinements; ++i) {
+      mesh.UniformRefinement();
+    }
+    auto ntriangles = std::size_t{};
+    const auto inverted =
+        write(output, mesh, [](const int v) { return v + 1LL; }, argv[4],
+              groups, ntriangles);
+    if (inverted < 0) {
+      return EXIT_FAILURE;
+    }
+    std::cout << "beam-mesh: " << refinements << " refinements, "
+              << mesh.GetNV() << " nodes, " << mesh.GetNE()
+              << " tetrahedra (" << inverted
+              << " written with two vertices exchanged), " << ntriangles
+              << " boundary triangles\n";
+    return EXIT_SUCCESS;
   }
-  auto* const f = std::fopen(argv[3], "w");
-  if (f == nullptr) {
-    std::cerr << "beam-mesh: can't open '" << argv[3] << "'\n";
+  // split by process, as the beam of the prototype refines and partitions
+  mfem::Mpi::Init(argc, argv);
+  const auto nprocs = mfem::Mpi::WorldSize();
+  const auto rank = mfem::Mpi::WorldRank();
+  // read as mfem-mgis reads it (loadMeshSequential: edges not generated)
+  auto smesh = mfem::Mesh(argv[1], 0, 1);
+  auto sequential = 0;
+  if (refinements > 0) {
+    while ((static_cast<double>(smesh.GetNE()) / nprocs < 8) &&
+           (sequential < refinements)) {
+      smesh.UniformRefinement();
+      ++sequential;
+    }
+  }
+  auto pmesh = mfem::ParMesh(MPI_COMM_WORLD, smesh);
+  smesh.Clear();
+  for (int i = sequential; i < refinements; ++i) {
+    pmesh.UniformRefinement();
+  }
+  // global numbers of the vertices: the true degrees of freedom of P1
+  // scalar elements, whose local degrees of freedom are the vertices
+  auto fec = mfem::H1_FECollection(1, 3);
+  auto fespace = mfem::ParFiniteElementSpace(&pmesh, &fec, 1);
+  if (fespace.GetNDofs() != pmesh.GetNV()) {
+    std::cerr << "beam-mesh: the vertices are not the degrees of freedom of "
+                 "the P1 elements\n";
     return EXIT_FAILURE;
   }
-  // boundary triangles of each group
-  auto triangles = std::vector<std::array<int, 4>>{};
-  for (int b = 0; b != mesh.GetNBE(); ++b) {
-    const auto attribute = mesh.GetBdrAttribute(b);
-    for (std::size_t g = 0; g != groups.size(); ++g) {
-      if (groups[g].first != attribute) {
-        continue;
-      }
-      mfem::Array<int> v;
-      mesh.GetBdrElementVertices(b, v);
-      if (v.Size() != 3) {
-        std::cerr << "beam-mesh: only triangles are supported on the "
-                     "boundary\n";
-        return EXIT_FAILURE;
-      }
-      triangles.push_back({static_cast<int>(g) + 2, v[0], v[1], v[2]});
-    }
+  auto path = output;
+  path.replace(star, 1, std::to_string(rank));
+  auto ntriangles = std::size_t{};
+  const auto inverted = write(
+      path, pmesh,
+      [&fespace](const int v) {
+        return static_cast<long long>(fespace.GetGlobalTDofNumber(v)) + 1;
+      },
+      argv[4], groups, ntriangles);
+  auto counts = std::array<long long, 4>{
+      static_cast<long long>(pmesh.GetNE()), static_cast<long long>(inverted),
+      static_cast<long long>(ntriangles), inverted < 0 ? 1LL : 0LL};
+  MPI_Allreduce(MPI_IN_PLACE, counts.data(), 4, MPI_LONG_LONG, MPI_SUM,
+                MPI_COMM_WORLD);
+  if (rank == 0) {
+    std::cout << "beam-mesh: " << refinements << " refinements ("
+              << sequential << " sequential), " << nprocs << " parts, "
+              << fespace.GlobalTrueVSize() << " nodes, " << counts[0]
+              << " tetrahedra (" << counts[1]
+              << " written with two vertices exchanged), " << counts[2]
+              << " boundary triangles" << (counts[3] != 0 ? ", FAILURES" : "")
+              << "\n";
   }
-  std::fprintf(f, "$MeshFormat\n2.2 0 8\n$EndMeshFormat\n");
-  std::fprintf(f, "$PhysicalNames\n%zu\n", groups.size() + 1);
-  std::fprintf(f, "3 1 \"%s\"\n", argv[4]);
-  for (std::size_t g = 0; g != groups.size(); ++g) {
-    std::fprintf(f, "2 %zu \"%s\"\n", g + 2, groups[g].second.c_str());
-  }
-  std::fprintf(f, "$EndPhysicalNames\n$Nodes\n%d\n", mesh.GetNV());
-  for (int i = 0; i != mesh.GetNV(); ++i) {
-    const auto* const x = mesh.GetVertex(i);
-    std::fprintf(f, "%d %.17g %.17g %.17g\n", i + 1, x[0], x[1], x[2]);
-  }
-  std::fprintf(f, "$EndNodes\n$Elements\n%zu\n",
-               triangles.size() + static_cast<std::size_t>(mesh.GetNE()));
-  auto id = std::size_t{};
-  for (const auto& t : triangles) {
-    std::fprintf(f, "%zu 2 2 %d %d %d %d %d\n", ++id, t[0], t[0], t[1] + 1,
-                 t[2] + 1, t[3] + 1);
-  }
-  auto inverted = 0;
-  for (int e = 0; e != mesh.GetNE(); ++e) {
-    mfem::Array<int> v;
-    mesh.GetElementVertices(e, v);
-    const auto* const a = mesh.GetVertex(v[0]);
-    const auto* const b = mesh.GetVertex(v[1]);
-    const auto* const c = mesh.GetVertex(v[2]);
-    const auto* const d = mesh.GetVertex(v[3]);
-    double u[3], w[3], z[3];
-    for (int k = 0; k != 3; ++k) {
-      u[k] = b[k] - a[k];
-      w[k] = c[k] - a[k];
-      z[k] = d[k] - a[k];
-    }
-    const auto volume = u[0] * (w[1] * z[2] - w[2] * z[1]) -
-                        u[1] * (w[0] * z[2] - w[2] * z[0]) +
-                        u[2] * (w[0] * z[1] - w[1] * z[0]);
-    if (volume < 0) {
-      std::swap(v[2], v[3]);
-      ++inverted;
-    }
-    std::fprintf(f, "%zu 4 2 1 1 %d %d %d %d\n", ++id, v[0] + 1, v[1] + 1,
-                 v[2] + 1, v[3] + 1);
-  }
-  std::fprintf(f, "$EndElements\n");
-  std::fclose(f);
-  std::cout << "beam-mesh: " << refinements << " refinements, "
-            << mesh.GetNV() << " nodes, " << mesh.GetNE() << " tetrahedra ("
-            << inverted << " written with two vertices exchanged), "
-            << triangles.size() << " boundary triangles\n";
-  return EXIT_SUCCESS;
+  return counts[3] == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
