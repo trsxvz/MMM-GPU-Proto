@@ -24,6 +24,60 @@ Times are the ones of Adastra (CET).
   sensitivity study; non-law point kernels reported separately; TFEL of the
   repository (20-24/11) as a lever (done, see below).
 
+## Phase 14 (Opus continuation): documents for Thomas, configurations A to D
+
+Requested (04/12, coordinator): update the three documents for Thomas (the
+English report `pour-thomas/aos-soa-explicit-mi300a`, the French report
+`comptes-rendus/disposition-AoS-SoA-2026-12-01.md`, the synthesis
+`synthese/point-avancement-2026-12`) with the results of phases 12 and 13
+(no ×1.32 "SoA against AoS = Manta", three layouts, CPU-only numbers);
+then, before finalising them: (1) the "Manta-like everywhere"
+configurations A (SoA, byNODES, inverse Jacobians component by
+component), B (SoA, byVDIM), C (AoS by array, byVDIM, inverse Jacobians
+point by point), D (records, byVDIM, point by point) on both explicit
+cases, 2 nodes, alternated rounds, traces, cores (A, C, D), bitwise
+checks; (2) the differences still left with Manta's storage, with the
+share of the step their kernels take; (3) the same configurations on two
+implicit cases (beam at 51 M unknowns, polycrystal of the fait marquant
+with 1200 grains), 2 nodes, 3 runs each, timers of the loop, profiling
+synchronised, spread per run; whether mfem-mgis tells BoomerAMG the
+ordering; one line on the linear solver (BSR estimate marked as such);
+(4) step breakdown figures (en, fr). The documents are outside the
+repository and not committed.
+
+State (04/12, 03:10): done.
+
+- (1) done, `results/manta-layout-2026-12-04` section 4 (jobs 6157621,
+  6157622, 4 rounds of A to E): D / best of A, B = 1.37 (Charpy) and 1.32
+  (rolling); B / A 1.02 and 0.99 (the ordering weighs nothing); cores D /
+  C 1.14 and 1.07. Same histories to the bit at equal ordering; the two
+  orderings differ in the energies only (8e-16 and 2.7e-15 relative).
+- (2) done, README section 4: grouping of the 8 points per field (65-67 %
+  of the step of D), all the nodal vectors of a node in one record (5-6 %,
+  scatter 13 % outside Manta's records too), MFEM's element data
+  (48-49 %), physical shape derivatives stored per point (34-35 %);
+  bounds of the time concerned, effects not measured.
+- (3) done, README section 5. beam (job 6157960, `-r 7`, 51 M unknowns,
+  NewtonK0, PCG + BoomerAMG, 1e-4; A to D rotated, 3 rounds): loop 103 to
+  112 s, within the spread of the runs (D 98.6 to 129.1 s); linear solves
+  86-87 % of the loop, integration 1 %. Polycrystal (job 6158046, 1200
+  grains, 20 steps of 1 s, solvers of the series; no ordering option in
+  its driver, so A, C', D' by nodes): loop 86.8 / 87.3 / 88.1 s, records
+  +1.5 % through the integration (+4 %); linear solves 64 %, integration
+  23-24 %. GPU runs not reproducible to the bit even for one configuration
+  (hypre on the GPU): same Newton iterations (beam: 11 of 12 runs) and
+  norms, polycrystal stresses within 5.2e-7. mfem-mgis tells BoomerAMG the
+  ordering (`SetSystemsOptions`); the profiling sections wait for the GPU
+  (patch 0011); the AMG setup is not timed apart (inside the solves).
+  Side checks kept: beam `-r 6` on 1 node (6157916), polycrystal 5 steps
+  (6157961). BSR estimate (25-30 % of the traffic of the product by the
+  matrix) written as an estimate, not measured.
+- (4) done: `comptes-rendus/figures/figures.py` (outside the repository)
+  reads the runs of this directory: per-step, step-breakdown (explicit A
+  to D from the traces, implicit from the timers), cores-breakdown,
+  kernel-shares; en in the report, fr in the French report.
+- Node-hours of phase 14: 3.2 (jobs 6157587, 6157588, 6157621, 6157622, 6157916, 6157960, 6157961, 6158046).
+
 ## Phase 13 (Opus continuation): Manta's real layout on the GPU
 
 Requested (04/12, user via the coordinator): (1) establish from Manta's

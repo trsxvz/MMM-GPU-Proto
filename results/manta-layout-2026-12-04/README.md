@@ -34,6 +34,25 @@ cost 7 and 11 % per step against AoS (the inner forces read PK1 with a
 stride of 640 bytes) and are 1.49 and 1.48 times faster than SoA. All the
 computations of the three layouts give the same histories to the bit.
 
+**Result (Manta-like everywhere, section 4).** With the nodal vectors
+ordered by dimension and the inverse jacobians point by point as well
+(configuration D), the time per step is **1.37 times** (Charpy) and
+**1.32 times** (rolling) the one of the best configuration (SoA, A or B);
+nearly all of it comes from the records: the ordering of the nodal
+vectors weighs nothing measurable (B / A = 1.02 and 0.99). On the cores,
+D costs 1.14 and 1.07 times AoS by array (C).
+
+**Result (implicit, section 5).** On the beam (51 M unknowns) and on the
+polycrystal of the fait marquant (1200 grains), the configurations do
+not differ beyond the spread of the runs. Beam: loop over the steps 103
+to 112 s in the four configurations (D alone spreads from 98.6 to 129.1
+s), 86-87 % of it in the linear solves, 1 % in the integration of the
+behaviours. Polycrystal (no ordering by dimension: A, C', D'): the records
+cost 1.5 % of the loop (88.1 against 86.8 s), through the integration of
+the behaviours (+4 %), which takes 23-24 % of the loop. mfem-mgis tells
+BoomerAMG the ordering of the unknowns; the matrix is stored in CSR in
+both orderings.
+
 ## 1. What Manta's records hold
 
 Sources: Manta at commit `336599c9` (clone of the campaign
@@ -352,6 +371,243 @@ forces (0.90 to 0.97 ms) would write the same kind of vector as here.
   with the tests: `build-tests.slurm` builds them with `FM_UNIT_TARGETS`
   (job 6157420, all passed).
 
+## 4. Manta-like everywhere: records, nodal vectors by dimension, inverse jacobians point by point
+
+The records of section 3 change the data of the materials only. Two more
+choices bring the prototype closer to Manta's storage: the nodal vectors
+ordered by dimension (`byVDIM`: the three components of a node
+contiguous, the MFEM option closest to Manta's node records, which hold
+U, V, G and two more vectors of a node together) and the inverses of the
+jacobians at the points stored point by point (the internal array of the
+prototype closest to Manta's per-point geometric data). Five
+configurations, all with the fused kernel of the gradients, in turn on
+the same nodes (4 rounds, the order of the configurations rotated at each
+round, one traced computation per configuration in the last round), jobs
+6157621 (Charpy) and 6157622 (rolling), tables in
+`statistics-everywhere-*.md`:
+
+| configuration | data of the materials | nodal vectors | inverse jacobians |
+|---|---|---|---|
+| A, flexible, best GPU (reference) | SoA | by nodes | component by component |
+| B | SoA | by dimension | component by component |
+| C, AoS everywhere | AoS by array | by dimension | point by point |
+| D, Manta-like everywhere | records | by dimension | point by point |
+| E | AoS by array | by nodes | component by component |
+
+### GPUs, time per step (ms, means of 4 runs)
+
+| | A | B | C | D | E |
+|---|---|---|---|---|---|
+| Charpy | **5.418** | 5.537 | 6.174 | 7.403 | 6.168 |
+| rolling | 5.836 | **5.791** | 6.660 | 7.624 | 6.481 |
+
+| ratio (bootstrap interval at 95 %) | Charpy | rolling |
+|---|---|---|
+| **D / best of A and B** | **1.366** (1.356 to 1.377), against A | **1.317** (1.307 to 1.327), against B |
+| B / A (ordering of the nodal vectors, SoA) | 1.022 (1.001 to 1.050) | 0.992 (0.981 to 1.005) |
+| C / A | 1.140 (1.111 to 1.187) | 1.141 (1.094 to 1.217) |
+| E / A | 1.139 (1.104 to 1.174) | 1.111 (1.081 to 1.151) |
+| C / E (ordering and inverse jacobians, AoS) | 1.001 (0.959 to 1.051) | 1.028 (0.971 to 1.097) |
+| D / C | 1.199 (1.151 to 1.229) | 1.145 (1.073 to 1.192) |
+
+- **Manta-like everywhere costs 1.37 (Charpy) and 1.32 (rolling) times
+  the best configuration on the GPUs.** Nearly all of it is the records:
+  the ordering of the nodal vectors changes nothing measurable (B / A
+  within 1 to 2 % on either side, C / E within the noise), nor the layout
+  of the inverse jacobians.
+- AoS by array costs 1.11 to 1.14 here (1.08 to 1.11 in section 3 and in
+  phase 12, other allocations): the ratios of the configurations vary by
+  a few percent from an allocation to the other, the order does not.
+- Kernels (one MI300A, ms per step, Charpy / rolling): the nodal vectors by
+  dimension cost +0.02 to +0.05 ms in the scatter of the forces (A 0.90 /
+  0.90, B 0.92 / 0.91, D 0.95 / 0.97) and nothing in the gather (0.11 /
+  0.12) and the central differences (0.10 to 0.13); all the kernels: A
+  4.59 / 4.72, B 4.62 / 4.71, C 5.11 / 5.32, D 6.37 / 6.45, E 5.03 / 5.29.
+
+### Cores (CPU-only executable, 192 processes, 300 steps, one run each)
+
+| ms per step | A (SoA, by nodes) | C (AoS everywhere) | D (Manta-like everywhere) | E (AoS by array, by nodes) |
+|---|---|---|---|---|
+| Charpy | 178.4 | **107.0** | 121.8 | 114.0 |
+| rolling | 173.3 | **103.5** | 110.9 | 103.8 |
+
+- On the cores the best configuration is C (AoS by array): **D / C =
+  1.14 (Charpy) and 1.07 (rolling)**, D / E 1.07 and 1.07; A (SoA) is 1.67
+  times C. The difference between C and E (6 % on Charpy, none on
+  rolling) rests on one run of each.
+
+### Results to the bit
+
+With the same ordering of the nodal vectors, the histories are the same to
+the bit in all the configurations (A and E, B and C, C and D, in each of
+the 4 rounds of each case, and on the cores). The two orderings differ in
+the energies only (sums over the degrees of freedom in another order): at
+most 8e-16 of the largest value on Charpy (from the step 700), 2.7e-15 on
+rolling (from the step 50) on the GPUs, 7.7e-14 on rolling on the cores;
+the displacements, the deflection and the forces are the same to the bit.
+
+### What still differs from Manta's storage
+
+Share of the step of the kernels each difference would touch (traces of
+D, one MI300A; step of D: 7.40 ms Charpy, 7.62 ms rolling). These bound
+the time concerned, not the effect, which is not measured:
+
+1. **The grouping of the 8 points of an element per field** (Manta's
+   records are per element; here per point): the kernels which read or
+   write the data of the materials, gradients, behaviour, inner forces,
+   4.96 and 4.98 ms, **67 and 65 %** of the step. From the layout, the
+   per-point records are estimated to be no less favourable than Manta's
+   (section 3).
+2. **All the nodal vectors of a node in one record** (Manta: U, V, G and
+   two vectors of the central differences in one record per node, each
+   padded to 8 values; `byVDIM` only groups the components of one vector):
+   the gather of the displacements, the central differences and the other
+   nodal vector kernels (zeroing, additions, exchanges of the shared
+   nodes, contact), 0.40 to 0.45 ms, **5 to 6 %** of the step; the scatter
+   of the forces (0.95 and 0.97 ms, 13 %) writes the force vector, which
+   Manta keeps out of its records (vector of the linear system).
+3. **The element data of MFEM** (E-vectors: the values of the unknowns
+   and of the forces element by element, in the layout fixed by MFEM): the
+   gather, the gradients, the inner forces and the scatter, 3.62 and 3.68
+   ms, **49 and 48 %** of the step (the same kernels as 1 and 2 in part).
+4. **The physical derivatives of the shape functions stored at each point**
+   (Manta: 8 x 3 values per point, padded to 32, part of its 129 values per
+   point against 80 here; the prototype computes them from the inverse
+   jacobians, 9 values per point, and the reference derivatives shared by
+   all the elements): the gradients and the inner forces, 2.56 and 2.59
+   ms, **35 and 34 %** of the step.
+
+## 5. Implicit cases: the same configurations
+
+Two implicit cases on 2 nodes (8 MI300A, one process per GPU), the
+configurations of section 4 in turn on the same nodes, 3 runs each:
+
+- **beam** (`cases/beam`, job 6157960): beam-tet.mesh refined 7 times
+  (1 serial, 6 parallel refinements), 51,171,075 unknowns, P1 tetrahedra,
+  isotropic linear hardening plasticity, clamped end and imposed
+  transverse displacement, 10 steps; NewtonK0 (fixed point whose
+  conjugate gradient is preconditioned by BoomerAMG built once on the
+  elastic operator, relative tolerance 1e-4 of the conjugate gradient,
+  1e-8 of the residual), elastic prediction at each step: options
+  `-r 7 -n 10 -mi 3000 -nls fixed-point -fpm newton-k0 -tls CGSolver
+  -els amg -k0 -ls pcg-amg -lt 1e-4`; configurations A, B, C, D rotated
+  at each round (`cases/beam/adastra/orderings.slurm`);
+- **polycrystal** (job 6158046): the case of the fait marquant, 1200
+  grains, Mono_UO2_Cosh_Jaco3, 39,717,234 unknowns, the time stepping of the fait marquant (20 steps of 1 s,
+  up to 1 % strain), order 2, refinement 0 (the mesh of the series,
+  partitioned for 8 processes), the solvers of the series
+  (`solver_label=best`): NewtonK0 with the Eisenstat-Walker tolerance of
+  the linear solver (initial 0.01), HyprePCG preconditioned by BoomerAMG,
+  backtracking line search, prediction by linear extrapolation; configurations
+  A, C', D' one after the other at each of the 3 repetitions
+  (`cases/polycrystal/adastra-fm/layout-ab.slurm` run through
+  `cases/charpy/adastra/polycrystal.sh`, with the executable and the
+  behaviour library built in the campaign).
+
+The polycrystal has no option for the ordering of the unknowns
+(`UniaxialPolycrystal` of mm-opera-hpc always builds its space by nodes;
+adding one is a change of mm-opera-hpc, not done): **B, C and D cannot
+run on it**. It runs C' (AoS by array) and D' (records), by nodes, with
+the inverse Jacobians component by component, as A; section 4 shows that
+neither the ordering nor the inverse Jacobians weigh anything measurable
+in the explicit cases.
+
+### Timers
+
+The loop over the steps (NLEP::solve, without the start-up: mesh,
+partition, refinements, setup of the problem) is split from the profile
+of mfem-mgis (mean over the processes; `implicit-sections.py`):
+
+- integration of the behaviours with the tangent (FPS::integrate without
+  the assembly of the elastic operator it holds, PRED::integrate);
+- assembly (NS::getJacobian wherever it is, NS::computeResidual, the
+  forms and the assembly of the predictions);
+- linear solves (MFEM::Mult(r,c), PRED::solve), **the setup of BoomerAMG
+  included**: hypre sets it up at its first application, inside these
+  sections, and the profile does not time it apart;
+- the rest of the loop.
+
+The sections of the profile wait for the kernels of the GPU at their
+boundaries (`mgis::setProfilingSynchronization(&synchronizeDevice)`,
+`MFEM_DEVICE_SYNC`, `Config.cxx` of mfem-mgis), so that a kernel is
+counted in the section that launched it.
+
+### Beam (job 6157960, 2 nodes, 3 rounds, configurations rotated)
+
+Loop over the 10 steps, s (mean over the processes; mean of the 3 runs,
+smallest and largest run):
+
+| configuration | loop | smallest | largest | integration | assembly | linear solves | other | loop / B |
+|---|---|---|---|---|---|---|---|---|
+| A: SoA, byNODES | 109.26 | 106.60 | 111.98 | 1.04 | 12.99 | 94.76 | 0.47 | 1.06 |
+| B: SoA, byVDIM | **103.19** | 97.97 | 111.45 | 1.05 | 13.15 | 88.52 | 0.47 | 1 |
+| C: AoS, byVDIM | 104.18 | 102.78 | 106.31 | 1.27 | 13.01 | 89.42 | 0.47 | 1.01 |
+| D: records, byVDIM | 111.83 | 98.64 | 129.09 | 1.19 | 13.40 | 96.76 | 0.48 | 1.08 |
+
+- The linear solves take 86-87 % of the loop, the assembly 12 %, the
+  integration of the behaviours 1 %: the layout of the data of the
+  materials touches 1 % of the loop (and the part of the assembly which
+  reads the tangent operators). The differences between the
+  configurations are within the spread of the runs of one configuration
+  (D: 98.6 to 129.1 s; B: 98.0 to 111.5 s).
+- Per iteration of the conjugate gradient (MFEM::Mult(r,c) divided by the
+  iterations of the Newton solves, AMG setup included): A 28.4 to 29.7 ms
+  (3 runs, byNODES); B, C and D (byVDIM) 24.5 to 27.4 ms in 7 of their 9
+  runs, 29.6 and 35.6 ms in the other two. The ordering by dimension may
+  make an iteration about 10 % cheaper (the three components of a node
+  are neighbours in the vector), not established with 3 runs.
+- Checks: the same number of Newton iterations per step (2 2 3 4 4 4 4 4
+  4 4, 35) in 11 of the 12 runs (B round 2: 34, one step in 3), the same
+  norm of the solution, 1042.839728, in all 12; 2604 to 2944 iterations
+  of the conjugate gradient. The runs are not reproducible to the bit,
+  even for one configuration (B rounds 1 and 2: 2794 and 2604 iterations
+  of the conjugate gradient): hypre on the GPU.
+- Side check, 1 node (job 6157916, cancelled for the 2-node run): `-r 6`
+  (6,502,275 unknowns), Newton, 4 MI300A, one run each: loop 72.3 s (SoA,
+  byNODES), 66.2 s (SoA, byVDIM), 68.7 s (AoS, byNODES), 71.2 s (AoS,
+  byVDIM); same iterations (31) and norm (371.8571018) in all four
+  (`runs/beam-r6-1node-6157916`).
+
+### Polycrystal (job 6158046, 2 nodes, 3 repetitions)
+
+Loop over the 20 steps, s (mean over the processes; mean of the 3 runs,
+smallest and largest run):
+
+| configuration | loop | smallest | largest | integration | assembly | linear solves | other | loop / A |
+|---|---|---|---|---|---|---|---|---|
+| A: SoA, byNODES | **86.84** | 86.45 | 87.54 | 20.36 | 11.00 | 55.38 | 0.10 | 1 |
+| C': AoS, byNODES | 87.25 | 86.99 | 87.49 | 20.83 | 10.98 | 55.33 | 0.11 | 1.005 |
+| D': records, byNODES | 88.10 | 87.55 | 89.03 | 21.17 | 11.05 | 55.63 | 0.25 | 1.015 |
+
+- The linear solves take 64 % of the loop, the integration of the
+  behaviours 23-24 %, the assembly 13 %. The records cost 1.5 % of the
+  loop (the ranges of A and D' just touch), from the integration of the
+  behaviours (+0.8 s, 4 %): the crystal plasticity law is limited by its
+  computations, not by its accesses to memory. AoS by array: 0.5 %,
+  within the spread.
+- Checks: 47 resolutions of the fixed point on the lateral stresses and
+  158 to 163 Newton iterations in all the runs (A: 158 and 159); final
+  axial stresses within 5.2e-7 of each other, 4.9e-7 between the 3
+  repetitions of A alone (not reproducible to the bit on the GPU, as
+  noted in JOURNAL.md, 2026-11-18); `stresses.txt`: all within the
+  tolerance 1e-5 of the job.
+- Side check, 5 steps (job 6157961): loop A 50.48 s (49.86 to 50.83),
+  C' 50.13 (49.13 to 51.26), D' 49.93 (49.56 to 50.25); integration
+  13.1 to 13.2 s in all three; final stresses within 4.8e-8, 2.0e-8
+  between the repetitions of A (`runs/poly-g1200-6157961`).
+
+
+### Linear solver
+
+mfem-mgis tells BoomerAMG the ordering of the unknowns
+(`amg.SetSystemsOptions(dimension, ordered by nodes)`,
+`HypreLinearSolvers.cxx`). The ordering changes only the reads of the
+vector in the products by the matrix: the CSR matrix of hypre is read the
+same way in both orderings. The lever on the linear solver would be the
+storage of the matrix by 3×3 blocks (BSR, as Manta does with PETSc),
+which the path through hypre does not use: an estimate of 25 to 30 % of
+the memory traffic of the product by the matrix, **not measured**.
+
 ## Jobs
 
 | job | nodes | duration | content |
@@ -361,8 +617,16 @@ forces (0.90 to 0.97 ms) would write the same kind of vector as here.
 | 6157404 | 2 | 10 min | rolling, 5 rounds of 3 layouts, cores, traces |
 | 6157420 | 1 | 2 min | unit tests with their libraries (separate campaign `manta-layout-unit-2026-12-04`) |
 | 6157449 | 2 | 3 min | Charpy, one round and its traces |
+| 6157587, 6157588 | 2 | 5 min, 13 s | orderings only (cancelled for the complete configurations A to E) |
+| 6157621 | 2 | 14 min | Charpy, 4 rounds of A to E, cores A, C, D, traces (section 4) |
+| 6157622 | 2 | 14 min | rolling, same (section 4) |
+| 6157916 | 1 | 6 min | beam `-r 6`, 1 node, orderings (cancelled for the 2-node run; side check, section 5) |
+| 6157960 | 2 | 29 min | beam `-r 7`, 3 rounds of A to D (section 5) |
+| 6157961 | 2 | 13 min | polycrystal, 1200 grains, 5 steps, 3 repetitions of A, C', D' (side check, section 5) |
+| 6158046 | 2 | 18 min | polycrystal, 1200 grains, 20 steps, 3 repetitions of A, C', D' (section 5) |
 
-Node-hours: 1.0. The dump of Manta's records ran on the login node.
+Node-hours: 1.0 (sections 1 to 3), 3.2 (sections 4 and 5). The dump of
+Manta's records ran on the login node.
 
 ## Files
 
@@ -373,4 +637,13 @@ Node-hours: 1.0. The dump of Manta's records ran on the login node.
   the outputs of the computations (profile of the sections),
   `kernels-*.txt` of the traced computations;
 - `statistics-charpy.md`, `statistics-rolling.md`: all the runs
-  (`make-tables.sh`, `cases/charpy/adastra/settings-variants.py`).
+  (`make-tables.sh`, `cases/charpy/adastra/settings-variants.py`);
+- `runs/ev-*`: the runs of section 4 (configurations A to E, rounds 1 to
+  4: `series.txt`, outputs, `kernels-*.txt` of the traced round),
+  `statistics-everywhere-charpy.md`, `statistics-everywhere-rolling.md`;
+- `runs/beam-6157960`, `runs/beam-r6-1node-6157916`: outputs of the beam
+  (profile of mfem-mgis, residuals) and `runs.txt`;
+  `runs/poly-g1200-6158046`, `runs/poly-g1200-6157961`: outputs of the
+  polycrystal (`series.txt`, `sections.txt`, profiles, macroscopic
+  stresses `*.res`, `stresses.txt`); `implicit-sections.py`: the split of
+  the loop of section 5.
