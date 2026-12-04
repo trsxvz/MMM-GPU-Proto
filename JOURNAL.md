@@ -11348,3 +11348,10 @@ the GPU, as on 04/11 with Arcane 4.1.16. At -O2, `SingleCrystal_DD_FCC`
 `StandardElastoViscoPlasticityTest` (memory faults) fail instead, and pass
 at -O1. The final installs (patched Arccore, backend without change of its
 includes) passed the material properties again in the three modes.
+- The cells on the GPUs again (B, C, D, three rounds in each of two
+  probed allocations, 178.7 and 168.8 ms; the first ones were not probed,
+  one of their jobs on a node later found slow): C 91.3 ± 3.5 s, D 94.0 ±
+  4.2, B 94.5 ± 3.1 (the first: 92.1 to 93.9, kept as a side line); the
+  fastest cell is now C. Intervals of Student and of a bootstrap in two
+  stages (allocations, then runs; `beam-cells.py --bootstrap`). The GPUs
+  are 9.1 to 9.8 times faster than the cores. Node-hours: 1.2.

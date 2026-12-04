@@ -20,26 +20,31 @@ steps, the same classical Newton, the conjugate gradient of PETSc and
 BoomerAMG through `PCHYPRE`, set up again at each resolution, in every
 cell (on the GPUs, with the settings of BoomerAMG that hypre supports
 there: PMIS coarsening, l1-Jacobi relaxation on all the levels); at least
-three computations per cell in different allocations; loop in s, mean ±
-95 %, and its ratio to the fastest cell:
+three computations per cell in different allocations, all of them
+probed (no slow allocation); loop in s, mean ± 95 % (Student; the
+bootstrap interval in brackets), and its ratio to the fastest cell (95 %:
+Student; bootstrap):
 
-| | 8 GPUs, D | 8 GPUs, B | 8 GPUs, C | 192 cores, prototype C | 192 cores, prototype D | 192 cores, Manta | 192 cores, prototype B |
+| | 8 GPUs, C (AoS by array) | 8 GPUs, D (records) | 8 GPUs, B (SoA) | 192 cores, prototype C | 192 cores, prototype D | 192 cores, Manta | 192 cores, prototype B |
 |---|---|---|---|---|---|---|---|
-| loop | **92.1** ± 14.7 | **93.9** ± 4.9 | **93.9** ± 6.6 | **851.0** ± 30.9 | **856.6** ± 41.5 | **869.6** ± 22.8 | **893.9** ± 76.7 |
-| / fastest cell | 1.00 | 1.02 (0.85-1.19) | 1.02 (0.84-1.20) | 9.24 (7.73-10.76) | 9.30 (7.75-10.86) | 9.45 (7.92-10.97) | 9.71 (7.95-11.47) |
-| assembly with the behaviour | 12.7 | 12.7 | 12.6 | 32.2 | 33.3 | 61.4 | 43.2 |
-| solves | 78.9 | 80.6 | 80.9 | 818.5 | 822.8 | 806.8 | 850.3 |
+| runs (allocations) | 6 (2) | 6 (2) | 6 (2) | 3 (3) | 3 (3) | 3 (3) | 3 (3) |
+| loop | **91.3** ± 3.5 (88.9-95.4) | **94.0** ± 4.2 (91.1-96.9) | **94.5** ± 3.1 (91.6-96.3) | **851.0** ± 30.9 (839.2-864.0) | **856.6** ± 41.5 (840.7-874.0) | **869.6** ± 22.8 (860.2-878.6) | **893.9** ± 76.7 (858.9-917.5) |
+| / fastest cell | 1.00 | 1.03 (0.97-1.09; 0.98-1.07) | 1.04 (0.98-1.09; 0.99-1.07) | 9.32 (8.83-9.82; 8.95-9.62) | 9.39 (8.81-9.97; 8.98-9.70) | 9.53 (9.08-9.97; 9.15-9.80) | 9.79 (8.87-10.71; 9.33-10.21) |
+| assembly with the behaviour | 12.9 | 13.0 | 12.8 | 32.2 | 33.3 | 61.4 | 43.2 |
+| solves | 77.8 | 80.5 | 81.2 | 818.5 | 822.8 | 806.8 | 850.3 |
 
 The same norm (765.2638971) and the same 34 Newton iterations in every
-computation. The computations on the cores ran on allocations which
-passed the SoA probe of the cores (see "Slow allocations" in "The seven
-cells"). The GPUs are 9.1 to 9.7 times faster than the cores (each
-configuration against itself: B 9.52, C 9.06, D 9.30; Manta 9.45 times
-the fastest GPU cell); on the cores, Manta and the prototype are within
-their spread (Manta / prototype B in the same allocations: 0.95 to 1.00);
-the configurations B, C, D do not matter on the GPUs. On the GPUs, the CG of PETSc is 1.23 times slower
-than the PCG of hypre with the same BoomerAMG (one-time setups of PETSc on
-the host, 5 % more iterations), and NewtonK0 takes 66.3 s.
+computation. Every computation ran on an allocation which passed the
+SoA probe of its cores (see "Slow allocations" in "The seven cells"). The
+GPUs are 9.1 to 9.8 times faster than the cores (each configuration
+against itself: B 9.46, C 9.32, D 9.11; Manta 9.53 times the fastest GPU
+cell); on the cores, Manta and the prototype are within their spread
+(Manta / prototype B in the same allocations: 0.95 to 1.00); the
+configurations B, C, D are within 4 % of each other on the GPUs, 5 % on
+the cores. On the GPUs, the CG of PETSc is about 1.2 times slower than the
+PCG of hypre with the same BoomerAMG (one-time setups of PETSc on the
+host, 5 % more iterations), and NewtonK0 takes 66.3 s (these two lines on
+allocations which were not probed).
 
 Mesh refined 6 times (6,502,275 unknowns, 12.6 M tetrahedra), 10 steps,
 two nodes (192 cores, 8 MI300A). Loop over the 10 steps, start-up apart,
@@ -460,21 +465,31 @@ of the lines turning from one job to the next; jobs of two nodes, under
 one hour; on the cores, only allocations which pass the SoA probe of
 their cores ("Slow allocations", below).
 
-**The seven cells** (loop over the 10 steps, start-up apart, in s; the
-ratio to the fastest cell with its 95 % interval, the relative half-widths
-of the two means added in quadrature; `cases/manta/adastra/beam-cells.py`
-on the series of the jobs below; every computation ends with the norm
-765.2638971 and 34 Newton iterations, 2 2 3 3 4 4 4 4 4 4):
+**The seven cells** (loop over the 10 steps, start-up apart, in s;
+`cases/manta/adastra/beam-cells.py --bootstrap 10000` on the series of
+the jobs below: the mean with its 95 % interval of Student, then the 95 %
+interval of a bootstrap in two stages, the allocations of a cell then its
+runs in each, 10,000 resamples; the ratio to the fastest cell with its
+interval of Student (the relative half-widths of the two means added in
+quadrature) and its bootstrap interval; with three runs each in its own
+allocation, the bootstrap interval of a mean is about the range of the
+runs; every computation ends with the norm 765.2638971 and 34 Newton
+iterations, 2 2 3 3 4 4 4 4 4 4):
 
-| cell | runs (jobs) | loop, mean ± 95 % | min-max | / fastest cell (95 %) | assembly with the behaviour | solves | Krylov iterations of the 34 corrections (of the 10 predictions) |
+| cell | runs (jobs) | loop, mean ± 95 % (bootstrap) | min-max | / fastest cell (95 %: Student; bootstrap) | assembly with the behaviour | solves | Krylov iterations of the 34 corrections (of the 10 predictions) |
 |---|---|---|---|---|---|---|---|
-| prototype, 8 GPUs, D | 3 (6163210 to 6163212) | **92.1** ± 14.7 | 85.6-97.1 | **1.00** | 12.7 | 78.9 | 2,636-2,848 (316-325) |
-| prototype, 8 GPUs, B | 6 (6163210 to 6163215) | **93.9** ± 4.9 | 88.6-100.1 | **1.02** (0.85-1.19) | 12.7 | 80.6 | 2,661-2,801 (309-334) |
-| prototype, 8 GPUs, C | 3 (6163210 to 6163212) | **93.9** ± 6.6 | 91.1-96.4 | **1.02** (0.84-1.20) | 12.6 | 80.9 | 2,710-2,811 (315-318) |
-| prototype, 192 cores, C | 3 (6166179, 6166355, 6166356) | **851.0** ± 30.9 | 839.2-864.0 | **9.24** (7.73-10.76) | 32.2 | 818.5 | 1,845-1,912 (216-227) |
-| prototype, 192 cores, D | 3 (the same) | **856.6** ± 41.5 | 840.7-874.0 | **9.30** (7.75-10.86) | 33.3 | 822.8 | 1,830-1,932 (227-236) |
-| Manta, 192 cores | 3 (6165783, 6165784, 6166178) | **869.6** ± 22.8 | 860.2-878.6 | **9.45** (7.92-10.97) | 61.4 | 806.8 | 1,899-1,948 (200 each) |
-| prototype, 192 cores, B | 3 (the same) | **893.9** ± 76.7 | 858.9-917.5 | **9.71** (7.95-11.47) | 43.2 | 850.3 | 1,865-1,968 (228-243) |
+| prototype, 8 GPUs, C | 6 in 2 allocations (6166610, 6166611) | **91.3** ± 3.5 (88.9-95.4) | 88.3-97.8 | **1.00** | 12.9 | 77.8 | 2,687-2,892 (313-328) |
+| prototype, 8 GPUs, D | 6 (the same) | **94.0** ± 4.2 (91.1-96.9) | 88.9-98.4 | **1.03** (0.97-1.09; 0.98-1.07) | 13.0 | 80.5 | 2,700-2,820 (315-325) |
+| prototype, 8 GPUs, B | 6 (the same) | **94.5** ± 3.1 (91.6-96.3) | 89.2-96.6 | **1.04** (0.98-1.09; 0.99-1.07) | 12.8 | 81.2 | 2,660-2,808 (314-329) |
+| prototype, 192 cores, C | 3 (6166179, 6166355, 6166356) | **851.0** ± 30.9 (839.2-864.0) | 839.2-864.0 | **9.32** (8.83-9.82; 8.95-9.62) | 32.2 | 818.5 | 1,845-1,912 (216-227) |
+| prototype, 192 cores, D | 3 (the same) | **856.6** ± 41.5 (840.7-874.0) | 840.7-874.0 | **9.39** (8.81-9.97; 8.98-9.70) | 33.3 | 822.8 | 1,830-1,932 (227-236) |
+| Manta, 192 cores | 3 (6165783, 6165784, 6166178) | **869.6** ± 22.8 (860.2-878.6) | 860.2-878.6 | **9.53** (9.08-9.97; 9.15-9.80) | 61.4 | 806.8 | 1,899-1,948 (200 each) |
+| prototype, 192 cores, B | 3 (the same) | **893.9** ± 76.7 (858.9-917.5) | 858.9-917.5 | **9.79** (8.87-10.71; 9.33-10.21) | 43.2 | 850.3 | 1,865-1,968 (228-243) |
+
+The two allocations of the GPUs (each cell three times, the order turning
+from one round to the next): job 6166610 on a[1018,1023], C 93.0 s, D
+93.7, B 95.1 (D / C 1.008, B / C 1.022); job 6166611 on a[1030,1051], C
+89.5, D 94.4, B 93.9 (D / C 1.054, B / C 1.049).
 
 **Slow allocations.** On some allocations of Adastra, the cores run SoA
 1.4 to 1.7 times slower and AoS 4 to 7 % slower than on others, for a
@@ -501,30 +516,42 @@ a[1006,1051] (C, D), 6162254 on a[1077,1099] (B, Manta). They gave C
 849.9 ± 56.1 s, D 856.2 ± 47.5, B 904.9 ± 212.4 and Manta 905.3 ± 79.7
 (5 runs), used in no table (`runs/beam-cells-*`, `runs/beam-n13-*`). The
 line of RCM on the cores (below, jobs 6163213 to 6163215) was not probed
-either. The computations on the GPUs are not affected (their cores only
-launch the kernels); none of their jobs ran on a node of the list.
+either. The cells on the GPUs come from two jobs which excluded the 20
+nodes known as slow by then (the list above and a1013, a1022, a1024,
+a1025, a1035, a1111) and passed the same probe: 178.7 ms (6166610,
+a[1018,1023]) and 168.8 ms (6166611, a[1030,1051]). The first cells on
+the GPUs (jobs 6163210 to 6163215, 92.1 to 93.9 s) were not probed, and
+job 6163210 ran on a[1035,1042], a1035 being in a pair which later failed
+the probe: they are kept as a side line below, as the other extra lines,
+none of which was probed (job 6162592 of NewtonK0 and of the first version
+ran on a[1072,1074], two nodes of the list).
 
 The rest of the loop (updates, output) is 0.4 to 0.5 s for the prototype,
-1.5 s for Manta. Extra lines, the same mesh and protocol unless stated,
-relative to the same fastest cell:
+1.5 s for Manta. Extra lines, on allocations which were not probed, the
+same mesh and protocol unless stated, relative to the same fastest cell
+(the same intervals):
 
-| line | runs (jobs) | loop, mean ± 95 % | min-max | / fastest cell (95 %) | assembly with the behaviour | solves | Krylov iterations of the corrections (of the predictions) |
+| line | runs (jobs) | loop, mean ± 95 % (bootstrap) | min-max | / fastest cell (95 %: Student; bootstrap) | assembly with the behaviour | solves | Krylov iterations of the corrections (of the predictions) |
 |---|---|---|---|---|---|---|---|
-| prototype, 8 GPUs, NewtonK0, A (CG of MFEM, BoomerAMG of mfem-mgis built once on K0) | 3 (6162591, 6162592, 6162594) | 66.3 ± 0.8 | 66.0-66.7 | 0.72 (0.61-0.84) | 8.0 (the loop less the solves) | 58.3 | 2,444-2,655 |
-| prototype, 8 GPUs, A, PCG of hypre (BoomerAMG of mfem-mgis with the functions of the unknowns) | 3 (6163210 to 6163212) | 75.8 ± 5.8 | 73.1-77.2 | 0.82 (0.68-0.97) | 6.8 | 68.7 | 2,503-2,626 |
-| prototype, 8 GPUs, B, PCG of hypre (the same BoomerAMG as the cells, through MFEM) | 3 (the same) | 76.6 ± 9.3 | 73.4-80.7 | 0.83 (0.67-1.00) | 7.2 | 69.1 | 2,603-2,655 |
-| prototype, 8 GPUs, B, RCM | 3 (6163213 to 6163215) | 96.5 ± 8.1 | 94.4-100.3 | 1.05 (0.86-1.24) | 18.2 | 78.1 | 2,594-2,769 (313-315) |
-| prototype, 192 cores, B, RCM (allocations not probed) | 3 (the same) | 965.4 ± 236.8 | 855.4-1,022.7 | 10.49 (7.42-13.56) | 43.4 | 921.6 | 1,888 (180), the three; 33 Newton iterations (1 2 3 3 4 ...) |
-| prototype, 8 GPUs, B, C, D, first version (prediction in a second matrix, below) | 3 each (6162591, 6162592, 6162594) | 190.0, 190.9, 190.2 | 185.0-201.3 | 2.06 to 2.07 | 21.5 to 21.8 | 167.9 to 168.7 | 2,718-2,815 (310-328) |
+| prototype, 8 GPUs, NewtonK0, A (CG of MFEM, BoomerAMG of mfem-mgis built once on K0) | 3 (6162591, 6162592, 6162594) | 66.3 ± 0.8 (66.0-66.7) | 66.0-66.7 | 0.73 (0.70-0.76; 0.70-0.75) | 8.0 (the loop less the solves) | 58.3 | 2,444-2,655 |
+| prototype, 8 GPUs, A, PCG of hypre (BoomerAMG of mfem-mgis with the functions of the unknowns) | 3 (6163210 to 6163212) | 75.8 ± 5.8 (73.1-77.2) | 73.1-77.2 | 0.83 (0.76-0.90; 0.79-0.86) | 6.8 | 68.7 | 2,503-2,626 |
+| prototype, 8 GPUs, B, PCG of hypre (the same BoomerAMG as the cells, through MFEM) | 3 (the same) | 76.6 ± 9.3 (73.4-80.7) | 73.4-80.7 | 0.84 (0.73-0.95; 0.79-0.88) | 7.2 | 69.1 | 2,603-2,655 |
+| prototype, 8 GPUs, D, first cells (side line) | 3 (6163210 to 6163212) | 92.1 ± 14.7 (85.6-97.1) | 85.6-97.1 | 1.01 (0.84-1.17; 0.94-1.07) | 12.7 | 78.9 | 2,636-2,848 (316-325) |
+| prototype, 8 GPUs, B, first cells (side line) | 6 (6163210 to 6163215) | 93.9 ± 4.9 (90.5-97.3) | 88.6-100.1 | 1.03 (0.96-1.09; 0.98-1.08) | 12.7 | 80.6 | 2,661-2,801 (309-334) |
+| prototype, 8 GPUs, C, first cells (side line) | 3 (6163210 to 6163212) | 93.9 ± 6.6 (91.1-96.4) | 91.1-96.4 | 1.03 (0.95-1.11; 0.98-1.07) | 12.6 | 80.9 | 2,710-2,811 (315-318) |
+| prototype, 8 GPUs, B, RCM | 3 (6163213 to 6163215) | 96.5 ± 8.1 (94.4-100.3) | 94.4-100.3 | 1.06 (0.96-1.16; 1.01-1.10) | 18.2 | 78.1 | 2,594-2,769 (313-315) |
+| prototype, 192 cores, B, RCM | 3 (the same) | 965.4 ± 236.8 (855.4-1,022.7) | 855.4-1,022.7 | 10.58 (7.95-13.20; 9.45-11.42) | 43.4 | 921.6 | 1,888 (180), the three; 33 Newton iterations (1 2 3 3 4 ...) |
+| prototype, 8 GPUs, B, C, D, first version (prediction in a second matrix, below) | 3 each (6162591, 6162592, 6162594) | 190.0, 190.9, 190.2 | 185.0-201.3 | 2.08 to 2.09 | 21.5 to 21.8 | 167.9 to 168.7 | 2,718-2,815 (310-328) |
 
-- **The 8 GPUs are 9.1 to 9.7 times faster than the 192 cores** with the
+- **The 8 GPUs are 9.1 to 9.8 times faster than the 192 cores** with the
   same Newton, the same Krylov solver and the same preconditioner (up to
-  the settings of BoomerAMG that hypre requires on a GPU, below): 92 to
-  94 s against 851 to 894 s. Each configuration against itself: B 9.52
-  (8.57-10.48), C 9.06 (8.35-9.77), D 9.30 (7.75-10.86); Manta 9.45
-  (7.92-10.97) times the fastest GPU cell, 9.26 (8.73-9.80) times the GPUs
-  in B. The solves are 86 % of the loop on the GPUs, 95 to 96 % on the
-  cores for the prototype, 93 % for Manta.
+  the settings of BoomerAMG that hypre requires on a GPU, below): 91 to
+  95 s against 851 to 894 s. Each configuration against itself (Student;
+  bootstrap): B 9.46 (8.59-10.33; 9.08-9.84), C 9.32 (8.83-9.82;
+  8.95-9.62), D 9.11 (8.51-9.71; 8.80-9.46); Manta 9.53 (9.08-9.97;
+  9.15-9.80) times the fastest GPU cell, 9.20 (8.82-9.59; 9.00-9.47) times
+  the GPUs in B. The solves are 85 to 86 % of the loop on the GPUs, 95 to
+  96 % on the cores for the prototype, 93 % for Manta.
 - **On the cores, Manta and the prototype are within their spread**:
   869.6 s for Manta, 851.0 to 893.9 s for the configurations of the
   prototype. In the same allocations (jobs 6165783, 6165784, 6166178),
@@ -534,20 +561,25 @@ relative to the same fastest cell:
   (the layout `ComponentByComponent`, made for the GPUs: integration of
   the behaviour 6.3 s against 2.3 to 2.5 s, tangent operators 15.4 s
   against 11.1 to 11.2 s), Manta in 61.4 s.
-- **On the GPUs, the three configurations are equal** (92.1 to 93.9 s,
-  the intervals overlapping): the solves dominate and the assembly of the
-  three takes the same 12.6 to 12.7 s.
+- **On the GPUs, the three configurations are within 4 %** (91.3 to
+  94.5 s, the intervals of the ratios including 1 or close to it): the
+  solves dominate and the assembly of the three takes the same 12.8 to
+  13.0 s. C is the fastest in both allocations, by 1 to 2 % in job 6166610
+  and 5 % in job 6166611.
 - **The Krylov iterations**: on the cores, 1,830 to 1,968 for the 34
   corrections of the prototype, 1,899 to 1,948 for Manta (the gap studied
   above); they vary between identical computations (1,845 to 1,912 for C)
-  except with RCM (1,888 in the three computations). On the GPUs, 2,636 to
-  2,848 (2,749 on average, 46 % more than the prototype on the cores, 42 %
+  except with RCM (1,888 in the three computations). On the GPUs, 2,660 to
+  2,892 (2,753 on average, 46 % more than the prototype on the cores, 43 %
   more than Manta): the settings of BoomerAMG of
   the GPUs (PMIS, l1-Jacobi, no direct solve of the coarsest level) make a
   weaker preconditioner.
-- **The CG of PETSc against the PCG of hypre on the GPUs** (B: 93.9 s
-  against 76.6 s, 1.23 times): the same preconditioner, the differences
-  being one-time setups on the host and 5 % more iterations. The
+- **The CG of PETSc against the PCG of hypre on the GPUs** (B, not
+  probed: 93.9 s in jobs 6163210 to 6163215 against 76.6 s for the PCG of
+  hypre in jobs 6163210 to 6163212, 1.23 times; the probed cell B, 94.5
+  s): the same preconditioner,
+  the differences being one-time setups on the host and 5 % more
+  iterations. The
   assembly is 5.5 s longer (`PRED::assemble` 10.6 s against 3.7 s: the
   `MatSetPreallocationCOO` of the matrix of PETSc, once, on the host; the
   tangent operators themselves are faster, `NS::getJacobian` 1.2 s
@@ -565,8 +597,8 @@ relative to the same fastest cell:
   Newton iteration less at the first step and 180 iterations for the 10
   predictions against 228 to 243. No gain
   either way, as at -r 6 and in results/rcm-gpu-2026-12-04.
-- **NewtonK0 on the GPUs** stays the fastest line (66.3 s, 0.72 of the
-  fastest cell): BoomerAMG is built once, on K0.
+- **NewtonK0 on the GPUs** stays the fastest line (66.3 s, 0.73 of the
+  fastest cell, allocations not probed): BoomerAMG is built once, on K0.
 
 ## PETSc on the GPUs
 
@@ -654,7 +686,7 @@ relative to the same fastest cell:
   `HypreBoomerAMG::SetDefaultOptions` then `SetSystemsOptions(3)`), the
   line `gpu-B` (PCG of hypre) using them through MFEM: the same
   preconditioner, up to the order of the sums. The coarsening and the
-  relaxations of the GPU are weaker: 2,570 to 2,815 iterations of the
+  relaxations of the GPU are weaker: 2,503 to 2,892 iterations of the
   conjugate gradient for the 34 corrections on the GPUs, against 1,830 to
   1,968 on the cores.
 
@@ -1077,9 +1109,10 @@ prototype for both codes, 3 alternated rounds in one allocation, job
   with the PCG of hypre. The cells of the cores are B, C and D, as on the
   GPUs; Manta has one data layout.
 - The ratios of the seven cells mix allocations (cores: Manta and B in
-  three jobs, C and D in three others; GPUs: three jobs, B also in the
-  three jobs of RCM); within one allocation, Manta / B is 0.95 to 1.00,
-  RCM / native on the GPUs 0.96 to 1.07.
+  three jobs, C and D in three others; GPUs: two allocations, the three
+  cells three times in each); within one allocation, Manta / B is 0.95 to
+  1.00, D / C and B / C on the GPUs 1.01 to 1.05, RCM / native on the
+  GPUs 0.96 to 1.07 (not probed).
 - The time in the behaviour is measured in separate computations (the
   measurement adds about 20 ns per call).
 
@@ -1150,7 +1183,14 @@ probed allocations (see "Slow allocations"):
 | 6166179, 6166355, 6166356 | a[1079,1083], a[1051,1083], a[1018,1023] | 29 min 46, 29 min 53, 29 min 8 | SoA probe (healthy), then `cpu-C` and `cpu-D`, orders turned |
 | 6165785 to 6165788, 6166180, 6166181, 6166313, 6166314 | a[1068,1071], a[1072,1074], a[1013,1111], a[1024,1035] | 36 to 38 s each | SoA probe failed (slow allocation): nothing measured |
 
-6.2 node-hours for these jobs.
+6.2 node-hours for these jobs. Then, the cells on the GPUs again on
+probed allocations:
+
+| job | nodes | duration | content |
+|---|---|---|---|
+| 6166610, 6166611 | a[1018,1023], a[1030,1051] | 18 min 11, 18 min 0 | SoA probe (healthy), then `gpu-petsc-B`, `-C`, `-D`, three rounds, orders turned |
+
+1.2 node-hours for these jobs.
 
 ## Files
 
@@ -1165,8 +1205,9 @@ probed allocations (see "Slow allocations"):
   at -r 6), `beam-cells-*`, `beam-gpucells-*` (first version of the
   cells on the GPUs), `beam-gpucells3-*` and `beam-rcm27b-*` (the seven
   cells and the extra lines), `gpu-petsc-smoke-*` and
-  `gpu-petsc-profile*` (PETSc on the GPUs), `beam-cells2-*` (the cells on
-  the cores on probed allocations), `slow-allocations/probes.txt` (the
+  `gpu-petsc-profile*` (PETSc on the GPUs), `beam-cells2-*` and
+  `beam-gpucells4-*` (the cells on the cores and on the GPUs on probed
+  allocations), `slow-allocations/probes.txt` (the
   verdicts of the SoA probe of the jobs); in the outputs of Manta read
   with gmsh, the lines `Info` of
   gmsh are removed;
