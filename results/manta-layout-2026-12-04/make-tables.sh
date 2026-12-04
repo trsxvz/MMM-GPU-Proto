@@ -11,7 +11,13 @@
 set -eu
 cd "$(dirname "$0")"
 pairs="fused:rec/fused:soa,fused:aos/fused:soa,fused:rec/fused:aos"
-for case in charpy rolling; do
-  python3 -I ../../cases/charpy/adastra/settings-variants.py \
-    --pairs "$pairs" runs/ml-$case-* > statistics-$case.md
-done
+# the traces of the Charpy impact test, which failed in its job 6157403
+# (scripts of the traces missing in the campaign), were made by the job
+# 6157449 (one round): its runs which are not traced are left out
+t=mltrace-charpy-fused-round1-6157449
+python3 -I ../../cases/charpy/adastra/settings-variants.py \
+  --pairs "$pairs" --without $t/r3-gpu-aos-byNODES-rep1 \
+  --without $t/r3-gpu-soa-byNODES-rep1 --without $t/r3-gpu-rec-byNODES-rep1 \
+  runs/ml-charpy-* runs/$t > statistics-charpy.md
+python3 -I ../../cases/charpy/adastra/settings-variants.py \
+  --pairs "$pairs" runs/ml-rolling-* > statistics-rolling.md

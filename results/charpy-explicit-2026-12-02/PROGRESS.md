@@ -38,7 +38,7 @@ by component): GPUs SoA / AoS-by-array / Manta-like records, 5 alternated
 runs each plus one rocprofv3 trace per layout; the cores (CPU-only
 executable), one run per layout. Budget about 1.5 node-hours.
 
-State (04/12, morning).
+State (04/12, 01:55): done, commits ready to merge.
 
 - (1) done, from the sources and from a dump of the records made by the
   two programs of Manta themselves (local diagnostic copy of their mains
@@ -71,9 +71,27 @@ State (04/12, morning).
   (offsets not exchanged) detected. Series checked: MGIS 0001-0106 on
   `53947f1`, mfem-mgis 0001-0323 on `a00ef65480` reproduce the trees.
   Nodes: not reproduced (MFEM vectors stay separate), see the README.
-- (3) in progress: campaign `manta-layout-2026-12-04`, GPU build on the
-  login node (01:01), then the CPU-only build, then the tests job and two
-  measurement jobs of 2 nodes (3 layouts x 5 rounds, traces, cores).
+- (3) done (04/12, 01:50), `results/manta-layout-2026-12-04`. Two nodes,
+  fused gradients kernel and inverse jacobians component by component, 5
+  alternated rounds of the three layouts, traces, cores with the CPU-only
+  executable. GPUs, time per step: **records (Manta) / SoA = 1.32
+  (Charpy, 7.33 against 5.57 ms) and 1.26 (rolling, 7.57 against 6.00
+  ms)**; records / AoS-by-array 1.22 and 1.16; AoS / SoA 1.08 and 1.09
+  (as in phase 12: the patch costs nothing to the existing layouts). On
+  the integration of the points, records / SoA 1.49 and 1.42. Kernels:
+  behaviour 1.9 and 1.7 times SoA, gradients (writes F) 1.4, inner forces
+  (reads PK1) 1.1 and 1.3, nodal kernels unchanged. Cores: records 7 and
+  11 % slower than AoS (inner forces: PK1 every 640 bytes), 1.49 and 1.48
+  times faster than SoA. All 26 history comparisons (GPU and cores,
+  records against AoS and SoA) the same to the bit.
+- Tests: first tests job (6157354) had 5 unit tests stopped (status 134,
+  no check failed) because the generic-parallel test libraries were not
+  built by the login build, hence not kept (infrastructure, not the
+  layout): `FM_UNIT_TARGETS` in build-tests.slurm (commit de21e8c0), rerun
+  in job 6157420: all pass (MaterialArraysTest host, debug, `--device
+  hip`; BatchIntegrationTest host, debug). Case tests of the Records
+  layout (host and GPU) pass; mutation d1 detected on Adastra.
+- Node-hours 1.0; files on the scratch +674 (group 1,362,655).
 
 ## Phase 12 (Opus continuation)
 

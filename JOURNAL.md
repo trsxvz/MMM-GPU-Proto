@@ -10956,3 +10956,49 @@ impact test of the gallery of Manta).
 - Static reading of the sources by a sub-agent, its main points checked in
   the sources (two solves per step, the rebuild of the constraints, the
   update by copies, the dense G matrix, the element blocks).
+
+### 2026-12-04, Manta's real data layout on the GPU: records of all the arrays of a point
+
+- Request (user, via the coordinator): the "AoS" of the comparisons is
+  point by point but array by array; Manta's FieldDataStore keeps, for
+  each entity, one record holding all its fields. Establish exactly what
+  these records hold in the Charpy and rolling programs, reproduce them as
+  a third layout of the arrays of the materials in mfem-mgis, and measure
+  what they cost on the GPUs and on the cores. Results in
+  `results/manta-layout-2026-12-04`.
+- Manta's records, from its sources (`336599c9`) and from a dump made by
+  its two programs (diagnostic copy of their mains on the scratch, not in
+  the repository): records per element (hex8, 8 points), 1032 values; the
+  fields in their order of creation, those of one value first, then an
+  offset rounded up to 64 values (an offset in values compared with an
+  alignment in bytes), each value of a field padded with
+  `n + z - n % z`, z = 64 bytes / 8 (Eigen with AVX-512); the behaviour
+  data of a point are 6 blocks (F, PK1: 16 values; 7 internal state
+  variables: 8; both states, separate fields, not a TwinIPField). Nodes:
+  U, V, G and the two vectors of the central differences, each 3-vector
+  padded to 8 values; masses and forces are not fields.
+- MGIS patch 0106: point stride of the layouts of the states (the views
+  follow it). mfem-mgis patch 0323: layout `Records` (one array of records
+  per material, one record per point, Manta's order and padding, 64-byte
+  aligned on the host and 256 on the GPU; exchange of the states by
+  exchange of the offsets; `getArrayExtent` instead of the size of
+  `getArray`, refused for records). Not reproduced: the grouping of the 8
+  points of an element in each field (the views of MGIS have one point
+  stride), the other fields of the element records, the nodes.
+- Measurements, two nodes, fair baseline of phase 12: records / SoA 1.32
+  (Charpy) and 1.26 (rolling) per step, 1.49 and 1.42 on the integration
+  of the points; records / AoS 1.22 and 1.16; the kernel of the behaviour
+  1.9 and 1.7 times SoA. Cores: records / AoS 1.07 and 1.11, records 1.49
+  times faster than SoA. Same histories to the bit in the three layouts.
+- Traps: (1) the overlay of a campaign must contain the files of the
+  older overlays as well (`ov/b.txt` holds the sums of base + jB, not of
+  `base.tgz`): without them, a header of patch 0320 was missing; (2) the
+  libraries of the generic-parallel interface read by MaterialArraysTest
+  and BatchIntegrationTest are not dependencies of the tests: a login
+  build must build them (`FM_UNIT_TARGETS`), otherwise the kept tests stop
+  on the node; (3) the scripts of the traces (`kernels.py`,
+  `trace-ranks.sh`) live in `cases/polycrystal/adastra-fm` and must be
+  copied into the scripts of the campaign; (4) `MaterialArrays::getArraySize`
+  hid `mgis::behaviour::getArraySize` in the derived classes (renamed
+  `getArrayExtent`).
+- Node-hours: 1.0.

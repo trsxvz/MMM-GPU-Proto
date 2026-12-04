@@ -1,0 +1,13 @@
+8798208 elements, 27000675 unknowns, time step 3.050043665e-09 s
+
+| mode | layout | ordering | processes | runs | steps | ms per step: mean (min to max) | first step (s) | integrate (ms) | residual (ms) | update (ms) | predict (ms) | accelerations (ms) | constraints (ms) | correct (ms) | setup (ms) | deflection (m) or norm of the displacements |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| gpu | aos | byNODES | 8 | 1 | 1000 | 6.000 (6.000 to 6.000) | 0.33 | 3.885 | 2.104 | 0.030 | 0.058 | 0.039 | 0.115 | 0.058 | 0.027 | -5.226803908e-06 |
+| gpu | rec | byNODES | 8 | 1 | 1000 | 7.316 (7.316 to 7.316) | 0.54 | 5.104 | 2.363 | 0.030 | 0.060 | 0.040 | 0.156 | 0.061 | 0.030 | -5.226803908e-06 |
+| gpu | soa | byNODES | 8 | 1 | 1000 | 5.379 (5.379 to 5.379) | 0.34 | 3.312 | 2.080 | 0.029 | 0.058 | 0.038 | 0.111 | 0.057 | 0.027 | -5.226803908e-06 |
+
+The sections are the times seen by the host (mean over the processes, per step, first step included): on a GPU, a section ends when its kernels are launched, and the next one waits for them.
+
+| ratio | value |
+|---|---|
+| gpu byNODES: AoS / SoA | 1.115 |

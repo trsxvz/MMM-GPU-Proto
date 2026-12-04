@@ -15,8 +15,24 @@ the cores.
 8 integration points): 1032 values (8256 bytes) per element. The
 behaviour data of a point (F and PK1, 9 values each, and the 7 internal
 state variables, for both states) occupy 80 values of them, each value of
-a field padded to a multiple of 64 bytes (9 values -> 16, 7 -> 8). See
-below for the measurements.
+a field padded to a multiple of 64 bytes (9 values -> 16, 7 -> 8).
+
+**Result (cost).** With the arrays of the materials stored as Manta stores
+them (records of all the arrays of both states, one per point, layout
+`Records`), on the 8 GPUs of two MI300A nodes, with the fair baseline of
+phase 12 (fused kernel of the gradients, inverses of the jacobians
+component by component), the time per step is **1.32 times** (Charpy
+impact test) and **1.26 times** (rolling) the one of the component by
+component layout (SoA), and 1.22 and 1.16 times the one of the arrays
+point by point array by array (AoS); on the integration of the points
+(gradients and behaviour), 1.49 and 1.42 times SoA. The kernel of the
+behaviour takes 1.9 and 1.7 times longer than in SoA, the kernel of the
+gradients (which writes F) 1.4 times, the kernel of the inner forces
+(which reads PK1) 1.1 and 1.3 times; the kernels of the nodes are
+unchanged. On the cores (CPU-only executable, 192 processes), the records
+cost 7 and 11 % per step against AoS (the inner forces read PK1 with a
+stride of 640 bytes) and are 1.49 and 1.48 times faster than SoA. All the
+computations of the three layouts give the same histories to the bit.
 
 ## 1. What Manta's records hold
 
@@ -193,3 +209,168 @@ What is not reproduced:
   value per point in the records of the two behaviours anyway);
 - the nodes: the vectors of MFEM (displacements, velocities,
   accelerations, forces, masses) are separate vectors, and stay so.
+
+## 3. Measurements
+
+Campaign `/lus/scratch/RES1/genden15/tchenaille/manta-layout-2026-12-04`
+(build of patches 0323 and 0106 on login5, the GPU build and the CPU-only
+build of phase 12 from the same sources). Two nodes, the cases of the
+previous tables: Charpy impact test refined 3 times (8.8 million
+elements, 27 million unknowns, 1000 steps, CFL 0.5), rolling on the
+64 x 16 x 16 grid refined 3 times (8.4 million elements, 25.6 million
+unknowns, 1000 steps, CFL 0.8), history every 50 steps. Setting of all
+the computations: `MFEM_MGIS_GRADIENTS_KERNELS=Fused`,
+`MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT=ComponentByComponent` (variant `fused`
+of phase 12, where only the arrays of the materials follow the layout).
+GPUs: 5 rounds, each running the three layouts in turn, their order
+rotated at each round (`variants.slurm`, `FM_ALL_LAYOUTS`); one traced
+computation per layout (`rocprofv3`, process 0). Cores: one computation
+per layout in the first round, CPU-only executable, 192 processes, 300
+steps. Tables: `statistics-charpy.md`, `statistics-rolling.md`
+(`make-tables.sh`).
+
+### GPUs, time per step (ms)
+
+| case | layout | runs | mean | median | sd | integration of the points (mean) |
+|---|---|---|---|---|---|---|
+| Charpy | SoA | 5 | 5.568 | 5.379 | 0.286 | 3.430 |
+| Charpy | AoS (array by array) | 5 | 5.992 | 5.990 | 0.089 | 3.897 |
+| Charpy | records (Manta) | 5 | 7.331 | 7.311 | 0.105 | 5.098 |
+| rolling | SoA | 5 | 5.996 | 5.850 | 0.362 | 3.643 |
+| rolling | AoS (array by array) | 5 | 6.522 | 6.391 | 0.295 | 4.164 |
+| rolling | records (Manta) | 5 | 7.571 | 7.538 | 0.092 | 5.187 |
+
+Ratios of the means, bootstrap interval at 95 %:
+
+| ratio | Charpy, per step | Charpy, integration | rolling, per step | rolling, integration |
+|---|---|---|---|---|
+| **records / SoA** | **1.317** (1.261 to 1.369) | 1.486 (1.421 to 1.541) | **1.263** (1.197 to 1.312) | 1.424 (1.365 to 1.463) |
+| AoS / SoA | 1.076 (1.031 to 1.119) | 1.136 | 1.088 (1.028 to 1.151) | 1.143 |
+| records / AoS | 1.223 (1.204 to 1.244) | 1.308 | 1.161 (1.115 to 1.193) | 1.246 |
+
+The SoA runs vary more (Charpy: two runs 0.4 and 0.6 ms slower than the
+three others; rolling: one run 0.8 ms slower); with the medians, records
+/ SoA is 1.36 and 1.29. AoS and SoA
+are as in phase 12 (Charpy 5.985 and 5.551 ms then, 5.992 and 5.568 now):
+the patch costs nothing to the existing layouts.
+
+### GPUs, kernels (one GPU, ms per step)
+
+| kernel | Charpy SoA | AoS | records | rolling SoA | AoS | records |
+|---|---|---|---|---|---|---|
+| gradients (with the derivatives of the unknowns, fused) | 1.11 | 1.37 | 1.55 | 1.16 | 1.45 | 1.59 |
+| behaviour (generic-parallel) | 1.25 | 1.46 | **2.37** | 1.37 | 1.58 | **2.33** |
+| inner forces | 0.85 | 0.83 | 0.97 | 0.82 | 0.81 | 1.03 |
+| restriction (gather of the unknowns) | 0.11 | 0.11 | 0.11 | 0.12 | 0.12 | 0.12 |
+| restriction transposed (scatter of the forces) | 0.90 | 0.90 | 0.92 | 0.96 | 0.97 | 0.95 |
+| central differences (nodes) | 0.10 | 0.10 | 0.10 | 0.14 | 0.14 | 0.14 |
+| all the kernels | 4.56 | 5.01 | 6.26 | 4.81 | 5.31 | 6.42 |
+
+The extra time of the records (1.70 and 1.61 ms per step of kernels
+against SoA, 1.76 and 1.58 ms per step of the runs) is in the three
+kernels which read or write the arrays of the materials: the behaviour
+(+1.12 and +0.96 ms), which reads F of both states and the internal
+state variables at the beginning of the step and writes PK1 and the
+internal state variables at the end, i.e. 5 of the 6 blocks of each
+record of 640 bytes; the gradients (+0.44 and +0.43 ms), which write F;
+the inner forces (+0.12 and +0.21 ms), which read PK1. With one thread
+per point, two neighbouring threads read values 640 bytes apart instead
+of 8 (SoA) or 72 (AoS): each value of a point is padded to 128 bytes in
+its own cache line, and the lines carry 72 useful bytes out of 128 for F
+and PK1.
+
+How faithful is this to Manta's element records: the blocks read per
+point are the same (64-byte aligned blocks of 16 or 8 values), and so is
+the number of cache lines per point and per array; in Manta, the 8
+blocks of a field of an element are contiguous (1 KB), and its blocks of
+F start at 576 bytes from the record, i.e. on a 128-byte boundary only
+for one element in two (records of 8256 bytes): half of the points would
+then read F across two lines of 128 bytes. The records of a point are
+thus not less favourable than Manta's (estimate from the layout, not
+measured).
+
+### Cores (CPU-only executable, 192 processes, ms per step)
+
+| case | layout | per step | integration of the points | residual (inner forces) |
+|---|---|---|---|---|
+| Charpy | AoS | 114.5 | 88.1 | 24.9 |
+| Charpy | SoA | 183.1 | 156.3 | 25.2 |
+| Charpy | records | 123.0 | 86.4 | 35.1 |
+| rolling | AoS | 103.6 | 80.1 | 22.1 |
+| rolling | SoA | 170.5 | 144.0 | 24.9 |
+| rolling | records | 115.0 | 79.5 | 34.1 |
+
+On the cores, records / SoA is 0.67 (Charpy) and 0.67 (rolling): the
+records are 1.49 and 1.48 times faster than SoA, where the 41 values a
+behaviour reads or writes at a point are in 41 arrays of components (one
+cache line each); records / AoS is 1.07
+and 1.11: the integration of the points costs the same (the behaviour
+reads contiguous blocks per point in both), the inner forces 10 to 12 ms
+more (PK1 read every 640 bytes instead of every 72). One computation per
+layout.
+
+### Results to the bit
+
+The histories (19 columns for Charpy, 16 for rolling, every 50 steps)
+of the records are the same to the bit as the ones of AoS and SoA in all
+the rounds: 11 rounds on the GPUs (5 of each case, and the one of the
+traces of Charpy) and the computations on the cores of each case, 26
+comparisons (`cases/charpy/same-histories.py`).
+
+### Nodes
+
+The records of the nodes are not reproduced: the vectors of MFEM
+(displacements, velocities, accelerations, forces, masses) stay separate
+vectors. The kernels which would read Manta's node records are the
+gather of the displacements (restriction, 0.11 to 0.12 ms per step) and
+the updates of the central differences (0.10 to 0.14 ms), together 4 to
+5 % of the kernels of a step; in Manta, the forces and the masses are not
+in the records (vectors of the linear system), so the scatter of the
+forces (0.90 to 0.97 ms) would write the same kind of vector as here.
+
+### Tests
+
+- Workstation (host and debug device of MFEM): MGIS 61 tests out of 61
+  (new test of records in `MaterialDataManagerLayoutTest`), mfem-mgis
+  `MaterialArraysTest` (new test of records), `BatchIntegrationTest`
+  (records: same results to the bit by batches), `CentralDifferenceTimeIntegratorTest`
+  with `MFEM_MGIS_QUADRATURE_DATA_LAYOUT=Records`.
+- Adastra, build of the campaign: the tests of the cases (charpy 17 and
+  rolling 13 on the host with the CPU-only executables, including
+  `*-kernels-records`; on a MI300A, the 5 tests of the Records layout of
+  each case on the GPU: orderings by nodes and by dimension, update by
+  copies, fused kernel), `CentralDifferenceTimeIntegratorTest` on the host
+  and with the kernels on a GPU, `MaterialArraysTest` on the host, the
+  debug device and `--device hip`, `BatchIntegrationTest` on the host and
+  the debug device (job 6157420, 0 unexpected result).
+- Mutation d1 (offsets of the records not exchanged by an exchange of the
+  states) detected by `MaterialArraysTest` (workstation and Adastra).
+- First tests job (6157354): the 5 tests of mfem-mgis reading the
+  libraries of the generic-parallel interface stopped (status 134, no
+  check failed) because these libraries, which are not dependencies of
+  the test executables, were not built by the login build, hence not kept
+  with the tests: `build-tests.slurm` builds them with `FM_UNIT_TARGETS`
+  (job 6157420, all passed).
+
+## Jobs
+
+| job | nodes | duration | content |
+|---|---|---|---|
+| 6157354 | 1 | 14 min | tests of the build (cases, mutation, unit tests: 5 stopped, libraries not kept) |
+| 6157403 | 2 | 9 min | Charpy, 5 rounds of 3 layouts, cores; its traces failed (scripts of the traces missing in the campaign) |
+| 6157404 | 2 | 10 min | rolling, 5 rounds of 3 layouts, cores, traces |
+| 6157420 | 1 | 2 min | unit tests with their libraries (separate campaign `manta-layout-unit-2026-12-04`) |
+| 6157449 | 2 | 3 min | Charpy, one round and its traces |
+
+Node-hours: 1.0. The dump of Manta's records ran on the login node.
+
+## Files
+
+- `runs/records-charpy.txt`, `runs/records-rolling.txt`: the records of
+  Manta dumped by its two programs (batches of the store, offsets of the
+  fields of one element and one node);
+- `runs/ml-*`, `runs/mltrace-charpy-*`: for each round, `series.txt` and
+  the outputs of the computations (profile of the sections),
+  `kernels-*.txt` of the traced computations;
+- `statistics-charpy.md`, `statistics-rolling.md`: all the runs
+  (`make-tables.sh`, `cases/charpy/adastra/settings-variants.py`).
