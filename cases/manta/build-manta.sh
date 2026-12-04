@@ -32,6 +32,9 @@
 #   requires them, even without its Python bindings, and otherwise takes
 #   the most recent interpreter of the machine, which may have neither;
 # - MANTA_CMAKE_OPTIONS: other options of the configuration;
+# - MANTA_EXTRA_MODULES, MANTA_EXTRA_PACKAGES: other modules of Manta and
+#   their third parties (for the beam refined 7 times: io_gmsh, the reader
+#   of meshes split by process, and gmsh);
 # - JOBS: parallel compilations (default: number of cores).
 set -eu
 usage="usage: build-manta.sh <source tree of Manta> <third parties> <build> <install>"
@@ -63,8 +66,9 @@ open(path, "w").write("\n".join(out))
 EOF
 # modules: everything unwanted by default, `modeling` wanted (file read by
 # Manta in its build directory)
+# shellcheck disable=SC2086
 python3 -I - "$source/.manta-enabled-modules.json" \
-  "$build/manta-enabled-modules.json" << 'EOF'
+  "$build/manta-enabled-modules.json" ${MANTA_EXTRA_MODULES:-} << 'EOF'
 import json
 import sys
 with open(sys.argv[1]) as f:
@@ -72,12 +76,15 @@ with open(sys.argv[1]) as f:
 for layer in modules.values():
     layer["default"] = "DONT_WANT"
 modules["components"]["modules"]["modeling"] = "WANT"
+for extra in sys.argv[3:]:
+    modules["components"]["modules"][extra] = "WANT"
 with open(sys.argv[2], "w") as f:
     json.dump(modules, f, indent=4)
 EOF
 # installation directories of the third parties, as Manta names them
+# shellcheck disable=SC2086
 packages="cpp-argparse tinyboost rapidjson tinyxml2 eigen petsc zoltan mtl3d
-moab tfel mgis googletest cereal"
+moab tfel mgis googletest cereal ${MANTA_EXTRA_PACKAGES:-}"
 # GEODE: required by Manta with GCC 12 or newer only
 [ "$("$CXX" -dumpversion | cut -d. -f1)" -lt 12 ] || packages="$packages geode"
 paths=()

@@ -97,8 +97,8 @@ if [ ! -x "$M/beam/manta-beam" ] || [ "${FM_REBUILD_BEAM:-0}" = 1 ]; then
       -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
       -DMPI_C_COMPILER="$MPICC" -DMPI_CXX_COMPILER="$MPICXX" \
       -DTIMED_BEHAVIOUR_SOURCE="$S/timed-behaviour.cxx" \
-      -DBEHAVIOURS_DIR="$M/beam"
-    cmake --build "$B/beam" -j 16
+      -DBEHAVIOURS_DIR="$M/beam" &&
+    cmake --build "$B/beam" -j 16 &&
     cp "$B/beam/manta-beam" "$B/beam/libBeamBehaviours-generic.so" \
       "$B/beam/libTimedBeamBehaviour.so" "$M/beam/"
   ) > "$M/logs/beam-program.log" 2>&1; then
@@ -106,6 +106,87 @@ if [ ! -x "$M/beam/manta-beam" ] || [ "${FM_REBUILD_BEAM:-0}" = 1 ]; then
     exit 1
   fi
   log "program of the beam: built"
+fi
+# FM_WITH_GMSH=1: the beam refined 7 times, whose mesh Manta reads split by
+# process (module io_gmsh, which reads the files with the SDK of gmsh):
+# gmsh 4.13.1 (sources/gmsh-4.13.1-source.tgz of the campaign, sha256 of
+# the recipe of Spack) without GUI, as the recipe of Manta asks for it
+# (gmsh@4.13.1~alglib~cgns~compression~fltk~gmp~med~metis~mmg~netgen~voropp
+# +eigen; its own METIS does not compile with GCC 14, and is not needed: the
+# parts are written by beam-mesh, partitioned by MFEM as the prototype
+# partitions its mesh); Manta with io_gmsh in
+# install-gmsh/ and the program of the beam against it in beam-gmsh/ (the
+# installations of the mesh refined 6 times are kept)
+if [ "${FM_WITH_GMSH:-0}" = 1 ]; then
+  if [ ! -e "$M/tp/gmsh/.installed" ]; then
+    rm -rf "$B/gmsh" "$M/tp/gmsh"
+    mkdir -p "$B/gmsh"
+    if ! (
+      set -e
+      tar xzf "$M/sources/gmsh-4.13.1-source.tgz" -C "$B/gmsh" \
+        --strip-components=1 &&
+      cmake -S "$B/gmsh" -B "$B/gmsh/_build" -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX="$M/tp/gmsh" -DCMAKE_INSTALL_LIBDIR=lib \
+        -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
+        -DCMAKE_C_FLAGS=-march=native -DCMAKE_CXX_FLAGS=-march=native \
+        -DCMAKE_INSTALL_RPATH="$M/tp/gmsh/lib" \
+        -DENABLE_BUILD_SHARED=ON -DENABLE_BUILD_DYNAMIC=ON \
+        -DENABLE_FLTK=OFF -DENABLE_ALGLIB=OFF -DENABLE_CAIRO=OFF \
+        -DENABLE_CGNS=OFF -DENABLE_EIGEN=ON -DENABLE_GMP=OFF \
+        -DENABLE_MED=OFF -DENABLE_METIS=OFF -DENABLE_MMG=OFF \
+        -DENABLE_MPI=OFF -DENABLE_NETGEN=OFF -DENABLE_OPENMP=OFF \
+        -DENABLE_PETSC=OFF -DENABLE_SLEPC=OFF -DENABLE_VOROPP=OFF \
+        -DENABLE_OCC=OFF -DENABLE_TETGEN=OFF -DENABLE_COMPRESSED_IO=OFF \
+        -DENABLE_BLAS_LAPACK=OFF -DENABLE_PRIVATE_API=OFF \
+        -DENABLE_OS_SPECIFIC_INSTALL=OFF &&
+      cmake --build "$B/gmsh/_build" -j "$J" &&
+      cmake --install "$B/gmsh/_build"
+    ) > "$M/logs/beam-gmsh.log" 2>&1; then
+      log "gmsh: failure (logs/beam-gmsh.log)"
+      exit 1
+    fi
+    touch "$M/tp/gmsh/.installed"
+    rm -rf "$B/gmsh"
+    log "gmsh: $(find "$M/tp/gmsh" -type f | wc -l) files"
+  fi
+  if [ ! -e "$M/install-gmsh/.installed" ]; then
+    rm -rf "$B/manta" "$B/build" "$M/install-gmsh"
+    tar xzf "$P/manta.tgz" -C "$B" || exit 1
+    for patch in "$P"/local/patch-manta-*.py; do
+      python3 -I "$patch" "$B/manta" || exit 1
+    done
+    if ! MANTA_EXTRA_MODULES=io_gmsh MANTA_EXTRA_PACKAGES=gmsh \
+      MANTA_CMAKE_OPTIONS="-DMPI_C_COMPILER=$MPICC -DMPI_CXX_COMPILER=$MPICXX -DMPI_Fortran_COMPILER=$MPIFC -DPython_INCLUDE_DIR=$P/python/include/python3.9 -DPython_LIBRARY=/usr/lib64/libpython3.9.so.1.0" \
+      JOBS=$J bash "$S/build-manta.sh" "$B/manta" "$M/tp" "$B/build" \
+      "$M/install-gmsh" > "$M/logs/beam-manta-gmsh.log" 2>&1; then
+      log "Manta with io_gmsh: failure (logs/beam-manta-gmsh.log)"
+      exit 1
+    fi
+    touch "$M/install-gmsh/.installed"
+    rm -rf "$B/build" "$B/manta"
+    log "Manta with io_gmsh: $(find "$M/install-gmsh" -type f | wc -l) files"
+  fi
+  if [ ! -x "$M/beam-gmsh/manta-beam" ] || [ "${FM_REBUILD_BEAM:-0}" = 1 ]; then
+    rm -rf "$B/beam-gmsh"
+    mkdir -p "$M/beam-gmsh"
+    if ! (
+      set -e
+      cmake -S "$M/local-beam" -B "$B/beam-gmsh" \
+        -DMANTA_INSTALL_DIR="$M/install-gmsh" \
+        -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
+        -DMPI_C_COMPILER="$MPICC" -DMPI_CXX_COMPILER="$MPICXX" \
+        -DTIMED_BEHAVIOUR_SOURCE="$S/timed-behaviour.cxx" \
+        -DBEHAVIOURS_DIR="$M/beam-gmsh" &&
+      cmake --build "$B/beam-gmsh" -j 16 &&
+      cp "$B/beam-gmsh/manta-beam" "$B/beam-gmsh/libBeamBehaviours-generic.so" \
+        "$B/beam-gmsh/libTimedBeamBehaviour.so" "$M/beam-gmsh/"
+    ) > "$M/logs/beam-program-gmsh.log" 2>&1; then
+      log "program of the beam with io_gmsh: failure (logs/beam-program-gmsh.log)"
+      exit 1
+    fi
+    rm -rf "$B/beam-gmsh"
+    log "program of the beam with io_gmsh: built"
+  fi
 fi
 # the tool of the meshes, against the MFEM of the computations of the
 # prototype on the cores (FM_MFEM_CPU: installation of MFEM and of hypre)

@@ -65,13 +65,43 @@ mkdir -p "$out"
 export PATH=$S/mpirun-srun:$PATH
 library=$M/beam/libBeamBehaviours-generic.so
 timed=$M/beam/libTimedBeamBehaviour.so
-mesh=$M/meshes/beam-r$r.msh
-if [ ! -s "$mesh" ]; then
-  "$M/bin/beam-mesh" "$M/meshes/beam-tet.mesh" "$r" "$mesh.part" beam \
-    1:clamped 2:loaded > "$out/mesh.txt" 2>&1 && mv "$mesh.part" "$mesh" || {
-    log "mesh: failure"
-    exit 1
-  }
+# the mesh of Manta: one file read by one process, or, with FM_SPLIT=1 (the
+# default from 7 refinements on), one file per process, partitioned by MFEM
+# as the prototype partitions it, read in parallel by the program built with
+# the module io_gmsh (beam-gmsh/)
+split=${FM_SPLIT:-$([ "$r" -ge 7 ] && echo 1 || echo 0)}
+# the mesh of Manta is written by the jobs which run Manta only
+manta_runs=0
+case " ${FM_RUNS:-manta} ${FM_ONCE:-} " in *" manta"*) manta_runs=1 ;; esac
+if [ "$split" = 1 ]; then
+  manta_beam=${FM_MANTA_BEAM:-$M/beam-gmsh/manta-beam}
+  d=$M/meshes/beam-r$r-$np
+  mesh=$d/beam-r$r.*.msh
+  # (complete: written once all the parts are)
+  if [ "$manta_runs" = 1 ] && [ ! -e "$d/complete" ]; then
+    rm -rf "$d"
+    mkdir -p "$d"
+    t0=$(date +%s.%N)
+    MPICH_GPU_SUPPORT_ENABLED=0 mpirun -n "$np" "$M/bin/beam-mesh" \
+      "$M/meshes/beam-tet.mesh" "$r" "$mesh" beam 1:clamped 2:loaded \
+      > "$out/mesh.txt" 2>&1 &&
+      [ "$(find "$d" -name "beam-r$r.*.msh" | wc -l)" = "$np" ] || {
+      log "mesh: failure"
+      exit 1
+    }
+    cp "$out/mesh.txt" "$d/complete"
+    log "mesh: $(grep beam-mesh: "$out/mesh.txt"), $(echo "$(date +%s.%N) - $t0" | bc) s"
+  fi
+else
+  manta_beam=${FM_MANTA_BEAM:-$M/beam/manta-beam}
+  mesh=$M/meshes/beam-r$r.msh
+  if [ "$manta_runs" = 1 ] && [ ! -s "$mesh" ]; then
+    "$M/bin/beam-mesh" "$M/meshes/beam-tet.mesh" "$r" "$mesh.part" beam \
+      1:clamped 2:loaded > "$out/mesh.txt" 2>&1 && mv "$mesh.part" "$mesh" || {
+      log "mesh: failure"
+      exit 1
+    }
+  fi
 fi
 # options of PETSc: the file of the beam, for each code with its prefix,
 # with the number of iterations of each resolution printed
@@ -86,7 +116,7 @@ sed -i "s/^-fieldsplit_u_ksp_rtol .*/-fieldsplit_u_ksp_rtol $lt/" "$out/petsc-ma
 export PETSC_OPTIONS=${FM_PETSC_OPTIONS:-}
 log "start, nodes ${SLURM_JOB_NODELIST:-}, runs ${runs[*]}, rounds $rounds," \
   "refinement $r, steps $steps, linear tolerance $lt," \
-  "Manta $(sha256sum "$M/beam/manta-beam" | cut -c1-12)," \
+  "Manta $(sha256sum "$manta_beam" | cut -c1-12)," \
   "prototype cores $(sha256sum "$M/cpu/bin/beam" | cut -c1-12)," \
   "GPU $(sha256sum "$L/beam/bin/beam" | cut -c1-12)," \
   "library $(sha256sum "$library" | cut -c1-12)"
@@ -116,7 +146,7 @@ manta_run() {
   (
     cd "$out/$name" || exit 1
     MPICH_GPU_SUPPORT_ENABLED=0 timeout "${FM_TIMEOUT:-1800}" \
-      mpirun -n "$np" "$M/beam/manta-beam" \
+      mpirun -n "$np" "$manta_beam" \
       --petsc-options-file "$out/petsc-manta" < /dev/null \
       > "$out/$name.txt" 2>&1
   )
