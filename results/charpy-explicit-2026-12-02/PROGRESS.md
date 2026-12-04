@@ -1822,3 +1822,33 @@ expected gain:
 5. NewtonK0 on the beam on 8 MI300A: more runs to tell whether the 3 to
    11 s of difference between the two builds come from chance (the linear
    solver changes by up to 16 s from one run to the next).
+
+## Phase 20: documents, the rolling test on 128 cores, the SoA probe (04/12 evening)
+
+Requested (user via the coordinator): update the documents with the day's
+results; the rolling cells on the cores on the 128 cores of Manta (64 per
+node, 16 per socket); the polycrystal at 1200 grains on the GPUs and on
+the cores; then a SoA probe at the start of every CPU job, the slow
+allocations dropped for all the configurations.
+
+State at hand-back (04/12, 18:35):
+
+- Scripts: `measure.slurm` (`FM_CPU_PROCESSES`: processes on the cores,
+  spread as Manta's runs), `variants.slurm` (`FM_FIRST_ROUND`,
+  `FM_SHORT_STEPS`, `FM_PROBE`), `probe.sh` (new: the rolling test, SoA, 50
+  steps; slow above 1.25 times the healthy reference, 181 ms on 192
+  processes and 281 ms on 128; verdicts in `probes.txt` of the campaign),
+  `layout-ab.slurm` of the polycrystal (`FM_GPU_STATE`,
+  `FM_CPU_WARMUP_STEPS`, `FM_PROBE`; warm-up runs left out of the checks).
+- Rolling on 128 cores, 1000 steps: one healthy round (job 6165062,
+  a[1001,1013]): A 284.6, B 281.0, C 154.0, D 177.0 ms per step; 15 steps:
+  A 277.2, B 274.1, C 154.3, D 171.2. Two rounds in slow allocations (jobs
+  6164983 on a[1009,1038], A 434.6; 6164984 on a[1040,1041], A 394.8; AoS
+  4 to 7 % slower there too): `runs/slow-allocations/`, used nowhere.
+  Rounds 1 and 3 again with the probe: jobs 6165512, 6165513; then the
+  check of SoA on 120, 128 and 136 processes and with a padding of 8
+  values (job 6165514).
+- Polycrystal, 1200 grains, GPUs and cores, one round per job, with the
+  probe: jobs 6165515 to 6165517 (queued).
+- Not yet in `results/manta-layout-2026-12-04/README.md`: these runs and
+  the probe (to be written with the remaining jobs).

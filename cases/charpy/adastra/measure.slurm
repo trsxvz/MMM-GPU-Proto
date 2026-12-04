@@ -23,6 +23,13 @@
 #   computation in s, instead of a number of steps; FM_CPU_STEPS: number of
 #   steps of the computations on the cores, if it differs (their time per
 #   step does not need as many steps);
+# - FM_CPU_PROCESSES: processes of the computations on the cores (default:
+#   all the cores of the nodes, 96 per node). A smaller number is spread
+#   evenly over the nodes and, by srun, cyclically over the four sockets of
+#   each node (--ntasks-per-node=<n/nodes> --distribution=block:cyclic, the
+#   placement of the computations of Manta in cases/manta/adastra/
+#   compare.slurm: 128 processes for its rolling test, 64 per node, 16 per
+#   socket);
 # - FM_CFL: time step divided by its critical estimate (default: the one
 #   of the program, 0.9);
 # - FM_LAYOUTS: values of MFEM_MGIS_QUADRATURE_DATA_LAYOUT (default
@@ -182,6 +189,10 @@ run() {
     extra="--execution cpu ${FM_CPU_OPTIONS:-}"
     placement=()
     program=$cpu_executable settings=("${cpu_settings[@]}")
+    if [ -n "${FM_CPU_PROCESSES:-}" ] && [ "$FM_CPU_PROCESSES" != "$np" ]; then
+      np=$FM_CPU_PROCESSES
+      settings+=("PROTO_SRUN_OPTIONS=${PROTO_SRUN_OPTIONS:-} --ntasks-per-node=$((np / nodes)) --distribution=block:cyclic")
+    fi
   fi
   if [ "$mode" = gpu ]; then
     if [ "${FM_TRACE_ALL:-0}" = 1 ] && [ -z "$launcher" ]; then

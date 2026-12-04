@@ -29,7 +29,9 @@
 #   the cores (default FM_EXECUTABLES), for instance built without the
 #   runtime of the GPUs (cpu_environment=MPICH_GPU_SUPPORT_ENABLED=0 then);
 #   FM_CPU_WARMUP=1: a first computation on the cores (the first
-#   configuration, named ...-repwarmup), left out of the statistics;
+#   configuration, named ...-repwarmup), left out of the statistics and of
+#   the checks of the results, over FM_CPU_WARMUP_STEPS steps if given (the
+#   same time step: duration scaled), FM_NSTEPS otherwise;
 # - FM_CONFIGURATIONS: instead of FM_LAYOUTS, the configurations of the
 #   explicit cases (results/manta-layout-2026-12-04, section 4), for instance
 #   "A B C D": A, SoA, unknowns by nodes, inverse jacobians component by
@@ -44,6 +46,15 @@
 #   `node:0`, see fm-chain/trace-ranks.sh); the kernels of each computation
 #   are summed by fm-chain/kernels.py in <results>/kernels-<computation>.txt,
 #   and the traces are removed unless FM_KEEP_TRACES=1 (hundreds of MB);
+# - FM_GPU_STATE=1: the state of the nodes before each computation (GPUs:
+#   clocks, temperatures, power, use; free memory of the NUMA nodes, huge
+#   pages), in <results>/<computation>-<mode>.state.txt, as measure.slurm
+#   of cases/charpy/adastra does;
+# - FM_PROBE="<campaign of the explicit cases> <processes> <limit in ms>":
+#   before the computations, the SoA probe of the cores of the allocation
+#   (scripts/probe.sh of that campaign, cases/charpy/adastra/probe.sh); if
+#   the allocation is slow, the job stops with the status 3 and computes
+#   nothing, on the GPUs or on the cores;
 # - FM_TOLERANCE: relative tolerance on the axial stress of the GPU
 #   computations of a behaviour (default 1e-5: they are not reproducible bit
 #   for bit with hypre on the GPUs, JOURNAL.md, 2026-11-18).
@@ -91,6 +102,16 @@ log "start, $n grains, $nodes nodes, $nsteps steps," \
   "executables $executables, behaviour ${behaviour:-default}" \
   "${behaviour_library_gpu:+(GPU $behaviour_library_gpu, CPU $behaviour_library_cpu)}," \
   "options $extra_options, solver $solver, trace ${FM_TRACE:-0}, scripts $P"
+if [ -n "${FM_PROBE:-}" ]; then
+  read -r probe_campaign probe_processes probe_limit <<< "$FM_PROBE"
+  bash "$probe_campaign/scripts/probe.sh" "$probe_campaign" \
+    "$probe_processes" "$probe_limit" "poly-g$n"
+  probe_status=$?
+  if [ $probe_status != 0 ]; then
+    log "SoA probe of the allocation: status $probe_status (3: slow), nothing computed"
+    exit $probe_status
+  fi
+fi
 failed=0
 # short name of a layout
 short() {
@@ -110,6 +131,23 @@ settings() {
     D) echo Records byVDIM PointByPoint ;;
     *) return 1 ;;
   esac
+}
+# usage: node_state file
+# state of the GPUs and free memory of the NUMA nodes of each node
+node_state() {
+  [ "${FM_GPU_STATE:-0}" != 0 ] || return 0
+  {
+    echo "== before $(date +%T)"
+    srun --overlap --nodes="$nodes" --ntasks="$nodes" --ntasks-per-node=1 \
+      --cpus-per-task=1 bash -c 'echo "-- $(hostname -s)"
+        rocm-smi --showclocks --showtemp --showpower --showuse --csv 2>&1 |
+          grep -v "^$\|WARNING"
+        numactl -H 2> /dev/null | grep free | tr "\n" ";"; echo
+        grep Normal /proc/buddyinfo 2> /dev/null
+        grep -E "AnonHugePages|HugePages_Total|HugePages_Free|Cached:" \
+          /proc/meminfo 2> /dev/null | tr -s " " | tr "\n" ";"; echo
+        cat /sys/kernel/mm/transparent_hugepage/enabled 2> /dev/null'
+  } >> "$1" 2>&1
 }
 # usage: run_layout executable layout mode repetition [configuration]
 # (with a configuration of FM_CONFIGURATIONS, the layout is the one of the
@@ -139,6 +177,7 @@ run_layout() {
   else
     export mesh=${FM_MESH_CPU:-$W/meshes/part/v$n-np$((nodes * 96))/mesh.}
   fi
+  node_state "$out/$name-$3.state.txt"
   env MFEM_MGIS_QUADRATURE_DATA_LAYOUT="$2" executable="$e" label="$name" \
     ${jacobians:+MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT=$jacobians} \
     extra_options="$options" modes="$3" profiler="$profiler" \
@@ -216,7 +255,14 @@ if [ "${FM_CPU_WARMUP:-0}" = 1 ] && [ "${FM_CPU_REPS:-0}" -gt 0 ]; then
   else
     l=${layouts%% *}
   fi
+  saved_nsteps=$nsteps saved_duration=$duration
+  if [ -n "${FM_CPU_WARMUP_STEPS:-}" ]; then
+    duration=$(awk -v d="$duration" -v n="$nsteps" -v w="$FM_CPU_WARMUP_STEPS" \
+      'BEGIN { print d * w / n }')
+    nsteps=$FM_CPU_WARMUP_STEPS
+  fi
   run_layout "${executables_cpu%% *}" "$l" cpu warmup ${c:+"$c"}
+  nsteps=$saved_nsteps duration=$saved_duration
 fi
 for i in $(seq "$first" $((first + ${FM_CPU_REPS:-0} - 1))); do
   repetition cpu "$i"
@@ -236,7 +282,7 @@ fi
 # axial stresses of the CPU computations compared to the first one (the
 # orderings of the unknowns change the iterations of BoomerAMG: the output
 # files of two orderings are not the same bit for bit)
-if ! awk -v tol="${FM_TOLERANCE:-1e-5}" '$2 == "cpu" {
+if ! awk -v tol="${FM_TOLERANCE:-1e-5}" '$2 == "cpu" && $1 !~ /repwarmup/ {
     if (ref == "") ref = $8
     d = ($8 - ref) / ref; if (d < 0) d = -d
     if (d > tol) { print $1, $8, "differs from", ref; bad = 1 } }
@@ -248,6 +294,7 @@ fi
 cpu=0 first="" same=yes
 for f in "$out"/*-cpu-n"$nodes"-best.res; do
   [ -e "$f" ] || continue
+  case $f in *repwarmup*) continue ;; esac
   cpu=$((cpu + 1))
   first=${first:-$f}
   if ! cmp -s "$first" "$f"; then

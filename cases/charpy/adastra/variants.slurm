@@ -20,7 +20,10 @@
 #   its computations (for instance MFEM_MGIS_GRADIENTS_KERNELS=Fused);
 # - FM_CASE: charpy (default: bin/charpy and behaviours/ of each campaign
 #   directory) or rolling (rolling/bin/rolling, rolling/behaviours/);
-# - FM_ROUNDS: number of rounds (default 5);
+# - FM_ROUNDS: number of rounds (default 5); FM_FIRST_ROUND: number of the
+#   first round (default 1), the order of the variants and of the layouts
+#   being the one of this round (the rounds of a series split over several
+#   jobs);
 # - FM_ALL_LAYOUTS: layouts measured (values of
 #   MFEM_MGIS_QUADRATURE_DATA_LAYOUT, default "PointByPoint
 #   ComponentByComponent"; for instance "PointByPoint ComponentByComponent
@@ -35,6 +38,14 @@
 #   FM_CPU_WARMUP=1 then runs the first variant once before the rounds, in
 #   <tag>-<name>-warmup-<job>, to be left out of the statistics (the first
 #   computations of a job are slower);
+# - FM_SHORT_STEPS=<n>: after the rounds, each variant once more with
+#   FM_CPU_STEPS=<n> (and FM_STEPS=<n>), in <tag>-<name>-steps<n>-<job>
+#   (for instance the 15 first steps measured by Manta on its rolling test);
+# - FM_PROBE="<processes> <limit in ms>": before the measurements, the SoA
+#   probe of the cores of the allocation (probe.sh, in the campaign
+#   FM_CHARPY); if the allocation is slow, the job stops with the status 3
+#   and measures nothing (the slow allocations are not used for any
+#   configuration);
 # - FM_SETUP: command run before the measurements, in the allocation (for
 #   instance gpu-tests.sh: the tests on the GPU of a build made on a login
 #   node); the job stops if it fails.
@@ -58,6 +69,11 @@ n=${#variants[@]}
 base_options=${FM_OPTIONS:-}
 warmup=1
 failed=0
+if [ -n "${FM_PROBE:-}" ]; then
+  read -r probe_processes probe_limit <<< "$FM_PROBE"
+  bash "$S/probe.sh" "${FM_CHARPY:?}" "$probe_processes" "$probe_limit" \
+    "$tag" || exit $?
+fi
 if [ -n "${FM_SETUP:-}" ] && ! bash -c "$FM_SETUP"; then
   echo "variants.slurm: $FM_SETUP failed" >&2
   exit 1
@@ -101,6 +117,9 @@ measure_variant() {
       FM_LAYOUTS="${variant_layouts# }" FM_OPTIONS="$base_options $options")
     if [ "$2" = warmup ]; then
       settings+=(FM_TAG="$tag-$name-warmup")
+    elif [ "$2" = short ]; then
+      settings+=(FM_TAG="$tag-$name-steps$FM_SHORT_STEPS"
+        FM_CPU_STEPS="$FM_SHORT_STEPS" FM_STEPS="$FM_SHORT_STEPS")
     else
       settings+=(FM_TAG="$tag-$name-round$2")
     fi
@@ -121,7 +140,8 @@ measure_variant() {
 if [ "${FM_CPU_ONLY:-0}" = 1 ] && [ "${FM_CPU_WARMUP:-0}" = 1 ]; then
   measure_variant "${variants[0]}" warmup "${FM_ALL_LAYOUTS:-PointByPoint}"
 fi
-for round in $(seq "$rounds"); do
+first=${FM_FIRST_ROUND:-1}
+for round in $(seq "$first" $((first + rounds - 1))); do
   layouts=
   for j in $(seq 0 $((nl - 1))); do
     layouts="$layouts ${all_layouts[$(((j + round - 1) % nl))]}"
@@ -132,4 +152,9 @@ for round in $(seq "$rounds"); do
       "$layouts"
   done
 done
+if [ -n "${FM_SHORT_STEPS:-}" ]; then
+  for k in $(seq 0 $((n - 1))); do
+    measure_variant "${variants[$k]}" short "${FM_ALL_LAYOUTS:-PointByPoint}"
+  done
+fi
 exit $failed
