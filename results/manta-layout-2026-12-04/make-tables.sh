@@ -21,3 +21,13 @@ python3 -I ../../cases/charpy/adastra/settings-variants.py \
   runs/ml-charpy-* runs/$t > statistics-charpy.md
 python3 -I ../../cases/charpy/adastra/settings-variants.py \
   --pairs "$pairs" runs/ml-rolling-* > statistics-rolling.md
+# the configurations "everywhere" (section 4 of README.md): A, SoA by
+# nodes; B, SoA by dimension; C, AoS by array, nodal vectors by dimension,
+# inverse jacobians point by point; D, records, by dimension, inverse
+# jacobians point by point; E, AoS by array by nodes
+pairs="D:rec/A:soa,D:rec/B:soa,B:soa/A:soa,C:aos/A:soa,E:aos/A:soa"
+pairs="$pairs,D:rec/C:aos,C:aos/E:aos"
+for case in charpy rolling; do
+  python3 -I ../../cases/charpy/adastra/settings-variants.py \
+    --pairs "$pairs" runs/ev-$case-* > statistics-everywhere-$case.md
+done

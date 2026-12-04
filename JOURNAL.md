@@ -11002,3 +11002,46 @@ impact test of the gallery of Manta).
   hid `mgis::behaviour::getArraySize` in the derived classes (renamed
   `getArrayExtent`).
 - Node-hours: 1.0.
+
+### 2026-12-04, Manta-like everywhere, and the same configurations on two implicit cases
+
+- Request (coordinator, phase 14): before the documents for Thomas are
+  finalised, measure the configurations A (SoA, nodal vectors by nodes,
+  inverse Jacobians component by component), B (SoA, by dimension), C (AoS
+  by array, by dimension, inverse Jacobians point by point) and D (Manta's
+  records, by dimension, point by point) on the two explicit cases and on
+  two implicit cases (beam at 51 M unknowns, polycrystal of the fait
+  marquant at 1200 grains), 2 nodes, alternated runs; list what still
+  differs from Manta's storage; check whether mfem-mgis tells BoomerAMG
+  the ordering. Results in `results/manta-layout-2026-12-04`, sections 4
+  and 5.
+- Explicit (jobs 6157621, 6157622): D / best of A, B = 1.37 (Charpy) and
+  1.32 (rolling), nearly all from the records; B / A = 1.02 and 0.99;
+  cores D / C = 1.14 and 1.07. Same histories to the bit at equal
+  ordering; byNODES and byVDIM differ in the energies only (sums in
+  another order).
+- Implicit: beam (job 6157960: `-r 7`, 51,171,075 unknowns,
+  NewtonK0, CG + BoomerAMG built once on the elastic operator, 1e-4; A to
+  D rotated, 3 rounds): loop 109.3 / 103.2 / 104.2 / 111.8 s, within the
+  spread of the runs (D: 98.6 to 129.1 s); 86-87 % in the linear solves,
+  1 % in the integration of the behaviours. Per iteration of the conjugate
+  gradient, byVDIM may be about 10 % cheaper (24.5-27.4 ms in 7 of 9 runs
+  against 28.4-29.7), not established. Polycrystal (job 6158046: 1200
+  grains, 20 steps of 1 s, NewtonK0 + Eisenstat-Walker, HyprePCG +
+  BoomerAMG): A 86.8, C' 87.3, D' 88.1 s; the records cost 1.5 % through
+  the integration (+4 %, crystal plasticity limited by its computations).
+- mfem-mgis tells BoomerAMG the ordering (`SetSystemsOptions(dimension,
+  ordered by nodes)`); the profiling sections wait for the GPU at their
+  boundaries (patch 0011); the setup of BoomerAMG is made by hypre at its
+  first application and is not timed apart (counted in the linear solves).
+- Traps: (1) the polycrystal driver (`UniaxialPolycrystal` of mm-opera-hpc)
+  has no ordering option: byVDIM there is a change of mm-opera-hpc, so the
+  polycrystal ran A, C' and D' (by nodes); (2) the GPU runs of both implicit
+  cases are not reproducible to the bit even for one configuration (hypre on
+  the GPU): compare Newton iterations, norms and stresses, not bits; (3) a
+  first beam job on 1 node (6157916, r6, 6.5 M unknowns) was cancelled for
+  the 2-node run, its 4 runs kept as a side check; (4) the first polycrystal
+  job (6157961) ran 5 steps; the coordinator asked for the time stepping of
+  the fait marquant (20 steps of 1 s), job 6158046; the 5-step runs are
+  kept as a side check.
+- Node-hours: 3.2.
