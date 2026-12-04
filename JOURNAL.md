@@ -11110,3 +11110,19 @@ impact test of the gallery of Manta).
   by the product PᵀAP of PETSc cost 7 s more than the matrices of hypre and
   their copies: kept for the comparison (conservative).
 - Results in results/manta-beam-2026-12-04. Node-hours: 3.4.
+
+### 2026-12-04 (morning), Manta's beam in the documents for Thomas
+
+- The comparison of Manta with the prototype on the implicit beam
+  (`results/manta-beam-2026-12-04`: same PETSc, hypre and BoomerAMG options,
+  same Newton; Manta / prototype 0.95 on the cores, GPUs 5.0 times faster
+  than Manta) is put side by side with the explicit one
+  (`results/manta-cpu-2026-12-03`: prototype 7.2 times faster on the same
+  cores) in the documents: in explicit dynamics the time is spent in each
+  code around the behaviour, in the implicit beam 88 to 91 % of it in the
+  same linear solver libraries.
+- Trap: NewtonK0 had been described as a fixed point on the elastic
+  operator in the case tables; it is a Newton method whose tangent
+  systems are solved by the conjugate gradient of MFEM preconditioned by
+  BoomerAMG built once on K0 (implemented by the `FixedPoint` solver of
+  mfem-mgis, hence the options `-nls fixed-point -fpm newton-k0`).
