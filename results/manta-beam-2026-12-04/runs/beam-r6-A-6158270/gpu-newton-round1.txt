@@ -1,0 +1,141 @@
+srun: Job step's --cpus-per-task value exceeds that of job (24 > 1). Job step may never run.
+Newton iteration  0 : ||r|| = 286625, ||r||/||r_0|| = 0.000219478
+Newton iteration  0 : 78 iterations of the linear solver
+Newton iteration  1 : ||r|| = 25.9351, ||r||/||r_0|| = 1.98593e-08
+Newton iteration  1 : 76 iterations of the linear solver
+Newton iteration  2 : ||r|| = 0.00245384, ||r||/||r_0|| = 1.87898e-12
+Convergence order 0.995206
+
+Newton iteration  0 : ||r|| = 319596, ||r||/||r_0|| = 0.000244724
+Newton iteration  0 : 75 iterations of the linear solver
+Newton iteration  1 : ||r|| = 29.6299, ||r||/||r_0|| = 2.26885e-08
+Newton iteration  1 : 71 iterations of the linear solver
+Newton iteration  2 : ||r|| = 0.00276676, ||r||/||r_0|| = 2.11859e-12
+Convergence order 0.999228
+
+Newton iteration  0 : ||r|| = 269456, ||r||/||r_0|| = 0.00020633
+Newton iteration  0 : 77 iterations of the linear solver
+Newton iteration  1 : ||r|| = 4945.8, ||r||/||r_0|| = 3.78715e-06
+Newton iteration  1 : 37 iterations of the linear solver
+Newton iteration  2 : ||r|| = 78.0483, ||r||/||r_0|| = 5.97639e-08
+Newton iteration  2 : 61 iterations of the linear solver
+Newton iteration  3 : ||r|| = 0.00640319, ||r||/||r_0|| = 4.90311e-12
+Convergence order 2.26762
+
+Newton iteration  0 : ||r|| = 336161, ||r||/||r_0|| = 0.000257409
+Newton iteration  0 : 77 iterations of the linear solver
+Newton iteration  1 : ||r|| = 28191.1, ||r||/||r_0|| = 2.15868e-05
+Newton iteration  1 : 71 iterations of the linear solver
+Newton iteration  2 : ||r|| = 975.684, ||r||/||r_0|| = 7.4711e-07
+Newton iteration  2 : 61 iterations of the linear solver
+Newton iteration  3 : ||r|| = 13.7611, ||r||/||r_0|| = 1.05373e-08
+Newton iteration  3 : 27 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.00147556, ||r||/||r_0|| = 1.12988e-12
+Convergence order 2.14502
+
+Newton iteration  0 : ||r|| = 616885, ||r||/||r_0|| = 0.000472368
+Newton iteration  0 : 78 iterations of the linear solver
+Newton iteration  1 : ||r|| = 70110.3, ||r||/||r_0|| = 5.36855e-05
+Newton iteration  1 : 70 iterations of the linear solver
+Newton iteration  2 : ||r|| = 2096.1, ||r||/||r_0|| = 1.60504e-06
+Newton iteration  2 : 49 iterations of the linear solver
+Newton iteration  3 : ||r|| = 36.8129, ||r||/||r_0|| = 2.81887e-08
+Newton iteration  3 : 71 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.00337713, ||r||/||r_0|| = 2.58597e-12
+Convergence order 2.3
+
+Newton iteration  0 : ||r|| = 870975, ||r||/||r_0|| = 0.000666931
+Newton iteration  0 : 78 iterations of the linear solver
+Newton iteration  1 : ||r|| = 183502, ||r||/||r_0|| = 0.000140513
+Newton iteration  1 : 83 iterations of the linear solver
+Newton iteration  2 : ||r|| = 4160.32, ||r||/||r_0|| = 3.18568e-06
+Newton iteration  2 : 74 iterations of the linear solver
+Newton iteration  3 : ||r|| = 82.6875, ||r||/||r_0|| = 6.33163e-08
+Newton iteration  3 : 32 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.0139643, ||r||/||r_0|| = 1.06929e-11
+Convergence order 2.21687
+
+Newton iteration  0 : ||r|| = 960209, ||r||/||r_0|| = 0.000735261
+Newton iteration  0 : 81 iterations of the linear solver
+Newton iteration  1 : ||r|| = 238630, ||r||/||r_0|| = 0.000182726
+Newton iteration  1 : 79 iterations of the linear solver
+Newton iteration  2 : ||r|| = 5572.8, ||r||/||r_0|| = 4.26726e-06
+Newton iteration  2 : 43 iterations of the linear solver
+Newton iteration  3 : ||r|| = 113.723, ||r||/||r_0|| = 8.70813e-08
+Newton iteration  3 : 71 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.307552, ||r||/||r_0|| = 2.35502e-10
+Convergence order 1.51928
+
+Newton iteration  0 : ||r|| = 979714, ||r||/||r_0|| = 0.000750196
+Newton iteration  0 : 78 iterations of the linear solver
+Newton iteration  1 : ||r|| = 257265, ||r||/||r_0|| = 0.000196996
+Newton iteration  1 : 83 iterations of the linear solver
+Newton iteration  2 : ||r|| = 7733.31, ||r||/||r_0|| = 5.92162e-06
+Newton iteration  2 : 39 iterations of the linear solver
+Newton iteration  3 : ||r|| = 193.857, ||r||/||r_0|| = 1.48442e-07
+Newton iteration  3 : 72 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.595282, ||r||/||r_0|| = 4.55825e-10
+Convergence order 1.56961
+
+Newton iteration  0 : ||r|| = 996869, ||r||/||r_0|| = 0.000763332
+Newton iteration  0 : 85 iterations of the linear solver
+Newton iteration  1 : ||r|| = 247318, ||r||/||r_0|| = 0.000189379
+Newton iteration  1 : 85 iterations of the linear solver
+Newton iteration  2 : ||r|| = 7787.32, ||r||/||r_0|| = 5.96298e-06
+Newton iteration  2 : 41 iterations of the linear solver
+Newton iteration  3 : ||r|| = 132.512, ||r||/||r_0|| = 1.01468e-07
+Newton iteration  3 : 78 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.644597, ||r||/||r_0|| = 4.93587e-10
+Convergence order 1.3074
+
+Newton iteration  0 : ||r|| = 1.02706e+06, ||r||/||r_0|| = 0.00078645
+Newton iteration  0 : 85 iterations of the linear solver
+Newton iteration  1 : ||r|| = 250109, ||r||/||r_0|| = 0.000191516
+Newton iteration  1 : 81 iterations of the linear solver
+Newton iteration  2 : ||r|| = 8257.98, ||r||/||r_0|| = 6.32338e-06
+Newton iteration  2 : 98 iterations of the linear solver
+Newton iteration  3 : ||r|| = 146.773, ||r||/||r_0|| = 1.12388e-07
+Newton iteration  3 : 83 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.605192, ||r||/||r_0|| = 4.63414e-10
+Convergence order 1.36254
+
+dofs 6502275 | nls newton | ls pcg-amg | ||u|| 371.8571018 | iterations per step: 2 2 3 4 4 4 4 4 4 4 | total 35
+time 38.965 s
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+ |-- start timetable -------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                                          |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                                          |                  1 |          41.516588 |          41.569178 |          41.911277 |        100.000000% |          0.822964% |
+ | |--> Mesh::Constructor                          |                  1 |           1.964297 |           2.174953 |           2.350191 |          5.607538% |          8.057060% |
+ |    |--> Mesh::LoadMesh                          |                  1 |           0.000755 |           0.001079 |           0.001587 |          0.003787% |         47.124988% |
+ |    |--> Mesh::Run_ParUniformRefinement          |                  5 |           1.957327 |           2.170233 |           2.345979 |          5.597490% |          8.098058% |
+ | |--> FED::Constructor                           |                  1 |           0.205096 |           0.383051 |           0.596272 |          1.422700% |         55.663740% |
+ | |--> NLEPIB::updateLinearSolver                 |                  1 |           0.000006 |           0.000006 |           0.000007 |          0.000016% |          6.016349% |
+ | |--> NLEP::solve                                |                 10 |          38.960600 |          38.960981 |          38.961401 |         92.961619% |          0.001079% |
+ |    |--> NLEPIB::setup                           |                 10 |           0.003053 |           0.003647 |           0.004097 |          0.009775% |         12.316530% |
+ |    |--> NLEPIB::solve                           |                 10 |          38.957225 |          38.957281 |          38.957510 |         92.952334% |          0.000588% |
+ |       |--> NLEPIB::computePrediction            |                 10 |           6.032603 |           6.033762 |           6.036709 |         14.403543% |          0.048845% |
+ |          |--> PRED::integrate                   |                 10 |           0.052363 |           0.052461 |           0.052525 |          0.125324% |          0.121352% |
+ |          |--> PRED::forms                       |                 10 |           0.015892 |           0.018221 |           0.021280 |          0.050774% |         16.789043% |
+ |          |--> PRED::assemble                    |                 10 |           0.877171 |           0.880366 |           0.882955 |          2.106724% |          0.294034% |
+ |          |--> PRED::solve                       |                 10 |           5.030210 |           5.030232 |           5.030275 |         12.002200% |          0.000858% |
+ |       |--> NS::Mult                             |                 10 |          32.920439 |          32.922865 |          32.923519 |         78.555275% |          0.001985% |
+ |          |--> NS::processNewUnknownsEstimate    |                 10 |           0.024937 |           0.027323 |           0.028015 |          0.066843% |          2.530600% |
+ |          |--> NS::computeResidual               |                 10 |           0.017832 |           0.018517 |           0.019176 |          0.045755% |          3.561385% |
+ |          |--> NS::Mult::WhileLoop               |                 45 |          32.873862 |          32.874011 |          32.874173 |         78.437537% |          0.000493% |
+ |             |--> NS::computeNewtonCorrection    |                 35 |          32.773322 |          32.774118 |          32.774428 |         78.199546% |          0.000946% |
+ |                |--> NS::getJacobian             |                 35 |           0.482154 |           0.490827 |           0.497323 |          1.186608% |          1.323413% |
+ |                |--> NS::setLinearSolverOperator |                 35 |           0.020057 |           0.022836 |           0.027364 |          0.065290% |         19.827865% |
+ |                |--> MFEM::Mult(r,c)             |                 35 |          32.248776 |          32.260192 |          32.271622 |         76.999854% |          0.035430% |
+ |             |--> NS::processNewUnknownsEstimate |                 35 |           0.044558 |           0.044978 |           0.045232 |          0.107923% |          0.564781% |
+ |             |--> NS::computeResidual            |                 35 |           0.047145 |           0.048568 |           0.050297 |          0.120007% |          3.559913% |
+ | |--> NLEPIB::update                             |                 10 |           0.003015 |           0.003222 |           0.003406 |          0.008127% |          5.715759% |
+ |-- end timetable ---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ copies of the arrays of the materials
+ host to device: 60 copies, 3825.21 MB, 0.0165564 s
+ device to host: 0 copies, 0 MB, 0 s

@@ -1,0 +1,374 @@
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 23
+Newton iteration  0 : ||r|| = 188055, ||r||/||r_0|| = 0.000143999
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 59
+Newton iteration  0 : 59 iterations of the linear solver
+Newton iteration  1 : ||r|| = 15.7024, ||r||/||r_0|| = 1.20238e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 53
+Newton iteration  1 : 53 iterations of the linear solver
+Newton iteration  2 : ||r|| = 0.0010018, ||r||/||r_0|| = 7.67111e-13
+Convergence order 1.02866
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 24
+Newton iteration  0 : ||r|| = 184097, ||r||/||r_0|| = 0.000140968
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 60
+Newton iteration  0 : 60 iterations of the linear solver
+Newton iteration  1 : ||r|| = 17.5363, ||r||/||r_0|| = 1.34281e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 53
+Newton iteration  1 : 53 iterations of the linear solver
+Newton iteration  2 : ||r|| = 0.00152421, ||r||/||r_0|| = 1.16713e-12
+Convergence order 1.00989
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 23
+Newton iteration  0 : ||r|| = 199521, ||r||/||r_0|| = 0.000152779
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 60
+Newton iteration  0 : 60 iterations of the linear solver
+Newton iteration  1 : ||r|| = 5349.37, ||r||/||r_0|| = 4.09617e-06
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 22
+Newton iteration  1 : 22 iterations of the linear solver
+Newton iteration  2 : ||r|| = 78.5109, ||r||/||r_0|| = 6.01181e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 45
+Newton iteration  2 : 45 iterations of the linear solver
+Newton iteration  3 : ||r|| = 0.00574678, ||r||/||r_0|| = 4.40048e-12
+Convergence order 2.25568
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 22
+Newton iteration  0 : ||r|| = 262631, ||r||/||r_0|| = 0.000201104
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 52
+Newton iteration  0 : 52 iterations of the linear solver
+Newton iteration  1 : ||r|| = 27260.1, ||r||/||r_0|| = 2.08739e-05
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 47
+Newton iteration  1 : 47 iterations of the linear solver
+Newton iteration  2 : ||r|| = 959.096, ||r||/||r_0|| = 7.34408e-07
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 24
+Newton iteration  2 : 24 iterations of the linear solver
+Newton iteration  3 : ||r|| = 15.8119, ||r||/||r_0|| = 1.21076e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 40
+Newton iteration  3 : 40 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.00146931, ||r||/||r_0|| = 1.1251e-12
+Convergence order 2.26144
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 23
+Newton iteration  0 : ||r|| = 592690, ||r||/||r_0|| = 0.00045384
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 60
+Newton iteration  0 : 60 iterations of the linear solver
+Newton iteration  1 : ||r|| = 70465.8, ||r||/||r_0|| = 5.39578e-05
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 51
+Newton iteration  1 : 51 iterations of the linear solver
+Newton iteration  2 : ||r|| = 2076.29, ||r||/||r_0|| = 1.58988e-06
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 48
+Newton iteration  2 : 48 iterations of the linear solver
+Newton iteration  3 : ||r|| = 32.2128, ||r||/||r_0|| = 2.46663e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 48
+Newton iteration  3 : 48 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.00245857, ||r||/||r_0|| = 1.8826e-12
+Convergence order 2.27571
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 22
+Newton iteration  0 : ||r|| = 842385, ||r||/||r_0|| = 0.000645039
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 60
+Newton iteration  0 : 60 iterations of the linear solver
+Newton iteration  1 : ||r|| = 182360, ||r||/||r_0|| = 0.000139639
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 49
+Newton iteration  1 : 49 iterations of the linear solver
+Newton iteration  2 : ||r|| = 4312.53, ||r||/||r_0|| = 3.30223e-06
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 41
+Newton iteration  2 : 41 iterations of the linear solver
+Newton iteration  3 : ||r|| = 91.5176, ||r||/||r_0|| = 7.00778e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 46
+Newton iteration  3 : 46 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.0376617, ||r||/||r_0|| = 2.88387e-11
+Convergence order 2.0234
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 18
+Newton iteration  0 : ||r|| = 916235, ||r||/||r_0|| = 0.000701588
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 63
+Newton iteration  0 : 63 iterations of the linear solver
+Newton iteration  1 : ||r|| = 238606, ||r||/||r_0|| = 0.000182708
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 49
+Newton iteration  1 : 49 iterations of the linear solver
+Newton iteration  2 : ||r|| = 4978.53, ||r||/||r_0|| = 3.81221e-06
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 49
+Newton iteration  2 : 49 iterations of the linear solver
+Newton iteration  3 : ||r|| = 91.7668, ||r||/||r_0|| = 7.02686e-08
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 44
+Newton iteration  3 : 44 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.30732, ||r||/||r_0|| = 2.35324e-10
+Convergence order 1.42705
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 22
+Newton iteration  0 : ||r|| = 961958, ||r||/||r_0|| = 0.0007366
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 59
+Newton iteration  0 : 59 iterations of the linear solver
+Newton iteration  1 : ||r|| = 246533, ||r||/||r_0|| = 0.000188778
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 41
+Newton iteration  1 : 41 iterations of the linear solver
+Newton iteration  2 : ||r|| = 6548.31, ||r||/||r_0|| = 5.01424e-06
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 56
+Newton iteration  2 : 56 iterations of the linear solver
+Newton iteration  3 : ||r|| = 173.924, ||r||/||r_0|| = 1.33178e-07
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 42
+Newton iteration  3 : 42 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.586367, ||r||/||r_0|| = 4.48998e-10
+Convergence order 1.56888
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 23
+Newton iteration  0 : ||r|| = 978870, ||r||/||r_0|| = 0.00074955
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 60
+Newton iteration  0 : 60 iterations of the linear solver
+Newton iteration  1 : ||r|| = 254557, ||r||/||r_0|| = 0.000194922
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 53
+Newton iteration  1 : 53 iterations of the linear solver
+Newton iteration  2 : ||r|| = 7474.61, ||r||/||r_0|| = 5.72353e-06
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 53
+Newton iteration  2 : 53 iterations of the linear solver
+Newton iteration  3 : ||r|| = 135.877, ||r||/||r_0|| = 1.04045e-07
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 52
+Newton iteration  3 : 52 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.639298, ||r||/||r_0|| = 4.8953e-10
+Convergence order 1.33727
+
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 22
+Newton iteration  0 : ||r|| = 999417, ||r||/||r_0|| = 0.000765284
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 67
+Newton iteration  0 : 67 iterations of the linear solver
+Newton iteration  1 : ||r|| = 253154, ||r||/||r_0|| = 0.000193848
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 42
+Newton iteration  1 : 42 iterations of the linear solver
+Newton iteration  2 : ||r|| = 8023.38, ||r||/||r_0|| = 6.14374e-06
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 54
+Newton iteration  2 : 54 iterations of the linear solver
+Newton iteration  3 : ||r|| = 150.305, ||r||/||r_0|| = 1.15093e-07
+  Linear mfem_mgis_ksp0_ solve converged due to CONVERGED_RTOL iterations 48
+Newton iteration  3 : 48 iterations of the linear solver
+Newton iteration  4 : ||r|| = 0.251134, ||r||/||r_0|| = 1.92301e-10
+Convergence order 1.60767
+
+dofs 6502275 | nls newton | ls petsc | ||u|| 371.8571018 | iterations per step: 2 2 3 4 4 4 4 4 4 4 | total 35
+time 198.958 s
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+ |-- start timetable -------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                                          |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                                          |                  1 |         199.239902 |         199.270083 |         199.398469 |        100.000000% |          0.064428% |
+ | |--> Mesh::Constructor                          |                  1 |           0.174384 |           0.221771 |           0.270314 |          0.135565% |         21.888948% |
+ |    |--> Mesh::LoadMesh                          |                  1 |           0.007252 |           0.035864 |           0.062338 |          0.031263% |         73.819227% |
+ |    |--> Mesh::Run_ParUniformRefinement          |                  4 |           0.082538 |           0.090555 |           0.102614 |          0.051462% |         13.316567% |
+ | |--> FED::Constructor                           |                  1 |           0.034737 |           0.095862 |           0.163650 |          0.082072% |         70.714141% |
+ | |--> NLEPIB::updateLinearSolver                 |                  1 |           0.000003 |           0.000023 |           0.000494 |          0.000248% |       2068.159849% |
+ | |--> NLEP::solve                                |                 10 |         198.908835 |         198.915002 |         198.922912 |         99.761504% |          0.003977% |
+ |    |--> NLEPIB::setup                           |                 10 |           0.012051 |           0.018191 |           0.026121 |          0.013100% |         43.591390% |
+ |    |--> NLEPIB::solve                           |                 10 |         198.896723 |         198.896763 |         198.897414 |         99.748717% |          0.000327% |
+ |       |--> NLEPIB::computePrediction            |                 10 |          29.974075 |          29.978919 |          29.984481 |         15.037468% |          0.018551% |
+ |          |--> PRED::integrate                   |                 10 |           0.066736 |           0.069621 |           0.073815 |          0.037019% |          6.024828% |
+ |          |--> PRED::forms                       |                 10 |           0.012224 |           0.021269 |           0.031826 |          0.015961% |         49.632791% |
+ |          |--> PRED::assemble                    |                 10 |           3.808591 |           3.821967 |           3.849414 |          1.930513% |          0.718116% |
+ |          |--> PRED::solve                       |                 10 |          26.022832 |          26.024276 |          26.025091 |         13.051801% |          0.003131% |
+ |       |--> NS::Mult                             |                 10 |         168.911085 |         168.916583 |         168.921048 |         84.715318% |          0.002643% |
+ |          |--> NS::processNewUnknownsEstimate    |                 10 |           0.158963 |           0.164460 |           0.168916 |          0.084713% |          2.709577% |
+ |          |--> NS::computeResidual               |                 10 |           0.087867 |           0.088512 |           0.089336 |          0.044803% |          0.930921% |
+ |          |--> NS::Mult::WhileLoop               |                 45 |         168.660939 |         168.661068 |         168.661510 |         84.585158% |          0.000262% |
+ |             |--> NS::computeNewtonCorrection    |                 35 |         167.722884 |         167.740120 |         167.763907 |         84.135003% |          0.014181% |
+ |                |--> NS::getJacobian             |                 35 |          11.843709 |          11.864012 |          11.927461 |          5.981721% |          0.534800% |
+ |                |--> NS::setLinearSolverOperator |                 35 |           0.011474 |           0.020160 |           0.032341 |          0.016219% |         60.418491% |
+ |                |--> MFEM::Mult(r,c)             |                 35 |         155.775812 |         155.851574 |         155.880693 |         78.175471% |          0.018683% |
+ |             |--> NS::processNewUnknownsEstimate |                 35 |           0.533207 |           0.559142 |           0.580384 |          0.291068% |          3.799095% |
+ |             |--> NS::computeResidual            |                 35 |           0.330666 |           0.336377 |           0.343670 |          0.172354% |          2.168229% |
+ | |--> NLEPIB::update                             |                 10 |           0.031286 |           0.036837 |           0.041099 |          0.020612% |         11.569078% |
+ |-- end timetable ---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+timed behaviour: calls 3604480 seconds 0.139597 counter 9.459e-09
+timed behaviour: calls 3604480 seconds 0.138976 counter 9.457e-09
+timed behaviour: calls 3604480 seconds 0.134971 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.159192 counter 9.613e-09
+timed behaviour: calls 3604480 seconds 0.138291 counter 9.788e-09
+timed behaviour: calls 3604480 seconds 0.142362 counter 9.693e-09
+timed behaviour: calls 3604480 seconds 0.139275 counter 9.708e-09
+timed behaviour: calls 3604480 seconds 0.228480 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.141483 counter 9.645e-09
+timed behaviour: calls 3604480 seconds 0.174265 counter 9.537e-09
+timed behaviour: calls 3604480 seconds 0.181530 counter 9.458e-09
+timed behaviour: calls 3604480 seconds 0.198884 counter 9.651e-09
+timed behaviour: calls 3604480 seconds 0.275540 counter 9.461e-09
+timed behaviour: calls 3604480 seconds 0.288168 counter 9.457e-09
+timed behaviour: calls 3604480 seconds 0.274672 counter 9.463e-09
+timed behaviour: calls 3604480 seconds 0.160104 counter 9.602e-09
+timed behaviour: calls 3604480 seconds 0.161300 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.284012 counter 9.458e-09
+timed behaviour: calls 3604480 seconds 0.143509 counter 9.735e-09
+timed behaviour: calls 3604480 seconds 0.141321 counter 9.461e-09
+timed behaviour: calls 3604480 seconds 0.159930 counter 9.722e-09
+timed behaviour: calls 3604480 seconds 0.164021 counter 9.712e-09
+timed behaviour: calls 3604480 seconds 0.139971 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.139797 counter 9.662e-09
+timed behaviour: calls 3604480 seconds 0.168720 counter 9.592e-09
+timed behaviour: calls 3604480 seconds 0.265617 counter 9.672e-09
+timed behaviour: calls 3604480 seconds 0.225999 counter 9.462e-09
+timed behaviour: calls 3604480 seconds 0.204807 counter 9.458e-09
+timed behaviour: calls 3604480 seconds 0.266682 counter 9.462e-09
+timed behaviour: calls 3604480 seconds 0.313590 counter 9.626e-09
+timed behaviour: calls 3604480 seconds 0.139426 counter 9.702e-09
+timed behaviour: calls 3604480 seconds 0.141238 counter 9.931e-09
+timed behaviour: calls 3604480 seconds 0.142255 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.147725 counter 9.459e-09
+timed behaviour: calls 3604480 seconds 0.135659 counter 9.834e-09
+timed behaviour: calls 3604480 seconds 0.283533 counter 9.967e-09
+timed behaviour: calls 3604480 seconds 0.239035 counter 9.927e-09
+timed behaviour: calls 3604480 seconds 0.295983 counter 9.462e-09
+timed behaviour: calls 3604480 seconds 0.190332 counter 9.757e-09
+timed behaviour: calls 3604480 seconds 0.286583 counter 9.582e-09
+timed behaviour: calls 3604480 seconds 0.145119 counter 9.462e-09
+timed behaviour: calls 3604480 seconds 0.141002 counter 9.716e-09
+timed behaviour: calls 3604480 seconds 0.135941 counter 9.616e-09
+timed behaviour: calls 3604480 seconds 0.132566 counter 9.459e-09
+timed behaviour: calls 3604480 seconds 0.134078 counter 9.614e-09
+timed behaviour: calls 3604480 seconds 0.138633 counter 9.461e-09
+timed behaviour: calls 3604480 seconds 0.133879 counter 1.001e-08
+timed behaviour: calls 3379200 seconds 0.150530 counter 9.624e-09
+timed behaviour: calls 3604480 seconds 0.134672 counter 9.688e-09
+timed behaviour: calls 3604480 seconds 0.128288 counter 9.672e-09
+timed behaviour: calls 3604480 seconds 0.141151 counter 9.533e-09
+timed behaviour: calls 3604480 seconds 0.151624 counter 9.697e-09
+timed behaviour: calls 3604480 seconds 0.139990 counter 9.516e-09
+timed behaviour: calls 3829760 seconds 0.245797 counter 9.895e-09
+timed behaviour: calls 3604480 seconds 0.258446 counter 9.700e-09
+timed behaviour: calls 3604480 seconds 0.141014 counter 9.461e-09
+timed behaviour: calls 3604480 seconds 0.332079 counter 9.708e-09
+timed behaviour: calls 3604480 seconds 0.141464 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.187716 counter 9.461e-09
+timed behaviour: calls 3604480 seconds 0.126657 counter 9.918e-09
+timed behaviour: calls 3604480 seconds 0.281360 counter 9.792e-09
+timed behaviour: calls 3604480 seconds 0.137042 counter 9.794e-09
+timed behaviour: calls 3604480 seconds 0.135349 counter 9.671e-09
+timed behaviour: calls 3604480 seconds 0.135584 counter 9.670e-09
+timed behaviour: calls 3604480 seconds 0.198214 counter 9.471e-09
+timed behaviour: calls 3604480 seconds 0.140743 counter 9.505e-09
+timed behaviour: calls 3604480 seconds 0.143101 counter 9.462e-09
+timed behaviour: calls 3604480 seconds 0.147858 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.139471 counter 9.542e-09
+timed behaviour: calls 3604480 seconds 0.140792 counter 9.603e-09
+timed behaviour: calls 3604480 seconds 0.142790 counter 9.689e-09
+timed behaviour: calls 3604480 seconds 0.224914 counter 9.570e-09
+timed behaviour: calls 3604480 seconds 0.179182 counter 9.702e-09
+timed behaviour: calls 3604480 seconds 0.244676 counter 9.533e-09
+timed behaviour: calls 3604480 seconds 0.140143 counter 9.462e-09
+timed behaviour: calls 3604480 seconds 0.144016 counter 9.459e-09
+timed behaviour: calls 3604480 seconds 0.139768 counter 9.930e-09
+timed behaviour: calls 3604480 seconds 0.137538 counter 9.869e-09
+timed behaviour: calls 3829760 seconds 0.146098 counter 9.681e-09
+timed behaviour: calls 3604480 seconds 0.245309 counter 9.543e-09
+timed behaviour: calls 3604480 seconds 0.235263 counter 9.625e-09
+timed behaviour: calls 3604480 seconds 0.223497 counter 9.584e-09
+timed behaviour: calls 3604480 seconds 0.178546 counter 9.784e-09
+timed behaviour: calls 3604480 seconds 0.168088 counter 9.467e-09
+timed behaviour: calls 3604480 seconds 0.213629 counter 9.664e-09
+timed behaviour: calls 3604480 seconds 0.173704 counter 9.831e-09
+timed behaviour: calls 3604480 seconds 0.237320 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.160728 counter 9.753e-09
+timed behaviour: calls 3604480 seconds 0.271678 counter 9.641e-09
+timed behaviour: calls 3604480 seconds 0.226466 counter 9.802e-09
+timed behaviour: calls 3604480 seconds 0.154605 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.247040 counter 9.463e-09
+timed behaviour: calls 3604480 seconds 0.207030 counter 9.861e-09
+timed behaviour: calls 3604480 seconds 0.139308 counter 9.616e-09
+timed behaviour: calls 3604480 seconds 0.152757 counter 9.695e-09
+timed behaviour: calls 3604480 seconds 0.139099 counter 9.700e-09
+timed behaviour: calls 3604480 seconds 0.135742 counter 9.677e-09
+timed behaviour: calls 3604480 seconds 0.136175 counter 9.677e-09
+timed behaviour: calls 3604480 seconds 0.142173 counter 9.541e-09
+timed behaviour: calls 3604480 seconds 0.139856 counter 9.613e-09
+timed behaviour: calls 3604480 seconds 0.142695 counter 9.695e-09
+timed behaviour: calls 3604480 seconds 0.228732 counter 9.551e-09
+timed behaviour: calls 3604480 seconds 0.190858 counter 9.458e-09
+timed behaviour: calls 3604480 seconds 0.135890 counter 9.727e-09
+timed behaviour: calls 3604480 seconds 0.138598 counter 9.888e-09
+timed behaviour: calls 3604480 seconds 0.178434 counter 9.463e-09
+timed behaviour: calls 3604480 seconds 0.142886 counter 9.582e-09
+timed behaviour: calls 3604480 seconds 0.129383 counter 1.001e-08
+timed behaviour: calls 3604480 seconds 0.138084 counter 9.458e-09
+timed behaviour: calls 3604480 seconds 0.193965 counter 9.640e-09
+timed behaviour: calls 3604480 seconds 0.136760 counter 9.638e-09
+timed behaviour: calls 3604480 seconds 0.220239 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.146147 counter 9.459e-09
+timed behaviour: calls 3604480 seconds 0.141287 counter 9.606e-09
+timed behaviour: calls 3604480 seconds 0.143269 counter 9.462e-09
+timed behaviour: calls 3604480 seconds 0.142229 counter 9.741e-09
+timed behaviour: calls 3604480 seconds 0.132388 counter 9.458e-09
+timed behaviour: calls 3604480 seconds 0.197449 counter 9.817e-09
+timed behaviour: calls 3604480 seconds 0.194624 counter 9.582e-09
+timed behaviour: calls 3604480 seconds 0.147213 counter 9.811e-09
+timed behaviour: calls 3604480 seconds 0.143050 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.138789 counter 9.629e-09
+timed behaviour: calls 3604480 seconds 0.177999 counter 9.683e-09
+timed behaviour: calls 3604480 seconds 0.204944 counter 9.608e-09
+timed behaviour: calls 3604480 seconds 0.186273 counter 9.648e-09
+timed behaviour: calls 3604480 seconds 0.195327 counter 9.977e-09
+timed behaviour: calls 3604480 seconds 0.178777 counter 9.895e-09
+timed behaviour: calls 3604480 seconds 0.135021 counter 9.547e-09
+timed behaviour: calls 3604480 seconds 0.143580 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.140203 counter 9.561e-09
+timed behaviour: calls 3604480 seconds 0.139900 counter 9.654e-09
+timed behaviour: calls 3604480 seconds 0.135676 counter 9.918e-09
+timed behaviour: calls 3604480 seconds 0.141042 counter 9.458e-09
+timed behaviour: calls 3604480 seconds 0.135658 counter 9.783e-09
+timed behaviour: calls 3604480 seconds 0.138930 counter 9.560e-09
+timed behaviour: calls 3604480 seconds 0.152922 counter 9.563e-09
+timed behaviour: calls 3604480 seconds 0.137842 counter 9.812e-09
+timed behaviour: calls 3604480 seconds 0.138399 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.138567 counter 9.617e-09
+timed behaviour: calls 3604480 seconds 0.137033 counter 9.612e-09
+timed behaviour: calls 3604480 seconds 0.164200 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.147939 counter 9.550e-09
+timed behaviour: calls 3604480 seconds 0.165752 counter 9.584e-09
+timed behaviour: calls 3604480 seconds 0.141439 counter 9.576e-09
+timed behaviour: calls 3604480 seconds 0.145643 counter 9.459e-09
+timed behaviour: calls 3604480 seconds 0.138228 counter 9.777e-09
+timed behaviour: calls 3604480 seconds 0.136440 counter 9.693e-09
+timed behaviour: calls 3604480 seconds 0.155398 counter 9.580e-09
+timed behaviour: calls 3604480 seconds 0.159806 counter 9.625e-09
+timed behaviour: calls 3604480 seconds 0.135637 counter 9.458e-09
+timed behaviour: calls 3604480 seconds 0.132471 counter 9.779e-09
+timed behaviour: calls 3604480 seconds 0.164579 counter 9.698e-09
+timed behaviour: calls 3604480 seconds 0.143899 counter 9.682e-09
+timed behaviour: calls 3604480 seconds 0.159375 counter 9.641e-09
+timed behaviour: calls 3604480 seconds 0.163841 counter 9.459e-09
+timed behaviour: calls 3604480 seconds 0.139299 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.186180 counter 9.713e-09
+timed behaviour: calls 3379200 seconds 0.137265 counter 9.578e-09
+timed behaviour: calls 3604480 seconds 0.147636 counter 9.600e-09
+timed behaviour: calls 3604480 seconds 0.130283 counter 9.851e-09
+timed behaviour: calls 3604480 seconds 0.136528 counter 9.679e-09
+timed behaviour: calls 3604480 seconds 0.156718 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.155881 counter 9.459e-09
+timed behaviour: calls 3604480 seconds 0.137367 counter 9.714e-09
+timed behaviour: calls 3604480 seconds 0.139370 counter 9.575e-09
+timed behaviour: calls 3604480 seconds 0.139932 counter 9.953e-09
+timed behaviour: calls 3604480 seconds 0.142972 counter 9.722e-09
+timed behaviour: calls 3604480 seconds 0.149714 counter 9.691e-09
+timed behaviour: calls 3604480 seconds 0.153919 counter 9.737e-09
+timed behaviour: calls 3604480 seconds 0.137374 counter 9.557e-09
+timed behaviour: calls 3604480 seconds 0.170100 counter 9.462e-09
+timed behaviour: calls 3604480 seconds 0.139629 counter 9.470e-09
+timed behaviour: calls 3604480 seconds 0.145310 counter 9.459e-09
+timed behaviour: calls 3604480 seconds 0.130980 counter 9.806e-09
+timed behaviour: calls 3604480 seconds 0.136038 counter 9.632e-09
+timed behaviour: calls 3604480 seconds 0.147652 counter 9.568e-09
+timed behaviour: calls 3604480 seconds 0.137567 counter 9.467e-09
+timed behaviour: calls 3604480 seconds 0.145393 counter 9.460e-09
+timed behaviour: calls 3604480 seconds 0.133724 counter 9.459e-09
+timed behaviour: calls 3604480 seconds 0.157416 counter 9.588e-09
+timed behaviour: calls 3604480 seconds 0.136477 counter 9.802e-09
+timed behaviour: calls 3604480 seconds 0.133022 counter 9.807e-09
+timed behaviour: calls 3604480 seconds 0.139798 counter 9.736e-09
+timed behaviour: calls 3604480 seconds 0.163207 counter 9.628e-09
+timed behaviour: calls 3604480 seconds 0.135892 counter 9.540e-09
+timed behaviour: calls 3604480 seconds 0.141008 counter 9.609e-09
+timed behaviour: calls 3604480 seconds 0.154955 counter 9.465e-09
+timed behaviour: calls 3604480 seconds 0.141404 counter 9.588e-09
+timed behaviour: calls 3604480 seconds 0.140325 counter 9.520e-09
+timed behaviour: calls 3604480 seconds 0.143250 counter 9.459e-09
+timed behaviour: calls 3604480 seconds 0.145167 counter 9.889e-09
+timed behaviour: calls 3604480 seconds 0.142569 counter 9.616e-09

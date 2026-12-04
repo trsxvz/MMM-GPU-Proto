@@ -1,0 +1,117 @@
+srun: Job step's --cpus-per-task value exceeds that of job (24 > 1). Job step may never run.
+Fixed point iteration  0 : ||r|| = 279405, ||r||/||r_0|| = 0.000213949
+Fixed point iteration  0 : 72 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 30.967, ||r||/||r_0|| = 2.37124e-08
+Fixed point iteration  1 : 40 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 0.00269723, ||r||/||r_0|| = 2.06535e-12
+Fixed point iteration  0 : ||r|| = 310691, ||r||/||r_0|| = 0.000237905
+Fixed point iteration  0 : 72 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 30.7783, ||r||/||r_0|| = 2.35679e-08
+Fixed point iteration  1 : 74 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 0.00273094, ||r||/||r_0|| = 2.09116e-12
+Fixed point iteration  0 : ||r|| = 254542, ||r||/||r_0|| = 0.00019491
+Fixed point iteration  0 : 72 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 3900.95, ||r||/||r_0|| = 2.98707e-06
+Fixed point iteration  1 : 52 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 75.3146, ||r||/||r_0|| = 5.76706e-08
+Fixed point iteration  2 : 62 iterations of the linear solver
+Fixed point iteration  3 : ||r|| = 0.00485244, ||r||/||r_0|| = 3.71566e-12
+Fixed point iteration  0 : ||r|| = 334822, ||r||/||r_0|| = 0.000256383
+Fixed point iteration  0 : 74 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 29080.9, ||r||/||r_0|| = 2.22681e-05
+Fixed point iteration  1 : 65 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 882.859, ||r||/||r_0|| = 6.76032e-07
+Fixed point iteration  2 : 63 iterations of the linear solver
+Fixed point iteration  3 : ||r|| = 3.18281, ||r||/||r_0|| = 2.43717e-09
+Fixed point iteration  0 : ||r|| = 622769, ||r||/||r_0|| = 0.000476873
+Fixed point iteration  0 : 75 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 76955.5, ||r||/||r_0|| = 5.89271e-05
+Fixed point iteration  1 : 74 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 2250.68, ||r||/||r_0|| = 1.72341e-06
+Fixed point iteration  2 : 68 iterations of the linear solver
+Fixed point iteration  3 : ||r|| = 51.149, ||r||/||r_0|| = 3.91663e-08
+Fixed point iteration  3 : 62 iterations of the linear solver
+Fixed point iteration  4 : ||r|| = 0.00414923, ||r||/||r_0|| = 3.17719e-12
+Fixed point iteration  0 : ||r|| = 877388, ||r||/||r_0|| = 0.000671842
+Fixed point iteration  0 : 76 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 184986, ||r||/||r_0|| = 0.00014165
+Fixed point iteration  1 : 71 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 4368.26, ||r||/||r_0|| = 3.3449e-06
+Fixed point iteration  2 : 70 iterations of the linear solver
+Fixed point iteration  3 : ||r|| = 86.8098, ||r||/||r_0|| = 6.64729e-08
+Fixed point iteration  3 : 42 iterations of the linear solver
+Fixed point iteration  4 : ||r|| = 0.0378163, ||r||/||r_0|| = 2.89571e-11
+Fixed point iteration  0 : ||r|| = 935175, ||r||/||r_0|| = 0.000716092
+Fixed point iteration  0 : 79 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 233446, ||r||/||r_0|| = 0.000178756
+Fixed point iteration  1 : 75 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 5201.8, ||r||/||r_0|| = 3.98317e-06
+Fixed point iteration  2 : 39 iterations of the linear solver
+Fixed point iteration  3 : ||r|| = 108.149, ||r||/||r_0|| = 8.28127e-08
+Fixed point iteration  3 : 69 iterations of the linear solver
+Fixed point iteration  4 : ||r|| = 0.569636, ||r||/||r_0|| = 4.36187e-10
+Fixed point iteration  0 : ||r|| = 978782, ||r||/||r_0|| = 0.000749483
+Fixed point iteration  0 : 76 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 253152, ||r||/||r_0|| = 0.000193846
+Fixed point iteration  1 : 54 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 7310.38, ||r||/||r_0|| = 5.59778e-06
+Fixed point iteration  2 : 76 iterations of the linear solver
+Fixed point iteration  3 : ||r|| = 182.332, ||r||/||r_0|| = 1.39617e-07
+Fixed point iteration  3 : 71 iterations of the linear solver
+Fixed point iteration  4 : ||r|| = 0.611457, ||r||/||r_0|| = 4.68211e-10
+Fixed point iteration  0 : ||r|| = 1.00295e+06, ||r||/||r_0|| = 0.000767988
+Fixed point iteration  0 : 81 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 254942, ||r||/||r_0|| = 0.000195217
+Fixed point iteration  1 : 81 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 8208.92, ||r||/||r_0|| = 6.28581e-06
+Fixed point iteration  2 : 77 iterations of the linear solver
+Fixed point iteration  3 : ||r|| = 146.125, ||r||/||r_0|| = 1.11892e-07
+Fixed point iteration  3 : 75 iterations of the linear solver
+Fixed point iteration  4 : ||r|| = 0.691859, ||r||/||r_0|| = 5.29777e-10
+Fixed point iteration  0 : ||r|| = 1.00678e+06, ||r||/||r_0|| = 0.000770919
+Fixed point iteration  0 : 81 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 251343, ||r||/||r_0|| = 0.000192461
+Fixed point iteration  1 : 79 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 8172.86, ||r||/||r_0|| = 6.2582e-06
+Fixed point iteration  2 : 78 iterations of the linear solver
+Fixed point iteration  3 : ||r|| = 152.622, ||r||/||r_0|| = 1.16868e-07
+Fixed point iteration  3 : 77 iterations of the linear solver
+Fixed point iteration  4 : ||r|| = 0.578221, ||r||/||r_0|| = 4.42761e-10
+dofs 6502275 | nls fixed-point | ls pcg-amg | ||u|| 371.8571018 | iterations per step: 2 2 3 3 4 4 4 4 4 4 | total 34
+time 32.525 s
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+ |-- start timetable ----------------------------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                                       |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                                       |                  1 |          35.059043 |          35.112757 |          35.429038 |        100.000000% |          0.900757% |
+ | |--> Mesh::Constructor                       |                  1 |           1.971667 |           2.170682 |           2.338532 |          6.600610% |          7.732615% |
+ |    |--> Mesh::LoadMesh                       |                  1 |           0.000721 |           0.001097 |           0.001454 |          0.004104% |         32.515419% |
+ |    |--> Mesh::Run_ParUniformRefinement       |                  5 |           1.966907 |           2.165712 |           2.334068 |          6.588007% |          7.773667% |
+ | |--> FED::Constructor                        |                  1 |           0.196527 |           0.374718 |           0.565555 |          1.596304% |         50.928249% |
+ | |--> NLEPIB::updateLinearSolver              |                  1 |           0.000006 |           0.000009 |           0.000020 |          0.000056% |        113.130771% |
+ | |--> NLEP::solve                             |                 10 |          32.520873 |          32.521352 |          32.521852 |         91.794342% |          0.001537% |
+ |    |--> NLEPIB::setup                        |                 10 |           0.003113 |           0.003588 |           0.004113 |          0.011609% |         14.633199% |
+ |    |--> NLEPIB::solve                        |                 10 |          32.517693 |          32.517714 |          32.517768 |         91.782813% |          0.000163% |
+ |       |--> NLEPIB::computePrediction         |                 10 |           6.663791 |           6.712680 |           6.750693 |         19.054126% |          0.566291% |
+ |          |--> PRED::integrate                |                 10 |           0.044271 |           0.044292 |           0.044318 |          0.125089% |          0.057991% |
+ |          |--> PRED::forms                    |                 10 |           0.017825 |           0.040136 |           0.046368 |          0.130876% |         15.526822% |
+ |          |--> PRED::assemble                 |                 10 |           1.036136 |           1.042264 |           1.064994 |          3.005991% |          2.180746% |
+ |          |--> PRED::solve                    |                 10 |           5.473899 |           5.473924 |           5.473940 |         15.450435% |          0.000299% |
+ |       |--> FPS::Mult                         |                 10 |          25.766853 |          25.804906 |          25.853806 |         72.973492% |          0.189498% |
+ |          |--> FPS::integrate                 |                 45 |           0.348524 |           0.386644 |           0.435608 |          1.229523% |         12.664037% |
+ |             |--> NS::getJacobian             |                  1 |           0.273854 |           0.273933 |           0.274121 |          0.773719% |          0.068767% |
+ |             |--> NS::setLinearSolverOperator |                  1 |           0.000359 |           0.000905 |           0.002195 |          0.006196% |        142.693631% |
+ |          |--> NS::computeResidual            |                 44 |           0.067419 |           0.067608 |           0.067724 |          0.191154% |          0.172229% |
+ |          |--> NS::getJacobian                |                 34 |           0.254045 |           0.261155 |           0.267624 |          0.755381% |          2.476961% |
+ |          |--> NS::setLinearSolverOperator    |                 34 |           0.000068 |           0.000119 |           0.000165 |          0.000467% |         39.224633% |
+ |          |--> MFEM::Mult(r,c)                |                 34 |          25.078579 |          25.085389 |          25.092565 |         70.824857% |          0.028607% |
+ | |--> NLEPIB::update                          |                 10 |           0.002678 |           0.002912 |           0.003078 |          0.008688% |          5.708166% |
+ |-- end timetable ------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ copies of the arrays of the materials
+ host to device: 60 copies, 3825.21 MB, 0.0165269 s
+ device to host: 0 copies, 0 MB, 0 s

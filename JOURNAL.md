@@ -11073,3 +11073,40 @@ impact test of the gallery of Manta).
   the documents said HyprePCG (corrected). A test of GPU-aware MPI was
   requested then withdrawn (job 6158231 cancelled, nothing kept).
 - Node-hours: 1.1.
+
+### 2026-12-04, the implicit beam on Manta and on the prototype, with the same solver stack
+
+- Request: the beam of the prototype computed by Manta, on the same nodes,
+  on an equal footing; then (user, via the coordinator) the same solver
+  stack on both sides, PETSc's conjugate gradient and BoomerAMG through
+  PETSc, the same PETSc and the same hypre, Manta unchanged, the prototype
+  given a solver of PETSc and its tangent operator in the format of PETSc.
+- Feasibility in the sources of Manta (`336599c9`): tetrahedra (`tet4`,
+  quadrature `tet1` as the order 0 of mfem-mgis), MFront in small strains
+  (`SolidFiniteElementFormulation<..., false>`), Dirichlet conditions
+  eliminated, `LinearSystem::assemble`/`solve`; `NewtonAlgorithm` has no
+  prediction and another relative criterion, so the program of the beam of
+  Manta (on the scratch, AGPL) writes the Newton loop with the API of
+  Manta. Its PETSc had no hypre: PETSc 3.24.1 built with the hypre of the
+  executables of the prototype for the cores (64-bit global indices, so
+  PETSc with 64-bit indices); Manta builds and runs with it unchanged. The
+  mesh is read by one process (309 s for 12.6 M tetrahedra): the mesh
+  refined 6 times (6.5 M unknowns) for the cores, the GPUs also at `-r 7`.
+- mfem-mgis patch 0324: `TangentOperatorFormat` (tangent operator and
+  prediction operator in the AIJ format of PETSc for its Krylov solvers);
+  beam: `-ls petsc -petsco <file>`, `cases/beam/petsc-cg-amg.txt` (the
+  settings of BoomerAMG of mfem-mgis on the host, the stopping test of the
+  conjugate gradients of hypre and MFEM), read by both codes.
+- Validation: same norm to ten digits (459 to 6.5 M unknowns); with Jacobi,
+  the 35 resolutions take the same iterations to one, the Newton the same
+  iterations: same systems and stopping test; with BoomerAMG the
+  iterations differ by the numbering and the partition.
+- Measurement (jobs 6158270, 6158271, 6158337, 2 nodes): Manta 189.7 s for
+  the 10 steps, the prototype with the same solver stack 199.5 s (0.95),
+  with its own PCG 195.7 s; linear solves 88 to 91 % of the loop in both
+  (same cost per V-cycle, 6 % more iterations and 17 % longer setups for
+  the prototype); 8 GPUs 37.7 s with the same Newton (5.0 times Manta),
+  31.5 s with NewtonK0, 116.4 s at `-r 7`. The matrices of PETSc assembled
+  by the product PᵀAP of PETSc cost 7 s more than the matrices of hypre and
+  their copies: kept for the comparison (conservative).
+- Results in results/manta-beam-2026-12-04. Node-hours: 3.4.

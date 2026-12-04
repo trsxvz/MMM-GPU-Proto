@@ -1,0 +1,238 @@
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 23
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 53
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 23
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 53
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 33
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 23
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 54
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 23
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 42
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 23
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 53
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 25
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 36
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 29
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 23
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 57
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 50
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 47
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 45
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 23
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 56
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 55
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 40
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 43
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 23
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 52
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 40
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 50
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 34
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 23
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 59
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 35
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 55
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 40
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 23
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 60
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 59
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 49
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 55
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 23
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 59
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 56
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 52
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 30
+manta beam: dofs 6502275 | method newton | ||u|| 371.8571018 | iterations per step: 1 2 3 4 4 4 4 4 4 4 | total 34
+manta beam: loop 178.609 s | mesh 279.785 s | start 281.070 s | prediction assembly 4.706 s (10) | prediction solve 24.398 s | k0 setup 0.000 s | assembly 13.832 s (44) | solve 135.337 s (34) | update 0.298 s | other 0.039 s | k0 iterations 0
+timed behaviour: calls 3538944 seconds 0.706659 counter 9.575e-09
+timed behaviour: calls 3538944 seconds 0.646620 counter 9.706e-09
+timed behaviour: calls 3538944 seconds 0.654327 counter 9.692e-09
+timed behaviour: calls 3538944 seconds 0.628841 counter 9.902e-09
+timed behaviour: calls 3538944 seconds 0.665555 counter 9.556e-09
+timed behaviour: calls 3538944 seconds 0.738000 counter 9.854e-09
+timed behaviour: calls 3538944 seconds 0.664167 counter 9.633e-09
+timed behaviour: calls 3538944 seconds 0.735765 counter 9.758e-09
+timed behaviour: calls 3538944 seconds 0.833367 counter 9.971e-09
+timed behaviour: calls 3538944 seconds 0.677439 counter 9.639e-09
+timed behaviour: calls 3538944 seconds 0.663845 counter 9.573e-09
+timed behaviour: calls 3538944 seconds 0.788326 counter 1.013e-08
+timed behaviour: calls 3538944 seconds 0.644924 counter 9.548e-09
+timed behaviour: calls 3538944 seconds 0.759796 counter 9.457e-09
+timed behaviour: calls 3538944 seconds 0.623418 counter 9.599e-09
+timed behaviour: calls 3538944 seconds 0.661249 counter 9.465e-09
+timed behaviour: calls 3538944 seconds 0.659147 counter 9.575e-09
+timed behaviour: calls 3538944 seconds 0.682220 counter 9.616e-09
+timed behaviour: calls 3538944 seconds 0.695000 counter 9.657e-09
+timed behaviour: calls 3538944 seconds 0.648565 counter 9.625e-09
+timed behaviour: calls 3538944 seconds 0.661307 counter 9.611e-09
+timed behaviour: calls 3538944 seconds 0.608146 counter 9.692e-09
+timed behaviour: calls 3538944 seconds 0.686661 counter 9.615e-09
+timed behaviour: calls 3538944 seconds 0.657455 counter 9.642e-09
+timed behaviour: calls 3538944 seconds 0.619718 counter 9.606e-09
+timed behaviour: calls 3538944 seconds 0.601799 counter 9.462e-09
+timed behaviour: calls 3538944 seconds 0.662468 counter 9.823e-09
+timed behaviour: calls 3538944 seconds 0.679326 counter 9.459e-09
+timed behaviour: calls 3538944 seconds 0.677125 counter 9.565e-09
+timed behaviour: calls 3538944 seconds 0.622255 counter 9.486e-09
+timed behaviour: calls 3538944 seconds 0.680992 counter 9.458e-09
+timed behaviour: calls 3538944 seconds 0.843534 counter 1.005e-08
+timed behaviour: calls 3538944 seconds 0.633621 counter 9.675e-09
+timed behaviour: calls 3538944 seconds 0.764369 counter 9.624e-09
+timed behaviour: calls 3538944 seconds 0.732686 counter 9.576e-09
+timed behaviour: calls 3538944 seconds 0.822672 counter 9.664e-09
+timed behaviour: calls 3538944 seconds 0.832689 counter 9.628e-09
+timed behaviour: calls 3538944 seconds 0.694589 counter 9.574e-09
+timed behaviour: calls 3538944 seconds 0.790768 counter 9.567e-09
+timed behaviour: calls 3538944 seconds 0.796372 counter 9.459e-09
+timed behaviour: calls 3538944 seconds 0.672597 counter 9.613e-09
+timed behaviour: calls 3538944 seconds 0.654150 counter 9.621e-09
+timed behaviour: calls 3538944 seconds 0.608210 counter 9.725e-09
+timed behaviour: calls 3538944 seconds 0.639522 counter 9.621e-09
+timed behaviour: calls 3538944 seconds 0.822643 counter 9.458e-09
+timed behaviour: calls 3538944 seconds 0.708157 counter 9.458e-09
+timed behaviour: calls 3538944 seconds 0.661439 counter 9.686e-09
+timed behaviour: calls 3538944 seconds 0.619456 counter 9.783e-09
+timed behaviour: calls 3538944 seconds 0.682901 counter 9.577e-09
+timed behaviour: calls 3538944 seconds 0.671545 counter 9.734e-09
+timed behaviour: calls 3538944 seconds 0.685409 counter 9.667e-09
+timed behaviour: calls 3538944 seconds 0.673982 counter 9.460e-09
+timed behaviour: calls 3538944 seconds 0.707817 counter 9.473e-09
+timed behaviour: calls 3538944 seconds 0.671299 counter 9.866e-09
+timed behaviour: calls 3538944 seconds 0.626894 counter 9.601e-09
+timed behaviour: calls 3538944 seconds 0.622571 counter 9.461e-09
+timed behaviour: calls 3538944 seconds 0.652777 counter 9.656e-09
+timed behaviour: calls 3538944 seconds 0.628086 counter 9.657e-09
+timed behaviour: calls 3538944 seconds 0.690064 counter 9.755e-09
+timed behaviour: calls 3538944 seconds 0.619935 counter 9.621e-09
+timed behaviour: calls 3538944 seconds 0.658180 counter 9.618e-09
+timed behaviour: calls 3538944 seconds 0.778165 counter 9.652e-09
+timed behaviour: calls 3538944 seconds 0.655160 counter 9.460e-09
+timed behaviour: calls 3538944 seconds 0.578518 counter 9.483e-09
+timed behaviour: calls 3538944 seconds 0.820567 counter 9.460e-09
+timed behaviour: calls 3538944 seconds 0.751250 counter 9.757e-09
+timed behaviour: calls 3538944 seconds 0.699291 counter 9.712e-09
+timed behaviour: calls 3538944 seconds 0.726040 counter 9.958e-09
+timed behaviour: calls 3538944 seconds 0.685152 counter 9.611e-09
+timed behaviour: calls 3538944 seconds 0.700165 counter 9.458e-09
+timed behaviour: calls 3538944 seconds 0.639636 counter 9.732e-09
+timed behaviour: calls 3538944 seconds 0.667735 counter 9.459e-09
+timed behaviour: calls 3538944 seconds 0.686795 counter 9.475e-09
+timed behaviour: calls 3538944 seconds 0.735358 counter 9.641e-09
+timed behaviour: calls 3538944 seconds 0.728282 counter 9.908e-09
+timed behaviour: calls 3538944 seconds 0.678133 counter 9.741e-09
+timed behaviour: calls 3538944 seconds 0.782059 counter 9.996e-09
+timed behaviour: calls 3538944 seconds 0.699425 counter 9.560e-09
+timed behaviour: calls 3538944 seconds 0.705336 counter 9.463e-09
+timed behaviour: calls 3538944 seconds 0.680390 counter 9.459e-09
+timed behaviour: calls 3538944 seconds 0.661289 counter 9.459e-09
+timed behaviour: calls 3538944 seconds 0.776374 counter 9.472e-09
+timed behaviour: calls 3538944 seconds 0.677683 counter 9.462e-09
+timed behaviour: calls 3538944 seconds 0.616798 counter 9.581e-09
+timed behaviour: calls 3538944 seconds 0.642709 counter 9.458e-09
+timed behaviour: calls 3538944 seconds 0.668337 counter 9.562e-09
+timed behaviour: calls 3538944 seconds 0.771070 counter 9.460e-09
+timed behaviour: calls 3538944 seconds 0.740116 counter 9.459e-09
+timed behaviour: calls 3538944 seconds 0.841360 counter 9.761e-09
+timed behaviour: calls 3538944 seconds 0.694910 counter 9.569e-09
+timed behaviour: calls 3538944 seconds 0.677321 counter 9.603e-09
+timed behaviour: calls 3538944 seconds 0.750085 counter 9.646e-09
+timed behaviour: calls 3538944 seconds 0.808433 counter 9.995e-09
+timed behaviour: calls 3538944 seconds 0.675625 counter 9.869e-09
+timed behaviour: calls 3538944 seconds 0.613463 counter 9.465e-09
+timed behaviour: calls 3538944 seconds 0.620100 counter 9.598e-09
+timed behaviour: calls 3538944 seconds 0.695623 counter 9.542e-09
+timed behaviour: calls 3538944 seconds 0.708249 counter 9.566e-09
+timed behaviour: calls 3538944 seconds 0.653450 counter 9.561e-09
+timed behaviour: calls 3538944 seconds 0.769241 counter 9.755e-09
+timed behaviour: calls 3538944 seconds 0.613730 counter 9.459e-09
+timed behaviour: calls 3538944 seconds 0.671212 counter 9.462e-09
+timed behaviour: calls 3538944 seconds 0.677711 counter 9.461e-09
+timed behaviour: calls 3538944 seconds 0.684122 counter 9.458e-09
+timed behaviour: calls 3538944 seconds 0.691764 counter 9.821e-09
+timed behaviour: calls 3538944 seconds 0.666556 counter 9.786e-09
+timed behaviour: calls 3538944 seconds 0.637546 counter 9.533e-09
+timed behaviour: calls 3538944 seconds 0.689147 counter 9.605e-09
+timed behaviour: calls 3538944 seconds 0.627134 counter 9.595e-09
+timed behaviour: calls 3538944 seconds 0.642446 counter 9.460e-09
+timed behaviour: calls 3538944 seconds 0.639888 counter 9.460e-09
+timed behaviour: calls 3538944 seconds 0.661262 counter 9.636e-09
+timed behaviour: calls 3538944 seconds 0.735990 counter 9.681e-09
+timed behaviour: calls 3538944 seconds 0.635052 counter 9.458e-09
+timed behaviour: calls 3538944 seconds 0.760404 counter 9.681e-09
+timed behaviour: calls 3538944 seconds 0.669059 counter 9.597e-09
+timed behaviour: calls 3538944 seconds 0.675538 counter 9.558e-09
+timed behaviour: calls 3538944 seconds 0.615987 counter 9.890e-09
+timed behaviour: calls 3538944 seconds 0.648058 counter 9.459e-09
+timed behaviour: calls 3538944 seconds 0.684737 counter 9.607e-09
+timed behaviour: calls 3538944 seconds 0.713407 counter 9.560e-09
+timed behaviour: calls 3538944 seconds 0.723521 counter 9.601e-09
+timed behaviour: calls 3538944 seconds 0.680048 counter 9.683e-09
+timed behaviour: calls 3538944 seconds 0.701010 counter 9.543e-09
+timed behaviour: calls 3538944 seconds 0.637483 counter 9.461e-09
+timed behaviour: calls 3538944 seconds 0.680971 counter 9.722e-09
+timed behaviour: calls 3538944 seconds 0.576413 counter 9.611e-09
+timed behaviour: calls 3538944 seconds 0.641269 counter 9.460e-09
+timed behaviour: calls 3538944 seconds 0.755351 counter 9.682e-09
+timed behaviour: calls 3538944 seconds 0.694219 counter 9.609e-09
+timed behaviour: calls 3538944 seconds 0.660529 counter 9.603e-09
+timed behaviour: calls 3538944 seconds 0.722762 counter 9.837e-09
+timed behaviour: calls 3538944 seconds 0.625334 counter 9.633e-09
+timed behaviour: calls 3538944 seconds 0.647937 counter 9.459e-09
+timed behaviour: calls 3538944 seconds 0.602357 counter 9.457e-09
+timed behaviour: calls 3538944 seconds 0.683953 counter 9.751e-09
+timed behaviour: calls 3538944 seconds 0.701579 counter 9.458e-09
+timed behaviour: calls 3538944 seconds 0.621360 counter 9.626e-09
+timed behaviour: calls 3538944 seconds 0.624984 counter 9.461e-09
+timed behaviour: calls 3538944 seconds 0.582440 counter 9.464e-09
+timed behaviour: calls 3538944 seconds 0.670842 counter 9.597e-09
+timed behaviour: calls 3538944 seconds 0.617021 counter 9.456e-09
+timed behaviour: calls 3538944 seconds 0.654877 counter 9.462e-09
+timed behaviour: calls 3538944 seconds 0.675493 counter 9.460e-09
+timed behaviour: calls 3538944 seconds 0.671656 counter 9.460e-09
+timed behaviour: calls 3538944 seconds 0.646686 counter 9.581e-09
+timed behaviour: calls 3538944 seconds 0.629338 counter 9.463e-09
+timed behaviour: calls 3538944 seconds 0.654747 counter 9.940e-09
+timed behaviour: calls 3538944 seconds 0.624009 counter 9.745e-09
+timed behaviour: calls 3538944 seconds 0.695617 counter 9.644e-09
+timed behaviour: calls 3538944 seconds 0.642799 counter 9.673e-09
+timed behaviour: calls 3538944 seconds 0.661631 counter 9.636e-09
+timed behaviour: calls 3538944 seconds 0.623082 counter 9.558e-09
+timed behaviour: calls 3538944 seconds 0.637911 counter 9.462e-09
+timed behaviour: calls 3538944 seconds 0.718417 counter 9.463e-09
+timed behaviour: calls 3538944 seconds 0.643679 counter 9.884e-09
+timed behaviour: calls 3538944 seconds 0.674082 counter 9.458e-09
+timed behaviour: calls 3538944 seconds 0.689393 counter 9.684e-09
+timed behaviour: calls 3538944 seconds 0.653230 counter 9.695e-09
+timed behaviour: calls 3538944 seconds 0.634230 counter 9.605e-09
+timed behaviour: calls 3538944 seconds 0.687591 counter 9.605e-09
+timed behaviour: calls 3538944 seconds 0.648706 counter 9.833e-09
+timed behaviour: calls 3538944 seconds 0.642461 counter 9.641e-09
+timed behaviour: calls 3538944 seconds 0.634825 counter 9.459e-09
+timed behaviour: calls 3538944 seconds 0.617357 counter 9.627e-09
+timed behaviour: calls 3538944 seconds 0.654791 counter 9.466e-09
+timed behaviour: calls 3538944 seconds 0.554094 counter 9.459e-09
+timed behaviour: calls 3538944 seconds 0.652669 counter 9.459e-09
+timed behaviour: calls 3538944 seconds 0.639039 counter 9.628e-09
+timed behaviour: calls 3538944 seconds 0.686554 counter 9.813e-09
+timed behaviour: calls 3538944 seconds 0.624683 counter 9.661e-09
+timed behaviour: calls 3538944 seconds 0.634523 counter 9.457e-09
+timed behaviour: calls 3538944 seconds 0.708512 counter 9.680e-09
+timed behaviour: calls 3538944 seconds 0.647037 counter 9.660e-09
+timed behaviour: calls 3538944 seconds 0.673054 counter 9.696e-09
+timed behaviour: calls 3538944 seconds 0.660687 counter 9.672e-09
+timed behaviour: calls 3538944 seconds 0.679691 counter 9.675e-09
+timed behaviour: calls 3538944 seconds 0.687448 counter 9.582e-09
+timed behaviour: calls 3538944 seconds 0.674787 counter 9.674e-09
+timed behaviour: calls 3538944 seconds 0.645178 counter 9.877e-09
+timed behaviour: calls 3538944 seconds 0.687741 counter 9.460e-09
+timed behaviour: calls 3538944 seconds 0.511040 counter 9.901e-09
+timed behaviour: calls 3538944 seconds 0.698210 counter 9.697e-09
+timed behaviour: calls 3538944 seconds 0.686996 counter 9.635e-09
+timed behaviour: calls 3538944 seconds 0.713781 counter 9.460e-09
+timed behaviour: calls 3538944 seconds 0.678617 counter 9.458e-09
+timed behaviour: calls 3538944 seconds 0.554504 counter 9.843e-09
+timed behaviour: calls 3538944 seconds 0.595919 counter 9.670e-09
+timed behaviour: calls 3538944 seconds 0.625416 counter 9.761e-09
+timed behaviour: calls 3538944 seconds 0.680076 counter 9.458e-09
+timed behaviour: calls 3538944 seconds 0.626591 counter 9.462e-09
+timed behaviour: calls 3538944 seconds 0.662087 counter 9.661e-09
