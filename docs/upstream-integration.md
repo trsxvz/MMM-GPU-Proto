@@ -367,7 +367,7 @@ be rebuilt from the final state, by pieces of files.
 ## mfem-mgis-examples and mm-opera-hpc
 
 The changes of the examples (40 patches since `9300394`) and of
-mm-opera-hpc (57 patches since `4a4f87c`) follow the contributions of
+mm-opera-hpc (58 patches since `4a4f87c`) follow the contributions of
 mfem-mgis that they use. They will be proposed after them, by topic:
 
 - options of mfem-mgis and of the behaviour in each example and each case
