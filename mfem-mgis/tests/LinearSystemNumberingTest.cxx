@@ -36,6 +36,7 @@
 #include "MFEMMGIS/Batch/GlobalStiffnessMatrix.hxx"
 #include "MFEMMGIS/LinearSystemNumbering.hxx"
 #ifdef MFEM_MGIS_HAVE_PETSC
+#include "petscmat.h"
 #include "mfem/linalg/petsc.hpp"
 #endif /* MFEM_MGIS_HAVE_PETSC */
 
@@ -306,16 +307,51 @@ static bool testCase(mfem::ParMesh& mesh,
     auto* const Mr = pr.assemble(ctx, *A);
     check((M != nullptr) && (Mr != nullptr), name + ": assemblies of PETSc");
     if ((M != nullptr) && (Mr != nullptr)) {
-      // compared to the matrix of hypre before elimination
+      // compared to the matrix of hypre before elimination, through copies
+      // in the AIJ format of the host: the matrices are of the format of
+      // the GPU when mfem-mgis computes on it, and the vectors of PETSc of
+      // MFEM 4.10 are not usable on the GPU (see PETScLinearSolvers.cxx)
+      const auto host = [](mfem::PetscParMatrix& m) {
+        auto h = Mat{};
+        if (MatConvert(static_cast<Mat>(m), MATAIJ, MAT_INITIAL_MATRIX, &h) !=
+            PETSC_SUCCESS) {
+          check(false, "MatConvert failed");
+        }
+        return std::make_unique<mfem::PetscParMatrix>(h, false);
+      };
+      const auto Mh = host(*M);
+      const auto Mrh = host(*Mr);
       auto* const K0 = g.assemble(ctx, *A);
       K0->Mult(x, y);
-      M->Mult(x, z);
+      Mh->Mult(x, z);
       const auto d4 = difference(z, y, fes.GetComm());
       check(d4 < tolerance, name + ": PETSc, difference " + std::to_string(d4));
-      NumberedOperator(r, *Mr).Mult(x, z);
+      NumberedOperator(r, *Mrh).Mult(x, z);
       const auto d5 = difference(z, y, fes.GetComm());
       check(d5 < tolerance,
             name + ": PETSc, new numbering, difference " + std::to_string(d5));
+      // essential degrees of freedom eliminated by the values given to
+      // MatSetValuesCOO (the path of the GPU), compared to the matrix of
+      // hypre eliminated in place, in both numberings
+      auto pe = batch::PETScGlobalStiffnessMatrix(fes);
+      auto per = batch::PETScGlobalStiffnessMatrix(fes, &(r.getProlongation()));
+      auto* const Me = pe.assemble(ctx, *A, &essential_dofs);
+      auto* const Mer = per.assemble(ctx, *A, &renumbered_essential_dofs);
+      check((Me != nullptr) && (Mer != nullptr),
+            name + ": assemblies of PETSc with elimination");
+      if ((Me != nullptr) && (Mer != nullptr)) {
+        K0->EliminateBC(essential_dofs, mfem::Operator::DIAG_ONE);
+        K0->Mult(x, y);
+        host(*Me)->Mult(x, z);
+        const auto d6 = difference(z, y, fes.GetComm());
+        check(d6 < tolerance, name + ": PETSc, eliminated by the values, "
+                                     "difference " + std::to_string(d6));
+        NumberedOperator(r, *host(*Mer)).Mult(x, z);
+        const auto d7 = difference(z, y, fes.GetComm());
+        check(d7 < tolerance,
+              name + ": PETSc, eliminated by the values, new numbering, "
+                     "difference " + std::to_string(d7));
+      }
     }
   }
 #endif /* MFEM_MGIS_HAVE_PETSC */

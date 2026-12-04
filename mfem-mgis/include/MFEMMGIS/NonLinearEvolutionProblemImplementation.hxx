@@ -138,7 +138,14 @@ namespace mfem_mgis {
      * the numbering of the space. The product of the operator by the
      * imposed values is subtracted from the right-hand side (by the local
      * matrix), then the global matrix is assembled from the local matrix and
-     * the essential degrees of freedom are eliminated
+     * the essential degrees of freedom are eliminated. The global matrix is
+     * the one of the tangent operator (`global_tangent_operator` or
+     * `petsc_global_tangent_operator`, same pattern), whose values are
+     * replaced by the next assembly of the tangent operator: the linear
+     * solvers see the same matrix at each resolution (the preconditioners of
+     * PETSc keep the patterns of their copies, for instance the matrix of
+     * hypre of PCHYPRE, whose pattern is built on the host at each change of
+     * matrix), and a single global matrix is kept
      * \param[in] m: local matrix of the operator of the prediction
      * \param[in] type: type of the global matrix
      * \param[in] X: imposed values (true degrees of freedom)
@@ -207,9 +214,6 @@ namespace mfem_mgis {
      * checked
      */
     mutable bool petsc_global_tangent_operator_checked = false;
-    //! \brief operator of the prediction in the format of PETSc (`RCM`)
-    std::unique_ptr<batch::PETScGlobalStiffnessMatrix>
-        petsc_prediction_operator;
 #endif /* MFEM_MGIS_HAVE_PETSC */
     /*!
      * \return the numbering of the unknowns of the linear systems, built at
@@ -225,13 +229,6 @@ namespace mfem_mgis {
      * the space (`RCM`)
      */
     mutable std::unique_ptr<NumberedOperator> numbered_tangent_operator;
-    //! \brief operator of the prediction in the format of hypre (`RCM`)
-    std::unique_ptr<batch::GlobalStiffnessMatrix> hypre_prediction_operator;
-    /*!
-     * \brief operator of the prediction in the new numbering, seen in the
-     * numbering of the space (`RCM`)
-     */
-    std::unique_ptr<NumberedOperator> numbered_prediction_operator;
   };  // end of struct NonLinearEvolutionProblemImplementation
 
 #endif /* MFEM_USE_MPI */
