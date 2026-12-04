@@ -15,6 +15,7 @@
 #include "MGIS/Raise.hxx"
 #include "MFEMMGIS/MPI.hxx"
 #include "MFEMMGIS/Profiler.hxx"
+#include "MFEMMGIS/LinearSystemNumbering.hxx"
 #include "MFEMMGIS/Parameters.hxx"
 #include "MFEMMGIS/IntegrationType.hxx"
 #include "MFEMMGIS/AbstractBoundaryCondition.hxx"
@@ -62,6 +63,9 @@ namespace mfem_mgis {
       NonLinearEvolutionProblemImplementationBase::TangentOperatorFormat =
           "TangentOperatorFormat";
   const char* const
+      NonLinearEvolutionProblemImplementationBase::LinearSystemNumbering =
+          "LinearSystemNumbering";
+  const char* const
       NonLinearEvolutionProblemImplementationBase::QuadratureDataLayout =
           quadrature_data_layout_parameter;
   const char* const
@@ -83,6 +87,7 @@ namespace mfem_mgis {
         NonLinearEvolutionProblemImplementationBase::TangentOperatorComputation,
         NonLinearEvolutionProblemImplementationBase::TangentOperatorAssembly,
         NonLinearEvolutionProblemImplementationBase::TangentOperatorFormat,
+        NonLinearEvolutionProblemImplementationBase::LinearSystemNumbering,
         NonLinearEvolutionProblemImplementationBase::QuadratureDataLayout,
         NonLinearEvolutionProblemImplementationBase::MeshPointsDataLayout,
         NonLinearEvolutionProblemImplementationBase::GradientsKernels};
@@ -263,19 +268,48 @@ namespace mfem_mgis {
     if (value == "Hypre") {
       return Mode::HYPRE;
     }
-    if (value == "PETSc") {
+    if (value == "HypreProduct") {
+      return Mode::HYPRE_PRODUCT;
+    }
+    if ((value == "PETSc") || (value == "PETScProduct")) {
 #ifndef MFEM_MGIS_HAVE_PETSC
-      raise("the format 'PETSc' of the tangent operator requires mfem-mgis "
-            "built with PETSc");
+      raise("the format '" + value +
+            "' of the tangent operator requires mfem-mgis built with PETSc");
 #endif /* MFEM_MGIS_HAVE_PETSC */
-      return Mode::PETSC;
+      return value == "PETSc" ? Mode::PETSC : Mode::PETSC_PRODUCT;
     }
     const auto origin = contains(p, n)
                             ? "parameter '" + std::string{n} + "'"
                             : "environment variable '" + std::string{v} + "'";
     raise("invalid value '" + value + "' for " + origin +
-          " (expected 'Automatic', 'Hypre' or 'PETSc')");
+          " (expected 'Automatic', 'Hypre', 'PETSc', 'HypreProduct' or "
+          "'PETScProduct')");
   }  // end of getTangentOperatorFormat
+
+  /*!
+   * \return true if the unknowns of the linear systems are renumbered by the
+   * reverse Cuthill-McKee ordering, as given by the `LinearSystemNumbering`
+   * parameter, or by the `MFEM_MGIS_LINEAR_SYSTEM_NUMBERING` environment
+   * variable: `Native` (default) or `RCM`
+   * \param[in] p: parameters
+   */
+  [[nodiscard]] static bool useReverseCuthillMcKeeNumbering(
+      attributes::Throwing, const Parameters& p) {
+    const auto* const n =
+        NonLinearEvolutionProblemImplementationBase::LinearSystemNumbering;
+    const auto* const v = "MFEM_MGIS_LINEAR_SYSTEM_NUMBERING";
+    const auto* const e = std::getenv(v);
+    const auto d = std::string{e != nullptr ? e : "Native"};
+    const auto value = get_if<std::string>(throwing, p, n, d);
+    if ((value == "Native") || (value == "RCM")) {
+      return value == "RCM";
+    }
+    const auto origin = contains(p, n)
+                            ? "parameter '" + std::string{n} + "'"
+                            : "environment variable '" + std::string{v} + "'";
+    raise("invalid value '" + value + "' for " + origin +
+          " (expected 'Native' or 'RCM')");
+  }  // end of useReverseCuthillMcKeeNumbering
 
   /*!
    * \return true if the kernels of the gradients compute the derivatives of
@@ -348,7 +382,15 @@ namespace mfem_mgis {
                            TangentOperatorComputation))),
         ordered_tangent_operator_assembly(
             useOrderedTangentOperatorAssembly(throwing, p)),
-        tangent_operator_format(getTangentOperatorFormat(throwing, p)) {
+        tangent_operator_format(getTangentOperatorFormat(throwing, p)),
+        reverse_cuthill_mckee_numbering(
+            useReverseCuthillMcKeeNumbering(throwing, p)) {
+    if ((this->reverse_cuthill_mckee_numbering) &&
+        (!fed.describesAParallelComputation())) {
+      raise(
+          "the numbering 'RCM' of the unknowns (LinearSystemNumbering) is "
+          "only supported by the parallel problems");
+    }
     // the layouts are checked even without the multi-material integrator
     const auto layout = getQuadratureDataLayoutSpecification(may_throw, p);
     const auto mesh_points_layout =
@@ -1091,6 +1133,11 @@ namespace mfem_mgis {
       return ctx.registerErrorMessage("invalid linear solver");
     }
     this->linear_solver_preconditioner.reset();
+    if (this->reverse_cuthill_mckee_numbering) {
+      // the operators built in the new numbering of the unknowns
+      // (`NumberedOperator`) are solved in it, the vectors being permuted
+      s = std::make_unique<NumberedLinearSolver>(std::move(s));
+    }
     this->linear_solver = std::move(s);
     this->solver->setLinearSolver(*(this->linear_solver));
     return true;

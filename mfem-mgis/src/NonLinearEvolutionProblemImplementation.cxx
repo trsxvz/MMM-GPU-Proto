@@ -709,6 +709,21 @@ namespace mfem_mgis {
      * (see `TangentOperatorFormat`)
      */
     mfem::Operator::Type matrix_type = mfem::Operator::Hypre_ParCSR;
+    /*!
+     * \brief assembly of the operator of the prediction in the new
+     * numbering of the unknowns (`LinearSystemNumbering`), if they are
+     * renumbered: operator seen in the numbering of the space, from the
+     * local matrix, the type of the global matrix, the imposed values, the
+     * right-hand side (from which the product of the operator by the
+     * imposed values is subtracted) and the essential degrees of freedom
+     * (eliminated)
+     */
+    std::function<const mfem::Operator&(const mfem::SparseMatrix&,
+                                        const mfem::Operator::Type,
+                                        const mfem::Vector&,
+                                        mfem::Vector&,
+                                        const mfem::Array<size_type>&)>
+        numbered_assembly = nullptr;
   };
 
 #ifdef MFEM_MGIS_HAVE_PETSC
@@ -921,33 +936,39 @@ namespace mfem_mgis {
         };
 #ifdef MFEM_USE_MPI
         if constexpr (parallel) {
-          mfem::OperatorHandle dA(kernels.matrix_type);
-          mfem::OperatorHandle Ph(kernels.matrix_type);
-          // the operator of the prediction, assembled once per time
-          // step, is the product of hypre (or of PETSc): a global matrix
-          // whose pattern and exchanges are kept
-          // (`batch::GlobalStiffnessMatrix`, used for the tangent operator
-          // in the format of hypre) would keep a second matrix and its
-          // tables for one assembly per time step
-          dA.MakeSquareBlockDiag(fespace.GetComm(), fespace.GlobalVSize(),
-                                 fespace.GetDofOffsets(), m);
-          Ph.ConvertFrom(fespace.Dof_TrueDof_Matrix());
-          pK.MakePtAP(dA, Ph);
-#ifdef MFEM_MGIS_HAVE_PETSC
-          if (kernels.matrix_type == mfem::Operator::PETSC_MATAIJ) {
-            auto& K = *(pK.As<mfem::PetscParMatrix>());
-            K.Mult(real{-1}, X, real{1}, B);
-            eliminateEssentialDegreesOfFreedom(K, edofs_list);
-            op = &K;
+          if (kernels.numbered_assembly) {
+            // in the new numbering of the unknowns (`LinearSystemNumbering`)
+            op = &(kernels.numbered_assembly(*m, kernels.matrix_type, X, B,
+                                             edofs_list));
           } else {
-#endif /* MFEM_MGIS_HAVE_PETSC */
-            auto& K = *(pK.As<mfem::HypreParMatrix>());
-            K.Mult(real{-1}, X, real{1}, B);
-            K.EliminateBC(edofs_list, mfem::Operator::DIAG_ONE);
-            op = &K;
+            mfem::OperatorHandle dA(kernels.matrix_type);
+            mfem::OperatorHandle Ph(kernels.matrix_type);
+            // the operator of the prediction, assembled once per time
+            // step, is the product of hypre (or of PETSc): a global matrix
+            // whose pattern and exchanges are kept
+            // (`batch::GlobalStiffnessMatrix`, used for the tangent operator
+            // in the format of hypre) would keep a second matrix and its
+            // tables for one assembly per time step
+            dA.MakeSquareBlockDiag(fespace.GetComm(), fespace.GlobalVSize(),
+                                   fespace.GetDofOffsets(), m);
+            Ph.ConvertFrom(fespace.Dof_TrueDof_Matrix());
+            pK.MakePtAP(dA, Ph);
 #ifdef MFEM_MGIS_HAVE_PETSC
-          }
+            if (kernels.matrix_type == mfem::Operator::PETSC_MATAIJ) {
+              auto& K = *(pK.As<mfem::PetscParMatrix>());
+              K.Mult(real{-1}, X, real{1}, B);
+              eliminateEssentialDegreesOfFreedom(K, edofs_list);
+              op = &K;
+            } else {
 #endif /* MFEM_MGIS_HAVE_PETSC */
+              auto& K = *(pK.As<mfem::HypreParMatrix>());
+              K.Mult(real{-1}, X, real{1}, B);
+              K.EliminateBC(edofs_list, mfem::Operator::DIAG_ONE);
+              op = &K;
+#ifdef MFEM_MGIS_HAVE_PETSC
+            }
+#endif /* MFEM_MGIS_HAVE_PETSC */
+          }
         } else {
           eliminateInLocalMatrix();
         }
@@ -1233,6 +1254,22 @@ namespace mfem_mgis {
     if (ls == nullptr) {
       kernels.matrix_type = this->getTangentOperatorType();
     }
+    if (this->reverse_cuthill_mckee_numbering) {
+      if (kernels.integrator == nullptr) {
+        return ctx.registerErrorMessage(
+            "computePrediction: the numbering 'RCM' of the unknowns "
+            "(LinearSystemNumbering) requires the operator of the prediction "
+            "assembled by kernels");
+      }
+      kernels.numbered_assembly =
+          [this](const mfem::SparseMatrix& m, const mfem::Operator::Type type,
+                 const mfem::Vector& imposed, mfem::Vector& rhs,
+                 const mfem::Array<size_type>& edofs)
+          -> const mfem::Operator& {
+        return this->assembleNumberedPredictionOperator(m, type, imposed, rhs,
+                                                        edofs);
+      };
+    }
     const auto oresult = ::mfem_mgis::computePrediction<true>(
         ctx, *this, (ls != nullptr) ? *ls : *(this->linear_solver), t, dt,
         discardLinearSolverFailure, kernels);
@@ -1321,29 +1358,87 @@ namespace mfem_mgis {
           this->Prolongate(*u), *(this->Grad));
     }
     auto* const pfes = this->ParFESpace();
-    if (this->pGrad.Type() == mfem::Operator::Hypre_ParCSR) {
-      // global matrix whose pattern and exchanges between processes are
-      // computed once, if the finite element space allows it (checked once,
-      // collectively)
+    using Mode = TangentOperatorFormatMode;
+    // numbering of the unknowns of the linear system (`RCM`: built at the
+    // first assembly, the matrices being assembled in it)
+    const auto rcm = this->reverse_cuthill_mckee_numbering;
+    const auto* const prolongation =
+        rcm ? &(this->getLinearSystemRenumbering(*(this->Grad))
+                    .getProlongation())
+            : nullptr;
+    const auto edofs = rcm ? this->renumbering->renumber(this->ess_tdof_list)
+                           : mfem::Array<int>{};
+    const auto& essential_dofs = rcm ? edofs : this->ess_tdof_list;
+    // global matrix whose pattern (and exchanges between processes for
+    // hypre) are computed once, if the finite element space allows it
+    // (checked once, collectively), unless the products are asked for
+    auto* K = static_cast<mfem::Operator*>(nullptr);
+    if ((this->pGrad.Type() == mfem::Operator::Hypre_ParCSR) &&
+        (this->tangent_operator_format != Mode::HYPRE_PRODUCT)) {
       if (!this->global_tangent_operator_checked) {
         this->global_tangent_operator_checked = true;
         if (batch::GlobalStiffnessMatrix::isSupported(*pfes)) {
           this->global_tangent_operator =
-              std::make_unique<batch::GlobalStiffnessMatrix>(*pfes);
+              std::make_unique<batch::GlobalStiffnessMatrix>(*pfes,
+                                                             prolongation);
         }
       }
       if (this->global_tangent_operator != nullptr) {
         auto ctx = Context{};
-        auto* const K =
+        auto* const H =
             this->global_tangent_operator->assemble(ctx, *(this->Grad));
         raiseOnFailureOnAnyProcess(this->getFiniteElementDiscretization(), ctx,
-                                   K != nullptr,
+                                   H != nullptr,
                                    "computation of the tangent operator");
         // the matrix is owned by `global_tangent_operator`
-        this->pGrad.Reset(K, false);
-        K->EliminateBC(this->ess_tdof_list, mfem::Operator::DIAG_ONE);
+        this->pGrad.Reset(H, false);
+        H->EliminateBC(essential_dofs, mfem::Operator::DIAG_ONE);
+        K = H;
+      }
+    }
+#ifdef MFEM_MGIS_HAVE_PETSC
+    if ((this->pGrad.Type() == mfem::Operator::PETSC_MATAIJ) &&
+        (this->tangent_operator_format != Mode::PETSC_PRODUCT)) {
+      if (!this->petsc_global_tangent_operator_checked) {
+        this->petsc_global_tangent_operator_checked = true;
+        if (batch::PETScGlobalStiffnessMatrix::isSupported(*pfes)) {
+          this->petsc_global_tangent_operator =
+              std::make_unique<batch::PETScGlobalStiffnessMatrix>(
+                  *pfes, prolongation);
+        }
+      }
+      if (this->petsc_global_tangent_operator != nullptr) {
+        auto ctx = Context{};
+        auto* const M =
+            this->petsc_global_tangent_operator->assemble(ctx, *(this->Grad));
+        raiseOnFailureOnAnyProcess(this->getFiniteElementDiscretization(), ctx,
+                                   M != nullptr,
+                                   "computation of the tangent operator");
+        // the matrix is owned by `petsc_global_tangent_operator`; its pattern
+        // being kept, the elimination is made in place
+        this->pGrad.Reset(M, false);
+        eliminateEssentialDegreesOfFreedom(*M, essential_dofs);
+        K = M;
+      }
+    }
+#endif /* MFEM_MGIS_HAVE_PETSC */
+    if (K != nullptr) {
+      if (!rcm) {
         return *K;
       }
+      if ((this->numbered_tangent_operator == nullptr) ||
+          (&(this->numbered_tangent_operator->getOperator()) != K)) {
+        this->numbered_tangent_operator =
+            std::make_unique<NumberedOperator>(*(this->renumbering), *K);
+      }
+      return *(this->numbered_tangent_operator);
+    }
+    if (rcm) {
+      raise(
+          "assembleTangentOperatorByKernels: the numbering 'RCM' of the "
+          "unknowns (LinearSystemNumbering) requires the tangent operator "
+          "assembled with a kept pattern: formats 'Hypre' or 'PETSc' (not "
+          "the products) and a conforming finite element space");
     }
     this->pGrad.Clear();
     mfem::OperatorHandle dA(this->pGrad.Type());
@@ -1377,6 +1472,86 @@ namespace mfem_mgis {
     return this->pGrad.Type();
   }  // end of getTangentOperatorType
 
+  const LinearSystemRenumbering*
+  NonLinearEvolutionProblemImplementation<true>::getLinearSystemRenumbering()
+      const noexcept {
+    return this->renumbering.get();
+  }  // end of getLinearSystemRenumbering
+
+  const LinearSystemRenumbering&
+  NonLinearEvolutionProblemImplementation<true>::getLinearSystemRenumbering(
+      const mfem::SparseMatrix& A) const {
+    if (this->renumbering == nullptr) {
+      if (!batch::GlobalStiffnessMatrix::isSupported(*(this->ParFESpace()))) {
+        raise(
+            "getLinearSystemRenumbering: the numbering 'RCM' of the unknowns "
+            "(LinearSystemNumbering) requires a conforming finite element "
+            "space (each row of the prolongation has a single entry, equal "
+            "to one)");
+      }
+      this->renumbering =
+          std::make_unique<LinearSystemRenumbering>(*(this->ParFESpace()), A);
+    }
+    return *(this->renumbering);
+  }  // end of getLinearSystemRenumbering
+
+  const mfem::Operator& NonLinearEvolutionProblemImplementation<true>::
+      assembleNumberedPredictionOperator(const mfem::SparseMatrix& m,
+                                         const mfem::Operator::Type type,
+                                         const mfem::Vector& imposed,
+                                         mfem::Vector& rhs,
+                                         const mfem::Array<size_type>& edofs) {
+    auto* const pfes = this->ParFESpace();
+    const auto& r = this->getLinearSystemRenumbering(m);
+    const auto* const prolongation = &(r.getProlongation());
+    auto ctx = Context{};
+    auto* K = static_cast<mfem::Operator*>(nullptr);
+#ifdef MFEM_MGIS_HAVE_PETSC
+    auto* M = static_cast<mfem::PetscParMatrix*>(nullptr);
+    if (type == mfem::Operator::PETSC_MATAIJ) {
+      if (this->petsc_prediction_operator == nullptr) {
+        this->petsc_prediction_operator =
+            std::make_unique<batch::PETScGlobalStiffnessMatrix>(*pfes,
+                                                                prolongation);
+      }
+      M = this->petsc_prediction_operator->assemble(ctx, m);
+      K = M;
+    }
+#endif /* MFEM_MGIS_HAVE_PETSC */
+    auto* H = static_cast<mfem::HypreParMatrix*>(nullptr);
+    if (type == mfem::Operator::Hypre_ParCSR) {
+      if (this->hypre_prediction_operator == nullptr) {
+        this->hypre_prediction_operator =
+            std::make_unique<batch::GlobalStiffnessMatrix>(*pfes, prolongation);
+      }
+      H = this->hypre_prediction_operator->assemble(ctx, m);
+      K = H;
+    }
+    raiseOnFailureOnAnyProcess(this->getFiniteElementDiscretization(), ctx,
+                               K != nullptr,
+                               "computation of the operator of the prediction");
+    if ((this->numbered_prediction_operator == nullptr) ||
+        (&(this->numbered_prediction_operator->getOperator()) != K)) {
+      this->numbered_prediction_operator =
+          std::make_unique<NumberedOperator>(r, *K);
+    }
+    // rhs -= K imposed, before the elimination
+    auto Kx = mfem::Vector(rhs.Size());
+    Kx.UseDevice(rhs.UseDevice());
+    this->numbered_prediction_operator->Mult(imposed, Kx);
+    rhs -= Kx;
+    const auto renumbered = r.renumber(edofs);
+#ifdef MFEM_MGIS_HAVE_PETSC
+    if (M != nullptr) {
+      eliminateEssentialDegreesOfFreedom(*M, renumbered);
+    }
+#endif /* MFEM_MGIS_HAVE_PETSC */
+    if (H != nullptr) {
+      H->EliminateBC(renumbered, mfem::Operator::DIAG_ONE);
+    }
+    return *(this->numbered_prediction_operator);
+  }  // end of assembleNumberedPredictionOperator
+
   void NonLinearEvolutionProblemImplementation<true>::
       selectTangentOperatorType() {
     using Mode = TangentOperatorFormatMode;
@@ -1385,8 +1560,10 @@ namespace mfem_mgis {
     if (this->tangent_operator_format == Mode::AUTOMATIC) {
       // the Krylov solvers of PETSc of the factory (`PETScLinearSolver`)
       // use a matrix of PETSc without copy
-      petsc = dynamic_cast<const mfem::PetscLinearSolver*>(
-                  this->linear_solver.get()) != nullptr;
+      petsc = (this->linear_solver != nullptr) &&
+              (dynamic_cast<const mfem::PetscLinearSolver*>(
+                   &getUnnumberedLinearSolver(*(this->linear_solver))) !=
+               nullptr);
     }
 #endif /* MFEM_MGIS_HAVE_PETSC */
 #ifdef MFEM_MGIS_HAVE_PETSC
@@ -1413,7 +1590,15 @@ namespace mfem_mgis {
     if (this->mgis_integrator != nullptr) {
       this->mgis_integrator->restoreStatesAtEndOfTimeStep();
     }
+    const auto rcm_refused = [this](const char* const what) {
+      if (this->reverse_cuthill_mckee_numbering) {
+        raise(std::string{"GetGradient: the numbering 'RCM' of the unknowns "
+                          "(LinearSystemNumbering) is not supported "} +
+              what);
+      }
+    };
     if (this->appliesTangentOperatorWithoutAssembly()) {
+      rcm_refused("with the tangent operator applied without assembly");
       checkMatrixFreeTangentOperatorSupport(*this, this->mgis_integrator);
       return this->getMatrixFreeTangentOperator(
           this->ess_tdof_list, [this]() -> mfem::Operator& {
@@ -1422,6 +1607,7 @@ namespace mfem_mgis {
     }
     if ((!this->computesStiffnessMatricesByKernels()) ||
         (this->mgis_integrator == nullptr)) {
+      rcm_refused("with the stiffness matrices computed element by element");
       return mfem_mgis::NonlinearForm<true>::GetGradient(u);
     }
     if (isTheOnlyIntegrator(*this, this->mgis_integrator)) {
@@ -1433,6 +1619,7 @@ namespace mfem_mgis {
     // other integrators in the form not supported by
     // `addOtherIntegratorsContributions`: the stiffness matrices computed by
     // kernels are copied by the element loop of MFEM
+    rcm_refused("with other integrators assembled element by element");
     computeStiffnessMatricesByKernels(this->getFiniteElementDiscretization(),
                                       *(this->mgis_integrator),
                                       this->getFiniteElementSpace());

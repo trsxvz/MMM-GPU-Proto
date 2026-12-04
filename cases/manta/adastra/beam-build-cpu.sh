@@ -130,6 +130,18 @@ if ! (
     > "$L/cmake-mfem-mgis.log" 2>&1
   cmake --build "$B/build/mfem-mgis" -j "$J" > "$L/build-mfem-mgis.log" 2>&1
   cmake --install "$B/build/mfem-mgis" > /dev/null
+  # FM_BUILD_TESTS=1: the tests of the global matrices and of the numbering
+  # of the unknowns, kept in F/cpu/tests with their mesh (run by
+  # mfem-mgis-tests.slurm)
+  if [ "${FM_BUILD_TESTS:-0}" = 1 ]; then
+    cmake --build "$B/build/mfem-mgis" -j "$J" --target \
+      LinearSystemNumberingTest GlobalStiffnessMatrixTest \
+      > "$L/build-tests.log" 2>&1
+    mkdir -p "$F/cpu/tests"
+    cp "$B/build/mfem-mgis/tests/LinearSystemNumberingTest" \
+      "$B/build/mfem-mgis/tests/GlobalStiffnessMatrixTest" \
+      "$B/src/mfem-mgis/tests/cube-two-materials.mesh" "$F/cpu/tests/"
+  fi
 ); then
   log "mfem-mgis: failure"
   exit 1

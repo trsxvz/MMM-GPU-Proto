@@ -28,6 +28,7 @@
 #include "MFEMMGIS/MatrixFreeTangentOperator.hxx"
 #include "MFEMMGIS/FiniteElementDiscretization.hxx"
 #include "MFEMMGIS/Utilities/SolverUtilities.hxx"
+#include "MFEMMGIS/LinearSystemNumbering.hxx"
 #include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
 #include "MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx"
 
@@ -40,6 +41,15 @@ namespace mfem_mgis {
    */
   [[nodiscard]] static std::unique_ptr<mfem::Operator> copyAssembledOperator(
       const mfem::Operator& op) {
+#ifdef MFEM_USE_MPI
+    // operator in a new numbering of the unknowns (`LinearSystemNumbering`):
+    // copy of its matrix, in the same numbering
+    if (const auto* const n = dynamic_cast<const NumberedOperator*>(&op);
+        n != nullptr) {
+      return std::make_unique<NumberedOperator>(
+          n->getNumbering(), copyAssembledOperator(n->getOperator()));
+    }
+#endif /* MFEM_USE_MPI */
     const auto* a = &op;
     if (const auto* const p = dynamic_cast<const AssembledOperatorProvider*>(a);
         p != nullptr) {
@@ -463,6 +473,15 @@ namespace mfem_mgis {
     this->elastic_operator_assembled_once = new_once;
     if (new_linear_solver.has_value()) {
       this->elastic_operator_linear_solver = std::move(*new_linear_solver);
+      // the elastic operator may be built in a new numbering of the
+      // unknowns (`NumberedOperator`, see `LinearSystemNumbering` of the
+      // problems), solved in it by the wrapped solver; the other operators
+      // are given to the solver unchanged
+      if (this->elastic_operator_linear_solver.linear_solver != nullptr) {
+        this->elastic_operator_linear_solver.linear_solver =
+            std::make_unique<NumberedLinearSolver>(
+                std::move(this->elastic_operator_linear_solver.linear_solver));
+      }
     }
     if (remove_linear_solver) {
       this->elastic_operator_linear_solver = LinearSolverHandler{};

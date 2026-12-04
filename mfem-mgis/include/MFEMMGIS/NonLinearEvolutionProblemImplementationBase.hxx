@@ -208,16 +208,24 @@ namespace mfem_mgis {
      * linear solver of the problem is a Krylov solver of PETSc, the
      * `PETScLinearSolver` of the factory, which then uses the matrices
      * without copy, the parallel matrices of hypre otherwise), `Hypre` or
-     * `PETSc`. The format of PETSc requires mfem-mgis built with PETSc and a
-     * linear solver which accepts the matrices of PETSc (a solver of PETSc).
-     * With the stiffness matrices computed by kernels, the matrix of PETSc
-     * is built as by `mfem::ParNonlinearForm::GetGradient` (product
-     * PᵀAP of PETSc), the essential degrees of freedom being eliminated in
-     * place (diagonal set to one); element by element, by
-     * `mfem::ParNonlinearForm::GetGradient` itself. The operator of the
-     * prediction follows the same format when it is assembled by kernels.
-     * The sequential problems are not concerned. The default value is given
-     * by the environment variable `MFEM_MGIS_TANGENT_OPERATOR_FORMAT`, if
+     * `PETSc`, or `HypreProduct` and `PETScProduct`. The format of PETSc
+     * requires mfem-mgis built with PETSc and a linear solver which accepts
+     * the matrices of PETSc (a solver of PETSc). With the stiffness matrices
+     * computed by kernels, the tangent operator is assembled with a pattern
+     * kept from one assembly to the next when the space allows it (each row
+     * of its prolongation has a single entry, equal to one): by
+     * `batch::GlobalStiffnessMatrix` for hypre, by
+     * `batch::PETScGlobalStiffnessMatrix` for PETSc (`MatSetValuesCOO`);
+     * otherwise, and with `HypreProduct` and `PETScProduct`, as by
+     * `mfem::ParNonlinearForm::GetGradient` (product PᵀAP of hypre or of
+     * PETSc at each assembly). The essential degrees of freedom are
+     * eliminated in place (diagonal set to one); element by element, the
+     * matrix is built by `mfem::ParNonlinearForm::GetGradient` itself. The
+     * operator of the prediction follows the same format when it is
+     * assembled by kernels (product PᵀAP, assembled once per time step,
+     * unless the unknowns are renumbered, see `LinearSystemNumbering`). The
+     * sequential problems are not concerned. The default value is given by
+     * the environment variable `MFEM_MGIS_TANGENT_OPERATOR_FORMAT`, if
      * defined.
      */
     static const char* const TangentOperatorFormat;
@@ -228,8 +236,30 @@ namespace mfem_mgis {
       //! \brief parallel matrices of hypre
       HYPRE,
       //! \brief AIJ format of PETSc
-      PETSC
+      PETSC,
+      //! \brief parallel matrices of hypre, product PᵀAP at each assembly
+      HYPRE_PRODUCT,
+      //! \brief AIJ format of PETSc, product PᵀAP at each assembly
+      PETSC_PRODUCT
     };
+    /*!
+     * \brief name of the parameter selecting the numbering of the unknowns
+     * of the linear systems of a parallel problem: `Native` (default: the
+     * true degrees of freedom of the finite element space) or `RCM`, the
+     * reverse Cuthill-McKee ordering of the nodes owned by each process,
+     * computed once (see `LinearSystemRenumbering`; the ownership of the
+     * unknowns and the positions of their components are kept). With `RCM`,
+     * the tangent operator and the operator of the prediction are assembled
+     * by kernels with a kept pattern directly in the new numbering (formats
+     * `Hypre` or `PETSc`, conforming spaces), given to the solvers as
+     * `NumberedOperator`, and the linear solvers are wrapped in
+     * `NumberedLinearSolver`, which permute the vectors once per
+     * resolution; the other assemblies, the tangent operator applied
+     * without assembly and the sequential problems are refused. The default
+     * value is given by the environment variable
+     * `MFEM_MGIS_LINEAR_SYSTEM_NUMBERING`, if defined.
+     */
+    static const char* const LinearSystemNumbering;
     /*!
      * \brief name of the parameter giving the layout of the data at the
      * integration points of the materials of the problem: `PointByPoint`
@@ -753,6 +783,11 @@ namespace mfem_mgis {
     const bool ordered_tangent_operator_assembly;
     //! \brief format of the parallel matrices of the tangent operator
     const TangentOperatorFormatMode tangent_operator_format;
+    /*!
+     * \brief if true, the unknowns of the linear systems are renumbered by
+     * the reverse Cuthill-McKee ordering (see `LinearSystemNumbering`)
+     */
+    const bool reverse_cuthill_mckee_numbering;
     /*!
      * \return if the stiffness matrices of the elements are computed by
      * kernels: computation by kernels, or tangent operator applied without

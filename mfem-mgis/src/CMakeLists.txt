@@ -54,6 +54,7 @@ list(APPEND MFEMMGIS_SOURCES
   SolverUtilities.cxx
   LinearSolverHandler.cxx
   LinearSolverFactory.cxx
+  LinearSystemNumbering.cxx
   PreconditionerFactory.cxx
   LinearSolverModules.cxx
   MFEMLinearSolvers.cxx
