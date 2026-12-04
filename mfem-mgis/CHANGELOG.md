@@ -18,6 +18,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   them without copy, matrices of hypre otherwise. The essential degrees of
   freedom of the matrices of PETSc assembled by kernels are eliminated in
   place. `NewtonK0` copies an elastic operator of PETSc.
+- tangent operator in the AIJ format of PETSc assembled with a kept pattern
+  (`batch::PETScGlobalStiffnessMatrix`: `MatSetPreallocationCOO` at the
+  first assembly, `MatSetValuesCOO` at the following ones), as the global
+  matrix of hypre (`batch::GlobalStiffnessMatrix`), both reading the global
+  numbers of the local degrees of freedom in a prolongation
+  (`batch::getGlobalTrueDegreesOfFreedom`); the products PᵀAP at each
+  assembly are given by the values `HypreProduct` and `PETScProduct` of
+  `TangentOperatorFormat`
+- `LinearSystemNumbering` parameter of the parallel non linear evolution
+  problems (default given by the environment variable
+  `MFEM_MGIS_LINEAR_SYSTEM_NUMBERING`): `Native` (default) or `RCM`, the
+  reverse Cuthill-McKee ordering (`computeReverseCuthillMcKeeOrdering`) of
+  the graph of the nodes owned by each process, computed once, the
+  components of a node keeping their positions (`byVDIM`, `byNODES`); the
+  tangent operator and the operator of the prediction assembled by kernels
+  with a kept pattern in the new numbering (`LinearSystemRenumbering`)
+  and seen in the numbering of the space (`NumberedOperator`), the linear
+  solvers of the problem and of `NewtonK0` wrapped in
+  `NumberedLinearSolver`, which permute the vectors once per resolution
+  (on the device if any); test `LinearSystemNumberingTest`
 - update of partial quadrature functions and grid functions defined on
   different meshes (whole mesh, submeshes of materials or of boundaries),
   see `MeshDiscretization::getElementsMapping` and `getInverseMapping`

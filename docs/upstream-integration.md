@@ -269,7 +269,17 @@ The overall plan is in [plan-mfem-mgis.md](plan-mfem-mgis.md).
      format of PETSc when the linear solver is a Krylov solver of PETSc,
      which uses them without copy (patch 0324: parameter
      `TangentOperatorFormat`, variable `MFEM_MGIS_TANGENT_OPERATOR_FORMAT`;
-     results/manta-beam-2026-12-04);
+     results/manta-beam-2026-12-04), then with a pattern kept from one
+     assembly to the next (patch 0325: `batch::PETScGlobalStiffnessMatrix`,
+     `MatSetValuesCOO`; the products PᵀAP on demand, `HypreProduct` and
+     `PETScProduct`);
+   - optional reverse Cuthill-McKee numbering of the unknowns of the linear
+     systems (patch 0325: parameter `LinearSystemNumbering`, variable
+     `MFEM_MGIS_LINEAR_SYSTEM_NUMBERING`; the nodes owned by each process,
+     their components kept in place, the tangent operator and the operator
+     of the prediction assembled in the new numbering with a kept pattern,
+     the vectors permuted at the boundary of the linear solvers by
+     `NumberedLinearSolver`);
    - direct assembly in the sparse matrix (pattern built from the
      elements, positions of the entries computed once, exchanges kept), by
      atomic additions or in a fixed order, which makes the results

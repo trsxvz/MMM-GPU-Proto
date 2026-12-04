@@ -56,6 +56,11 @@ def main(path):
         if m:
             values["loop"] = m.group(1)
             continue
+        # setup of the reverse Cuthill-McKee numbering (-num rcm)
+        m = re.match(r"numbering rcm: setup (\S+) s$", line.strip())
+        if m:
+            values["rcm_setup"] = m.group(1)
+            continue
         m = re.search(r"Linear \S+ solve (converged|did not converge) due to "
                       r"\S+ iterations (\d+)", line)
         if m:
