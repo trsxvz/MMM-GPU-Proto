@@ -275,13 +275,13 @@ The overall plan is in [plan-mfem-mgis.md](plan-mfem-mgis.md).
      `PETScProduct`), filled on the device when the solvers of PETSc
      compute there (format of the GPU, essential degrees of freedom
      eliminated by the values, operator of the prediction assembled in the
-     matrix of the tangent operator);
+     local and global matrices of the tangent operator);
    - optional reverse Cuthill-McKee numbering of the unknowns of the linear
      systems (patch 0325: parameter `LinearSystemNumbering`, variable
      `MFEM_MGIS_LINEAR_SYSTEM_NUMBERING`; the nodes owned by each process,
      their components kept in place, the tangent operator and the operator
      of the prediction assembled in the new numbering with a kept pattern,
-     in the same matrix,
+     in the same matrices,
      the vectors permuted at the boundary of the linear solvers by
      `NumberedLinearSolver`);
    - direct assembly in the sparse matrix (pattern built from the
