@@ -11254,3 +11254,20 @@ impact test of the gallery of Manta).
 - Results in results/manta-beam-2026-12-04 ("The seven cells", "PETSc on
   the GPUs"). Node-hours: 14.3 for these jobs, plus 3.7 for RCM on the
   GPUs (results/rcm-gpu-2026-12-04).
+
+### 2026-12-04 (evening), the beam: the cells on the cores again, on healthy allocations
+
+- Request (user rule, via the coordinator): no measurement from a slow
+  allocation (cores 1.4 to 1.7 times slower in SoA, 4 to 7 % in AoS on
+  some nodes); three jobs of the cells on the cores had run on such nodes.
+- `beam-compare.slurm` takes `FM_PROBE` (the SoA probe of the explicit
+  cases, 192 processes, limit 226 ms); the six jobs of the cells on the
+  cores (Manta and B, C and D, same split and orders) excluded the known
+  slow nodes. Eight jobs failed the probe (a[1068,1071], a[1072,1074],
+  a[1013,1111], a[1024,1035]) and measured nothing; six passed (166 to
+  188 ms).
+- New cells on the cores (loop, s): C 851.0 ± 30.9, D 856.6 ± 41.5, Manta
+  869.6 ± 22.8, B 893.9 ± 76.7 (B had ± 212.4 before); Manta / B in the
+  same allocations 0.95 to 1.00; the GPUs 9.1 to 9.7 times faster. The old
+  cells on the cores are kept apart in a note on the slow allocations.
+- Node-hours: 6.2.
