@@ -269,3 +269,30 @@ gmsh for the geometry of Manta, refined uniformly; the grid of the rolling
 test), same time step factor, same number of steps, state of the behaviour
 updated at each step, no output, no energy computed along the steps, one
 MPI process per core.
+
+## The beam (implicit) on Manta and on the prototype
+
+The beam of the prototype (`cases/beam`: clamped beam in bending, J2
+plasticity in small strains, P1 tetrahedra of `beam-tet.mesh` refined
+uniformly, Newton with an elastic prediction) has no counterpart among the
+programs of Manta: a program of the beam written with the API of Manta
+(described in `results/manta-beam-2026-12-04`, kept outside this repository
+in `local-beam/` of the campaign on the scratch, AGPL) computes the same
+problem, and both codes solve their linear systems with the same solver
+stack: the conjugate gradient of PETSc and BoomerAMG through PETSc
+(`PCHYPRE`), the same PETSc and the same hypre, configured by the same
+options of PETSc (`cases/beam/petsc-cg-amg.txt`, with the prefix of the main
+system of Manta, `fieldsplit_u_`, for Manta; linear solver `petsc` of the
+beam for the prototype).
+
+| Script | Role |
+|---|---|
+| `beam-mesh.cxx` | the mesh of the beam refined by MFEM (the function of the prototype), written in the format 2.2 of gmsh for Manta |
+| `adastra/beam-build.sh` | on a login node: PETSc 3.24.1 with MUMPS and the hypre of the executables of the prototype for the cores (hypre 3.2.0 with 64-bit global indices, so PETSc with 64-bit indices), Manta against it (with its local modification of `allToAll`), the program of the beam of Manta and the library of the behaviour built by Manta, `beam-mesh` |
+| `adastra/beam-build-cpu.sh` | on a login node: MFEM 4.10 for the cores with this PETSc, MGIS, mfem-mgis with PETSc and the beam of the prototype, from the sources of the executable of the beam of the campaign of the layouts (04/12/2026) and the files of this repository changed for the comparison |
+| `adastra/beam-compare.slurm` | Manta, the prototype on the cores (linear solver `petsc`, and its own solvers) and on the GPUs, in the same allocation, alternated |
+| `adastra/beam-values.py` | the values of one computation (summaries, sections of the profile, iterations of the Krylov solvers, time spent in the behaviour) |
+
+`build-thirdparties.sh` takes the option of hypre of PETSc
+(`MANTA_PETSC_HYPRE`) and its 64-bit indices (`MANTA_PETSC_64_BIT_INDICES`)
+from the environment, without hypre and with 32-bit indices by default.

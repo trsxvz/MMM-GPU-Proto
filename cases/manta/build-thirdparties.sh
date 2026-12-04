@@ -40,7 +40,12 @@
 #   directory local to the node;
 # - MANTA_PETSC_OPTIONS: other options of the configuration of PETSc (for
 #   instance --with-blaslapack-lib=...; by default PETSc looks for the BLAS
-#   and LAPACK of the system); MANTA_PETSC_PYTHON: Python interpreter of
+#   and LAPACK of the system); MANTA_PETSC_HYPRE: option of hypre of the
+#   configuration of PETSc (default --with-hypre=0; for the beam,
+#   --with-hypre-dir=<installation>, see adastra/beam-build.sh);
+#   MANTA_PETSC_64_BIT_INDICES: 1 for the 64-bit indices of PETSc (default
+#   0; 1 for the beam, whose hypre has 64-bit global indices);
+#   MANTA_PETSC_PYTHON: Python interpreter of
 #   the configuration of PETSc (default python3), which only needs the
 #   standard library, and must not have a module named `utils` among its
 #   packages (the configuration then fails to import its own);
@@ -162,10 +167,12 @@ build_petsc() {
     PETSC_ARCH=arch-manta \
     --with-cc="$MPICC" --with-cxx="$MPICXX" --with-fc="$MPIFC" \
     --with-debugging=0 --with-shared-libraries=1 --with-x=0 \
-    --with-64-bit-indices=0 --with-scalar-type=real --with-precision=double \
+    --with-64-bit-indices="${MANTA_PETSC_64_BIT_INDICES:-0}" \
+    --with-scalar-type=real --with-precision=double \
     --download-mumps="$sources/mumps-5.7.3.tar.gz" \
     --download-scalapack="$(echo "$sources"/scalapack-*.tar.gz)" \
-    --with-superlu_dist=0 --with-hypre=0 --with-hdf5=0 --with-metis=0 \
+    --with-superlu_dist=0 ${MANTA_PETSC_HYPRE:---with-hypre=0} \
+    --with-hdf5=0 --with-metis=0 \
     --with-parmetis=0 --with-ptscotch=0 --with-ssl=0 \
     COPTFLAGS="-O3 $arch" CXXOPTFLAGS="-O3 $arch" FOPTFLAGS="-O3 $arch" \
     ${MANTA_PETSC_OPTIONS:-}
