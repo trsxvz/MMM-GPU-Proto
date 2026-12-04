@@ -140,7 +140,10 @@ solver), Krylov solver of PETSc and its preconditioner (`-ls petsc
 `beam/petsc-cg-amg.txt`, the conjugate gradient of PETSc and BoomerAMG with
 the settings of mfem-mgis, shared with the beam of Manta; requires
 mfem-mgis built with PETSc, whose tangent operator is then assembled in the
-format of PETSc). The tool `beam-k0` solves the elastic operator K0 alone, with the
+format of PETSc), memory of the processes at the start, after the
+construction of the problem, before the loop and after each step
+(`--memory-report`: resident set, its high-water mark and heap in use,
+mean and maximum over the processes, `beam/memory-report.hxx`). The tool `beam-k0` solves the elastic operator K0 alone, with the
 setup and the resolutions timed separately. The options of mfem-mgis
 apply to all the cases: `--device`, `--hypre-device-pool-size` (`-hdps`),
 `--hypre-on-host`, `--execution cpu|gpu|mixed` (`-x`) and, in `mixed`

@@ -31,6 +31,10 @@
  *   without boundary triangle of a group is given one triangle of another
  *   part with its nodes (one at least is not a node of the part, so that the
  *   reader sends the triangle to the parts which have its nodes).
+ *   The first process also prints the offsets of the true degrees of
+ *   freedom of the processes (line `offsets of the true dofs:`, one number
+ *   per process and the total): the rows of the vector unknowns of the
+ *   prototype owned by each process (`-ord byVDIM`: three per vertex).
  *
  * usage: beam-mesh <input.mesh> <refinements> <output.msh> <volume name>
  *          <attribute>:<name> [<attribute>:<name>...]
@@ -270,6 +274,11 @@ int main(int argc, char** argv) {
   // collective (the prolongation matrix is built at the first call): by
   // all the processes
   const auto nnodes = fespace.GlobalTrueVSize();
+  auto offsets = std::vector<long long>(static_cast<std::size_t>(nprocs) + 1);
+  const auto offset = static_cast<long long>(fespace.GetMyTDofOffset());
+  MPI_Gather(&offset, 1, MPI_LONG_LONG, offsets.data(), 1, MPI_LONG_LONG, 0,
+             MPI_COMM_WORLD);
+  offsets.back() = static_cast<long long>(nnodes);
   const auto tag = [&fespace](const int v) {
     return static_cast<long long>(fespace.GetGlobalTDofNumber(v)) + 1;
   };
@@ -349,7 +358,11 @@ int main(int argc, char** argv) {
               << " tetrahedra (" << counts[1]
               << " written with two vertices exchanged), " << counts[2]
               << " boundary triangles" << (counts[3] != 0 ? ", FAILURES" : "")
-              << "\n";
+              << "\noffsets of the true dofs:";
+    for (const auto o : offsets) {
+      std::cout << ' ' << o;
+    }
+    std::cout << '\n';
   }
   return counts[3] == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
