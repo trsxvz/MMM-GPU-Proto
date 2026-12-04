@@ -52,7 +52,8 @@ log "start on $(hostname -s), PETSc $PETSC, hypre $PROTO_HYPRE"
 }
 MFEM=$F/install/mfem
 if [ ! -f "$MFEM/lib/libmfem.so" ]; then
-  if ! (
+  # (the subshells are not conditions of if, where bash ignores set -e)
+  (
     set -e
     mkdir -p "$B/mfem"
     tar xzf "$PROTO_DEPLOY/mfem-4.10.0.tar.gz" -C "$B/mfem" \
@@ -62,13 +63,14 @@ if [ ! -f "$MFEM/lib/libmfem.so" ]; then
       MFEM_USE_PETSC=YES PETSC_DIR="$PETSC" PETSC_ARCH=
     make -j "$J" lib
     make install
-  ) > "$L/mfem.log" 2>&1; then
+  ) > "$L/mfem.log" 2>&1
+  if [ $? -ne 0 ]; then
     log "MFEM: failure (logs/mfem.log)"
     exit 1
   fi
   log "MFEM: $(grep -E '^MFEM_USE_(PETSC|HIP) ' "$MFEM/share/mfem/config.mk" | tr '\n' ' ')"
 fi
-if ! (
+(
   set -e
   tar xzf "$W/perfimpl-rot/final/src.tgz" -C "$B/src" mgis
   tar xzf "$F/src/base.tgz" -C "$B/src"
@@ -117,7 +119,8 @@ if ! (
   cp "$B/build/cases/beam/beam" "$F/bin/"
   cp "$B/build/cases/beam/beam-tet.mesh" "$B/build/cases/beam/petsc-cg-amg.txt" \
     "$F/"
-); then
+)
+if [ $? -ne 0 ]; then
   log "mfem-mgis or the beam: failure (logs of F)"
   exit 1
 fi
