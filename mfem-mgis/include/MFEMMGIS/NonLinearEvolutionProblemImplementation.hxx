@@ -138,10 +138,14 @@ namespace mfem_mgis {
      * the numbering of the space. The product of the operator by the
      * imposed values is subtracted from the right-hand side (by the local
      * matrix), then the global matrix is assembled from the local matrix and
-     * the essential degrees of freedom are eliminated. The global matrix is
-     * the one of the tangent operator (`global_tangent_operator` or
-     * `petsc_global_tangent_operator`, same pattern), whose values are
-     * replaced by the next assembly of the tangent operator: the linear
+     * the essential degrees of freedom are eliminated. The local matrix is
+     * the one of the tangent operator (`Grad`, assembled by the caller), and
+     * the global matrix the one of the tangent operator
+     * (`global_tangent_operator` or `petsc_global_tangent_operator`), which
+     * keeps its pattern as long as it is assembled from the same local
+     * matrix: their values are replaced by the next assembly of the tangent
+     * operator (with a kept pattern, the tangent operator is assembled at
+     * each iteration, not applied without assembly), and the linear
      * solvers see the same matrix at each resolution (the preconditioners of
      * PETSc keep the patterns of their copies, for instance the matrix of
      * hypre of PCHYPRE, whose pattern is built on the host at each change of

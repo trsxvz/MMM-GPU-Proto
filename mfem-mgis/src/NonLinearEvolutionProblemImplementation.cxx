@@ -702,6 +702,15 @@ namespace mfem_mgis {
      * `MultiMaterialNonLinearIntegrator::makeAssembledStiffnessMatrix`)
      */
     std::unique_ptr<mfem::SparseMatrix>* matrix = nullptr;
+    /*!
+     * \brief local matrix of the tangent operator (created at the first
+     * call if null), used instead of `matrix` with a kept pattern
+     * (`kept_pattern_assembly`): the global matrix of the tangent operator,
+     * in which the operator of the prediction is then assembled, keeps its
+     * pattern as long as it is assembled from the same local matrix (the
+     * arrays of the pattern are compared, not their contents)
+     */
+    mfem::SparseMatrix** tangent_matrix = nullptr;
     //! \brief work vectors of the inner forces
     ResidualWorkVectors* work_vectors = nullptr;
     /*!
@@ -907,11 +916,22 @@ namespace mfem_mgis {
       // B[e] = X[e] (diagonal of the operator set to one)
       try {
         auto& mi = *(kernels.integrator);
-        if (kernels.matrix->get() == nullptr) {
-          *(kernels.matrix) = makeAssembledStiffnessMatrix(fed, mi, fespace);
+        auto* m = static_cast<mfem::SparseMatrix*>(nullptr);
+        if (kernels.kept_pattern_assembly &&
+            (kernels.tangent_matrix != nullptr)) {
+          // the values of the local matrix of the tangent operator are
+          // replaced, the tangent operator being assembled again before
+          // its next use
+          assembleStiffnessMatrixByKernels(fed, mi, fespace,
+                                           *(kernels.tangent_matrix));
+          m = *(kernels.tangent_matrix);
+        } else {
+          if (kernels.matrix->get() == nullptr) {
+            *(kernels.matrix) = makeAssembledStiffnessMatrix(fed, mi, fespace);
+          }
+          m = kernels.matrix->get();
+          assembleStiffnessMatrixByKernels(fed, mi, fespace, m);
         }
-        auto* m = kernels.matrix->get();
-        assembleStiffnessMatrixByKernels(fed, mi, fespace, m);
         X = mdu_values;
         B.SetSize(fespace.GetTrueVSize());
         B.UseDevice(true);
@@ -1262,22 +1282,27 @@ namespace mfem_mgis {
           "(LinearSystemNumbering) requires the operator of the prediction "
           "assembled by kernels");
     }
-    // assembly with a kept pattern, in the matrix of the tangent operator:
-    // in the new numbering of the unknowns, or on the device for the
-    // matrices of PETSc, whose product PtAP is made on the host and whose
-    // preconditioners build the pattern of their copy again, on the host,
-    // at each change of matrix (PCHYPRE)
+    // assembly with a kept pattern, from the local matrix of the tangent
+    // operator in its global matrix (whose values are replaced, the tangent
+    // operator being assembled again at each iteration when it is
+    // assembled, unlike the tangent operator applied without assembly,
+    // whose preconditioner may be kept): in the new numbering of the
+    // unknowns, or on the device for the matrices of PETSc, whose product
+    // PtAP is made on the host and whose preconditioners build the pattern
+    // of their copy again, on the host, at each change of matrix (PCHYPRE)
     auto kept_pattern = this->reverse_cuthill_mckee_numbering;
 #ifdef MFEM_MGIS_HAVE_PETSC
     kept_pattern = kept_pattern ||
                    ((kernels.matrix_type == mfem::Operator::PETSC_MATAIJ) &&
                     (this->tangent_operator_format !=
                      TangentOperatorFormatMode::PETSC_PRODUCT) &&
+                    (!this->appliesTangentOperatorWithoutAssembly()) &&
                     batch::PETScGlobalStiffnessMatrix::usesDevice() &&
                     batch::PETScGlobalStiffnessMatrix::isSupported(
                         *(this->ParFESpace())));
 #endif /* MFEM_MGIS_HAVE_PETSC */
     if (kept_pattern && (kernels.integrator != nullptr)) {
+      kernels.tangent_matrix = &(this->Grad);
       kernels.kept_pattern_assembly =
           [this](const mfem::SparseMatrix& m, const mfem::Operator::Type type,
                  const mfem::Vector& imposed, mfem::Vector& rhs,

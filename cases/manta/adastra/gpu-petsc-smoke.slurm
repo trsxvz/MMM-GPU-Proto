@@ -5,7 +5,8 @@
 # then the beam refined 5 times on the 4 GPUs of a node, configuration B,
 # with the conjugate gradient of hypre (the path of the campaign of the
 # layouts) and with the conjugate gradient of PETSc and PCHYPRE on the
-# device (cases/beam/petsc-cg-amg-gpu.txt): same norm, iterations.
+# device (cases/beam/petsc-cg-amg-gpu.txt): same norm, iterations; the
+# settings applied by PETSc (-ksp_view, one step).
 #
 # usage: F=<directory> sbatch -A <account> scripts/adastra/gpu-petsc-smoke.slurm
 #SBATCH --job-name=fm-gpu-petsc-smoke
@@ -42,6 +43,9 @@ for t in GlobalStiffnessMatrixTest LinearSystemNumberingTest; do
 done
 cp "$M/petsc-cg-amg-gpu.txt" "$out/petsc-gpu"
 echo "-ksp_converged_reason" >> "$out/petsc-gpu"
+# the settings of the solver and of BoomerAMG which PETSc applies (one step)
+cp "$out/petsc-gpu" "$out/petsc-gpu-view"
+echo "-ksp_view" >> "$out/petsc-gpu-view"
 lib=$L/beam/behaviours/libGenericParallelBehaviour-hip.so
 # configuration B (results/manta-layout-2026-12-04, section 4)
 run() {
@@ -51,7 +55,7 @@ run() {
     MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT=ComponentByComponent \
     MFEM_MGIS_GRADIENTS_KERNELS=Fused OMP_NUM_THREADS=24 \
     timeout 600 mpirun -n 4 --map-by slot:PE=24 "$G/bin/beam" \
-    -m "$G/beam-tet.mesh" -l "$lib" -r 5 -n 10 -mi 3000 -lt 1e-4 \
+    -m "$G/beam-tet.mesh" -l "$lib" -r 5 -n "${steps:-10}" -mi 3000 -lt 1e-4 \
     -nls newton -ord byVDIM --profiling --execution gpu "$@" \
     < /dev/null > "$out/$name.txt" 2>&1
   log "$name: status $?, $(grep '||u||' "$out/$name.txt")," \
@@ -61,3 +65,5 @@ run() {
 run pcg-amg-B -ls pcg-amg -vl 1
 run petsc-B -ls petsc -petsco "$out/petsc-gpu" -tf PETSc -vl 1
 run petsc-B-rcm -ls petsc -petsco "$out/petsc-gpu" -tf PETSc -num rcm -vl 1
+steps=1 run petsc-B-view -ls petsc -petsco "$out/petsc-gpu-view" -tf PETSc \
+  -vl 1

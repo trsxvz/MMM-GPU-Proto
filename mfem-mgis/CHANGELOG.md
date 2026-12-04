@@ -31,10 +31,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `MATAIJHIPSPARSE`), filled on the device, the essential degrees of
   freedom being eliminated by the values given to `MatSetValuesCOO`
   (`MatZeroRowsColumns` works on the host), and the operator of the
-  prediction is assembled with a kept pattern in the same matrix as the
-  tangent operator, so that the preconditioners of PETSc see one matrix
-  whose values change (PCHYPRE builds the pattern of its matrix of hypre
-  again, on the host, at each change of matrix)
+  prediction is assembled with a kept pattern from the local matrix and in
+  the global matrix of the tangent operator (unless the tangent operator is
+  applied without assembly), so that the preconditioners of PETSc see one
+  matrix whose values change (PCHYPRE builds the pattern of its matrix of
+  hypre again, on the host, at each change of matrix)
 - `LinearSystemNumbering` parameter of the parallel non linear evolution
   problems (default given by the environment variable
   `MFEM_MGIS_LINEAR_SYSTEM_NUMBERING`): `Native` (default) or `RCM`, the
@@ -42,7 +43,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the graph of the nodes owned by each process, computed once, the
   components of a node keeping their positions (`byVDIM`, `byNODES`); the
   tangent operator and the operator of the prediction assembled by kernels
-  with a kept pattern, in the same matrix, in the new numbering
+  with a kept pattern, in the same local and global matrices, in the new
+  numbering
   (`LinearSystemRenumbering`) and seen in the numbering of the space
   (`NumberedOperator`), the linear
   solvers of the problem and of `NewtonK0` wrapped in

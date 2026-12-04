@@ -31,10 +31,14 @@ change, applied by a kernel (launchEliminatedValuesKernel). The operator
 of the prediction is then assembled with a kept pattern too
 (assemblePredictionOperatorWithKeptPattern: the product of the local
 matrix by the imposed values subtracted from the right-hand side, the
-product PtAP of PETSc being made on the host), in the same matrix as the
-tangent operator: the preconditioners of PETSc see one matrix whose values
-change (PCHYPRE builds the pattern of its matrix of hypre again, on the
-host, at each change of matrix, and only copies the values otherwise).
+product PtAP of PETSc being made on the host), from the local matrix and
+in the global matrix of the tangent operator (their values replaced, the
+tangent operator being assembled again at each iteration; not when it is
+applied without assembly, whose preconditioner may be kept), the global
+matrix keeping its pattern as long as it is assembled from the same local
+matrix: the preconditioners of PETSc see one matrix whose values change
+(PCHYPRE builds the pattern of its matrix of hypre again, on the host, at
+each change of matrix, and only copies the values otherwise).
 
 Parameter LinearSystemNumbering of the parallel non linear evolution
 problems (or MFEM_MGIS_LINEAR_SYSTEM_NUMBERING): Native (default) or RCM,
@@ -47,29 +51,29 @@ component), so that the description of the unknowns given to BoomerAMG
 (number of functions) still holds. LinearSystemRenumbering builds the
 prolongation of the new numbering, P Q^T; the tangent operator and the
 operator of the prediction are assembled by kernels with a kept pattern
-directly in the new numbering (hypre or PETSc), in the same matrix, and
-given to the solvers as NumberedOperator (the operator seen in the
-numbering of the space); the linear solver of the problem and the solver
-of the elastic operator of the FixedPoint solver (NewtonK0) are wrapped in
-NumberedLinearSolver, which permutes the right-hand side and the solution
-once per resolution (gather kernels, on the device if the vectors use it)
-and reports the convergence, the iterations and the tolerance of the
-wrapped solver. The numbering is refused by the sequential problems, the
-tangent operator applied without assembly, the stiffness matrices computed
-element by element and the products PtAP. Test LinearSystemNumberingTest:
-orderings of graphs, global matrices of hypre and of PETSc in the new
-numbering compared to the ones of the space before and after elimination
-(in place, and by the values for PETSc), for P1, P2, one and three
-components, byNODES, byVDIM, resolutions by the conjugate gradient of MFEM
-through NumberedLinearSolver, on 1, 2 and 4 processes, on the host and on
-the GPU (the matrices of PETSc compared through copies in the AIJ format
-of the host).
+directly in the new numbering (hypre or PETSc), in the same local and
+global matrices, and given to the solvers as NumberedOperator (the
+operator seen in the numbering of the space); the linear solver of the
+problem and the solver of the elastic operator of the FixedPoint solver
+(NewtonK0) are wrapped in NumberedLinearSolver, which permutes the right-
+hand side and the solution once per resolution (gather kernels, on the
+device if the vectors use it) and reports the convergence, the iterations
+and the tolerance of the wrapped solver. The numbering is refused by the
+sequential problems, the tangent operator applied without assembly, the
+stiffness matrices computed element by element and the products PtAP. Test
+LinearSystemNumberingTest: orderings of graphs, global matrices of hypre
+and of PETSc in the new numbering compared to the ones of the space before
+and after elimination (in place, and by the values for PETSc), for P1, P2,
+one and three components, byNODES, byVDIM, resolutions by the conjugate
+gradient of MFEM through NumberedLinearSolver, on 1, 2 and 4 processes, on
+the host and on the GPU (the matrices of PETSc compared through copies in
+the AIJ format of the host).
 ---
- CHANGELOG.md                                  |  30 ++
+ CHANGELOG.md                                  |  32 ++
  include/CMakeLists.txt                        |   1 +
  .../MFEMMGIS/Batch/GlobalStiffnessMatrix.hxx  | 151 ++++++-
  include/MFEMMGIS/LinearSystemNumbering.hxx    | 216 ++++++++++
- ...onLinearEvolutionProblemImplementation.hxx |  65 +++
+ ...onLinearEvolutionProblemImplementation.hxx |  69 +++
  ...nearEvolutionProblemImplementationBase.hxx |  57 ++-
  src/Batch/GlobalStiffnessMatrix.cxx           | 251 ++++++++++-
  src/Batch/GlobalStiffnessMatrixKernels.cxx    |  10 +
@@ -77,17 +81,17 @@ of the host).
  src/CMakeLists.txt                            |   1 +
  src/FixedPointSolver.cxx                      |  19 +
  src/LinearSystemNumbering.cxx                 | 406 +++++++++++++++++
- ...onLinearEvolutionProblemImplementation.cxx | 308 +++++++++++--
+ ...onLinearEvolutionProblemImplementation.cxx | 341 +++++++++++++--
  ...nearEvolutionProblemImplementationBase.cxx |  59 ++-
  tests/CMakeLists.txt                          |  28 ++
  tests/LinearSystemNumberingTest.cxx           | 408 ++++++++++++++++++
- 16 files changed, 1957 insertions(+), 70 deletions(-)
+ 16 files changed, 1992 insertions(+), 74 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index d9492e3d..7f8d0d25 100644
+index d9492e3d..521ec8f7 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -18,6 +18,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -18,6 +18,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
    them without copy, matrices of hypre otherwise. The essential degrees of
    freedom of the matrices of PETSc assembled by kernels are eliminated in
    place. `NewtonK0` copies an elastic operator of PETSc.
@@ -104,10 +108,11 @@ index d9492e3d..7f8d0d25 100644
 +  `MATAIJHIPSPARSE`), filled on the device, the essential degrees of
 +  freedom being eliminated by the values given to `MatSetValuesCOO`
 +  (`MatZeroRowsColumns` works on the host), and the operator of the
-+  prediction is assembled with a kept pattern in the same matrix as the
-+  tangent operator, so that the preconditioners of PETSc see one matrix
-+  whose values change (PCHYPRE builds the pattern of its matrix of hypre
-+  again, on the host, at each change of matrix)
++  prediction is assembled with a kept pattern from the local matrix and in
++  the global matrix of the tangent operator (unless the tangent operator is
++  applied without assembly), so that the preconditioners of PETSc see one
++  matrix whose values change (PCHYPRE builds the pattern of its matrix of
++  hypre again, on the host, at each change of matrix)
 +- `LinearSystemNumbering` parameter of the parallel non linear evolution
 +  problems (default given by the environment variable
 +  `MFEM_MGIS_LINEAR_SYSTEM_NUMBERING`): `Native` (default) or `RCM`, the
@@ -115,7 +120,8 @@ index d9492e3d..7f8d0d25 100644
 +  the graph of the nodes owned by each process, computed once, the
 +  components of a node keeping their positions (`byVDIM`, `byNODES`); the
 +  tangent operator and the operator of the prediction assembled by kernels
-+  with a kept pattern, in the same matrix, in the new numbering
++  with a kept pattern, in the same local and global matrices, in the new
++  numbering
 +  (`LinearSystemRenumbering`) and seen in the numbering of the space
 +  (`NumberedOperator`), the linear
 +  solvers of the problem and of `NewtonK0` wrapped in
@@ -549,7 +555,7 @@ index 00000000..9e808d1e
 +
 +#endif /* LIB_MFEM_MGIS_LINEARSYSTEMNUMBERING_HXX */
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx
-index a6f5d40e..5aa51f39 100644
+index a6f5d40e..47621fcd 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx
 @@ -15,6 +15,7 @@
@@ -560,7 +566,7 @@ index a6f5d40e..5aa51f39 100644
  #endif /* MFEM_USE_MPI */
  #include "MFEMMGIS/Config.hxx"
  #include "MFEMMGIS/Parameters.hxx"
-@@ -122,6 +123,42 @@ namespace mfem_mgis {
+@@ -122,6 +123,46 @@ namespace mfem_mgis {
       * `mfem::Operator::PETSC_MATAIJ` (see `TangentOperatorFormat`)
       */
      [[nodiscard]] mfem::Operator::Type getTangentOperatorType() const noexcept;
@@ -579,10 +585,14 @@ index a6f5d40e..5aa51f39 100644
 +     * the numbering of the space. The product of the operator by the
 +     * imposed values is subtracted from the right-hand side (by the local
 +     * matrix), then the global matrix is assembled from the local matrix and
-+     * the essential degrees of freedom are eliminated. The global matrix is
-+     * the one of the tangent operator (`global_tangent_operator` or
-+     * `petsc_global_tangent_operator`, same pattern), whose values are
-+     * replaced by the next assembly of the tangent operator: the linear
++     * the essential degrees of freedom are eliminated. The local matrix is
++     * the one of the tangent operator (`Grad`, assembled by the caller), and
++     * the global matrix the one of the tangent operator
++     * (`global_tangent_operator` or `petsc_global_tangent_operator`), which
++     * keeps its pattern as long as it is assembled from the same local
++     * matrix: their values are replaced by the next assembly of the tangent
++     * operator (with a kept pattern, the tangent operator is assembled at
++     * each iteration, not applied without assembly), and the linear
 +     * solvers see the same matrix at each resolution (the preconditioners of
 +     * PETSc keep the patterns of their copies, for instance the matrix of
 +     * hypre of PCHYPRE, whose pattern is built on the host at each change of
@@ -603,7 +613,7 @@ index a6f5d40e..5aa51f39 100644
      //! \brief destructor
      ~NonLinearEvolutionProblemImplementation() override;
  
-@@ -164,6 +201,34 @@ namespace mfem_mgis {
+@@ -164,6 +205,34 @@ namespace mfem_mgis {
          global_tangent_operator;
      //! \brief if true, the support of `global_tangent_operator` was checked
      mutable bool global_tangent_operator_checked = false;
@@ -1557,10 +1567,26 @@ index 00000000..86c5799d
 +
 +}  // end of namespace mfem_mgis
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index ec73b794..188a7564 100644
+index ec73b794..0079bea0 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
-@@ -709,6 +709,22 @@ namespace mfem_mgis {
+@@ -702,6 +702,15 @@ namespace mfem_mgis {
+      * `MultiMaterialNonLinearIntegrator::makeAssembledStiffnessMatrix`)
+      */
+     std::unique_ptr<mfem::SparseMatrix>* matrix = nullptr;
++    /*!
++     * \brief local matrix of the tangent operator (created at the first
++     * call if null), used instead of `matrix` with a kept pattern
++     * (`kept_pattern_assembly`): the global matrix of the tangent operator,
++     * in which the operator of the prediction is then assembled, keeps its
++     * pattern as long as it is assembled from the same local matrix (the
++     * arrays of the pattern are compared, not their contents)
++     */
++    mfem::SparseMatrix** tangent_matrix = nullptr;
+     //! \brief work vectors of the inner forces
+     ResidualWorkVectors* work_vectors = nullptr;
+     /*!
+@@ -709,6 +718,22 @@ namespace mfem_mgis {
       * (see `TangentOperatorFormat`)
       */
      mfem::Operator::Type matrix_type = mfem::Operator::Hypre_ParCSR;
@@ -1583,7 +1609,34 @@ index ec73b794..188a7564 100644
    };
  
  #ifdef MFEM_MGIS_HAVE_PETSC
-@@ -921,33 +937,39 @@ namespace mfem_mgis {
+@@ -891,11 +916,22 @@ namespace mfem_mgis {
+       // B[e] = X[e] (diagonal of the operator set to one)
+       try {
+         auto& mi = *(kernels.integrator);
+-        if (kernels.matrix->get() == nullptr) {
+-          *(kernels.matrix) = makeAssembledStiffnessMatrix(fed, mi, fespace);
++        auto* m = static_cast<mfem::SparseMatrix*>(nullptr);
++        if (kernels.kept_pattern_assembly &&
++            (kernels.tangent_matrix != nullptr)) {
++          // the values of the local matrix of the tangent operator are
++          // replaced, the tangent operator being assembled again before
++          // its next use
++          assembleStiffnessMatrixByKernels(fed, mi, fespace,
++                                           *(kernels.tangent_matrix));
++          m = *(kernels.tangent_matrix);
++        } else {
++          if (kernels.matrix->get() == nullptr) {
++            *(kernels.matrix) = makeAssembledStiffnessMatrix(fed, mi, fespace);
++          }
++          m = kernels.matrix->get();
++          assembleStiffnessMatrixByKernels(fed, mi, fespace, m);
+         }
+-        auto* m = kernels.matrix->get();
+-        assembleStiffnessMatrixByKernels(fed, mi, fespace, m);
+         X = mdu_values;
+         B.SetSize(fespace.GetTrueVSize());
+         B.UseDevice(true);
+@@ -921,33 +957,39 @@ namespace mfem_mgis {
          };
  #ifdef MFEM_USE_MPI
          if constexpr (parallel) {
@@ -1646,7 +1699,7 @@ index ec73b794..188a7564 100644
          } else {
            eliminateInLocalMatrix();
          }
-@@ -1233,6 +1255,38 @@ namespace mfem_mgis {
+@@ -1233,6 +1275,43 @@ namespace mfem_mgis {
      if (ls == nullptr) {
        kernels.matrix_type = this->getTangentOperatorType();
      }
@@ -1657,22 +1710,27 @@ index ec73b794..188a7564 100644
 +          "(LinearSystemNumbering) requires the operator of the prediction "
 +          "assembled by kernels");
 +    }
-+    // assembly with a kept pattern, in the matrix of the tangent operator:
-+    // in the new numbering of the unknowns, or on the device for the
-+    // matrices of PETSc, whose product PtAP is made on the host and whose
-+    // preconditioners build the pattern of their copy again, on the host,
-+    // at each change of matrix (PCHYPRE)
++    // assembly with a kept pattern, from the local matrix of the tangent
++    // operator in its global matrix (whose values are replaced, the tangent
++    // operator being assembled again at each iteration when it is
++    // assembled, unlike the tangent operator applied without assembly,
++    // whose preconditioner may be kept): in the new numbering of the
++    // unknowns, or on the device for the matrices of PETSc, whose product
++    // PtAP is made on the host and whose preconditioners build the pattern
++    // of their copy again, on the host, at each change of matrix (PCHYPRE)
 +    auto kept_pattern = this->reverse_cuthill_mckee_numbering;
 +#ifdef MFEM_MGIS_HAVE_PETSC
 +    kept_pattern = kept_pattern ||
 +                   ((kernels.matrix_type == mfem::Operator::PETSC_MATAIJ) &&
 +                    (this->tangent_operator_format !=
 +                     TangentOperatorFormatMode::PETSC_PRODUCT) &&
++                    (!this->appliesTangentOperatorWithoutAssembly()) &&
 +                    batch::PETScGlobalStiffnessMatrix::usesDevice() &&
 +                    batch::PETScGlobalStiffnessMatrix::isSupported(
 +                        *(this->ParFESpace())));
 +#endif /* MFEM_MGIS_HAVE_PETSC */
 +    if (kept_pattern && (kernels.integrator != nullptr)) {
++      kernels.tangent_matrix = &(this->Grad);
 +      kernels.kept_pattern_assembly =
 +          [this](const mfem::SparseMatrix& m, const mfem::Operator::Type type,
 +                 const mfem::Vector& imposed, mfem::Vector& rhs,
@@ -1685,7 +1743,7 @@ index ec73b794..188a7564 100644
      const auto oresult = ::mfem_mgis::computePrediction<true>(
          ctx, *this, (ls != nullptr) ? *ls : *(this->linear_solver), t, dt,
          discardLinearSolverFailure, kernels);
-@@ -1321,29 +1375,93 @@ namespace mfem_mgis {
+@@ -1321,29 +1400,93 @@ namespace mfem_mgis {
            this->Prolongate(*u), *(this->Grad));
      }
      auto* const pfes = this->ParFESpace();
@@ -1788,7 +1846,7 @@ index ec73b794..188a7564 100644
      }
      this->pGrad.Clear();
      mfem::OperatorHandle dA(this->pGrad.Type());
-@@ -1377,16 +1495,126 @@ namespace mfem_mgis {
+@@ -1377,16 +1520,126 @@ namespace mfem_mgis {
      return this->pGrad.Type();
    }  // end of getTangentOperatorType
  
@@ -1918,7 +1976,7 @@ index ec73b794..188a7564 100644
      }
  #endif /* MFEM_MGIS_HAVE_PETSC */
  #ifdef MFEM_MGIS_HAVE_PETSC
-@@ -1413,7 +1641,15 @@ namespace mfem_mgis {
+@@ -1413,7 +1666,15 @@ namespace mfem_mgis {
      if (this->mgis_integrator != nullptr) {
        this->mgis_integrator->restoreStatesAtEndOfTimeStep();
      }
@@ -1934,7 +1992,7 @@ index ec73b794..188a7564 100644
        checkMatrixFreeTangentOperatorSupport(*this, this->mgis_integrator);
        return this->getMatrixFreeTangentOperator(
            this->ess_tdof_list, [this]() -> mfem::Operator& {
-@@ -1422,6 +1658,7 @@ namespace mfem_mgis {
+@@ -1422,6 +1683,7 @@ namespace mfem_mgis {
      }
      if ((!this->computesStiffnessMatricesByKernels()) ||
          (this->mgis_integrator == nullptr)) {
@@ -1942,7 +2000,7 @@ index ec73b794..188a7564 100644
        return mfem_mgis::NonlinearForm<true>::GetGradient(u);
      }
      if (isTheOnlyIntegrator(*this, this->mgis_integrator)) {
-@@ -1433,6 +1670,7 @@ namespace mfem_mgis {
+@@ -1433,6 +1695,7 @@ namespace mfem_mgis {
      // other integrators in the form not supported by
      // `addOtherIntegratorsContributions`: the stiffness matrices computed by
      // kernels are copied by the element loop of MFEM
