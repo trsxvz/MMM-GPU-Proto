@@ -68,6 +68,12 @@
 # prototype on the cores).
 # FM_PETSC_OPTIONS: global options of PETSc of all the computations (variable
 # PETSC_OPTIONS), for instance -log_view.
+# FM_PROBE="<campaign of the explicit cases> <processes> <limit in ms>":
+# before anything else, the SoA probe of the cores of the allocation
+# (cases/charpy/adastra/probe.sh, scripts/probe.sh of that campaign: the
+# rolling test in SoA, 50 steps); if the allocation is slow (or the probe
+# fails), the job stops with the status of the probe (3: slow, 4: failure)
+# and measures nothing.
 #
 # usage: FM_RUNS="manta petsc ..." [FM_ROUNDS=2] [FM_REFINEMENT=6] \
 #          sbatch -A <account> scripts/adastra/beam-compare.slurm
@@ -84,7 +90,21 @@
 #SBATCH --time=00:59:00
 #SBATCH --output=%x-%j.out
 export FM_MANTA=${FM_MANTA:-$SLURM_SUBMIT_DIR}
+# the probe runs in the environment of the job, before the one of Manta
+probe_status=
+if [ -n "${FM_PROBE:-}" ]; then
+  read -r probe_campaign probe_processes probe_limit <<< "$FM_PROBE"
+  bash "$probe_campaign/scripts/probe.sh" "$probe_campaign" \
+    "$probe_processes" "$probe_limit" "beam-${FM_TAG:-beam}"
+  probe_status=$?
+fi
 source "$FM_MANTA/scripts/adastra/common.sh"
+if [ -n "$probe_status" ]; then
+  log "SoA probe of the allocation (nodes ${SLURM_JOB_NODELIST:-}):" \
+    "status $probe_status (0: healthy, 3: slow, 4: failure)," \
+    "$(grep "job ${SLURM_JOB_ID:-none} " "$probe_campaign/probes.txt" | tail -1 | sed 's/.* probe //')"
+  [ "$probe_status" = 0 ] || exit "$probe_status"
+fi
 S=$M/scripts
 L=${FM_LAYOUT:-$W/manta-layout-unit-2026-12-04}
 nodes=${SLURM_JOB_NUM_NODES:-2}
