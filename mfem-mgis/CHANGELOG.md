@@ -25,7 +25,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   numbers of the local degrees of freedom in a prolongation
   (`batch::getGlobalTrueDegreesOfFreedom`); the products PᵀAP at each
   assembly are given by the values `HypreProduct` and `PETScProduct` of
-  `TangentOperatorFormat`
+  `TangentOperatorFormat`. When the solvers of PETSc compute on the device
+  (PETSc built with CUDA or HIP, criterion of `PETScLinearSolver`), the
+  matrix is of the format of the GPU (`MATAIJCUSPARSE`,
+  `MATAIJHIPSPARSE`), filled on the device, the essential degrees of
+  freedom being eliminated by the values given to `MatSetValuesCOO`
+  (`MatZeroRowsColumns` works on the host), and the operator of the
+  prediction is assembled with a kept pattern in the same matrix as the
+  tangent operator, so that the preconditioners of PETSc see one matrix
+  whose values change (PCHYPRE builds the pattern of its matrix of hypre
+  again, on the host, at each change of matrix)
 - `LinearSystemNumbering` parameter of the parallel non linear evolution
   problems (default given by the environment variable
   `MFEM_MGIS_LINEAR_SYSTEM_NUMBERING`): `Native` (default) or `RCM`, the
@@ -33,8 +42,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the graph of the nodes owned by each process, computed once, the
   components of a node keeping their positions (`byVDIM`, `byNODES`); the
   tangent operator and the operator of the prediction assembled by kernels
-  with a kept pattern in the new numbering (`LinearSystemRenumbering`)
-  and seen in the numbering of the space (`NumberedOperator`), the linear
+  with a kept pattern, in the same matrix, in the new numbering
+  (`LinearSystemRenumbering`) and seen in the numbering of the space
+  (`NumberedOperator`), the linear
   solvers of the problem and of `NewtonK0` wrapped in
   `NumberedLinearSolver`, which permute the vectors once per resolution
   (on the device if any); test `LinearSystemNumberingTest`

@@ -946,11 +946,10 @@ namespace mfem_mgis {
             mfem::OperatorHandle dA(kernels.matrix_type);
             mfem::OperatorHandle Ph(kernels.matrix_type);
             // the operator of the prediction, assembled once per time
-            // step, is the product of hypre (or of PETSc): a global matrix
-            // whose pattern and exchanges are kept
-            // (`batch::GlobalStiffnessMatrix`, used for the tangent operator
-            // in the format of hypre) would keep a second matrix and its
-            // tables for one assembly per time step
+            // step, is the product of hypre (or of PETSc), unless the
+            // assembly with a kept pattern is asked for (in the matrix of
+            // the tangent operator, see
+            // `assemblePredictionOperatorWithKeptPattern`)
             dA.MakeSquareBlockDiag(fespace.GetComm(), fespace.GlobalVSize(),
                                    fespace.GetDofOffsets(), m);
             Ph.ConvertFrom(fespace.Dof_TrueDof_Matrix());
@@ -1263,9 +1262,11 @@ namespace mfem_mgis {
           "(LinearSystemNumbering) requires the operator of the prediction "
           "assembled by kernels");
     }
-    // assembly with a kept pattern: in the new numbering of the unknowns,
-    // or on the device for the matrices of PETSc, whose product PtAP is
-    // made on the host
+    // assembly with a kept pattern, in the matrix of the tangent operator:
+    // in the new numbering of the unknowns, or on the device for the
+    // matrices of PETSc, whose product PtAP is made on the host and whose
+    // preconditioners build the pattern of their copy again, on the host,
+    // at each change of matrix (PCHYPRE)
     auto kept_pattern = this->reverse_cuthill_mckee_numbering;
 #ifdef MFEM_MGIS_HAVE_PETSC
     kept_pattern = kept_pattern ||
@@ -1546,17 +1547,22 @@ namespace mfem_mgis {
     const auto eliminated = rcm ? r->renumber(edofs) : edofs;
     auto ctx = Context{};
     auto* K = static_cast<mfem::Operator*>(nullptr);
+    // the operator is assembled in the global matrix of the tangent operator
+    // (same pattern, see the description of this method), created here if
+    // the prediction precedes the first assembly of the tangent operator
+    // (the kept pattern was checked by the caller)
 #ifdef MFEM_MGIS_HAVE_PETSC
     if (type == mfem::Operator::PETSC_MATAIJ) {
-      if (this->petsc_prediction_operator == nullptr) {
-        this->petsc_prediction_operator =
+      if (this->petsc_global_tangent_operator == nullptr) {
+        this->petsc_global_tangent_operator_checked = true;
+        this->petsc_global_tangent_operator =
             std::make_unique<batch::PETScGlobalStiffnessMatrix>(*pfes,
                                                                 prolongation);
       }
       // on the device, the essential degrees of freedom are eliminated by
       // the values given to the matrix
       const auto device = batch::PETScGlobalStiffnessMatrix::usesDevice();
-      auto* const M = this->petsc_prediction_operator->assemble(
+      auto* const M = this->petsc_global_tangent_operator->assemble(
           ctx, m, device ? &eliminated : nullptr);
       raiseOnFailureOnAnyProcess(
           this->getFiniteElementDiscretization(), ctx, M != nullptr,
@@ -1568,11 +1574,12 @@ namespace mfem_mgis {
     }
 #endif /* MFEM_MGIS_HAVE_PETSC */
     if (type == mfem::Operator::Hypre_ParCSR) {
-      if (this->hypre_prediction_operator == nullptr) {
-        this->hypre_prediction_operator =
+      if (this->global_tangent_operator == nullptr) {
+        this->global_tangent_operator_checked = true;
+        this->global_tangent_operator =
             std::make_unique<batch::GlobalStiffnessMatrix>(*pfes, prolongation);
       }
-      auto* const H = this->hypre_prediction_operator->assemble(ctx, m);
+      auto* const H = this->global_tangent_operator->assemble(ctx, m);
       raiseOnFailureOnAnyProcess(
           this->getFiniteElementDiscretization(), ctx, H != nullptr,
           "computation of the operator of the prediction");
@@ -1587,12 +1594,12 @@ namespace mfem_mgis {
     if (!rcm) {
       return *K;
     }
-    if ((this->numbered_prediction_operator == nullptr) ||
-        (&(this->numbered_prediction_operator->getOperator()) != K)) {
-      this->numbered_prediction_operator =
+    if ((this->numbered_tangent_operator == nullptr) ||
+        (&(this->numbered_tangent_operator->getOperator()) != K)) {
+      this->numbered_tangent_operator =
           std::make_unique<NumberedOperator>(*r, *K);
     }
-    return *(this->numbered_prediction_operator);
+    return *(this->numbered_tangent_operator);
   }  // end of assemblePredictionOperatorWithKeptPattern
 
   void NonLinearEvolutionProblemImplementation<true>::
