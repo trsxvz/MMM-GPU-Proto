@@ -1,0 +1,2 @@
+manta-round1 manta 192 1 74.055470707 
+gpu-newton-round1 prototype-gpu 8 0 176.468067529 dofs=51171075 unorm=1042.839728 iterations=2,2,3,4,4,4,4,4,4,4 total=35 loop=126.275 NLEP::solve=126.255117 NLEPIB::computePrediction=23.296162 PRED::integrate=0.509085 PRED::forms=0.179179 PRED::assemble=7.142754 PRED::solve=15.048371 NS::Mult=102.940240 NS::processNewUnknownsEstimate=0.446647 NS::computeResidual=0.489985 NS::getJacobian=4.206048 NS::setLinearSolverOperator=0.100930 MFEM::Mult(r,c)=97.672203 NLEPIB::update=0.018587 linear_solves=35 linear_iterations=2810

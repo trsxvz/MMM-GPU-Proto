@@ -1,0 +1,46 @@
+Info    : Reading '/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/runs/login-split-r3/mesh/beam-r3.0.msh'...
+Info    : 5265 nodes
+Info    : 24832 elements
+Info    : Done reading '/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/runs/login-split-r3/mesh/beam-r3.0.msh'
+Info    : Clearing all models and views...
+Info    : Done clearing all models and views
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 12
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 25
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 15
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 12
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 25
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 15
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 12
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 25
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 15
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 12
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 25
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 22
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 12
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 26
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 26
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 22
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 12
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 26
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 23
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 25
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 12
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 26
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 23
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 25
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 12
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 27
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 27
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 22
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 12
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 27
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 24
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 27
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 25
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 12
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 28
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 27
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 22
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 17
+manta beam: dofs 15795 | method newton | ||u|| 18.38573629 | iterations per step: 2 2 2 2 3 3 3 3 4 4 | total 28
+manta beam: loop 9.581 s | mesh 0.313 s | start 0.387 s | prediction assembly 0.679 s (10) | prediction solve 1.387 s | k0 setup 0.000 s | assembly 1.792 s (38) | solve 5.676 s (28) | update 0.043 s | other 0.004 s | k0 iterations 0
