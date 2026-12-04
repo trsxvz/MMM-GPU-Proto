@@ -248,8 +248,10 @@ namespace mfem_mgis::batch {
     [[nodiscard]] static bool isSupported(
         const mfem::ParFiniteElementSpace& fes) noexcept;
     /*!
-     * \return true if the matrices are built on the device: mfem-mgis runs
-     * on a device and PETSc is built for it
+     * \return true if the matrices are built on the device: when the
+     * solvers of PETSc of mfem-mgis compute on the GPU (MFEM computes on a
+     * GPU, PETSc is built for it, and the execution settings place the
+     * linear solvers there)
      */
     [[nodiscard]] static bool usesDevice() noexcept;
     /*!

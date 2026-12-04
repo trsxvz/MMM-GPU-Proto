@@ -27,6 +27,7 @@
 #ifdef MFEM_MGIS_HAVE_PETSC
 #include "petscmat.h"
 #include "mfem/linalg/petsc.hpp"
+#include "../PETScSupport.hxx"
 #endif /* MFEM_MGIS_HAVE_PETSC */
 #include "HostThreads.hxx"
 #include "GlobalStiffnessMatrixKernels.hxx"
@@ -881,11 +882,8 @@ namespace mfem_mgis::batch {
   }  // end of isSupported
 
   bool PETScGlobalStiffnessMatrix::usesDevice() noexcept {
-#if defined(PETSC_HAVE_HIP) || defined(PETSC_HAVE_CUDA)
-    return mfem::Device::Allows(mfem::Backend::DEVICE_MASK);
-#else
-    return false;
-#endif
+    // the criterion of the solvers of PETSc of mfem-mgis (patch 0271)
+    return ::mfem_mgis::internals::usePETScOnDevice();
   }  // end of usesDevice
 
   PETScGlobalStiffnessMatrix::PETScGlobalStiffnessMatrix(
