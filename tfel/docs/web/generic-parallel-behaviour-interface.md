@@ -1106,8 +1106,8 @@ or `min` in the code of a behaviour is resolved to the function of the
 standard library. The libraries are linked with the shared libraries of
 Arccore (`TFEL_ARCANE_LINKER_FLAGS` substitution). The `arcane`
 configuration requires an Arccore providing `RunQueue::deviceId()` and the
-atomic operations of the accelerators on `unsigned long long` (main branch
-of Arcane since its commit `51b90b8` of 16/11/2026, Arccore 2.8.0), built with
+atomic operations of the accelerators on `unsigned long long` (Arcane
+4.2.4.0 or later, with the PR #2871 of Arcane for `HIP`), built with
 `CUDA`, `HIP` or `SYCL` (`ARCCORE_ACCELERATOR_MODE`) as shared libraries, found in
 `Arccore_ROOT`.
 
@@ -1382,9 +1382,8 @@ The following points are specific to device code:
 The configurations have been tested with `nvcc` 13.0, `hipcc` 5.7 and 7.2
 on top of `nvcc` (NVIDIA platform), `clang` 20 (with `CUDA` 12.9), `g++`
 14, `icpx` 2026.1, `nvc++` 25.11 (also for OpenACC), Kokkos 5.0 and 5.2,
-RAJA 2026.07, AdaptiveCpp 25.10 and Arccore 2.8 (main branch of Arcane,
-commit `51b90b8`, with
-`clang` 20 and `CUDA` 12.9).
+RAJA 2026.07, AdaptiveCpp 25.10 and Arcane 4.2.4.0 (with `clang` 20 and
+`CUDA` 12.9, and with AdaptiveCpp 25.10).
 Some compiler defects found during these tests are
 worked around in the generated code and the headers (see the comments of
 the headers of `MFront/GenericParallelBehaviour` and

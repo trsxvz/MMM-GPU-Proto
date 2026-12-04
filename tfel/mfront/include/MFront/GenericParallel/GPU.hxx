@@ -36,12 +36,11 @@
  * \brief qualifier of the function object passed by value to the kernels.
  *
  * The member functions of this object take its address. nvcc then copies it
- * in the stack of each thread (local memory), i.e. about a kilobyte per
- * thread for a behaviour, unless the parameter is declared
- * `__grid_constant__`: the threads then read it in place. This qualifier is
- * defined by the headers of CUDA 11.7 or later and requires a compute
- * capability of 7.0 or later. clang reads this parameter in place without
- * it, as do the HIP compilers for AMD GPUs.
+ * in the stack of each thread (local memory), unless the parameter is
+ * declared `__grid_constant__`: the threads then read it in place. This
+ * qualifier is defined by the headers of CUDA 11.7 or later and requires a
+ * compute capability of 7.0 or later. clang reads this parameter in place
+ * without it, as do the HIP compilers for AMD GPUs.
  */
 #if defined(__grid_constant__) && (!defined(__HIP_PLATFORM_AMD__)) && \
     ((!defined(__CUDA_ARCH__)) || (__CUDA_ARCH__ >= 700))
@@ -146,7 +145,7 @@ namespace mfront::generic_parallel::gpu {
      * point, and update the statistics of the batch. The number of threads
      * per block must be a multiple of the warp size.
      *
-     * \param[in] f: function (see `MFRONT_GENERIC_PARALLEL_GPU_GRID_CONSTANT`)
+     * \param[in] f: function
      * \param[in] n: number of points
      * \param[out] s: statistics, or null if the function never reports an
      * event (see the `hasEvents` method of the handlers of the statistics)

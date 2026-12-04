@@ -1,4 +1,4 @@
-From 664848fbf351ba7e96455678610d1b7f00e7c1d7 Mon Sep 17 00:00:00 2001
+From c1f1142a38cc5bbe1c8308f6c467044578a4f7f3 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:50 +0100
 Subject: [PATCH] generic-parallel: OpenACC backend

@@ -267,11 +267,17 @@ A few choices deserve an explanation:
   (`RunQueue::deviceId()`, PR #2859 of Arcane) is made the current device
   of the calling thread during the call: the stack size of the threads is
   set on this device. The shared data, only read by the devices, are in
-  the unified memory of Arccore. The main branch of Arcane is required
-  (commit `51b90b8`, 16/11/2026): those two PRs are not in a release yet.
+  the unified memory of Arccore. Arcane 4.2.4.0 or later is required: it
+  is the first version with those two PRs. With HIP on an AMD GPU, the
+  PR #2871 of Arcane, not merged yet, is also required: without it,
+  `Atomic.h` uses the atomic functions of HIP before including their
+  declarations. `scripts/build-arccore.sh` applies it (`patches/arcane`).
   The loops and the kernels of
   Arccore use 32-bit indices: a batch is split in commands of at most 2^30
-  points, so that the index of a thread never overflows. With SYCL, the
+  points, so that the index of a thread never overflows. The main branch
+  of Arcane uses the type of the loop index since its PR #2869, which is
+  not in a release yet: the split may then be removed with CUDA and HIP
+  (AdaptiveCpp computes the index of a thread on 32 bits). With SYCL, the
   floating point exceptions are masked during the launch: the PTX
   compiler of the NVIDIA driver, used by AdaptiveCpp at the first launch
   of a kernel, expects them masked, and Arcane unmasks them.
@@ -1016,7 +1022,7 @@ TFEL is built and tested with 18 configurations of the behaviour interface
 | `openmp-host-gcc` | g++ 14 | CPU |
 | `openmp-offload-nvhpc-gpu` | nvc++ 25.11 | NVIDIA GPU |
 | `openacc-nvhpc-gpu`, `openacc-nvhpc-multicore` | nvc++ 25.11 | NVIDIA GPU (unified memory), CPU |
-| `arcane` | Arccore 2.8 (main branch of Arcane, commit `51b90b8`): clang 20 with CUDA 12.9 (HIP with ROCm 10.1 and SYCL with AdaptiveCpp 25.10 tested with Arcane 4.1.16) | NVIDIA GPU, AMD GPU (gfx1036), CPU (`Thread` and `Sequential` queues) |
+| `arcane` | Arcane 4.2.4.0 (with the PR #2871 for HIP): clang 20 with CUDA 12.9, AdaptiveCpp 25.10, hipcc of ROCm 10.1 | NVIDIA GPU, AMD GPU (gfx1036), CPU (`Thread` and `Sequential` queues) |
 
 The `hip` backend also compiles behaviours for an AMD GPU: when MFEM is
 compiled with HIP, mfem-mgis generates them with the compiler and the
@@ -1024,6 +1030,18 @@ architectures of MFEM, on the `amd` platform
 (`mfem-mgis/cmake/modules/MFEMMGISBehaviours.cmake`). This is checked by
 `scripts/build-hip-amd.sh` for gfx90a, compilation and linking only: no
 AMD GPU runs them.
+
+With HIP on the gfx1036, the tests of the `arcane` configuration are
+compiled at -O1, as the other HIP code of the prototype on this GPU. The
+material properties, TDLS and the `Thread` and `Sequential` queues pass.
+On the HIP queue, `HenckyImplicitNorton` and `GreenLagrangeImplicitNorton`
+in 3D end with a memory fault of the GPU (about 14 KB of private memory per
+thread), as with Arcane 4.1.16. At -O2, other large behaviours in 3D fail
+instead (`SingleCrystal_DD_FCC`, `FiniteStrainSingleCrystal`,
+`StandardElastoViscoPlasticityTest`). The failing kernels change with the
+optimisation level, as in the defect of the code generation of ROCm 10.1
+for this GPU (`reproducers/hip-finite-strain-3d-hang`). Not investigated
+further.
 
 Notable options:
 

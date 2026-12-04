@@ -1,4 +1,4 @@
-From 4e6d9dbb59183c5b7f87337d6590ed8a90c6618d Mon Sep 17 00:00:00 2001
+From bd49bd65a22ccf952e6ee1209d1999a774fb1d24 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:49 +0100
 Subject: [PATCH] MFront: generated code compatible with device code, numerical
@@ -13549,5 +13549,5 @@ index 6f4ea7c21..496518736 100644
    }  // end of GenericMaterialProperty
  
 -- 
-2.34.1
+2.43.0
 

@@ -1,4 +1,4 @@
-From 33f7d5981c7afabbdc92b583b7b9b7b989b79b29 Mon Sep 17 00:00:00 2001
+From 73a5423c3ce522183be071cfb5b4867c65cd5020 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:49 +0100
 Subject: [PATCH] generic-parallel: RAJA backend

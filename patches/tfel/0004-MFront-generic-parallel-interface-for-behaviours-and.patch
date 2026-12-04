@@ -1,4 +1,4 @@
-From 8fd07d3a736ca51550eef896de7bcee999d5fc53 Mon Sep 17 00:00:00 2001
+From 9eb3d5a9601bfb4174049c26e343b845fd8f2de3 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:49 +0100
 Subject: [PATCH] MFront: generic-parallel interface for behaviours and models
@@ -5264,5 +5264,5 @@ index 5389ebb23..b92673d1d 100644
      ModelInterfaceProxy<MFrontModelInterface> mmi;
  
 -- 
-2.34.1
+2.43.0
 

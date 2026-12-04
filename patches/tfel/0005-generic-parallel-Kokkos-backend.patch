@@ -1,4 +1,4 @@
-From 404402de26547ced0e2e37aa61f976bdefa961f1 Mon Sep 17 00:00:00 2001
+From 640fa7abb085b19aadcd28007a7f166ec19f462e Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:49 +0100
 Subject: [PATCH] generic-parallel: Kokkos backend

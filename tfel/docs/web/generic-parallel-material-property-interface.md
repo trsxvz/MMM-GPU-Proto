@@ -1109,8 +1109,9 @@ The following tests configurations are currently supported:
 - `raja`: compilation by `nvcc` (RAJA built with `CUDA`) or the `C++`
   compiler of `TFEL`, tests with the default execution policy and with the
   default host execution policy.
-- `arcane`: compilation by `clang++` as a `CUDA` compiler (Arccore built
-  with `CUDA`), tests with a `CUDA` queue, a `Thread` queue and a
+- `arcane`: compilation by `clang++` as a `CUDA` compiler, by `hipcc` or
+  by the `SYCL` compiler of Arccore, depending on its accelerator mode,
+  tests with a queue of this accelerator, a `Thread` queue and a
   `Sequential` queue.
 - `openmp-host-gcc`: compilation with `g++ -fopenmp`, computations on the
   threads of the host.

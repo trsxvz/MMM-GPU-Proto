@@ -704,8 +704,9 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     message(FATAL_ERROR "the 'arcane' configuration requires Arccore built "
             "as shared libraries")
   endif()
-  # version of Arccore, read in its version header: the backend is tested
-  # with the Arccore 2.8.0 of the main branch of Arcane (commit 51b90b8)
+  # version of Arccore, read in its version header. Arcane 4.1.16 to 4.2.4.0
+  # provide Arccore 2.8.0: older versions are refused here, and the features
+  # required by the backend are checked below
   set(_arccore_version_header "${TFEL_ARCCORE_INCLUDE_DIR}/arccore_version.h")
   if(NOT EXISTS "${_arccore_version_header}")
     message(FATAL_ERROR "the version header of Arccore "
@@ -725,13 +726,14 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
   endforeach()
   list(JOIN TFEL_ARCCORE_VERSION "." TFEL_ARCCORE_VERSION)
   if(TFEL_ARCCORE_VERSION VERSION_LESS "2.8.0")
-    message(FATAL_ERROR "the 'arcane' configuration requires Arccore 2.8.0 "
-            "or later (Arcane 4.1.16), found ${TFEL_ARCCORE_VERSION}")
+    message(FATAL_ERROR "the 'arcane' configuration requires Arcane 4.2.4.0 "
+            "or later, found Arccore ${TFEL_ARCCORE_VERSION}")
   endif()
   # `RunQueue::deviceId()` (PR #2859 of Arcane) and the atomic operations of
   # the accelerators on `unsigned long long` (PR #2861) are required. They
-  # are in the main branch of Arcane since 16/11/2026, without a new version
-  # number: their declarations are looked for in the headers of Arccore
+  # are provided since Arcane 4.2.4.0, whose Arccore is still numbered 2.8.0,
+  # and an Arccore installed alone gives no version of Arcane: their
+  # declarations are looked for in the headers of Arccore
   file(STRINGS
        "${TFEL_ARCCORE_INCLUDE_DIR}/arccore/common/accelerator/RunQueue.h"
        _arccore_device_id REGEX "DeviceId deviceId\\(\\) const")
@@ -740,8 +742,7 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
   if((NOT _arccore_device_id) OR (NOT _arccore_atomic))
     message(FATAL_ERROR "the 'arcane' configuration requires an Arccore "
             "providing RunQueue::deviceId() and the atomic operations of the "
-            "accelerators on unsigned long long (main branch of Arcane from "
-            "commit 51b90b8, 16/11/2026)")
+            "accelerators on unsigned long long (Arcane 4.2.4.0 or later)")
   endif()
   message(STATUS "Arccore version: ${TFEL_ARCCORE_VERSION} "
           "(${TFEL_ARCCORE_ACCELERATOR})")

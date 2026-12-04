@@ -1,4 +1,4 @@
-From e7dbb6ff5886ae180fba903ef10d05d9f97ab8f2 Mon Sep 17 00:00:00 2001
+From 4cfdd99c951bfeb98681ec0d95893096704f23e8 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:50 +0100
 Subject: [PATCH] CMake: configurations of the generic-parallel interfaces
@@ -10,7 +10,7 @@ enable-sanitize-options option.
 ---
  CMakeLists.txt                                |   2 +
  cmake/modules/sanitizers.cmake                |   9 +
- cmake/modules/tfel.cmake                      | 407 +++++++++++++++++-
+ cmake/modules/tfel.cmake                      | 408 +++++++++++++++++-
  mfront/configuration-files/CMakeLists.txt     |  30 ++
  .../config-cuda-clang.json                    |   8 +-
  .../configuration-files/config-cuda-nvcc.json |   2 +-
@@ -21,7 +21,7 @@ enable-sanitize-options option.
  .../config-stlpar-parunseq-nvhpc-gpu.json     |   9 +-
  .../config-sycl-default-acpp.json             |   3 +-
  .../config-sycl-default-icpx.json             |   2 +-
- 13 files changed, 452 insertions(+), 32 deletions(-)
+ 13 files changed, 453 insertions(+), 32 deletions(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
 index 7f4fee6cc..8267fc55c 100644
@@ -57,7 +57,7 @@ index 82d38a646..b33681989 100644
      "list of the sanitizers to enable (e.g. address;undefined). Available sanitizers depend on the compiler")
  
 diff --git a/cmake/modules/tfel.cmake b/cmake/modules/tfel.cmake
-index abfe6a1f6..390bb555f 100644
+index abfe6a1f6..58aa23b35 100644
 --- a/cmake/modules/tfel.cmake
 +++ b/cmake/modules/tfel.cmake
 @@ -560,7 +560,14 @@ set(_tfel-generic-parallel_supported_configurations
@@ -114,7 +114,7 @@ index abfe6a1f6..390bb555f 100644
     if("hip-clang" IN_LIST generic-parallel-configurations)
       message(WARNING "the 'hip-clang' configuration only targets the NVIDIA "
               "platform: on the AMD platform, it installs no configuration "
-@@ -623,6 +640,134 @@ if(TFEL_REQUIRES_HIP)
+@@ -623,6 +640,135 @@ if(TFEL_REQUIRES_HIP)
   endif()
  endif(TFEL_REQUIRES_HIP)
  
@@ -182,8 +182,9 @@ index abfe6a1f6..390bb555f 100644
 +    message(FATAL_ERROR "the 'arcane' configuration requires Arccore built "
 +            "as shared libraries")
 +  endif()
-+  # version of Arccore, read in its version header: the backend is tested
-+  # with the Arccore 2.8.0 of the main branch of Arcane (commit 51b90b8)
++  # version of Arccore, read in its version header. Arcane 4.1.16 to 4.2.4.0
++  # provide Arccore 2.8.0: older versions are refused here, and the features
++  # required by the backend are checked below
 +  set(_arccore_version_header "${TFEL_ARCCORE_INCLUDE_DIR}/arccore_version.h")
 +  if(NOT EXISTS "${_arccore_version_header}")
 +    message(FATAL_ERROR "the version header of Arccore "
@@ -203,13 +204,14 @@ index abfe6a1f6..390bb555f 100644
 +  endforeach()
 +  list(JOIN TFEL_ARCCORE_VERSION "." TFEL_ARCCORE_VERSION)
 +  if(TFEL_ARCCORE_VERSION VERSION_LESS "2.8.0")
-+    message(FATAL_ERROR "the 'arcane' configuration requires Arccore 2.8.0 "
-+            "or later (Arcane 4.1.16), found ${TFEL_ARCCORE_VERSION}")
++    message(FATAL_ERROR "the 'arcane' configuration requires Arcane 4.2.4.0 "
++            "or later, found Arccore ${TFEL_ARCCORE_VERSION}")
 +  endif()
 +  # `RunQueue::deviceId()` (PR #2859 of Arcane) and the atomic operations of
 +  # the accelerators on `unsigned long long` (PR #2861) are required. They
-+  # are in the main branch of Arcane since 16/11/2026, without a new version
-+  # number: their declarations are looked for in the headers of Arccore
++  # are provided since Arcane 4.2.4.0, whose Arccore is still numbered 2.8.0,
++  # and an Arccore installed alone gives no version of Arcane: their
++  # declarations are looked for in the headers of Arccore
 +  file(STRINGS
 +       "${TFEL_ARCCORE_INCLUDE_DIR}/arccore/common/accelerator/RunQueue.h"
 +       _arccore_device_id REGEX "DeviceId deviceId\\(\\) const")
@@ -218,8 +220,7 @@ index abfe6a1f6..390bb555f 100644
 +  if((NOT _arccore_device_id) OR (NOT _arccore_atomic))
 +    message(FATAL_ERROR "the 'arcane' configuration requires an Arccore "
 +            "providing RunQueue::deviceId() and the atomic operations of the "
-+            "accelerators on unsigned long long (main branch of Arcane from "
-+            "commit 51b90b8, 16/11/2026)")
++            "accelerators on unsigned long long (Arcane 4.2.4.0 or later)")
 +  endif()
 +  message(STATUS "Arccore version: ${TFEL_ARCCORE_VERSION} "
 +          "(${TFEL_ARCCORE_ACCELERATOR})")
@@ -249,7 +250,7 @@ index abfe6a1f6..390bb555f 100644
  if(TFEL_REQUIRES_CUDA)
    find_package(CUDAToolkit REQUIRED)
    if(NOT CMAKE_CUDA_COMPILER)
-@@ -638,18 +783,105 @@ if(TFEL_REQUIRES_CUDA)
+@@ -638,18 +784,105 @@ if(TFEL_REQUIRES_CUDA)
    endif(CUDAToolkit_LIBRARY_ROOT)  
    add_tfel_substitution(TFEL_CUDA_PATH "${TFEL_CUDA_PATH}")
    add_tfel_substitution(TFEL_CUDA_LIBRARY_DIR "${CUDAToolkit_LIBRARY_DIR}")
@@ -360,7 +361,7 @@ index abfe6a1f6..390bb555f 100644
      if(NOT "${HIP_INCLUDE_DIR}" IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
        string(APPEND TFEL_HIPCC_FLAGS " -I${HIP_INCLUDE_DIR}")
      endif()
-@@ -663,13 +895,17 @@ if((_tfel-enable-generic-parallel-cuda-clang-configuration) OR
+@@ -663,13 +896,17 @@ if((_tfel-enable-generic-parallel-cuda-clang-configuration) OR
    define_tfel_cxx_compiler("clang++")
  endif()
  
@@ -382,7 +383,7 @@ index abfe6a1f6..390bb555f 100644
  
  if((_tfel-enable-generic-parallel-stlpar-parunseq-icpx-configuration) OR
     (_tfel-enable-generic-parallel-sycl-default-icpx-configuration))
-@@ -681,3 +917,144 @@ if((_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration) OR
+@@ -681,3 +918,144 @@ if((_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration) OR
     (_tfel-enable-generic-parallel-sycl-gpu-acpp-configuration))
    define_tfel_cxx_compiler("acpp")
  endif()

@@ -8,8 +8,8 @@
 # Usage: scripts/run-generic-parallel-tests.sh [configuration pattern]
 # Variables:
 # - GPB_OPTIMIZATION_LEVEL (for example -O1 or -O3): replaces -O2 in the
-#   configuration files (copied in each test directory, where MFront looks
-#   for them first) and in the commands of the tests;
+#   configuration files named by the tests (copied in each test directory,
+#   where MFront looks for them first) and in the commands of the tests;
 # - GPB_TESTS_DIRECTORY: directory of the copy of the tests.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
@@ -46,7 +46,11 @@ for kind in behaviours material-properties; do
       # the test of the configuration and its sub-tests (TDLS)
       for t in $(find "$d" -name test.check); do
         td=$(dirname "$t")
-        for c in $(grep -o -- '--configuration-file=[^ "]*' "$t" | sed 's/--configuration-file=//' | sort -u); do
+        # every configuration file named by the test: after
+        # `--configuration-file=` or as an argument of the scripts of the
+        # tests of the behaviours (build-libraries.sh, etc.)
+        for c in $(cd "$configurations" && ls -- *.json); do
+          grep -qF -- "$c" "$t" || continue
           sed "s/-O2/$level/g" "$configurations/$c" > "$td/$c"
         done
         sed -i "s/-O2/$level/g" "$t"
