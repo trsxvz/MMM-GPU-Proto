@@ -49,6 +49,8 @@ def main(paths):
             if "loop" not in v:
                 continue
             name = re.sub(r"-(round\d+|once)$", "", f[0])
+            # the lines gpu-newton and gpu-k0 are the configuration A
+            name = {"gpu-newton": "gpu-A", "gpu-k0": "gpu-k0-A"}.get(name, name)
             a, s = phases(v)
             krylov = v.get("ksp_iterations") or v.get("linear_iterations") or ""
             cells.setdefault(name, []).append(

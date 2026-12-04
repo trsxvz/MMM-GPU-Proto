@@ -230,8 +230,13 @@ namespace mfem_mgis::batch {
    * (sums in another order). The global matrix is the same object at each
    * assembly: its pattern being kept, the essential degrees of freedom may
    * be eliminated in it in place (`MatZeroRowsColumns`, which keeps the
-   * pattern), the next assembly replacing all its values. Computed on the
-   * host.
+   * pattern), the next assembly replacing all its values. When mfem-mgis
+   * runs on a device (`mfem::Device`) and PETSc is built for it (HIP or
+   * CUDA), the matrix has the type of the device (`MATAIJHIPSPARSE`,
+   * `MATAIJCUSPARSE`): its values are given from the memory of the device,
+   * and the essential degrees of freedom are eliminated in the values
+   * given to `MatSetValuesCOO` (see `assemble`), `MatZeroRowsColumns`
+   * working on the host. The setup is computed on the host.
    */
   struct MFEM_MGIS_EXPORT PETScGlobalStiffnessMatrix {
     /*!
@@ -242,6 +247,11 @@ namespace mfem_mgis::batch {
      */
     [[nodiscard]] static bool isSupported(
         const mfem::ParFiniteElementSpace& fes) noexcept;
+    /*!
+     * \return true if the matrices are built on the device: mfem-mgis runs
+     * on a device and PETSc is built for it
+     */
+    [[nodiscard]] static bool usesDevice() noexcept;
     /*!
      * \brief constructor
      * \param[in] f: finite element space (see `isSupported`), which must
@@ -266,9 +276,17 @@ namespace mfem_mgis::batch {
      * \param[in, out] ctx: execution context
      * \param[in] A: local matrix, finalized, on the local vector of the
      * finite element space
+     * \param[in] eliminated: if given, local true degrees of freedom (in
+     * the numbering of the global matrix) eliminated from the global matrix
+     * (rows and columns set to zero, diagonal to one) through the values
+     * given to `MatSetValuesCOO`: the entries of the local matrix in their
+     * rows or columns are given as zero, except, on the process owning
+     * each of them, the diagonal entry, given as one
      */
     [[nodiscard]] mfem::PetscParMatrix* assemble(
-        Context& ctx, const mfem::SparseMatrix& A) noexcept;
+        Context& ctx,
+        const mfem::SparseMatrix& A,
+        const mfem::Array<int>* const eliminated = nullptr) noexcept;
 
    private:
     /*!
@@ -294,6 +312,17 @@ namespace mfem_mgis::batch {
     int number_of_rows = -1;
     //! \brief number of entries of the local matrix
     int number_of_entries = -1;
+    //! \brief eliminated degrees of freedom of the codes
+    mfem::Array<int> eliminated_dofs;
+    /*!
+     * \brief codes of the entries of the local matrix (0: kept, 1: zero,
+     * 2: one), for `eliminated_dofs`
+     */
+    mfem::Array<int> codes;
+    //! \brief values given to `MatSetValuesCOO` (workspace)
+    mfem::Vector values;
+    //! \brief if true, the codes are valid
+    bool codes_valid = false;
   };
 
 #endif /* MFEM_MGIS_HAVE_PETSC */

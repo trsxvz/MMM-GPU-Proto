@@ -1,0 +1,35 @@
+# Options of PETSc of the linear solver petsc of the beam on the GPUs (-ls
+# petsc -petsco petsc-cg-amg-gpu.txt, PETSc built with HIP, matrices of
+# PETSc on the device, unknowns ordered by vector dimension: -ord byVDIM):
+# the conjugate gradient of PETSc preconditioned by one V-cycle of
+# BoomerAMG (PCHYPRE, hypre on the GPU), with the settings that the
+# HypreBoomerAMG preconditioner of mfem-mgis gives to BoomerAMG when hypre
+# computes on a GPU (MFEM 4.10, HypreBoomerAMG::SetDefaultOptions on a GPU,
+# then SetSystemsOptions(3) of the strategy System): PMIS coarsening,
+# extended+i interpolation of at most 4 entries per row, l1-Jacobi
+# relaxation on all the levels (the coarsest one included), one sweep, no
+# aggressive coarsening, strength threshold 0.5, three functions, natural
+# ordering of the relaxation, 25 levels at most; and the stopping test of
+# cases/beam/petsc-cg-amg.txt. The settings which differ from the ones of
+# the cores (petsc-cg-amg.txt): the coarsening (HMIS on the cores), the
+# relaxation (l1-scaled hybrid symmetric Gauss-Seidel on the cores) and the
+# coarsest level (Gaussian elimination on the cores), which hypre does not
+# support on a GPU.
+-ksp_type cg
+-ksp_norm_type natural
+-ksp_rtol 1e-4
+-ksp_atol 0
+-ksp_max_it 2000
+-pc_type hypre
+-pc_hypre_type boomeramg
+-pc_hypre_boomeramg_numfunctions 3
+-pc_hypre_boomeramg_coarsen_type PMIS
+-pc_hypre_boomeramg_interp_type ext+i
+-pc_hypre_boomeramg_P_max 4
+-pc_hypre_boomeramg_agg_nl 0
+-pc_hypre_boomeramg_strong_threshold 0.5
+-pc_hypre_boomeramg_relax_type_all l1scaled-Jacobi
+-pc_hypre_boomeramg_relax_type_coarse l1scaled-Jacobi
+-pc_hypre_boomeramg_grid_sweeps_all 1
+-pc_hypre_boomeramg_max_levels 25
+-pc_hypre_boomeramg_no_CF
