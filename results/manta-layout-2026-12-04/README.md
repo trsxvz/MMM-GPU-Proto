@@ -485,6 +485,34 @@ Ratios of the means, bootstrap interval at 95 %:
   the GPUs and of Manta (norm 3.843158215e-4, deflection -5.226803908e-6
   m).
 
+### Rolling on 128 cores placed as Manta's (the cells compared with Manta)
+
+Manta's rolling runs on 128 processes (its grid generator does not cut
+512 x 128 x 128 in 192 bricks), so the prototype's rolling CPU cells are
+measured on the same 128 cores: 2 nodes, 64 processes per node
+(block:cyclic, 16 per socket), CPU-only executable, 1000 steps, the four
+configurations rotated in each job, one warm-up run left out. Every job
+starts with the SoA probe (`cases/charpy/adastra/probe.sh`: rolling A, 50
+steps; an allocation is slow above 1.25 times the healthy 281 ms and is
+then dropped whole, for every configuration). Three healthy rounds, ms per
+step:
+
+| job, nodes | A SoA by nodes | B SoA by dimension | C AoS by array | D records | A/C | D/C |
+|---|---|---|---|---|---|---|
+| 6165512, a[1019,1024] | 275.9 | 275.3 | 147.9 | 178.3 | 1.87 | 1.21 |
+| 6165062, a[1001,1013] | 284.6 | 281.0 | 154.0 | 177.0 | 1.85 | 1.15 |
+| 6165513, a[1035,1043] | 275.8 | 277.7 | 153.5 | 167.8 | 1.80 | 1.09 |
+| mean | **278.8** | **278.0** | **151.8** | **174.4** | 1.84 | 1.15 |
+
+Against the GPU cells (A, 5.836 ms): SoA 47.8, AoS by array 26.0, records
+29.9 times. The 15-step runs of job 6165062 (A 277.2, B 274.1, C 154.3, D
+171.2 ms) cost the 1000-step mean of the same job within 3 %: Manta's 15
+steps (980 ms per step without the constraints solved by MUMPS, 60,914.8
+ms in all) are 6.4 times (without the constraints) and 395 times (whole
+step) the prototype's AoS by array on the same cores and steps. Slow
+allocations (SoA 1.4 to 1.6 times slower, AoS 4 to 7 % slower; nodes
+a1009, a1038, a1040, a1041): `runs/slow-allocations/`, used in no table.
+
 ### Cores over 300 steps (side line: CPU-only executable, 192 processes, 3 rounds)
 
 Two nodes, the computations on the cores only (`variants.slurm` with

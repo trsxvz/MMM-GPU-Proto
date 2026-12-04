@@ -1,0 +1,27 @@
+== before 18:52:17
+-- a1019
+-- a1024
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,52.0,49.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,131.0,0
+card1,54.0,51.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,131.0,0
+card2,55.0,48.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,137.0,0
+card3,53.0,48.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,132.0,0
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,50.0,45.0,(1900Mhz),2,(94Mhz),S,(35Mhz),S,152.0,0
+card1,49.0,48.0,N/A,N/A,(94Mhz),S,(28Mhz),S,109.0,0
+card2,49.0,47.0,(1900Mhz),2,(94Mhz),S,(34Mhz),S,140.0,0
+card3,49.0,45.0,(1900Mhz),2,(95Mhz),S,(34Mhz),S,141.0,0
+node 0 free: 123599 MB;node 1 free: 124761 MB;node 2 free: 124161 MB;node 3 free: 124698 MB;
+node 0 free: 123553 MB;node 1 free: 124750 MB;node 2 free: 124437 MB;node 3 free: 124611 MB;
+Node 0, zone   Normal   2055  10630  15144  15388  11209   9288   8308   6971   5838   4833  24435 
+Node 1, zone   Normal    546  10149  15243  13381  10278   7862   5857   4653   3916   4080  26633 
+Node 2, zone   Normal   2429  12045  18012  15498  12146   8259   5358   4006   3278   2460  27490 
+Node 3, zone   Normal  11829  25046  24530  21264  14824   9166   7338   5623   4782   4314  25820 
+Node 0, zone   Normal   3294  14501  19690  17290  12090   9047   6439   4584   3435   3094  26262 
+Node 1, zone   Normal   3482  15188  15208  11928   9043   6648   5673   4534   4112   3719  26844 
+Node 2, zone   Normal   8480  11185  16704  13271  10784   7583   5305   3878   2898   2576  27676 
+Node 3, zone   Normal  10826  18624  21169  16433   8365   7560   5626   4710   2746   2740  27531 
+Cached: 11089672 kB;SwapCached: 0 kB;AnonHugePages: 139264 kB;HugePages_Total: 4;HugePages_Free: 0;
+Cached: 11077200 kB;SwapCached: 0 kB;AnonHugePages: 135168 kB;HugePages_Total: 4;HugePages_Free: 0;
+[always] madvise never
+[always] madvise never
