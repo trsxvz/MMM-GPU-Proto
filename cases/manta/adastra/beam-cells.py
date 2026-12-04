@@ -12,7 +12,10 @@ resolutions of the predictions apart, in brackets when the output gives
 them: the prototype with the solvers of hypre only prints the ones of the
 corrections).
 
-usage: beam-cells.py runs/*/series.txt
+usage: beam-cells.py [--lines a,b,...] [--reference line] runs/*/series.txt
+(--lines: the lines kept, all by default; --reference: the line of the
+ratios, the fastest kept line by default, whose mean and interval are then
+taken among all the lines read)
 """
 
 import math
@@ -64,7 +67,7 @@ def krylov(v):
     return (None if corrections is None else int(corrections)), predictions
 
 
-def main(paths):
+def main(paths, lines=None, reference=None):
     cells = {}
     for path in paths:
         for line in open(path):
@@ -97,24 +100,34 @@ def main(paths):
                        sorted(set(r[3] for r in runs)),
                        [r[4] for r in runs],
                        sorted(set(r[5] for r in runs)))
-    fastest = min(stats, key=lambda k: stats[k][1])
+    shown = [k for k in stats if lines is None or k in lines]
+    fastest = reference or min(shown, key=lambda k: stats[k][1])
     mf, hf = stats[fastest][1], stats[fastest][2]
-    print("| line | runs | loop (s), mean ± 95 % | min-max | / fastest (95 %) "
+    print(f"| line | runs | loop (s), mean ± 95 % | min-max | / {fastest} (95 %) "
           "| assembly with the behaviour | solves | rest | Newton iterations "
           "| Krylov iterations of the corrections (of the predictions) "
           "| norm |")
     print("|---|---|---|---|---|---|---|---|---|---|---|")
-    for name in sorted(stats, key=lambda k: stats[k][1]):
+    for name in sorted(shown, key=lambda k: stats[k][1]):
         n, m, h, lo, hi, a, s, newton, its, norm = stats[name]
         r = m / mf
         rh = r * math.sqrt((h / m) ** 2 + (hf / mf) ** 2)
+        ratio = "1.00" if name == fastest else (
+            f"{r:.2f} ({r - rh:.2f}-{r + rh:.2f})")
         print(f"| {name} | {n} | {m:.1f} ± {h:.1f} | {lo:.1f}-{hi:.1f} | "
-              f"{r:.2f} ({r - rh:.2f}-{r + rh:.2f}) | {a:.1f} | {s:.1f} | "
+              f"{ratio} | {a:.1f} | {s:.1f} | "
               f"{m - a - s:.1f} | {', '.join(newton)} | {'; '.join(its)} | "
               f"{', '.join(norm)} |")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
+    args = sys.argv[1:]
+    options = {}
+    while args and args[0] in ("--lines", "--reference") and len(args) > 1:
+        options[args[0][2:]] = args[1]
+        args = args[2:]
+    if not args:
         sys.exit(__doc__)
-    main(sys.argv[1:])
+    main(args,
+         lines=options["lines"].split(",") if "lines" in options else None,
+         reference=options.get("reference"))
