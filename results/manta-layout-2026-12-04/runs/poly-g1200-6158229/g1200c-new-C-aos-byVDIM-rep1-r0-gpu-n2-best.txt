@@ -1,0 +1,677 @@
+srun: Job step's --cpus-per-task value exceeds that of job (24 > 1). Job step may never run.
+Options used:
+   --execution 
+   --finite-elements-execution 
+   --behaviours-execution 
+   --linear-solvers-execution 
+   --post-processings-execution 
+   --linear-solver-override 
+   --preconditioner-override 
+   --non-linear-solver-override 
+   --device hip
+   --hypre-device-pool-size 
+   --no-hypre-on-host
+   --no-kokkos
+   --gpu-aware-mpi
+   --macroscopic-stress-output-file /lus/scratch/RES1/genden15/tchenaille/fm/poly-ordering-2026-12-04/layout-ab-g1200-6158229/g1200c-new-C-aos-byVDIM-rep1-r0-gpu-n2-best.res
+   --mesh /lus/scratch/RES1/genden15/tchenaille/meshes/part/v1200-np8/mesh.
+   --mesh_mode Restart
+   --vect /lus/scratch/RES1/genden15/tchenaille/meshes/series/v1200/vectors_1200crystals.txt
+   --library /lus/scratch/RES1/genden15/tchenaille/poly-ordering-2026-12-04/polycrystal/behaviours/libGenericParallelBehaviour-hip.so
+   --behaviour Mono_UO2_Cosh_Jaco3
+   --linear-solver HyprePCG
+   --no-reuse-analysis
+   --linear-solver-preconditioner HypreBoomerAMG
+   --non-linear-solver NewtonK0
+   --acceleration None
+   --acceleration-parameters 
+   --fixed-point-parameters 
+   --non-linear-solver-maximum-iterations 20
+   --line-search Backtracking
+   --prediction LinearExtrapolation
+   --adaptive-linear-solver-tolerance EisenstatWalker1
+   --adaptive-linear-solver-initial-tolerance 0.01
+   --adaptive-linear-solver-maximum-tolerance -1
+   --elastic-operator-linear-solver HypreBoomerAMG
+   --hypre-boomeramg-parameters 
+   --amgx-parameters 
+   --no-amgx-single-precision
+   --order 2
+   --refinement 0
+   --ordering byVDIM
+   --disable-export-von-Mises-stress
+   --disable-export-first_eigen_stress
+   --enable-post-processing
+   --disable-paraview-export
+   --disable-paraview-single-precision
+   --single-material
+   --verbosity-level 0
+   --duration 20
+   --nstep 20
+   --macroscopic-secant-acceleration
+   --no-displacement-gradient
+Nombre de grains :  1200
+Info problem: number of vertices ->  1727429
+Info problem: number of elements ->  9947432
+Info problem: element size ->  0.880497
+Info problem: number of finite element unknowns:  39717234
+Nombre de matériaux :  1
+GReuss = 6.37443e+10
+GVoigt = 6.73606e+10
+GHSl = 6.54057e+10
+GHSu = 6.57593e+10
+GK = 6.55495e+10
+Solving time step from  0  to  1
+Fixed point iteration  0 : ||r|| = 4.37095e+09, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+
+
+ Num MPI tasks = 8
+ Num OpenMP threads = 1
+ Execution policy = Device (HIP)
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = PMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+              nonzero              entries/row          row sums
+lev     rows    entries sparse   min  max     avg      min         max
+=========================================================================
+  0 39717234 3430994112  0.000    45  510    86.4  -6.336e+10   2.538e+11
+  1 12443102 1916753076  0.000    33  406   154.0  -2.753e+10   8.081e+10
+  2  3675417 1160775705  0.000    59  757   315.8  -1.336e+10   4.738e+10
+  3   964766  471316452  0.001    89 1148   488.5  -1.220e+10   6.197e+10
+  4   219681  134726701  0.003    96 1508   613.3  -4.186e+10   5.242e+10
+  5    44495   28830449  0.015    92 1655   647.9  -4.757e+10   6.280e+10
+  6     6859    4243417  0.090   105 1455   618.7  -6.092e+10   1.540e+11
+  7      942     443178  0.499   136  784   470.5  -2.121e+11   4.115e+10
+  8      132      16790  0.964    95  132   127.2  -2.012e+11   3.911e+11
+  9       20        400  1.000    20   20    20.0  -9.527e+10   2.017e+11
+ 10        3          9  1.000     3    3     3.0   1.000e+07   3.024e+11
+
+
+Interpolation Matrix Information:
+                          entries/row        min        max            row sums
+lev     rows x cols     min  max  avgW     weight      weight       min         max
+======================================================================================
+  0 39717234 x 12443102   0    4   3.5   2.086e-02   1.083e+00   0.000e+00   1.156e+00
+  1 12443102 x 3675417    1    4   3.6   1.813e-02   1.208e+00   5.873e-01   1.303e+00
+  2  3675417 x 964766     1    4   3.5   1.391e-02   1.161e+00   6.086e-01   1.216e+00
+  3   964766 x 219681     1    4   3.6   1.715e-02   1.002e+00   3.866e-01   1.088e+00
+  4   219681 x 44495      1    4   3.6   1.830e-02   1.033e+00   7.530e-01   1.033e+00
+  5    44495 x 6859       1    4   3.4   1.689e-02   1.004e+00   8.530e-01   1.111e+00
+  6     6859 x 942        1    4   3.4   2.284e-02   1.014e+00   9.026e-01   1.014e+00
+  7      942 x 132        1    4   3.4   2.927e-02   1.002e+00   9.497e-01   1.052e+00
+  8      132 x 20         1    4   2.8   2.752e-02   1.000e+00   9.737e-01   1.010e+00
+  9       20 x 3          1    1   1.0   9.957e-01   1.003e+00   9.957e-01   1.003e+00
+
+
+     Complexity:   grid = 1.436974
+               operator = 2.083390
+                 memory = 2.129423
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:     18   18     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+Fixed point iteration  0 : 13 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 6.80882e+08, ||r||/||r_0|| = 0.155774
+Fixed point iteration  1 : relative tolerance of the linear solver 0.118762
+Fixed point iteration  1 : 9 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 2.0266e+08, ||r||/||r_0|| = 0.0463653
+Fixed point iteration  2 : relative tolerance of the linear solver 0.00529412
+Fixed point iteration  2 : 27 iterations of the linear solver
+Fixed point iteration  3 : ||r|| = 1.44612e+07, ||r||/||r_0|| = 0.00330848
+Fixed point iteration  3 : relative tolerance of the linear solver 0.0655542
+Fixed point iteration  3 : 5 iterations of the linear solver
+Fixed point iteration  4 : ||r|| = 3.23781e+06, ||r||/||r_0|| = 0.000740755
+Fixed point iteration  4 : relative tolerance of the linear solver 0.123335
+Fixed point iteration  4 : 8 iterations of the linear solver
+Fixed point iteration  5 : ||r|| = 471320, ||r||/||r_0|| = 0.00010783
+Fixed point iteration  5 : relative tolerance of the linear solver 0.463693
+Fixed point iteration  5 : 7 iterations of the linear solver
+Fixed point iteration  6 : ||r|| = 203977, ||r||/||r_0|| = 4.66664e-05
+Fixed Point iteration 0 : |res| = 9.20683e+07
+Fixed point iteration  0 : ||r|| = 2.46491e+09, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 18 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 4.0831e+08, ||r||/||r_0|| = 0.165649
+Fixed point iteration  1 : relative tolerance of the linear solver 0.128233
+Fixed point iteration  1 : 8 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 1.05984e+08, ||r||/||r_0|| = 0.0429972
+Fixed point iteration  2 : relative tolerance of the linear solver 0.00366637
+Fixed point iteration  2 : 33 iterations of the linear solver
+Fixed point iteration  3 : ||r|| = 2.57132e+06, ||r||/||r_0|| = 0.00104317
+Fixed point iteration  3 : relative tolerance of the linear solver 0.0849943
+Fixed point iteration  3 : 4 iterations of the linear solver
+Fixed point iteration  4 : ||r|| = 386264, ||r||/||r_0|| = 0.000156705
+Fixed Point iteration 1 : |res| = 8.05523e+06
+Fixed point iteration  0 : ||r|| = 2.41614e+08, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 21 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.02152e+07, ||r||/||r_0|| = 0.0422789
+Fixed point iteration  1 : relative tolerance of the linear solver 0.0213944
+Fixed point iteration  1 : 23 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 251963, ||r||/||r_0|| = 0.00104283
+Fixed Point iteration 2 : |res| = 59745.3
+Fixed point iteration  0 : ||r|| = 5.50932e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.0396687
+Fixed point iteration  0 : 14 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 797851, ||r||/||r_0|| = 0.144819
+Fixed point iteration  1 : relative tolerance of the linear solver 0.27392
+Fixed point iteration  1 : 9 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 188745, ||r||/||r_0|| = 0.0342592
+Fixed Point iteration 3 : |res| = 22586.8
+Fixed point iteration  0 : ||r|| = 4.63493e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.0471523
+Fixed point iteration  0 : 13 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 828103, ||r||/||r_0|| = 0.178666
+Fixed point iteration  1 : relative tolerance of the linear solver 0.263913
+Fixed point iteration  1 : 9 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 192181, ||r||/||r_0|| = 0.0414637
+Fixed Point iteration 4 : |res| = 1971.5
+Solution at time 1 : 1.0005 -1402.67 1385.4 5.27957e+07
+[At end of temporal sequence: 1.000000]  memory footprint:  181.651  GB
+Solving time step from  1  to  2
+Fixed point iteration  0 : ||r|| = 3.83303e+09, ||r||/||r_0|| = 0.482356
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 26 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 2.29807e+09, ||r||/||r_0|| = 0.289194
+Fixed point iteration  1 : relative tolerance of the linear solver 0.561048
+Fixed point iteration  1 : 2 iterations of the linear solver
+Fixed point iteration  1 : line search, step length 0.5 after 1 reductions
+Fixed point iteration  2 : ||r|| = 1.70336e+09, ||r||/||r_0|| = 0.214355
+Fixed point iteration  2 : relative tolerance of the linear solver 0.392531
+Fixed point iteration  2 : 5 iterations of the linear solver
+Fixed point iteration  3 : ||r|| = 8.85742e+08, ||r||/||r_0|| = 0.111464
+Fixed point iteration  3 : relative tolerance of the linear solver 0.220228
+Fixed point iteration  3 : 9 iterations of the linear solver
+Fixed point iteration  4 : ||r|| = 2.06124e+08, ||r||/||r_0|| = 0.0259391
+Fixed point iteration  4 : relative tolerance of the linear solver 0.042751
+Fixed point iteration  4 : 19 iterations of the linear solver
+Fixed point iteration  5 : ||r|| = 1.03914e+08, ||r||/||r_0|| = 0.0130768
+Fixed point iteration  5 : relative tolerance of the linear solver 0.451505
+Fixed point iteration  5 : 2 iterations of the linear solver
+Fixed point iteration  5 : line search, step length 0.5 after 1 reductions
+Fixed point iteration  6 : ||r|| = 3.89749e+07, ||r||/||r_0|| = 0.00490468
+Fixed point iteration  6 : relative tolerance of the linear solver 0.276206
+Fixed point iteration  6 : 3 iterations of the linear solver
+Fixed point iteration  7 : ||r|| = 1.09246e+07, ||r||/||r_0|| = 0.00137477
+Fixed point iteration  7 : relative tolerance of the linear solver 0.124708
+Fixed point iteration  7 : 18 iterations of the linear solver
+Fixed point iteration  8 : ||r|| = 1.44012e+06, ||r||/||r_0|| = 0.000181228
+Fixed point iteration  8 : relative tolerance of the linear solver 0.275896
+Fixed point iteration  8 : 12 iterations of the linear solver
+Fixed point iteration  9 : ||r|| = 373352, ||r||/||r_0|| = 4.69834e-05
+Fixed Point iteration 0 : |res| = 1.873e+07
+Fixed point iteration  0 : ||r|| = 6.35604e+08, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 26 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 4.33347e+07, ||r||/||r_0|| = 0.0681787
+Fixed point iteration  1 : relative tolerance of the linear solver 0.0309939
+Fixed point iteration  1 : 23 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 2.25763e+06, ||r||/||r_0|| = 0.00355195
+Fixed point iteration  2 : relative tolerance of the linear solver 0.175991
+Fixed point iteration  2 : 15 iterations of the linear solver
+Fixed point iteration  3 : ||r|| = 349621, ||r||/||r_0|| = 0.000550061
+Fixed Point iteration 1 : |res| = 729535
+Fixed point iteration  0 : ||r|| = 1.46229e+08, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 27 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 5.03593e+06, ||r||/||r_0|| = 0.0344386
+Fixed point iteration  1 : relative tolerance of the linear solver 0.0788977
+Fixed point iteration  1 : 20 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 395881, ||r||/||r_0|| = 0.00270726
+Fixed Point iteration 2 : |res| = 267935
+Fixed point iteration  0 : ||r|| = 1.0111e+08, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 27 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 3.41503e+06, ||r||/||r_0|| = 0.0337753
+Fixed point iteration  1 : relative tolerance of the linear solver 0.116346
+Fixed point iteration  1 : 18 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 354634, ||r||/||r_0|| = 0.00350741
+Fixed Point iteration 3 : |res| = 3528.99
+Solution at time 2 : 1.001 -2040.32 2879.38 6.62354e+07
+[At end of temporal sequence: 2.000000]  memory footprint:  181.651  GB
+Solving time step from  2  to  3
+Fixed point iteration  0 : ||r|| = 3.51146e+09, ||r||/||r_0|| = 0.449137
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 28 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 5.5111e+08, ||r||/||r_0|| = 0.0704901
+Fixed point iteration  1 : relative tolerance of the linear solver 0.135612
+Fixed point iteration  1 : 10 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 1.10343e+08, ||r||/||r_0|| = 0.0141135
+Fixed point iteration  2 : relative tolerance of the linear solver 0.0139739
+Fixed point iteration  2 : 34 iterations of the linear solver
+Fixed point iteration  3 : ||r|| = 7.30676e+06, ||r||/||r_0|| = 0.000934576
+Fixed point iteration  3 : relative tolerance of the linear solver 0.0535002
+Fixed point iteration  3 : 18 iterations of the linear solver
+Fixed point iteration  4 : ||r|| = 2.06087e+06, ||r||/||r_0|| = 0.000263597
+Fixed point iteration  4 : relative tolerance of the linear solver 0.230239
+Fixed point iteration  4 : 6 iterations of the linear solver
+Fixed point iteration  5 : ||r|| = 467143, ||r||/||r_0|| = 5.97503e-05
+Fixed Point iteration 0 : |res| = 4.19508e+06
+Fixed point iteration  0 : ||r|| = 1.39949e+08, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 29 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 5.15086e+06, ||r||/||r_0|| = 0.0368053
+Fixed point iteration  1 : relative tolerance of the linear solver 0.0758926
+Fixed point iteration  1 : 23 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 430530, ||r||/||r_0|| = 0.00307633
+Fixed Point iteration 1 : |res| = 65759.9
+Fixed point iteration  0 : ||r|| = 2.40215e+07, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.0162735
+Fixed point iteration  0 : 26 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.1809e+06, ||r||/||r_0|| = 0.0491603
+Fixed point iteration  1 : relative tolerance of the linear solver 0.331029
+Fixed point iteration  1 : 12 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 346856, ||r||/||r_0|| = 0.0144394
+Fixed Point iteration 2 : |res| = 10427.5
+Fixed point iteration  0 : ||r|| = 4.9213e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.0794328
+Fixed point iteration  0 : 14 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.26451e+06, ||r||/||r_0|| = 0.256947
+Fixed point iteration  1 : relative tolerance of the linear solver 0.309141
+Fixed point iteration  1 : 12 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 360409, ||r||/||r_0|| = 0.0732344
+Fixed Point iteration 3 : |res| = 85.4241
+Solution at time 3 : 1.0015 -62.5074 58.2246 7.06483e+07
+[At end of temporal sequence: 3.000000]  memory footprint:  181.651  GB
+Solving time step from  3  to  4
+Fixed point iteration  0 : ||r|| = 2.10311e+09, ||r||/||r_0|| = 0.264528
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 28 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.56788e+08, ||r||/||r_0|| = 0.0197207
+Fixed point iteration  1 : relative tolerance of the linear solver 0.0551828
+Fixed point iteration  1 : 18 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 1.2362e+07, ||r||/||r_0|| = 0.00155488
+Fixed point iteration  2 : relative tolerance of the linear solver 0.0321568
+Fixed point iteration  2 : 31 iterations of the linear solver
+Fixed point iteration  3 : ||r|| = 442094, ||r||/||r_0|| = 5.56062e-05
+Fixed Point iteration 0 : |res| = 1.23873e+06
+Fixed point iteration  0 : ||r|| = 3.91932e+07, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.0101427
+Fixed point iteration  0 : 30 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.31853e+06, ||r||/||r_0|| = 0.0336417
+Fixed point iteration  1 : relative tolerance of the linear solver 0.30149
+Fixed point iteration  1 : 13 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 369776, ||r||/||r_0|| = 0.00943472
+Fixed Point iteration 1 : |res| = 4446.05
+Solution at time 4 : 1.002 4097.79 -1724.95 7.22558e+07
+[At end of temporal sequence: 4.000000]  memory footprint:  181.651  GB
+Solving time step from  4  to  5
+Fixed point iteration  0 : ||r|| = 1.28018e+09, ||r||/||r_0|| = 0.157864
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 28 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 5.79572e+07, ||r||/||r_0|| = 0.00714695
+Fixed point iteration  1 : relative tolerance of the linear solver 0.0274617
+Fixed point iteration  1 : 27 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 1.99971e+06, ||r||/||r_0|| = 0.000246593
+Fixed point iteration  2 : relative tolerance of the linear solver 0.202764
+Fixed point iteration  2 : 16 iterations of the linear solver
+Fixed point iteration  3 : ||r|| = 380724, ||r||/||r_0|| = 4.69487e-05
+Fixed Point iteration 0 : |res| = 344207
+Fixed point iteration  0 : ||r|| = 1.08053e+07, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.037525
+Fixed point iteration  0 : 19 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.33203e+06, ||r||/||r_0|| = 0.123275
+Fixed point iteration  1 : relative tolerance of the linear solver 0.304399
+Fixed point iteration  1 : 12 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 397173, ||r||/||r_0|| = 0.0367573
+Fixed Point iteration 1 : |res| = 1742
+Solution at time 5 : 1.0025 1531.23 -830.605 7.29515e+07
+[At end of temporal sequence: 5.000000]  memory footprint:  181.651  GB
+Solving time step from  5  to  6
+Fixed point iteration  0 : ||r|| = 8.50955e+08, ||r||/||r_0|| = 0.103246
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 28 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 2.79181e+07, ||r||/||r_0|| = 0.00338728
+Fixed point iteration  1 : relative tolerance of the linear solver 0.0160225
+Fixed point iteration  1 : 32 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 555080, ||r||/||r_0|| = 6.73475e-05
+Fixed Point iteration 0 : |res| = 72772.3
+Fixed point iteration  0 : ||r|| = 2.40266e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.171519
+Fixed point iteration  0 : 9 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.21979e+06, ||r||/||r_0|| = 0.507684
+Fixed point iteration  1 : relative tolerance of the linear solver 0.337846
+Fixed point iteration  1 : 11 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 317709, ||r||/||r_0|| = 0.132232
+Fixed Point iteration 1 : |res| = 492.397
+Solution at time 6 : 1.003 408.099 -275.518 7.3308e+07
+[At end of temporal sequence: 6.000000]  memory footprint:  181.651  GB
+Solving time step from  6  to  7
+Fixed point iteration  0 : ||r|| = 6.08733e+08, ||r||/||r_0|| = 0.0728932
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 29 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.56901e+07, ||r||/||r_0|| = 0.00187883
+Fixed point iteration  1 : relative tolerance of the linear solver 0.0266124
+Fixed point iteration  1 : 29 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 467462, ||r||/||r_0|| = 5.59766e-05
+Fixed Point iteration 0 : |res| = 15957.5
+Fixed point iteration  0 : ||r|| = 1.08743e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.383981
+Fixed point iteration  0 : 4 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.06075e+06, ||r||/||r_0|| = 0.975466
+Fixed point iteration  1 : relative tolerance of the linear solver 0.393639
+Fixed point iteration  1 : 7 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 334372, ||r||/||r_0|| = 0.307489
+Fixed Point iteration 1 : |res| = 226.65
+Solution at time 7 : 1.0035 141.21 -177.284 7.35152e+07
+[At end of temporal sequence: 7.000000]  memory footprint:  181.651  GB
+Solving time step from  7  to  8
+Fixed point iteration  0 : ||r|| = 4.61569e+08, ||r||/||r_0|| = 0.0546717
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 30 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 9.75284e+06, ||r||/||r_0|| = 0.0011552
+Fixed point iteration  1 : relative tolerance of the linear solver 0.0432825
+Fixed point iteration  1 : 25 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 491606, ||r||/||r_0|| = 5.82295e-05
+Fixed Point iteration 0 : |res| = 50164.4
+Fixed point iteration  0 : ||r|| = 1.92848e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.218891
+Fixed point iteration  0 : 8 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.09964e+06, ||r||/||r_0|| = 0.57021
+Fixed point iteration  1 : relative tolerance of the linear solver 0.383878
+Fixed point iteration  1 : 10 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 315663, ||r||/||r_0|| = 0.163685
+Fixed Point iteration 1 : |res| = 172.969
+Solution at time 8 : 1.004 79.0172 -153.865 7.36468e+07
+[At end of temporal sequence: 8.000000]  memory footprint:  181.651  GB
+Solving time step from  8  to  9
+Fixed point iteration  0 : ||r|| = 3.66923e+08, ||r||/||r_0|| = 0.0430601
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 29 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 7.42282e+06, ||r||/||r_0|| = 0.000871102
+Fixed point iteration  1 : relative tolerance of the linear solver 0.0573986
+Fixed point iteration  1 : 24 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 442830, ||r||/||r_0|| = 5.19682e-05
+Fixed Point iteration 0 : |res| = 65361.9
+Fixed point iteration  0 : ||r|| = 2.31472e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.184065
+Fixed point iteration  0 : 8 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.39369e+06, ||r||/||r_0|| = 0.602099
+Fixed point iteration  1 : relative tolerance of the linear solver 0.305705
+Fixed point iteration  1 : 10 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 396536, ||r||/||r_0|| = 0.17131
+Fixed Point iteration 1 : |res| = 125.103
+Solution at time 9 : 1.0045 51.3468 -114.08 7.37357e+07
+[At end of temporal sequence: 9.000000]  memory footprint:  181.651  GB
+Solving time step from  9  to  10
+Fixed point iteration  0 : ||r|| = 3.03095e+08, ||r||/||r_0|| = 0.0352844
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 29 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 5.8165e+06, ||r||/||r_0|| = 0.000677119
+Fixed point iteration  1 : relative tolerance of the linear solver 0.0738422
+Fixed point iteration  1 : 22 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 427422, ||r||/||r_0|| = 4.97577e-05
+Fixed Point iteration 0 : |res| = 72923
+Fixed point iteration  0 : ||r|| = 2.49239e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.172326
+Fixed point iteration  0 : 9 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.27843e+06, ||r||/||r_0|| = 0.512933
+Fixed point iteration  1 : relative tolerance of the linear solver 0.335961
+Fixed point iteration  1 : 11 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 341123, ||r||/||r_0|| = 0.136866
+Fixed Point iteration 1 : |res| = 93.5218
+Solution at time 10 : 1.005 35.7599 -86.4151 7.37983e+07
+[At end of temporal sequence: 10.000000]  memory footprint:  181.651  GB
+Solving time step from  10  to  11
+Fixed point iteration  0 : ||r|| = 2.58523e+08, ||r||/||r_0|| = 0.0298824
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 29 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 4.85418e+06, ||r||/||r_0|| = 0.00056109
+Fixed point iteration  1 : relative tolerance of the linear solver 0.0891123
+Fixed point iteration  1 : 21 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 412340, ||r||/||r_0|| = 4.76619e-05
+Fixed Point iteration 0 : |res| = 77007.9
+Fixed point iteration  0 : ||r|| = 2.57584e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.167932
+Fixed point iteration  0 : 9 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.26626e+06, ||r||/||r_0|| = 0.491589
+Fixed point iteration  1 : relative tolerance of the linear solver 0.341611
+Fixed point iteration  1 : 10 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 367974, ||r||/||r_0|| = 0.142856
+Fixed Point iteration 1 : |res| = 45.9218
+Solution at time 11 : 1.0055 43.8963 13.488 7.38434e+07
+[At end of temporal sequence: 11.000000]  memory footprint:  181.651  GB
+Solving time step from  11  to  12
+Fixed point iteration  0 : ||r|| = 2.26428e+08, ||r||/||r_0|| = 0.0260067
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 29 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 4.1947e+06, ||r||/||r_0|| = 0.000481787
+Fixed point iteration  1 : relative tolerance of the linear solver 0.10378
+Fixed point iteration  1 : 20 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 410642, ||r||/||r_0|| = 4.71648e-05
+Fixed Point iteration 0 : |res| = 79433
+Fixed point iteration  0 : ||r|| = 2.62413e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.165894
+Fixed point iteration  0 : 9 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.27357e+06, ||r||/||r_0|| = 0.485331
+Fixed point iteration  1 : relative tolerance of the linear solver 0.341817
+Fixed point iteration  1 : 10 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 356031, ||r||/||r_0|| = 0.135676
+Fixed Point iteration 1 : |res| = 65.8894
+Solution at time 12 : 1.006 49.1683 43.8622 7.38765e+07
+[At end of temporal sequence: 12.000000]  memory footprint:  181.651  GB
+Solving time step from  12  to  13
+Fixed point iteration  0 : ||r|| = 2.02726e+08, ||r||/||r_0|| = 0.0231505
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 29 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 3.7556e+06, ||r||/||r_0|| = 0.000428875
+Fixed point iteration  1 : relative tolerance of the linear solver 0.116584
+Fixed point iteration  1 : 19 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 418877, ||r||/||r_0|| = 4.78342e-05
+Fixed Point iteration 0 : |res| = 80887.3
+Fixed point iteration  0 : ||r|| = 2.64699e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.165411
+Fixed point iteration  0 : 9 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.32133e+06, ||r||/||r_0|| = 0.49918
+Fixed point iteration  1 : relative tolerance of the linear solver 0.331366
+Fixed point iteration  1 : 11 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 361133, ||r||/||r_0|| = 0.136431
+Fixed Point iteration 1 : |res| = 40.0731
+Solution at time 13 : 1.0065 37.9894 12.754 7.39009e+07
+[At end of temporal sequence: 13.000000]  memory footprint:  181.651  GB
+Solving time step from  13  to  14
+Fixed point iteration  0 : ||r|| = 1.84808e+08, ||r||/||r_0|| = 0.0209935
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 29 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 3.40447e+06, ||r||/||r_0|| = 0.000386735
+Fixed point iteration  1 : relative tolerance of the linear solver 0.129288
+Fixed point iteration  1 : 18 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 442801, ||r||/||r_0|| = 5.03005e-05
+Fixed Point iteration 0 : |res| = 81753.5
+Fixed point iteration  0 : ||r|| = 2.65365e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.165868
+Fixed point iteration  0 : 9 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.29948e+06, ||r||/||r_0|| = 0.489696
+Fixed point iteration  1 : relative tolerance of the linear solver 0.338717
+Fixed point iteration  1 : 11 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 352838, ||r||/||r_0|| = 0.132964
+Fixed Point iteration 1 : |res| = 55.4935
+Solution at time 14 : 1.007 39.0322 39.4463 7.39186e+07
+[At end of temporal sequence: 14.000000]  memory footprint:  181.651  GB
+Solving time step from  14  to  15
+Fixed point iteration  0 : ||r|| = 1.71039e+08, ||r||/||r_0|| = 0.0193353
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 29 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 3.11937e+06, ||r||/||r_0|| = 0.000352633
+Fixed point iteration  1 : relative tolerance of the linear solver 0.14179
+Fixed point iteration  1 : 18 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 412593, ||r||/||r_0|| = 4.66421e-05
+Fixed Point iteration 0 : |res| = 82346.7
+Fixed point iteration  0 : ||r|| = 2.64806e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.167027
+Fixed point iteration  0 : 9 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.30273e+06, ||r||/||r_0|| = 0.491956
+Fixed point iteration  1 : relative tolerance of the linear solver 0.339515
+Fixed point iteration  1 : 11 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 355151, ||r||/||r_0|| = 0.134117
+Fixed Point iteration 1 : |res| = 79.6776
+Solution at time 15 : 1.0075 43.3177 66.8737 7.39311e+07
+[At end of temporal sequence: 15.000000]  memory footprint:  181.651  GB
+Solving time step from  15  to  16
+Fixed point iteration  0 : ||r|| = 1.60281e+08, ||r||/||r_0|| = 0.0180378
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 29 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 2.92599e+06, ||r||/||r_0|| = 0.000329285
+Fixed point iteration  1 : relative tolerance of the linear solver 0.151844
+Fixed point iteration  1 : 17 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 443171, ||r||/||r_0|| = 4.98736e-05
+Fixed Point iteration 0 : |res| = 82749
+Fixed point iteration  0 : ||r|| = 2.65095e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.167598
+Fixed point iteration  0 : 9 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.27738e+06, ||r||/||r_0|| = 0.481857
+Fixed point iteration  1 : relative tolerance of the linear solver 0.347817
+Fixed point iteration  1 : 10 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 345436, ||r||/||r_0|| = 0.130306
+Fixed Point iteration 1 : |res| = 162.486
+Solution at time 16 : 1.008 70.6657 146.315 7.39394e+07
+[At end of temporal sequence: 16.000000]  memory footprint:  181.651  GB
+Solving time step from  16  to  17
+Fixed point iteration  0 : ||r|| = 1.51709e+08, ||r||/||r_0|| = 0.0170014
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 29 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 2.80084e+06, ||r||/||r_0|| = 0.000313879
+Fixed point iteration  1 : relative tolerance of the linear solver 0.159297
+Fixed point iteration  1 : 17 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 413886, ||r||/||r_0|| = 4.63825e-05
+Fixed Point iteration 0 : |res| = 83068.9
+Fixed point iteration  0 : ||r|| = 2.64628e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.168601
+Fixed point iteration  0 : 9 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.27198e+06, ||r||/||r_0|| = 0.480667
+Fixed point iteration  1 : relative tolerance of the linear solver 0.350765
+Fixed point iteration  1 : 10 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 342511, ||r||/||r_0|| = 0.129431
+Fixed Point iteration 1 : |res| = 182.709
+Solution at time 17 : 1.0085 80.9754 163.786 7.39445e+07
+[At end of temporal sequence: 17.000000]  memory footprint:  181.651  GB
+Solving time step from  17  to  18
+Fixed point iteration  0 : ||r|| = 1.44743e+08, ||r||/||r_0|| = 0.0161568
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 29 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 2.67478e+06, ||r||/||r_0|| = 0.00029857
+Fixed point iteration  1 : relative tolerance of the linear solver 0.167465
+Fixed point iteration  1 : 17 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 403320, ||r||/||r_0|| = 4.50202e-05
+Fixed Point iteration 0 : |res| = 83252
+Fixed point iteration  0 : ||r|| = 2.64075e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.169623
+Fixed point iteration  0 : 9 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.30959e+06, ||r||/||r_0|| = 0.495918
+Fixed point iteration  1 : relative tolerance of the linear solver 0.342039
+Fixed point iteration  1 : 11 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 312673, ||r||/||r_0|| = 0.118403
+Fixed Point iteration 1 : |res| = 132.75
+Solution at time 18 : 1.009 66.0222 115.168 7.39469e+07
+[At end of temporal sequence: 18.000000]  memory footprint:  181.651  GB
+Solving time step from  18  to  19
+Fixed point iteration  0 : ||r|| = 1.39033e+08, ||r||/||r_0|| = 0.0154617
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 29 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 2.57211e+06, ||r||/||r_0|| = 0.000286041
+Fixed point iteration  1 : relative tolerance of the linear solver 0.1748
+Fixed point iteration  1 : 17 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 374325, ||r||/||r_0|| = 4.16281e-05
+Fixed Point iteration 0 : |res| = 83304.2
+Fixed point iteration  0 : ||r|| = 2.62638e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.171189
+Fixed point iteration  0 : 9 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.30369e+06, ||r||/||r_0|| = 0.496381
+Fixed point iteration  1 : relative tolerance of the linear solver 0.344873
+Fixed point iteration  1 : 11 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 325629, ||r||/||r_0|| = 0.123984
+Fixed Point iteration 1 : |res| = 163.401
+Solution at time 19 : 1.0095 75.0234 145.16 7.39468e+07
+[At end of temporal sequence: 19.000000]  memory footprint:  181.651  GB
+Solving time step from  19  to  20
+Fixed point iteration  0 : ||r|| = 1.34329e+08, ||r||/||r_0|| = 0.014886
+Fixed point iteration  0 : relative tolerance of the linear solver 0.01
+Fixed point iteration  0 : 28 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 2.74185e+06, ||r||/||r_0|| = 0.000303843
+Fixed point iteration  1 : relative tolerance of the linear solver 0.164559
+Fixed point iteration  1 : 17 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 409449, ||r||/||r_0|| = 4.53739e-05
+Fixed Point iteration 0 : |res| = 83380.6
+Fixed point iteration  0 : ||r|| = 2.62537e+06, ||r||/||r_0|| = 1
+Fixed point iteration  0 : relative tolerance of the linear solver 0.17186
+Fixed point iteration  0 : 9 iterations of the linear solver
+Fixed point iteration  1 : ||r|| = 1.2901e+06, ||r||/||r_0|| = 0.491398
+Fixed point iteration  1 : relative tolerance of the linear solver 0.349737
+Fixed point iteration  1 : 9 iterations of the linear solver
+Fixed point iteration  2 : ||r|| = 391916, ||r||/||r_0|| = 0.14928
+Fixed Point iteration 1 : |res| = 268.572
+Solution at time 20 : 1.01 115.758 242.345 7.39446e+07
+[At end of temporal sequence: 20.000000]  memory footprint:  181.651  GB
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+ |-- start timetable ----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                                                   |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                                                   |                  1 |          98.806990 |          98.823252 |          98.883927 |        100.000000% |          0.061397% |
+ | |--> Mesh::Constructor                                   |                  1 |          11.361549 |          11.366718 |          11.372642 |         11.501001% |          0.052111% |
+ |    |--> Mesh::LoadMeshInParallel                         |                  1 |          11.361509 |          11.366489 |          11.372590 |         11.500949% |          0.053679% |
+ | |--> FED::Constructor                                    |                  1 |           0.428807 |           0.432268 |           0.434854 |          0.439762% |          0.598109% |
+ | |--> PeriodicNonLinEvPB::constructor_with_bct            |                  1 |           2.445610 |           2.447753 |           2.449459 |          2.477105% |          0.069689% |
+ |    |--> PeriodicNonLinEvPB::set_bc                       |                  1 |           2.445597 |           2.447739 |           2.449445 |          2.477091% |          0.069665% |
+ | |--> common::print_mesh_information                      |                  1 |           0.000111 |           0.000209 |           0.000465 |          0.000470% |        122.068843% |
+ | |--> set_mgis_stuff                                      |                  1 |           1.319730 |           1.351792 |           1.376758 |          1.392297% |          1.846945% |
+ | |--> set_linear_solver                                   |                  1 |           0.000224 |           0.000256 |           0.000271 |          0.000274% |          5.885192% |
+ |    |--> NLEPIB::updateLinearSolver                       |                  1 |           0.000006 |           0.000008 |           0.000009 |          0.000009% |         13.473452% |
+ | |--> NLEP::solve                                         |                 47 |          82.998689 |          83.027973 |          83.061848 |         83.999342% |          0.040800% |
+ |    |--> NLEPIB::setup                                    |                 47 |           0.000871 |           0.030022 |           0.063975 |          0.064697% |        113.095823% |
+ |    |--> NLEPIB::solve                                    |                 47 |          82.997519 |          82.997716 |          82.998505 |         83.935284% |          0.000951% |
+ |       |--> FPS::Mult                                     |                 47 |          79.856738 |          79.856889 |          79.857327 |         80.758653% |          0.000549% |
+ |          |--> FPS::integrate                             |                163 |          23.700119 |          23.700860 |          23.701098 |         23.968605% |          0.001005% |
+ |             |--> NS::getJacobian                         |                  1 |           5.717332 |           5.750206 |           5.764165 |          5.829224% |          0.242767% |
+ |             |--> NS::setLinearSolverOperator             |                  1 |           0.000035 |           0.000037 |           0.000042 |          0.000043% |         12.948954% |
+ |          |--> NS::computeResidual                        |                162 |           0.443623 |           0.443738 |           0.443912 |          0.448922% |          0.039178% |
+ |          |--> NS::getJacobian                            |                113 |           5.428347 |           5.448723 |           5.556184 |          5.618895% |          1.972222% |
+ |          |--> NS::setLinearSolverOperator                |                113 |           0.000142 |           0.000162 |           0.000198 |          0.000200% |         22.605276% |
+ |          |--> MFEM::Mult(r,c)                            |                113 |          50.141420 |          50.249230 |          50.269859 |         50.837240% |          0.041054% |
+ |       |--> NLEPIB::computePrediction                     |                 19 |           3.140299 |           3.140356 |           3.140413 |          3.175858% |          0.001810% |
+ |          |--> PRED::integrate                            |                 19 |           3.090469 |           3.090497 |           3.090525 |          3.125407% |          0.000917% |
+ |          |--> PRED::residual                             |                 19 |           0.048904 |           0.048916 |           0.048934 |          0.049486% |          0.035915% |
+ | |--> computeMacroscopicCauchyStress                      |                 47 |           0.041632 |           0.042348 |           0.042519 |          0.042999% |          0.402990% |
+ |    |--> NLEPIB::computeIntegrationPointsWeightsByKernels |                  1 |           0.000802 |           0.001074 |           0.001442 |          0.001458% |         34.202160% |
+ | |--> common::post_processing_step                        |                 20 |           0.119885 |           0.121591 |           0.121859 |          0.123234% |          0.219987% |
+ |    |--> NLEP::executePostProcessings                     |                 20 |           0.119868 |           0.121572 |           0.121842 |          0.123217% |          0.221950% |
+ |       |--> NLEP::PP::execute                             |                 20 |           0.119845 |           0.121552 |           0.121827 |          0.123202% |          0.226383% |
+ | |--> NLEPIB::update                                      |                 20 |           0.021681 |           0.022492 |           0.023253 |          0.023516% |          3.383479% |
+ |-- end timetable ------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ copies of the arrays of the materials
+ host to device: 40 copies, 14324.3 MB, 0.127034 s
+ device to host: 0 copies, 0 MB, 0 s
