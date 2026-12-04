@@ -856,9 +856,10 @@ same way in both orderings (same number of entries; their columns are
 grouped by node by dimension). Measured, this is worth 11 % of the time
 of the linear solves on the polycrystal (6 % of the loop) and 8 % on the
 beam (7 % of the loop). The lever on the linear solver would be the
-storage of the matrix by 3×3 blocks (BSR, as Manta does with PETSc),
-which the path through hypre does not use: an estimate of 25 to 30 % of
-the memory traffic of the product by the matrix, **not measured**.
+storage of the matrix by 3×3 blocks (BSR), which neither the path through
+hypre nor Manta uses (Manta's beam gives PETSc an AIJ matrix of block size
+1, see results/manta-beam-2026-12-04): an estimate of 25 to 30 % of the
+memory traffic of the product by the matrix, **not measured**.
 
 ## Jobs
 
