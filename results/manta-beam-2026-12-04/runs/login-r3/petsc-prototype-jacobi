@@ -1,0 +1,22 @@
+# Options of PETSc of the linear solver petsc of the beam (-ls petsc -petsco
+# petsc-cg-amg.txt, unknowns ordered by vector dimension: -ord byVDIM):
+# conjugate gradient of PETSc preconditioned by one V-cycle of BoomerAMG
+# (PCHYPRE), with the settings that the HypreBoomerAMG preconditioner of
+# mfem-mgis gives to BoomerAMG with hypre on the host (MFEM 4.10,
+# HypreBoomerAMG::SetDefaultOptions, then SetSystemsOptions(3) of the
+# strategy System: HMIS coarsening, extended+i interpolation of at most 4
+# entries per row, l1-scaled hybrid symmetric Gauss-Seidel, one sweep,
+# Gaussian elimination on the coarsest level, no aggressive coarsening,
+# strength threshold 0.5, three functions, natural ordering of the
+# relaxation, 25 levels at most), and the stopping test of the conjugate
+# gradients of hypre and of MFEM (norm of the residual in the metric of the
+# preconditioner, relative to its initial value, null initial guess).
+# The beam of Manta reads the same options with the prefix of its system
+# (results/manta-beam-2026-12-04).
+-ksp_type cg
+-ksp_norm_type natural
+-ksp_rtol 1e-4
+-ksp_atol 0
+-ksp_max_it 20000
+-pc_type jacobi
+-ksp_converged_reason

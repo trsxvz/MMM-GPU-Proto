@@ -1,0 +1,20 @@
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 16
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 17
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 16
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 17
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 16
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 15
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 17
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 18
+step 1: prediction, ||r|| = 6392364807
+step 1: iteration 0, ||r|| = 12763597.05, ||r||/||r0|| = 0.001996694093, constrained rows 0
+step 1: iteration 1, ||r|| = 1266252.451, ||r||/||r0|| = 0.0001980882645, constrained rows 0
+step 1: iteration 2, ||r|| = 551.7602813, ||r||/||r0|| = 8.631551828e-08, constrained rows 0
+step 1: iteration 3, ||r|| = 0.03281576552, ||r||/||r0|| = 5.133587727e-12, constrained rows 0
+step 2: prediction, ||r|| = 6392364807
+step 2: iteration 0, ||r|| = 104205855.5, ||r||/||r0|| = 0.01630161273, constrained rows 0
+step 2: iteration 1, ||r|| = 17662935.78, ||r||/||r0|| = 0.002763130127, constrained rows 0
+step 2: iteration 2, ||r|| = 35497.28642, ||r||/||r0|| = 5.553075817e-06, constrained rows 0
+step 2: iteration 3, ||r|| = 2.561881382, ||r||/||r0|| = 4.007720866e-10, constrained rows 0
+manta beam: dofs 459 | method newton | ||u|| 3.264041276 | iterations per step: 3 3 | total 6
+manta beam: loop 0.044 s | mesh 0.021 s | start 0.039 s | prediction assembly 0.016 s (2) | prediction solve 0.008 s | k0 setup 0.000 s | assembly 0.005 s (8) | solve 0.013 s (6) | update 0.000 s | other 0.001 s | k0 iterations 0

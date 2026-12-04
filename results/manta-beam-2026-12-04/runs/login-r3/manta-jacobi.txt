@@ -1,0 +1,37 @@
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 522
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 862
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 522
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 862
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 522
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 862
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 522
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 861
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 858
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 522
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 876
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 889
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 887
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 522
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 911
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 916
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 745
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 522
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 923
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 937
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 930
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 522
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 946
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 805
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 939
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 522
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 956
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 958
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 828
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 955
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 522
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 962
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 966
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 831
+  Linear fieldsplit_u_ solve converged due to CONVERGED_RTOL iterations 962
+manta beam: dofs 15795 | method newton | ||u|| 18.3857363 | iterations per step: 1 1 1 2 3 3 3 3 4 4 | total 25
+manta beam: loop 8.966 s | mesh 0.211 s | start 0.278 s | prediction assembly 0.682 s (10) | prediction solve 1.241 s | k0 setup 0.000 s | assembly 1.655 s (35) | solve 5.348 s (25) | update 0.036 s | other 0.004 s | k0 iterations 0
