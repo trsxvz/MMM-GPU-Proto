@@ -14,7 +14,8 @@ import re
 import sys
 
 SECTIONS = ("NLEP::solve", "NLEPIB::computePrediction", "PRED::integrate",
-            "PRED::forms", "PRED::assemble", "PRED::solve", "FPS::integrate",
+            "PRED::forms", "PRED::assemble", "PRED::solve", "FPS::Mult",
+            "FPS::integrate", "NS::Mult", "NS::processNewUnknownsEstimate",
             "NS::computeResidual", "NS::getJacobian",
             "NS::setLinearSolverOperator", "MFEM::Mult(r,c)",
             "NLEPIB::update")
@@ -69,6 +70,14 @@ def main(path):
         if m:
             calls += int(m.group(1))
             behaviour += float(m.group(2))
+            continue
+        # events of the log of PETSc (-log_view): number of calls and
+        # maximum time over the processes
+        m = re.match(r"(PCSetUp|PCApply|KSPSolve|MatMult|MatConvert|MatPtAP|"
+                     r"MatAssemblyEnd|MatZeroRowsCol|MatSetValues)\s+(\d+)\s+"
+                     r"\S+\s+(\S+)\s", line)
+        if m:
+            values["log_" + m.group(1)] = f"{m.group(2)}:{m.group(3)}"
             continue
         fields = [f.strip() for f in line.split("|")]
         for name in SECTIONS:

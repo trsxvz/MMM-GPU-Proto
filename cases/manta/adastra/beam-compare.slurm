@@ -31,6 +31,8 @@
 # FM_REFINEMENT times (6 by default): by MFEM in the prototype (-r), by MFEM
 # in meshes/beam-r<r>.msh for Manta (bin/beam-mesh, written if absent).
 # Linear tolerance FM_LT (1e-4), Newton 1e-8, FM_STEPS steps (10).
+# FM_PETSC_OPTIONS: global options of PETSc of all the computations (variable
+# PETSC_OPTIONS), for instance -log_view.
 #
 # usage: FM_RUNS="manta petsc ..." [FM_ROUNDS=2] [FM_REFINEMENT=6] \
 #          sbatch -A <account> scripts/adastra/beam-compare.slurm
@@ -79,6 +81,9 @@ cp "$M/petsc-cg-amg.txt" "$out/petsc-prototype"
 echo "-ksp_converged_reason" >> "$out/petsc-prototype"
 sed -i "s/^-ksp_rtol .*/-ksp_rtol $lt/" "$out/petsc-manta" "$out/petsc-prototype"
 sed -i "s/^-fieldsplit_u_ksp_rtol .*/-fieldsplit_u_ksp_rtol $lt/" "$out/petsc-manta"
+# global options of PETSc of all the computations (for instance -log_view),
+# read by PetscInitialize in both codes
+export PETSC_OPTIONS=${FM_PETSC_OPTIONS:-}
 log "start, nodes ${SLURM_JOB_NODELIST:-}, runs ${runs[*]}, rounds $rounds," \
   "refinement $r, steps $steps, linear tolerance $lt," \
   "Manta $(sha256sum "$M/beam/manta-beam" | cut -c1-12)," \
