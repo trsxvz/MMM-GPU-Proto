@@ -17,6 +17,9 @@
 #ifdef MFEM_USE_MPI
 #include "mfem/linalg/hypre.hpp"
 #endif /* MFEM_USE_MPI */
+#ifdef MFEM_MGIS_HAVE_PETSC
+#include "mfem/linalg/petsc.hpp"
+#endif /* MFEM_MGIS_HAVE_PETSC */
 #include "MGIS/Raise.hxx"
 #include "MGIS/Profiling.hxx"
 #include "MFEMMGIS/Profiler.hxx"
@@ -52,9 +55,16 @@ namespace mfem_mgis {
       return std::make_unique<mfem::HypreParMatrix>(*m);
     }
 #endif /* MFEM_USE_MPI */
+#ifdef MFEM_MGIS_HAVE_PETSC
+    // tangent operator in the format of PETSc (see `TangentOperatorFormat`)
+    if (const auto* const m = dynamic_cast<const mfem::PetscParMatrix*>(a);
+        m != nullptr) {
+      return std::make_unique<mfem::PetscParMatrix>(*m);
+    }
+#endif /* MFEM_MGIS_HAVE_PETSC */
     raise(
         "FixedPointSolver: the elastic operator is neither a sparse matrix "
-        "nor a parallel matrix of hypre");
+        "nor a parallel matrix of hypre or of PETSc");
   }  // end of copyAssembledOperator
 
   namespace {

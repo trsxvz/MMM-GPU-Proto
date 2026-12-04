@@ -1,7 +1,8 @@
 /*!
  * \file   cases/beam/solver-options.hxx
  * \brief  Options given as `Name=value` on the command line of the beam
- * cases: multigrids (BoomerAMG, AmgX), accelerations and fixed point solver
+ * cases: multigrids (BoomerAMG, AmgX), accelerations and fixed point
+ * solver; options of PETSc read in a file
  */
 
 #ifndef LIB_CASES_BEAM_SOLVER_OPTIONS_HXX
@@ -9,6 +10,8 @@
 
 #include <string>
 #include <cstdlib>
+#include <fstream>
+#include <sstream>
 #include <iostream>
 #include <algorithm>
 #include <string_view>
@@ -57,6 +60,47 @@ inline mfem_mgis::Parameters parseNameValueOptions(const std::string& o,
   }
   return params;
 }  // end of parseNameValueOptions
+
+/*!
+ * \return the options of PETSc read in a file, one option per line, given
+ * as on the command line of a program of PETSc without prefix, with or
+ * without the leading dash, for instance `-ksp_type cg` or
+ * `pc_hypre_boomeramg_coarsen_type HMIS`; an option without value is a
+ * flag. The empty lines and the lines starting with `#` are ignored. The
+ * values are kept as strings (the options database of PETSc reads them).
+ * The same file, each option being prefixed, is given to the other codes
+ * which read the options database of PETSc (the beam of Manta, see
+ * results/manta-beam-2026-12-04).
+ * \param[in] file: file
+ */
+inline mfem_mgis::Parameters parsePETScOptionsFile(const std::string& file) {
+  auto params = mfem_mgis::Parameters{};
+  auto in = std::ifstream{file};
+  if (!in) {
+    std::cerr << "the file of the options of PETSc '" << file
+              << "' can't be read\n";
+    std::exit(EXIT_FAILURE);
+  }
+  auto line = std::string{};
+  while (std::getline(in, line)) {
+    auto words = std::istringstream{line};
+    auto name = std::string{};
+    if ((!(words >> name)) || (name.front() == '#')) {
+      continue;
+    }
+    name.erase(0, name.find_first_not_of('-'));
+    auto value = std::string{};
+    words >> value;
+    auto extra = std::string{};
+    if ((name.empty()) || (words >> extra)) {
+      std::cerr << "invalid option of PETSc '" << line << "' in '" << file
+                << "'\n";
+      std::exit(EXIT_FAILURE);
+    }
+    params.replaceOrInsert(name, value);
+  }
+  return params;
+}  // end of parsePETScOptionsFile
 
 /*!
  * \return the options of BoomerAMG given as `Name=value` separated by

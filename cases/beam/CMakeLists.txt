@@ -22,6 +22,38 @@ if(NOT MFEM_USE_MUMPS STREQUAL "NO")
   add_test(NAME beam-mumps
     COMMAND mpirun -n 2 ./beam -r 1 -n 2 -ls mumps -en ${norm})
 endif()
+# conjugate gradient of PETSc and BoomerAMG through PETSc, configured by the
+# file of options of PETSc shared with the beam of Manta: if MFEM is built
+# with PETSc (mfem-mgis then uses it unless built with enable-petsc=OFF)
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/petsc-cg-amg.txt"
+  "${CMAKE_CURRENT_BINARY_DIR}/petsc-cg-amg.txt" COPYONLY)
+# The tangent operator and the operator of the prediction are then
+# assembled in the format of PETSc (TangentOperatorFormat Automatic of
+# mfem-mgis, patch 0324): element by element by MFEM, or by the kernels of
+# mfem-mgis; with the format of hypre (parameter forced by the environment),
+# the Krylov solver of PETSc copies the matrices of hypre. Same solution.
+if(MFEM_USE_PETSC STREQUAL "YES")
+  set(_petsc_beam ./beam -r 1 -n 2 -ls petsc -petsco petsc-cg-amg.txt
+                  -ord byVDIM -en ${norm})
+  add_test(NAME beam-petsc COMMAND mpirun -n 2 ${_petsc_beam})
+  set(_kernels "MFEM_MGIS_BEHAVIOUR_INTEGRATION=Batch"
+    "MFEM_MGIS_GRADIENTS_COMPUTATION=Kernels"
+    "MFEM_MGIS_INNER_FORCES_COMPUTATION=Kernels"
+    "MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION=Kernels")
+  add_test(NAME beam-petsc-kernels COMMAND mpirun -n 2 ${_petsc_beam})
+  set_tests_properties(beam-petsc-kernels PROPERTIES ENVIRONMENT
+    "${_kernels}")
+  add_test(NAME beam-petsc-kernels-hypre-format
+    COMMAND mpirun -n 2 ${_petsc_beam})
+  set_tests_properties(beam-petsc-kernels-hypre-format PROPERTIES ENVIRONMENT
+    "${_kernels};MFEM_MGIS_TANGENT_OPERATOR_FORMAT=Hypre")
+  # the format of PETSc refused by the conjugate gradient of hypre
+  add_test(NAME beam-petsc-format-hypre-solver
+    COMMAND mpirun -n 2 ./beam -r 1 -n 2 -ls pcg-amg -en ${norm})
+  set_tests_properties(beam-petsc-format-hypre-solver PROPERTIES
+    ENVIRONMENT "${_kernels};MFEM_MGIS_TANGENT_OPERATOR_FORMAT=PETSc"
+    WILL_FAIL TRUE)
+endif()
 # sequential computations: with UMFPACK, which is not available with MFEM in
 # single precision (no SuiteSparse), or with the conjugate gradient of MFEM
 # and a Jacobi preconditioner. The comparison of the norm detects a wrong

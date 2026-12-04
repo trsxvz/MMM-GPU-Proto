@@ -265,6 +265,11 @@ The overall plan is in [plan-mfem-mgis.md](plan-mfem-mgis.md).
      the `FieldDataStore` of Manta stores the fields of an element
      (patch 0323: layout `Records`, MGIS patch 0106: point stride of the
      layouts; results/manta-layout-2026-12-04);
+   - tangent operator and operator of the prediction assembled in the AIJ
+     format of PETSc when the linear solver is a Krylov solver of PETSc,
+     which uses them without copy (patch 0324: parameter
+     `TangentOperatorFormat`, variable `MFEM_MGIS_TANGENT_OPERATOR_FORMAT`;
+     results/manta-beam-2026-12-04);
    - direct assembly in the sparse matrix (pattern built from the
      elements, positions of the entries computed once, exchanges kept), by
      atomic additions or in a fixed order, which makes the results

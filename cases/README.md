@@ -135,7 +135,12 @@ verbosity of the non linear solver (`-vl`), direct solver cuDSS on the GPU
 (`-ls cudss`, `-els cudss`, requires a mfem-mgis which provides it) and
 reuse of the analysis of the direct solvers, for the problem as well as
 for the elastic operator (`-mra`, ignored with a warning without a direct
-solver). The tool `beam-k0` solves the elastic operator K0 alone, with the
+solver), Krylov solver of PETSc and its preconditioner (`-ls petsc
+-petsco <file>`: options of PETSc read in a file, for instance
+`beam/petsc-cg-amg.txt`, the conjugate gradient of PETSc and BoomerAMG with
+the settings of mfem-mgis, shared with the beam of Manta; requires
+mfem-mgis built with PETSc, whose tangent operator is then assembled in the
+format of PETSc). The tool `beam-k0` solves the elastic operator K0 alone, with the
 setup and the resolutions timed separately. The options of mfem-mgis
 apply to all the cases: `--device`, `--hypre-device-pool-size` (`-hdps`),
 `--hypre-on-host`, `--execution cpu|gpu|mixed` (`-x`) and, in `mixed`

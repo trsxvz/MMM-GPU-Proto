@@ -59,6 +59,9 @@ namespace mfem_mgis {
       NonLinearEvolutionProblemImplementationBase::TangentOperatorAssembly =
           "TangentOperatorAssembly";
   const char* const
+      NonLinearEvolutionProblemImplementationBase::TangentOperatorFormat =
+          "TangentOperatorFormat";
+  const char* const
       NonLinearEvolutionProblemImplementationBase::QuadratureDataLayout =
           quadrature_data_layout_parameter;
   const char* const
@@ -79,6 +82,7 @@ namespace mfem_mgis {
         NonLinearEvolutionProblemImplementationBase::InnerForcesComputation,
         NonLinearEvolutionProblemImplementationBase::TangentOperatorComputation,
         NonLinearEvolutionProblemImplementationBase::TangentOperatorAssembly,
+        NonLinearEvolutionProblemImplementationBase::TangentOperatorFormat,
         NonLinearEvolutionProblemImplementationBase::QuadratureDataLayout,
         NonLinearEvolutionProblemImplementationBase::MeshPointsDataLayout,
         NonLinearEvolutionProblemImplementationBase::GradientsKernels};
@@ -236,6 +240,44 @@ namespace mfem_mgis {
   }  // end of useOrderedTangentOperatorAssembly
 
   /*!
+   * \return the format of the parallel matrices of the tangent operator
+   * given by the `TangentOperatorFormat` parameter, or by the
+   * `MFEM_MGIS_TANGENT_OPERATOR_FORMAT` environment variable: `Automatic`
+   * (default), `Hypre` or `PETSc`
+   * \param[in] p: parameters
+   */
+  [[nodiscard]] static NonLinearEvolutionProblemImplementationBase::
+      TangentOperatorFormatMode
+      getTangentOperatorFormat(attributes::Throwing, const Parameters& p) {
+    using Mode =
+        NonLinearEvolutionProblemImplementationBase::TangentOperatorFormatMode;
+    const auto* const n =
+        NonLinearEvolutionProblemImplementationBase::TangentOperatorFormat;
+    const auto* const v = "MFEM_MGIS_TANGENT_OPERATOR_FORMAT";
+    const auto* const e = std::getenv(v);
+    const auto d = std::string{e != nullptr ? e : "Automatic"};
+    const auto value = get_if<std::string>(throwing, p, n, d);
+    if (value == "Automatic") {
+      return Mode::AUTOMATIC;
+    }
+    if (value == "Hypre") {
+      return Mode::HYPRE;
+    }
+    if (value == "PETSc") {
+#ifndef MFEM_MGIS_HAVE_PETSC
+      raise("the format 'PETSc' of the tangent operator requires mfem-mgis "
+            "built with PETSc");
+#endif /* MFEM_MGIS_HAVE_PETSC */
+      return Mode::PETSC;
+    }
+    const auto origin = contains(p, n)
+                            ? "parameter '" + std::string{n} + "'"
+                            : "environment variable '" + std::string{v} + "'";
+    raise("invalid value '" + value + "' for " + origin +
+          " (expected 'Automatic', 'Hypre' or 'PETSc')");
+  }  // end of getTangentOperatorFormat
+
+  /*!
    * \return true if the kernels of the gradients compute the derivatives of
    * the unknowns at their points, as given by the `GradientsKernels`
    * parameter, or by the `MFEM_MGIS_GRADIENTS_KERNELS` environment variable:
@@ -305,7 +347,8 @@ namespace mfem_mgis {
                        NonLinearEvolutionProblemImplementationBase::
                            TangentOperatorComputation))),
         ordered_tangent_operator_assembly(
-            useOrderedTangentOperatorAssembly(throwing, p)) {
+            useOrderedTangentOperatorAssembly(throwing, p)),
+        tangent_operator_format(getTangentOperatorFormat(throwing, p)) {
     // the layouts are checked even without the multi-material integrator
     const auto layout = getQuadratureDataLayoutSpecification(may_throw, p);
     const auto mesh_points_layout =

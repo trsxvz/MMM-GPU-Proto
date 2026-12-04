@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `TangentOperatorFormat` parameter of the parallel non linear evolution
+  problems (default given by the environment variable
+  `MFEM_MGIS_TANGENT_OPERATOR_FORMAT`): the assembled tangent operator and
+  the operator of the prediction assembled by kernels are parallel matrices
+  of hypre (`Hypre`) or matrices of PETSc in the AIJ format (`PETSc`); by
+  default (`Automatic`), matrices of PETSc when the linear solver of the
+  problem is a Krylov solver of PETSc (`PETScLinearSolver`), which then uses
+  them without copy, matrices of hypre otherwise. The essential degrees of
+  freedom of the matrices of PETSc assembled by kernels are eliminated in
+  place. `NewtonK0` copies an elastic operator of PETSc.
 - update of partial quadrature functions and grid functions defined on
   different meshes (whole mesh, submeshes of materials or of boundaries),
   see `MeshDiscretization::getElementsMapping` and `getInverseMapping`

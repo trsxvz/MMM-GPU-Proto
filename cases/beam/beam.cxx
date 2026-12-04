@@ -52,6 +52,7 @@ int main(int argc, char** argv) {
   const char* amg_options = "";
   const char* amgx_configuration_file = "";
   const char* amgx_options = "";
+  const char* petsc_options_file = "";
   auto amgx_single_precision = false;
   auto amgx_aggregation = false;
   auto amgx_nodal_blocks = false;
@@ -107,7 +108,9 @@ int main(int argc, char** argv) {
                  "tangent operator to the next) and cg-muelu-sgs (the same, "
                  "with the default smoother of MueLu, symmetric Gauss-Seidel) "
                  "require mfem-mgis built with Trilinos, and compute where "
-                 "MFEM computes.");
+                 "MFEM computes. petsc: Krylov solver of PETSc and its "
+                 "preconditioner, configured by the options of the file "
+                 "-petsco (requires mfem-mgis built with PETSc).");
   args.AddOption(&chebyshev_order, "-cho", "--chebyshev-order",
                  "Order of the Chebyshev smoother (linear solver "
                  "cg-chebyshev).");
@@ -194,6 +197,15 @@ int main(int argc, char** argv) {
                  "name=value separated by commas with the names of AmgX, "
                  "for instance strength_threshold=0.8,interpolator=MULTIPASS "
                  "(amgx, cg-amgx, amgx-pcg).");
+  args.AddOption(&petsc_options_file, "-petsco", "--petsc-options-file",
+                 "File of the options of PETSc of the linear solver petsc, "
+                 "one per line, without prefix, with or without the leading "
+                 "dash (for instance '-ksp_type cg', '-pc_type hypre', "
+                 "'-pc_hypre_boomeramg_coarsen_type HMIS'); the lines "
+                 "starting with # are ignored. The Krylov solver of PETSc "
+                 "reads them from the options database, with its own prefix; "
+                 "the tolerance -lt is not used. No rigid body mode is given "
+                 "to the preconditioner.");
   args.AddOption(&amgx_single_precision, "-amgxs", "--amgx-single-precision",
                  "-no-amgxs", "--no-amgx-single-precision",
                  "Computations of AmgX in single precision (tolerance of "
@@ -568,6 +580,21 @@ int main(int argc, char** argv) {
     } else if (ls == "amgx-pcg") {
       problem.setLinearSolver(
           ctx, "AmgXPCG", amgxPCGOptions(amgx, linear_tolerance, 2000)) |
+          or_die;
+    } else if (ls == "petsc") {
+      // Krylov solver of PETSc and its preconditioner, all their settings
+      // (type, norm and tolerances of the stopping test, preconditioner)
+      // being read from the options database of PETSc, so that the same
+      // options configure the solver of another code using PETSc
+      if (std::string_view{petsc_options_file}.empty()) {
+        std::cerr << "the linear solver petsc requires the options of PETSc "
+                     "(-petsco)\n";
+        abort(EXIT_FAILURE);
+      }
+      problem.setLinearSolver(
+          ctx, "PETScLinearSolver",
+          {{"Options", parsePETScOptionsFile(petsc_options_file)},
+           {"RigidBodyModes", false}}) |
           or_die;
     } else if (ls == "cg-jacobi") {
       // conjugate gradient of MFEM with a Jacobi preconditioner: usable with
