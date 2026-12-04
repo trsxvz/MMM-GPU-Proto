@@ -1,0 +1,2251 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Fri, 4 Dec 2026 13:30:00 +0100
+Subject: [PATCH] Tangent operator of PETSc with a kept pattern; numbering of
+ the unknowns of the linear systems
+
+The tangent operator in the AIJ format of PETSc assembled by kernels is
+built with a pattern kept from one assembly to the next, as the global
+matrix of hypre: batch::PETScGlobalStiffnessMatrix gives the global
+coordinates of the entries of the local matrix to MatSetPreallocationCOO at
+the first assembly (PETSc computes the pattern, the sums and the exchanges)
+and the values of the local matrix to MatSetValuesCOO at the following
+ones; the essential degrees of freedom are eliminated in place
+(MatZeroRowsColumns keeps the pattern). Both global matrices read the
+global numbers of the local degrees of freedom in a prolongation
+(batch::getGlobalTrueDegreesOfFreedom), the one of the space or the one of
+another numbering of the true degrees of freedom. The products PtAP of
+hypre and of PETSc at each assembly (patch 0324 for PETSc) are given by
+the values HypreProduct and PETScProduct of TangentOperatorFormat.
+
+Parameter LinearSystemNumbering of the parallel non linear evolution
+problems (or MFEM_MGIS_LINEAR_SYSTEM_NUMBERING): Native (default) or RCM,
+the reverse Cuthill-McKee ordering of the graph of the nodes owned by each
+process (computeReverseCuthillMcKeeOrdering), computed once on the host,
+the couplings with the other processes being ignored and the ownership
+kept; the components of a node keep their positions (byVDIM: contiguous;
+byNODES: the nodes permuted in the same way in the block of each
+component), so that the description of the unknowns given to BoomerAMG
+(number of functions) still holds. LinearSystemRenumbering builds the
+prolongation of the new numbering, P Q^T; the tangent operator and the
+operator of the prediction are assembled by kernels with a kept pattern
+directly in the new numbering (hypre or PETSc) and given to the solvers as
+NumberedOperator (the operator seen in the numbering of the space); the
+linear solver of the problem and the solver of the elastic operator of
+the FixedPoint solver (NewtonK0) are wrapped in NumberedLinearSolver,
+which permutes the right-hand side and the solution once per resolution
+(gather kernels, on the device if the vectors use it) and reports the
+convergence, the iterations and the tolerance of the wrapped solver. The
+numbering is refused by the sequential problems, the tangent operator
+applied without assembly, the stiffness matrices computed element by
+element and the products PtAP. Test LinearSystemNumberingTest: orderings
+of graphs, global matrices of hypre and of PETSc in the new numbering
+compared to the ones of the space before and after elimination (P1, P2,
+one and three components, byNODES, byVDIM), resolutions by the conjugate
+gradient of MFEM through NumberedLinearSolver, on 1, 2 and 4 processes,
+on the host and on the GPU.
+---
+ CHANGELOG.md                                  |  20 +
+ include/CMakeLists.txt                        |   1 +
+ .../MFEMMGIS/Batch/GlobalStiffnessMatrix.hxx  | 120 +++++-
+ include/MFEMMGIS/LinearSystemNumbering.hxx    | 216 ++++++++++
+ ...onLinearEvolutionProblemImplementation.hxx |  65 +++
+ ...nearEvolutionProblemImplementationBase.hxx |  57 ++-
+ src/Batch/GlobalStiffnessMatrix.cxx           | 181 +++++++-
+ src/CMakeLists.txt                            |   1 +
+ src/FixedPointSolver.cxx                      |  19 +
+ src/LinearSystemNumbering.cxx                 | 406 ++++++++++++++++++
+ ...onLinearEvolutionProblemImplementation.cxx | 255 +++++++++--
+ ...nearEvolutionProblemImplementationBase.cxx |  59 ++-
+ tests/CMakeLists.txt                          |  28 ++
+ tests/LinearSystemNumberingTest.cxx           | 372 ++++++++++++++++
+ 14 files changed, 1731 insertions(+), 69 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index d9492e3d..30e873d7 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -18,6 +18,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+   them without copy, matrices of hypre otherwise. The essential degrees of
+   freedom of the matrices of PETSc assembled by kernels are eliminated in
+   place. `NewtonK0` copies an elastic operator of PETSc.
++- tangent operator in the AIJ format of PETSc assembled with a kept pattern
++  (`batch::PETScGlobalStiffnessMatrix`: `MatSetPreallocationCOO` at the
++  first assembly, `MatSetValuesCOO` at the following ones), as the global
++  matrix of hypre (`batch::GlobalStiffnessMatrix`), both reading the global
++  numbers of the local degrees of freedom in a prolongation
++  (`batch::getGlobalTrueDegreesOfFreedom`); the products PᵀAP at each
++  assembly are given by the values `HypreProduct` and `PETScProduct` of
++  `TangentOperatorFormat`
++- `LinearSystemNumbering` parameter of the parallel non linear evolution
++  problems (default given by the environment variable
++  `MFEM_MGIS_LINEAR_SYSTEM_NUMBERING`): `Native` (default) or `RCM`, the
++  reverse Cuthill-McKee ordering (`computeReverseCuthillMcKeeOrdering`) of
++  the graph of the nodes owned by each process, computed once, the
++  components of a node keeping their positions (`byVDIM`, `byNODES`); the
++  tangent operator and the operator of the prediction assembled by kernels
++  with a kept pattern in the new numbering (`LinearSystemRenumbering`)
++  and seen in the numbering of the space (`NumberedOperator`), the linear
++  solvers of the problem and of `NewtonK0` wrapped in
++  `NumberedLinearSolver`, which permute the vectors once per resolution
++  (on the device if any); test `LinearSystemNumberingTest`
+ - update of partial quadrature functions and grid functions defined on
+   different meshes (whole mesh, submeshes of materials or of boundaries),
+   see `MeshDiscretization::getElementsMapping` and `getInverseMapping`
+diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
+index 667ea8c7..ccb43f81 100644
+--- a/include/CMakeLists.txt
++++ b/include/CMakeLists.txt
+@@ -74,6 +74,7 @@ mfem_mgis_header(MFEMMGIS LinearSolverHandler.hxx)
+ mfem_mgis_header(MFEMMGIS LinearSolverFactory.hxx)
+ mfem_mgis_header(MFEMMGIS LinearSolverDescription.hxx)
+ mfem_mgis_header(MFEMMGIS LinearSolverConvergenceReport.hxx)
++mfem_mgis_header(MFEMMGIS LinearSystemNumbering.hxx)
+ mfem_mgis_header(MFEMMGIS PreconditionerFactory.hxx)
+ mfem_mgis_header(MFEMMGIS AnalyticalTests.hxx)
+ mfem_mgis_header(MFEMMGIS BoundaryUtilities.hxx)
+diff --git a/include/MFEMMGIS/Batch/GlobalStiffnessMatrix.hxx b/include/MFEMMGIS/Batch/GlobalStiffnessMatrix.hxx
+index 177c4ed6..070ec91b 100644
+--- a/include/MFEMMGIS/Batch/GlobalStiffnessMatrix.hxx
++++ b/include/MFEMMGIS/Batch/GlobalStiffnessMatrix.hxx
+@@ -22,10 +22,25 @@ namespace mfem {
+   // forward declarations
+   class SparseMatrix;
+   class ParFiniteElementSpace;
++#ifdef MFEM_MGIS_HAVE_PETSC
++  class PetscParMatrix;
++#endif /* MFEM_MGIS_HAVE_PETSC */
+ }  // end of namespace mfem
+ 
+ namespace mfem_mgis::batch {
+ 
++  /*!
++   * \return the global numbers of the true degrees of freedom of the local
++   * degrees of freedom of a finite element space, read in a copy of its
++   * prolongation (or of a prolongation in another numbering of the true
++   * degrees of freedom, see `LinearSystemRenumbering`), or an empty vector
++   * if a row of the prolongation has not a single entry equal to one (on
++   * this process)
++   * \param[in] P: prolongation
++   */
++  MFEM_MGIS_EXPORT std::vector<HYPRE_BigInt> getGlobalTrueDegreesOfFreedom(
++      const mfem::HypreParMatrix& P);
++
+   /*!
+    * \brief global matrix of a parallel finite element space, `Pᵀ A P`, `A`
+    * being the block diagonal matrix of the local matrices of the processes
+@@ -90,8 +105,13 @@ namespace mfem_mgis::batch {
+      * \brief constructor
+      * \param[in] f: finite element space (see `isSupported`), which must
+      * outlive this object
++     * \param[in] P: prolongation giving the numbering of the true degrees
++     * of freedom of the global matrix (`LinearSystemRenumbering`), the one
++     * of the space if null; it must outlive this object
+      */
+-    explicit GlobalStiffnessMatrix(const mfem::ParFiniteElementSpace& f);
++    explicit GlobalStiffnessMatrix(
++        const mfem::ParFiniteElementSpace& f,
++        const mfem::HypreParMatrix* const P = nullptr);
+     //! \brief move constructor
+     GlobalStiffnessMatrix(GlobalStiffnessMatrix&&) noexcept;
+     //! \brief move assignment
+@@ -124,8 +144,13 @@ namespace mfem_mgis::batch {
+      * \param[in] A: local matrix
+      */
+     [[nodiscard]] bool setup(Context&, const mfem::SparseMatrix&);
++    //! \return the prolongation of the numbering of the global matrix
++    [[nodiscard]] const mfem::HypreParMatrix& getProlongation()
++        const noexcept;
+     //! \brief finite element space
+     const mfem::ParFiniteElementSpace* fes;
++    //! \brief prolongation of the numbering of the global matrix, if given
++    const mfem::HypreParMatrix* prolongation = nullptr;
+     //! \brief global matrix
+     std::unique_ptr<mfem::HypreParMatrix> matrix;
+     //! \brief rows of the pattern of the local matrix of the setup
+@@ -180,6 +205,99 @@ namespace mfem_mgis::batch {
+     mfem::Vector receive_buffer;
+   };
+ 
++#ifdef MFEM_MGIS_HAVE_PETSC
++
++  /*!
++   * \brief the same global matrix in the AIJ format of PETSc, whose pattern
++   * is computed once by PETSc from the entries of the local matrix, as
++   * `MatSetPreallocationCOO` does it.
++   *
++   * The spaces are the ones of `GlobalStiffnessMatrix` (each row of the
++   * prolongation has a single entry, equal to one): the entry `(i, j)` of
++   * the local matrix goes to the entry `(T(i), T(j))` of the global
++   * matrix. The first assembly gives these global coordinates of the
++   * entries of the local matrix to `MatSetPreallocationCOO` (collective:
++   * PETSc computes the pattern of the global matrix, the sums of the
++   * entries of the same position and the exchanges of the entries of the
++   * rows owned by other processes). The following assemblies only give the
++   * values of the local matrix, in the order of its entries, to
++   * `MatSetValuesCOO`, which replaces all the values of the global matrix,
++   * as long as, on every process, the local matrix has the same number of
++   * rows, the same number of entries and the same arrays of the pattern,
++   * and the finite element space is not updated (as `GlobalStiffnessMatrix`;
++   * otherwise, the setup is made again by all the processes). The values
++   * are the ones of the product `Pᵀ A P` of PETSc up to round-off errors
++   * (sums in another order). The global matrix is the same object at each
++   * assembly: its pattern being kept, the essential degrees of freedom may
++   * be eliminated in it in place (`MatZeroRowsColumns`, which keeps the
++   * pattern), the next assembly replacing all its values. Computed on the
++   * host.
++   */
++  struct MFEM_MGIS_EXPORT PETScGlobalStiffnessMatrix {
++    /*!
++     * \return true if the global matrices of a finite element space can be
++     * assembled by this class (see `GlobalStiffnessMatrix::isSupported`,
++     * collective call)
++     * \param[in] fes: finite element space
++     */
++    [[nodiscard]] static bool isSupported(
++        const mfem::ParFiniteElementSpace& fes) noexcept;
++    /*!
++     * \brief constructor
++     * \param[in] f: finite element space (see `isSupported`), which must
++     * outlive this object
++     */
++    explicit PETScGlobalStiffnessMatrix(
++        const mfem::ParFiniteElementSpace& f,
++        const mfem::HypreParMatrix* const P = nullptr);
++    //! \brief move constructor
++    PETScGlobalStiffnessMatrix(PETScGlobalStiffnessMatrix&&) noexcept;
++    //! \brief move assignment
++    PETScGlobalStiffnessMatrix& operator=(
++        PETScGlobalStiffnessMatrix&&) noexcept;
++    //! \brief destructor
++    ~PETScGlobalStiffnessMatrix();
++    /*!
++     * \brief assembles the global matrix from the local matrix of the
++     * process (collective call)
++     * \return the global matrix, owned by this object, whose address does
++     * not change while the setup is not made again, or a null pointer on
++     * error (on all the processes, as `GlobalStiffnessMatrix::assemble`)
++     * \param[in, out] ctx: execution context
++     * \param[in] A: local matrix, finalized, on the local vector of the
++     * finite element space
++     */
++    [[nodiscard]] mfem::PetscParMatrix* assemble(
++        Context& ctx, const mfem::SparseMatrix& A) noexcept;
++
++   private:
++    /*!
++     * \brief computes the pattern of the global matrix (collective call)
++     * \return true on success
++     * \param[in, out] ctx: execution context
++     * \param[in] A: local matrix
++     */
++    [[nodiscard]] bool setup(Context&, const mfem::SparseMatrix&);
++    //! \brief finite element space
++    const mfem::ParFiniteElementSpace* fes;
++    //! \brief prolongation of the numbering of the global matrix, if given
++    const mfem::HypreParMatrix* prolongation = nullptr;
++    //! \brief global matrix
++    std::unique_ptr<mfem::PetscParMatrix> matrix;
++    //! \brief rows of the pattern of the local matrix of the setup
++    const int* rows = nullptr;
++    //! \brief columns of the pattern of the local matrix of the setup
++    const int* columns = nullptr;
++    //! \brief sequence of the finite element space at the setup
++    long sequence = -1;
++    //! \brief number of rows of the local matrix
++    int number_of_rows = -1;
++    //! \brief number of entries of the local matrix
++    int number_of_entries = -1;
++  };
++
++#endif /* MFEM_MGIS_HAVE_PETSC */
++
+ }  // end of namespace mfem_mgis::batch
+ 
+ #endif /* MFEM_USE_MPI */
+diff --git a/include/MFEMMGIS/LinearSystemNumbering.hxx b/include/MFEMMGIS/LinearSystemNumbering.hxx
+new file mode 100644
+index 00000000..9e808d1e
+--- /dev/null
++++ b/include/MFEMMGIS/LinearSystemNumbering.hxx
+@@ -0,0 +1,216 @@
++/*!
++ * \file   include/MFEMMGIS/LinearSystemNumbering.hxx
++ * \brief  This file declares the numbering of the unknowns of the linear
++ * systems of the parallel non linear evolution problems (parameter
++ * `LinearSystemNumbering` of the problems): the true degrees of freedom of
++ * each process may be renumbered, by the reverse Cuthill-McKee ordering of
++ * the graph of the nodes owned by the process, the assembled operators being
++ * built in the new numbering and the vectors permuted at the boundary of
++ * the linear solvers.
++ * \date   04/12/2026
++ */
++
++#ifndef LIB_MFEM_MGIS_LINEARSYSTEMNUMBERING_HXX
++#define LIB_MFEM_MGIS_LINEARSYSTEMNUMBERING_HXX
++
++#include <memory>
++#include <optional>
++#include <span>
++#include <vector>
++#include "mfem/general/array.hpp"
++#include "mfem/linalg/vector.hpp"
++#include "mfem/linalg/operator.hpp"
++#include "MFEMMGIS/Config.hxx"
++#include "MFEMMGIS/MFEMForward.hxx"
++#include "MFEMMGIS/LinearSolverConvergenceReport.hxx"
++
++namespace mfem_mgis {
++
++  /*!
++   * \return the reverse Cuthill-McKee ordering of a graph: the vertex placed
++   * at each position (vertex `ordering[k]` at the position `k`). Each
++   * connected component is ordered from a pseudo-peripheral vertex (found as
++   * by George and Liu from its vertex of smallest index), the neighbours of a
++   * vertex being visited by increasing degree (then increasing index); the
++   * components follow the order of their vertices of smallest index; the
++   * order is then reversed. The result only depends on the graph.
++   * \param[in] offsets: offsets of the neighbours of each vertex (number of
++   * vertices plus one)
++   * \param[in] neighbours: neighbours of the vertices (a vertex may be its
++   * own neighbour, which is ignored; the graph must be symmetric)
++   */
++  MFEM_MGIS_EXPORT std::vector<int> computeReverseCuthillMcKeeOrdering(
++      std::span<const int> offsets, std::span<const int> neighbours);
++
++#ifdef MFEM_USE_MPI
++
++  /*!
++   * \brief new numbering of the true degrees of freedom owned by each
++   * process of a parallel finite element space, the ownership being
++   * unchanged (`LinearSystemNumbering` of the problems).
++   *
++   * The reverse Cuthill-McKee ordering is computed once, on the host, on the
++   * graph of the nodes owned by the process (two nodes are neighbours when
++   * an entry of the local matrix couples them; the couplings with the nodes
++   * of the other processes are ignored). The components of a node stay
++   * together: with `mfem::Ordering::byVDIM`, the nodes are permuted, their
++   * components staying contiguous and in their order; with
++   * `mfem::Ordering::byNODES`, the nodes are permuted in the same way inside
++   * the block of each component. The position of each component is thus
++   * kept, and with it the description of the unknowns given to BoomerAMG
++   * (number of functions, functions of the degrees of freedom).
++   *
++   * The new numbering is given to the assemblies by a prolongation, `P Qᵀ`,
++   * `P` being the prolongation of the space and `Q` the permutation of the
++   * true degrees of freedom: the assemblies whose pattern is kept
++   * (`batch::GlobalStiffnessMatrix`, `batch::PETScGlobalStiffnessMatrix`)
++   * then build `Q K Qᵀ` directly.
++   */
++  struct MFEM_MGIS_EXPORT LinearSystemRenumbering {
++    /*!
++     * \brief builds the reverse Cuthill-McKee numbering (collective call)
++     * \param[in] fes: finite element space, conforming (each row of its
++     * prolongation has a single entry, equal to one)
++     * \param[in] A: local matrix on the local vectors of the space, whose
++     * pattern gives the graph of the nodes
++     */
++    LinearSystemRenumbering(const mfem::ParFiniteElementSpace& fes,
++                            const mfem::SparseMatrix& A);
++    //! \brief destructor
++    ~LinearSystemRenumbering();
++    //! \return the prolongation in the new numbering, `P Qᵀ`
++    [[nodiscard]] const mfem::HypreParMatrix& getProlongation() const noexcept;
++    /*!
++     * \brief permutes a vector of true degrees of freedom to the new
++     * numbering: `y[k] = x[old(k)]`, on the device if the vectors use it
++     * \param[in] x: vector in the numbering of the space
++     * \param[out] y: vector in the new numbering
++     */
++    void toNewNumbering(const mfem::Vector& x, mfem::Vector& y) const;
++    /*!
++     * \brief permutes a vector of true degrees of freedom back to the
++     * numbering of the space: `x[i] = y[new(i)]`
++     * \param[in] y: vector in the new numbering
++     * \param[out] x: vector in the numbering of the space
++     */
++    void toSpaceNumbering(const mfem::Vector& y, mfem::Vector& x) const;
++    /*!
++     * \return the new local numbers of a list of local true degrees of
++     * freedom (for instance the essential ones)
++     * \param[in] dofs: local true degrees of freedom, numbering of the space
++     */
++    [[nodiscard]] mfem::Array<int> renumber(
++        const mfem::Array<int>& dofs) const;
++    //! \return the wall time of the computation of the numbering (seconds)
++    [[nodiscard]] double getSetupTime() const noexcept;
++
++   private:
++    //! \brief true degree of freedom of the space at each new position
++    mfem::Array<int> old_numbers;
++    //! \brief new position of each true degree of freedom of the space
++    mfem::Array<int> new_numbers;
++    //! \brief prolongation in the new numbering
++    std::unique_ptr<mfem::HypreParMatrix> prolongation;
++    //! \brief wall time of the setup
++    double setup_time = 0;
++  };
++
++  /*!
++   * \brief an assembled operator built in the new numbering of the
++   * unknowns, `Q K Qᵀ`, seen as `K` in the numbering of the space: its
++   * product permutes the vectors. The linear solvers wrapped by
++   * `NumberedLinearSolver` solve with the operator in the new numbering,
++   * permuting the vectors once per resolution.
++   */
++  struct MFEM_MGIS_EXPORT NumberedOperator : public mfem::Operator {
++    /*!
++     * \brief constructor
++     * \param[in] r: numbering, which must outlive this object
++     * \param[in] m: operator in the new numbering, which must outlive this
++     * object
++     */
++    NumberedOperator(const LinearSystemRenumbering& r, const mfem::Operator& m);
++    /*!
++     * \brief constructor taking the ownership of the operator
++     * \param[in] r: numbering, which must outlive this object
++     * \param[in] m: operator in the new numbering
++     */
++    NumberedOperator(const LinearSystemRenumbering& r,
++                     std::unique_ptr<mfem::Operator> m);
++    //
++    void Mult(const mfem::Vector&, mfem::Vector&) const override;
++    //! \return the operator in the new numbering
++    [[nodiscard]] const mfem::Operator& getOperator() const noexcept;
++    //! \return the numbering
++    [[nodiscard]] const LinearSystemRenumbering& getNumbering() const noexcept;
++    //! \brief destructor
++    ~NumberedOperator() override;
++
++   private:
++    //! \brief numbering
++    const LinearSystemRenumbering& numbering;
++    //! \brief owned operator, if any
++    std::unique_ptr<mfem::Operator> owned_operator;
++    //! \brief operator in the new numbering
++    const mfem::Operator& matrix;
++    //! \brief work vectors
++    mutable mfem::Vector x2, y2;
++  };
++
++#endif /* MFEM_USE_MPI */
++
++  /*!
++   * \brief a linear solver which solves with the operators built in the new
++   * numbering of the unknowns (`NumberedOperator`): the right-hand side (and
++   * the initial guess, in iterative mode) are permuted to the new numbering,
++   * the solver solves with the operator in the new numbering, and the
++   * solution is permuted back. With another operator, the solver is called
++   * unchanged. The number of iterations, the convergence and the relative
++   * tolerance are the ones of the wrapped solver.
++   */
++  struct MFEM_MGIS_EXPORT NumberedLinearSolver
++      : public mfem::Solver,
++        public LinearSolverConvergenceReport {
++    /*!
++     * \brief constructor
++     * \param[in] s: wrapped linear solver
++     */
++    explicit NumberedLinearSolver(std::unique_ptr<LinearSolver> s);
++    //
++    void SetOperator(const mfem::Operator&) override;
++    void Mult(const mfem::Vector&, mfem::Vector&) const override;
++    [[nodiscard]] bool hasConverged() const noexcept override;
++    [[nodiscard]] std::optional<int> getNumberOfIterations()
++        const noexcept override;
++    [[nodiscard]] std::optional<real> getRelativeTolerance()
++        const noexcept override;
++    [[nodiscard]] bool setRelativeTolerance(const real) noexcept override;
++    //! \return the wrapped linear solver
++    [[nodiscard]] LinearSolver& getLinearSolver() noexcept;
++    //! \return the wrapped linear solver
++    [[nodiscard]] const LinearSolver& getLinearSolver() const noexcept;
++    //! \brief destructor
++    ~NumberedLinearSolver() override;
++
++   private:
++    //! \brief wrapped linear solver
++    std::unique_ptr<LinearSolver> solver;
++#ifdef MFEM_USE_MPI
++    //! \brief numbering of the operator, if any
++    const LinearSystemRenumbering* numbering = nullptr;
++#endif /* MFEM_USE_MPI */
++    //! \brief work vectors
++    mutable mfem::Vector b2, x2;
++  };
++
++  /*!
++   * \return the linear solver wrapped by a `NumberedLinearSolver`, or the
++   * solver itself
++   * \param[in] s: linear solver
++   */
++  MFEM_MGIS_EXPORT const LinearSolver& getUnnumberedLinearSolver(
++      const LinearSolver& s) noexcept;
++
++}  // end of namespace mfem_mgis
++
++#endif /* LIB_MFEM_MGIS_LINEARSYSTEMNUMBERING_HXX */
+diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx
+index a6f5d40e..79fe5788 100644
+--- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx
++++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx
+@@ -15,6 +15,7 @@
+ #ifdef MFEM_USE_MPI
+ #include "mfem/fem/pnonlinearform.hpp"
+ #include "MFEMMGIS/Batch/GlobalStiffnessMatrix.hxx"
++#include "MFEMMGIS/LinearSystemNumbering.hxx"
+ #endif /* MFEM_USE_MPI */
+ #include "MFEMMGIS/Config.hxx"
+ #include "MFEMMGIS/Parameters.hxx"
+@@ -122,6 +123,32 @@ namespace mfem_mgis {
+      * `mfem::Operator::PETSC_MATAIJ` (see `TangentOperatorFormat`)
+      */
+     [[nodiscard]] mfem::Operator::Type getTangentOperatorType() const noexcept;
++    /*!
++     * \return the numbering of the unknowns of the linear systems, if they
++     * are renumbered (see `LinearSystemNumbering`) and the numbering was
++     * built (at the first assembly), null otherwise
++     */
++    [[nodiscard]] const LinearSystemRenumbering* getLinearSystemRenumbering()
++        const noexcept;
++    /*!
++     * \return the operator of the prediction assembled by kernels in the new
++     * numbering of the unknowns (see `LinearSystemNumbering`), seen in the
++     * numbering of the space (`NumberedOperator`): the global matrix is
++     * assembled with a kept pattern from the local matrix, the product of
++     * the operator by the imposed values is subtracted from the right-hand
++     * side, then the essential degrees of freedom are eliminated
++     * \param[in] m: local matrix of the operator of the prediction
++     * \param[in] type: type of the global matrix
++     * \param[in] X: imposed values (true degrees of freedom)
++     * \param[in, out] B: right-hand side (true degrees of freedom)
++     * \param[in] edofs: essential degrees of freedom
++     */
++    [[nodiscard]] const mfem::Operator& assembleNumberedPredictionOperator(
++        const mfem::SparseMatrix& m,
++        const mfem::Operator::Type type,
++        const mfem::Vector& X,
++        mfem::Vector& B,
++        const mfem::Array<size_type>& edofs);
+     //! \brief destructor
+     ~NonLinearEvolutionProblemImplementation() override;
+ 
+@@ -164,6 +191,44 @@ namespace mfem_mgis {
+         global_tangent_operator;
+     //! \brief if true, the support of `global_tangent_operator` was checked
+     mutable bool global_tangent_operator_checked = false;
++#ifdef MFEM_MGIS_HAVE_PETSC
++    /*!
++     * \brief the same in the AIJ format of PETSc (see
++     * `batch::PETScGlobalStiffnessMatrix`), null otherwise (product of PETSc
++     * at each assembly)
++     */
++    mutable std::unique_ptr<batch::PETScGlobalStiffnessMatrix>
++        petsc_global_tangent_operator;
++    /*!
++     * \brief if true, the support of `petsc_global_tangent_operator` was
++     * checked
++     */
++    mutable bool petsc_global_tangent_operator_checked = false;
++    //! \brief operator of the prediction in the format of PETSc (`RCM`)
++    std::unique_ptr<batch::PETScGlobalStiffnessMatrix>
++        petsc_prediction_operator;
++#endif /* MFEM_MGIS_HAVE_PETSC */
++    /*!
++     * \return the numbering of the unknowns of the linear systems, built at
++     * the first call from a local matrix (collective call)
++     * \param[in] A: local matrix
++     */
++    const LinearSystemRenumbering& getLinearSystemRenumbering(
++        const mfem::SparseMatrix& A) const;
++    //! \brief numbering of the unknowns of the linear systems (`RCM`)
++    mutable std::unique_ptr<LinearSystemRenumbering> renumbering;
++    /*!
++     * \brief tangent operator in the new numbering, seen in the numbering of
++     * the space (`RCM`)
++     */
++    mutable std::unique_ptr<NumberedOperator> numbered_tangent_operator;
++    //! \brief operator of the prediction in the format of hypre (`RCM`)
++    std::unique_ptr<batch::GlobalStiffnessMatrix> hypre_prediction_operator;
++    /*!
++     * \brief operator of the prediction in the new numbering, seen in the
++     * numbering of the space (`RCM`)
++     */
++    std::unique_ptr<NumberedOperator> numbered_prediction_operator;
+   };  // end of struct NonLinearEvolutionProblemImplementation
+ 
+ #endif /* MFEM_USE_MPI */
+diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
+index 6f0ddad0..533d9137 100644
+--- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
++++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
+@@ -208,16 +208,24 @@ namespace mfem_mgis {
+      * linear solver of the problem is a Krylov solver of PETSc, the
+      * `PETScLinearSolver` of the factory, which then uses the matrices
+      * without copy, the parallel matrices of hypre otherwise), `Hypre` or
+-     * `PETSc`. The format of PETSc requires mfem-mgis built with PETSc and a
+-     * linear solver which accepts the matrices of PETSc (a solver of PETSc).
+-     * With the stiffness matrices computed by kernels, the matrix of PETSc
+-     * is built as by `mfem::ParNonlinearForm::GetGradient` (product
+-     * PᵀAP of PETSc), the essential degrees of freedom being eliminated in
+-     * place (diagonal set to one); element by element, by
+-     * `mfem::ParNonlinearForm::GetGradient` itself. The operator of the
+-     * prediction follows the same format when it is assembled by kernels.
+-     * The sequential problems are not concerned. The default value is given
+-     * by the environment variable `MFEM_MGIS_TANGENT_OPERATOR_FORMAT`, if
++     * `PETSc`, or `HypreProduct` and `PETScProduct`. The format of PETSc
++     * requires mfem-mgis built with PETSc and a linear solver which accepts
++     * the matrices of PETSc (a solver of PETSc). With the stiffness matrices
++     * computed by kernels, the tangent operator is assembled with a pattern
++     * kept from one assembly to the next when the space allows it (each row
++     * of its prolongation has a single entry, equal to one): by
++     * `batch::GlobalStiffnessMatrix` for hypre, by
++     * `batch::PETScGlobalStiffnessMatrix` for PETSc (`MatSetValuesCOO`);
++     * otherwise, and with `HypreProduct` and `PETScProduct`, as by
++     * `mfem::ParNonlinearForm::GetGradient` (product PᵀAP of hypre or of
++     * PETSc at each assembly). The essential degrees of freedom are
++     * eliminated in place (diagonal set to one); element by element, the
++     * matrix is built by `mfem::ParNonlinearForm::GetGradient` itself. The
++     * operator of the prediction follows the same format when it is
++     * assembled by kernels (product PᵀAP, assembled once per time step,
++     * unless the unknowns are renumbered, see `LinearSystemNumbering`). The
++     * sequential problems are not concerned. The default value is given by
++     * the environment variable `MFEM_MGIS_TANGENT_OPERATOR_FORMAT`, if
+      * defined.
+      */
+     static const char* const TangentOperatorFormat;
+@@ -228,8 +236,30 @@ namespace mfem_mgis {
+       //! \brief parallel matrices of hypre
+       HYPRE,
+       //! \brief AIJ format of PETSc
+-      PETSC
++      PETSC,
++      //! \brief parallel matrices of hypre, product PᵀAP at each assembly
++      HYPRE_PRODUCT,
++      //! \brief AIJ format of PETSc, product PᵀAP at each assembly
++      PETSC_PRODUCT
+     };
++    /*!
++     * \brief name of the parameter selecting the numbering of the unknowns
++     * of the linear systems of a parallel problem: `Native` (default: the
++     * true degrees of freedom of the finite element space) or `RCM`, the
++     * reverse Cuthill-McKee ordering of the nodes owned by each process,
++     * computed once (see `LinearSystemRenumbering`; the ownership of the
++     * unknowns and the positions of their components are kept). With `RCM`,
++     * the tangent operator and the operator of the prediction are assembled
++     * by kernels with a kept pattern directly in the new numbering (formats
++     * `Hypre` or `PETSc`, conforming spaces), given to the solvers as
++     * `NumberedOperator`, and the linear solvers are wrapped in
++     * `NumberedLinearSolver`, which permute the vectors once per
++     * resolution; the other assemblies, the tangent operator applied
++     * without assembly and the sequential problems are refused. The default
++     * value is given by the environment variable
++     * `MFEM_MGIS_LINEAR_SYSTEM_NUMBERING`, if defined.
++     */
++    static const char* const LinearSystemNumbering;
+     /*!
+      * \brief name of the parameter giving the layout of the data at the
+      * integration points of the materials of the problem: `PointByPoint`
+@@ -753,6 +783,11 @@ namespace mfem_mgis {
+     const bool ordered_tangent_operator_assembly;
+     //! \brief format of the parallel matrices of the tangent operator
+     const TangentOperatorFormatMode tangent_operator_format;
++    /*!
++     * \brief if true, the unknowns of the linear systems are renumbered by
++     * the reverse Cuthill-McKee ordering (see `LinearSystemNumbering`)
++     */
++    const bool reverse_cuthill_mckee_numbering;
+     /*!
+      * \return if the stiffness matrices of the elements are computed by
+      * kernels: computation by kernels, or tangent operator applied without
+diff --git a/src/Batch/GlobalStiffnessMatrix.cxx b/src/Batch/GlobalStiffnessMatrix.cxx
+index 7bbb8be8..506117ce 100644
+--- a/src/Batch/GlobalStiffnessMatrix.cxx
++++ b/src/Batch/GlobalStiffnessMatrix.cxx
+@@ -24,6 +24,10 @@
+ #include "mfem/linalg/handle.hpp"
+ #include "mfem/linalg/sparsemat.hpp"
+ #include "mfem/fem/pfespace.hpp"
++#ifdef MFEM_MGIS_HAVE_PETSC
++#include "petscmat.h"
++#include "mfem/linalg/petsc.hpp"
++#endif /* MFEM_MGIS_HAVE_PETSC */
+ #include "HostThreads.hxx"
+ #include "GlobalStiffnessMatrixKernels.hxx"
+ 
+@@ -90,16 +94,9 @@ namespace mfem_mgis::batch {
+     return c;
+   }  // end of copyBlock
+ 
+-  /*!
+-   * \return the global numbers of the true degrees of freedom of the local
+-   * degrees of freedom of a finite element space, read in a copy of the
+-   * prolongation, or an empty vector if a row of the prolongation has not a
+-   * single entry equal to one (on this process)
+-   * \param[in] fes: finite element space
+-   */
+-  static std::vector<HYPRE_BigInt> getGlobalTrueDegreesOfFreedom(
+-      const mfem::ParFiniteElementSpace& fes) {
+-    const hypre_ParCSRMatrix* const p = *(fes.Dof_TrueDof_Matrix());
++  std::vector<HYPRE_BigInt> getGlobalTrueDegreesOfFreedom(
++      const mfem::HypreParMatrix& P) {
++    const hypre_ParCSRMatrix* const p = P;
+     const auto diag = copyBlock(hypre_ParCSRMatrixDiag(p), true);
+     const auto offd = copyBlock(hypre_ParCSRMatrixOffd(p), true);
+     const auto* const cmap = hypre_ParCSRMatrixColMapOffd(p);
+@@ -324,7 +321,9 @@ namespace mfem_mgis::batch {
+    * \param[in] A: local matrix
+    */
+   static std::unique_ptr<mfem::HypreParMatrix> makeGlobalPattern(
+-      const mfem::ParFiniteElementSpace& fes, const mfem::SparseMatrix& A) {
++      const mfem::ParFiniteElementSpace& fes,
++      const mfem::HypreParMatrix& P,
++      const mfem::SparseMatrix& A) {
+     // matrix of ones of the pattern of `A`, built where hypre computes: on a
+     // GPU, its arrays are copied from the ones of `A` on the GPU, which the
+     // kernels of the assembly use, and its values are set by a kernel,
+@@ -341,7 +340,7 @@ namespace mfem_mgis::batch {
+     auto G = mfem::OperatorHandle(mfem::Operator::Hypre_ParCSR);
+     dA.MakeSquareBlockDiag(fes.GetComm(), fes.GlobalVSize(),
+                            fes.GetDofOffsets(), &ones);
+-    Ph.ConvertFrom(fes.Dof_TrueDof_Matrix());
++    Ph.ConvertFrom(const_cast<mfem::HypreParMatrix*>(&P));
+     G.MakePtAP(dA, Ph);
+     G.SetOperatorOwner(false);
+     return std::unique_ptr<mfem::HypreParMatrix>(G.As<mfem::HypreParMatrix>());
+@@ -523,7 +522,8 @@ namespace mfem_mgis::batch {
+       // all the processes, including the ones without degree of freedom
+       static_cast<void>(fes.Dof_TrueDof_Matrix());
+       supported = ((fes.GetVSize() == 0) ||
+-                   (!getGlobalTrueDegreesOfFreedom(fes).empty()))
++                   (!getGlobalTrueDegreesOfFreedom(*(fes.Dof_TrueDof_Matrix()))
++                         .empty()))
+                       ? 1
+                       : 0;
+     } catch (const std::exception& e) {
+@@ -539,8 +539,14 @@ namespace mfem_mgis::batch {
+   }  // end of isSupported
+ 
+   GlobalStiffnessMatrix::GlobalStiffnessMatrix(
+-      const mfem::ParFiniteElementSpace& f)
+-      : fes(&f) {}  // end of GlobalStiffnessMatrix
++      const mfem::ParFiniteElementSpace& f, const mfem::HypreParMatrix* const P)
++      : fes(&f), prolongation(P) {}  // end of GlobalStiffnessMatrix
++
++  const mfem::HypreParMatrix& GlobalStiffnessMatrix::getProlongation()
++      const noexcept {
++    return (this->prolongation != nullptr) ? *(this->prolongation)
++                                           : *(this->fes->Dof_TrueDof_Matrix());
++  }  // end of getProlongation
+ 
+   GlobalStiffnessMatrix::GlobalStiffnessMatrix(
+       GlobalStiffnessMatrix&&) noexcept = default;
+@@ -558,7 +564,7 @@ namespace mfem_mgis::batch {
+     MPI_Comm_rank(comm, &rank);
+     // checks made before the collective calls, whose result is shared by
+     // all the processes: no process returns while the others wait
+-    const auto T = getGlobalTrueDegreesOfFreedom(*(this->fes));
++    const auto T = getGlobalTrueDegreesOfFreedom(this->getProlongation());
+     const auto valid = (A.Finalized()) &&
+                        (A.Height() == this->fes->GetVSize()) &&
+                        (A.Width() == this->fes->GetVSize()) &&
+@@ -577,7 +583,8 @@ namespace mfem_mgis::batch {
+     auto found = std::atomic<bool>{true};
+     // the tables read by the kernels are located where hypre computes
+     const auto use_device = isHypreUsingGPU();
+-    this->matrix = makeGlobalPattern(*(this->fes), A);
++    this->matrix =
++        makeGlobalPattern(*(this->fes), this->getProlongation(), A);
+     const hypre_ParCSRMatrix* const g = *(this->matrix);
+     const auto nd = hypre_CSRMatrixNumNonzeros(hypre_ParCSRMatrixDiag(g));
+     const auto no = hypre_CSRMatrixNumNonzeros(hypre_ParCSRMatrixOffd(g));
+@@ -866,6 +873,146 @@ namespace mfem_mgis::batch {
+     return nullptr;
+   }  // end of assemble
+ 
++#ifdef MFEM_MGIS_HAVE_PETSC
++
++  bool PETScGlobalStiffnessMatrix::isSupported(
++      const mfem::ParFiniteElementSpace& fes) noexcept {
++    return GlobalStiffnessMatrix::isSupported(fes);
++  }  // end of isSupported
++
++  PETScGlobalStiffnessMatrix::PETScGlobalStiffnessMatrix(
++      const mfem::ParFiniteElementSpace& f, const mfem::HypreParMatrix* const P)
++      : fes(&f), prolongation(P) {}  // end of PETScGlobalStiffnessMatrix
++
++  PETScGlobalStiffnessMatrix::PETScGlobalStiffnessMatrix(
++      PETScGlobalStiffnessMatrix&&) noexcept = default;
++
++  PETScGlobalStiffnessMatrix& PETScGlobalStiffnessMatrix::operator=(
++      PETScGlobalStiffnessMatrix&&) noexcept = default;
++
++  PETScGlobalStiffnessMatrix::~PETScGlobalStiffnessMatrix() = default;
++
++  bool PETScGlobalStiffnessMatrix::setup(Context& ctx,
++                                         const mfem::SparseMatrix& A) {
++    const auto comm = this->fes->GetComm();
++    // checks made before the collective calls, whose result is shared by
++    // all the processes: no process returns while the others wait
++    const auto T = getGlobalTrueDegreesOfFreedom(
++        (this->prolongation != nullptr) ? *(this->prolongation)
++                                        : *(this->fes->Dof_TrueDof_Matrix()));
++    const auto valid = (A.Finalized()) &&
++                       (A.Height() == this->fes->GetVSize()) &&
++                       (A.Width() == this->fes->GetVSize()) &&
++                       (T.size() == static_cast<std::size_t>(A.Height()));
++    auto all_valid = int{0};
++    const auto local_valid = valid ? 1 : 0;
++    MPI_Allreduce(&local_valid, &all_valid, 1, MPI_INT, MPI_MIN, comm);
++    if (all_valid == 0) {
++      return ctx.registerErrorMessage(
++          valid ? "PETScGlobalStiffnessMatrix: failure on another process"
++                : "PETScGlobalStiffnessMatrix: unsupported finite element "
++                  "space or local matrix of a wrong size");
++    }
++    // global coordinates of the entries of the local matrix
++    const auto* const Ai = A.HostReadI();
++    const auto* const Aj = A.HostReadJ();
++    const auto n = static_cast<std::size_t>(A.NumNonZeroElems());
++    auto I = std::vector<PetscInt>(n);
++    auto J = std::vector<PetscInt>(n);
++    for (int r = 0; r != A.Height(); ++r) {
++      const auto R = static_cast<PetscInt>(T[static_cast<std::size_t>(r)]);
++      for (auto k = Ai[r]; k != Ai[r + 1]; ++k) {
++        I[static_cast<std::size_t>(k)] = R;
++        J[static_cast<std::size_t>(k)] =
++            static_cast<PetscInt>(T[static_cast<std::size_t>(Aj[k])]);
++      }
++    }
++    // from here, all the processes take part in all the collective calls
++    auto status = int{1};
++    auto M = Mat{};
++    const auto nt = static_cast<PetscInt>(this->fes->GetTrueVSize());
++    const auto Nt = static_cast<PetscInt>(this->fes->GlobalTrueVSize());
++    auto check = [&status](const PetscErrorCode e) {
++      if (e != PETSC_SUCCESS) {
++        status = 0;
++      }
++    };
++    this->matrix.reset();
++    check(MatCreate(comm, &M));
++    check(MatSetSizes(M, nt, nt, Nt, Nt));
++    check(MatSetType(M, MATAIJ));
++    check(MatSetPreallocationCOO(M, static_cast<PetscCount>(n), I.data(),
++                                 J.data()));
++    auto all = int{0};
++    MPI_Allreduce(&status, &all, 1, MPI_INT, MPI_MIN, comm);
++    if (all == 0) {
++      std::ignore = MatDestroy(&M);
++      return ctx.registerErrorMessage(
++          status == 1 ? "PETScGlobalStiffnessMatrix: failure on another "
++                        "process"
++                      : "PETScGlobalStiffnessMatrix: a function of PETSc "
++                        "failed");
++    }
++    // the matrix of PETSc is owned by the matrix of MFEM
++    this->matrix = std::make_unique<mfem::PetscParMatrix>(M, false);
++    this->number_of_rows = A.Height();
++    this->number_of_entries = A.NumNonZeroElems();
++    return true;
++  }  // end of setup
++
++  mfem::PetscParMatrix* PETScGlobalStiffnessMatrix::assemble(
++      Context& ctx, const mfem::SparseMatrix& A) noexcept {
++    try {
++      const auto comm = this->fes->GetComm();
++      // a new setup is made by all the processes if the local matrix or the
++      // finite element space changed on one of them (the arrays of the
++      // pattern of the local matrix are compared, not their contents)
++      const auto* const Ai = A.HostReadI();
++      const auto* const Aj = A.HostReadJ();
++      const auto changed = (this->matrix == nullptr) ||
++                           (A.Height() != this->number_of_rows) ||
++                           (A.NumNonZeroElems() != this->number_of_entries) ||
++                           (Ai != this->rows) || (Aj != this->columns) ||
++                           (this->fes->GetSequence() != this->sequence);
++      auto local_changed = changed ? 1 : 0;
++      auto any_changed = int{0};
++      MPI_Allreduce(&local_changed, &any_changed, 1, MPI_INT, MPI_MAX, comm);
++      if (any_changed == 1) {
++        if (!this->setup(ctx, A)) {
++          this->matrix.reset();
++          return nullptr;
++        }
++        this->rows = Ai;
++        this->columns = Aj;
++        this->sequence = this->fes->GetSequence();
++      }
++      // all the values of the global matrix are replaced (collective)
++      const auto e = MatSetValuesCOO(static_cast<Mat>(*(this->matrix)),
++                                     A.HostReadData(), INSERT_VALUES);
++      auto status = (e == PETSC_SUCCESS) ? 1 : 0;
++      auto all = int{0};
++      MPI_Allreduce(&status, &all, 1, MPI_INT, MPI_MIN, comm);
++      if (all == 0) {
++        std::ignore = ctx.registerErrorMessage(
++            status == 1 ? "PETScGlobalStiffnessMatrix::assemble: failure on "
++                          "another process"
++                        : "PETScGlobalStiffnessMatrix::assemble: "
++                          "MatSetValuesCOO failed");
++        return nullptr;
++      }
++      return this->matrix.get();
++    } catch (std::exception& e) {
++      std::ignore = ctx.registerErrorMessage(
++          std::string{"PETScGlobalStiffnessMatrix::assemble: "} + e.what());
++    } catch (...) {
++      std::ignore = ctx.registerErrorMessage(
++          "PETScGlobalStiffnessMatrix::assemble: unknown exception");
++    }
++    return nullptr;
++  }  // end of assemble
++
++#endif /* MFEM_MGIS_HAVE_PETSC */
++
+ }  // end of namespace mfem_mgis::batch
+ 
+ #endif /* MFEM_USE_MPI */
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 3e2eeb77..aa857f18 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -54,6 +54,7 @@ list(APPEND MFEMMGIS_SOURCES
+   SolverUtilities.cxx
+   LinearSolverHandler.cxx
+   LinearSolverFactory.cxx
++  LinearSystemNumbering.cxx
+   PreconditionerFactory.cxx
+   LinearSolverModules.cxx
+   MFEMLinearSolvers.cxx
+diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
+index c4de4040..b00a6753 100644
+--- a/src/FixedPointSolver.cxx
++++ b/src/FixedPointSolver.cxx
+@@ -28,6 +28,7 @@
+ #include "MFEMMGIS/MatrixFreeTangentOperator.hxx"
+ #include "MFEMMGIS/FiniteElementDiscretization.hxx"
+ #include "MFEMMGIS/Utilities/SolverUtilities.hxx"
++#include "MFEMMGIS/LinearSystemNumbering.hxx"
+ #include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
+ #include "MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx"
+ 
+@@ -40,6 +41,15 @@ namespace mfem_mgis {
+    */
+   [[nodiscard]] static std::unique_ptr<mfem::Operator> copyAssembledOperator(
+       const mfem::Operator& op) {
++#ifdef MFEM_USE_MPI
++    // operator in a new numbering of the unknowns (`LinearSystemNumbering`):
++    // copy of its matrix, in the same numbering
++    if (const auto* const n = dynamic_cast<const NumberedOperator*>(&op);
++        n != nullptr) {
++      return std::make_unique<NumberedOperator>(
++          n->getNumbering(), copyAssembledOperator(n->getOperator()));
++    }
++#endif /* MFEM_USE_MPI */
+     const auto* a = &op;
+     if (const auto* const p = dynamic_cast<const AssembledOperatorProvider*>(a);
+         p != nullptr) {
+@@ -463,6 +473,15 @@ namespace mfem_mgis {
+     this->elastic_operator_assembled_once = new_once;
+     if (new_linear_solver.has_value()) {
+       this->elastic_operator_linear_solver = std::move(*new_linear_solver);
++      // the elastic operator may be built in a new numbering of the
++      // unknowns (`NumberedOperator`, see `LinearSystemNumbering` of the
++      // problems), solved in it by the wrapped solver; the other operators
++      // are given to the solver unchanged
++      if (this->elastic_operator_linear_solver.linear_solver != nullptr) {
++        this->elastic_operator_linear_solver.linear_solver =
++            std::make_unique<NumberedLinearSolver>(
++                std::move(this->elastic_operator_linear_solver.linear_solver));
++      }
+     }
+     if (remove_linear_solver) {
+       this->elastic_operator_linear_solver = LinearSolverHandler{};
+diff --git a/src/LinearSystemNumbering.cxx b/src/LinearSystemNumbering.cxx
+new file mode 100644
+index 00000000..86c5799d
+--- /dev/null
++++ b/src/LinearSystemNumbering.cxx
+@@ -0,0 +1,406 @@
++/*!
++ * \file   src/LinearSystemNumbering.cxx
++ * \brief  This file implements the numbering of the unknowns of the linear
++ * systems of the parallel non linear evolution problems
++ * \date   04/12/2026
++ */
++
++#include <cmath>
++#include <numeric>
++#include <algorithm>
++#include <utility>
++#include "mfem/linalg/solvers.hpp"
++#include "MFEMMGIS/Utilities/SolverUtilities.hxx"
++#include "MFEMMGIS/LinearSystemNumbering.hxx"
++#ifdef MFEM_USE_MPI
++#include "mfem/linalg/hypre.hpp"
++#include "mfem/fem/pfespace.hpp"
++#include "MFEMMGIS/Batch/GlobalStiffnessMatrix.hxx"
++#include "Batch/GlobalStiffnessMatrixKernels.hxx"
++#endif /* MFEM_USE_MPI */
++
++namespace mfem_mgis {
++
++  std::vector<int> computeReverseCuthillMcKeeOrdering(
++      std::span<const int> offsets, std::span<const int> neighbours) {
++    if (offsets.size() < 2) {
++      return {};
++    }
++    const auto n = static_cast<int>(offsets.size()) - 1;
++    // degrees, without the vertex itself
++    auto degrees = std::vector<int>(static_cast<std::size_t>(n), 0);
++    for (int v = 0; v != n; ++v) {
++      for (auto k = offsets[v]; k != offsets[v + 1]; ++k) {
++        if (neighbours[k] != v) {
++          ++degrees[static_cast<std::size_t>(v)];
++        }
++      }
++    }
++    // level structure of the component of a vertex: the vertices of the
++    // last level and the number of levels (`marks` stamped by `stamp`)
++    auto marks = std::vector<int>(static_cast<std::size_t>(n), -1);
++    auto stamp = 0;
++    auto queue = std::vector<int>(static_cast<std::size_t>(n));
++    auto levels = std::vector<int>(static_cast<std::size_t>(n));
++    const auto level_structure = [&](const int root) {
++      ++stamp;
++      auto head = std::size_t{0};
++      auto tail = std::size_t{0};
++      queue[tail++] = root;
++      marks[static_cast<std::size_t>(root)] = stamp;
++      levels[static_cast<std::size_t>(root)] = 0;
++      auto depth = 0;
++      while (head != tail) {
++        const auto v = queue[head++];
++        const auto l = levels[static_cast<std::size_t>(v)];
++        depth = std::max(depth, l);
++        for (auto k = offsets[v]; k != offsets[v + 1]; ++k) {
++          const auto w = neighbours[k];
++          if (marks[static_cast<std::size_t>(w)] != stamp) {
++            marks[static_cast<std::size_t>(w)] = stamp;
++            levels[static_cast<std::size_t>(w)] = l + 1;
++            queue[tail++] = w;
++          }
++        }
++      }
++      auto last = std::vector<int>{};
++      for (auto i = std::size_t{0}; i != tail; ++i) {
++        if (levels[static_cast<std::size_t>(queue[i])] == depth) {
++          last.push_back(queue[i]);
++        }
++      }
++      return std::make_pair(depth, last);
++    };
++    const auto by_degree = [&degrees](const int a, const int b) {
++      const auto da = degrees[static_cast<std::size_t>(a)];
++      const auto db = degrees[static_cast<std::size_t>(b)];
++      return (da < db) || ((da == db) && (a < b));
++    };
++    auto ordering = std::vector<int>{};
++    ordering.reserve(static_cast<std::size_t>(n));
++    auto visited = std::vector<bool>(static_cast<std::size_t>(n), false);
++    auto candidates = std::vector<int>{};
++    for (int s = 0; s != n; ++s) {
++      if (visited[static_cast<std::size_t>(s)]) {
++        continue;
++      }
++      // pseudo-peripheral vertex of the component of `s` (George and Liu)
++      auto root = s;
++      auto [depth, last] = level_structure(root);
++      while (true) {
++        const auto c = *std::min_element(last.begin(), last.end(), by_degree);
++        auto [d, l] = level_structure(c);
++        if (d <= depth) {
++          break;
++        }
++        root = c;
++        depth = d;
++        last = std::move(l);
++      }
++      // Cuthill-McKee ordering of the component
++      auto head = ordering.size();
++      ordering.push_back(root);
++      visited[static_cast<std::size_t>(root)] = true;
++      while (head != ordering.size()) {
++        const auto v = ordering[head++];
++        candidates.clear();
++        for (auto k = offsets[v]; k != offsets[v + 1]; ++k) {
++          const auto w = neighbours[k];
++          if (!visited[static_cast<std::size_t>(w)]) {
++            visited[static_cast<std::size_t>(w)] = true;
++            candidates.push_back(w);
++          }
++        }
++        std::sort(candidates.begin(), candidates.end(), by_degree);
++        ordering.insert(ordering.end(), candidates.begin(), candidates.end());
++      }
++    }
++    std::reverse(ordering.begin(), ordering.end());
++    return ordering;
++  }  // end of computeReverseCuthillMcKeeOrdering
++
++#ifdef MFEM_USE_MPI
++
++  /*!
++   * \brief permutes the values of a vector: `y[k] = x[indices[k]]`, on the
++   * device if one of the vectors uses it
++   */
++  static void gather(mfem::Vector& y,
++                     const mfem::Vector& x,
++                     const mfem::Array<int>& indices) {
++    const auto use_device = x.UseDevice() || y.UseDevice();
++    y.UseDevice(use_device);
++    y.SetSize(indices.Size());
++    if (indices.Size() == 0) {
++      return;
++    }
++    batch::internals::launchGlobalStiffnessMatrixSentValuesKernel(
++        y.Write(use_device), indices.Read(use_device), x.Read(use_device),
++        indices.Size(), use_device);
++  }  // end of gather
++
++  LinearSystemRenumbering::LinearSystemRenumbering(
++      const mfem::ParFiniteElementSpace& fes, const mfem::SparseMatrix& A) {
++    const auto start = MPI_Wtime();
++    auto& P = *(fes.Dof_TrueDof_Matrix());
++    const auto T = batch::getGlobalTrueDegreesOfFreedom(P);
++    const auto first = static_cast<HYPRE_BigInt>(fes.GetMyTDofOffset());
++    const auto n = fes.GetTrueVSize();
++    const auto vdim = fes.GetVDim();
++    const auto by_vdim = fes.GetOrdering() == mfem::Ordering::byVDIM;
++    if ((T.size() != static_cast<std::size_t>(A.Height())) ||
++        (A.Height() != fes.GetVSize()) || (n % vdim != 0)) {
++      raise(
++          "LinearSystemRenumbering: unsupported finite element space or "
++          "local matrix of a wrong size");
++    }
++    const auto nn = n / vdim;
++    // node of each local true degree of freedom, -1 for the degrees of
++    // freedom of the other processes
++    const auto node = [&](const int ldof) {
++      const auto g = T[static_cast<std::size_t>(ldof)];
++      if ((g < first) || (g >= first + n)) {
++        return -1;
++      }
++      const auto l = static_cast<int>(g - first);
++      return by_vdim ? l / vdim : l % nn;
++    };
++    // graph of the nodes owned by the process
++    const auto* const Ai = A.HostReadI();
++    const auto* const Aj = A.HostReadJ();
++    auto offsets = std::vector<int>(static_cast<std::size_t>(nn) + 1, 0);
++    for (int r = 0; r != A.Height(); ++r) {
++      const auto a = node(r);
++      if (a >= 0) {
++        offsets[static_cast<std::size_t>(a) + 1] += Ai[r + 1] - Ai[r];
++      }
++    }
++    std::partial_sum(offsets.begin(), offsets.end(), offsets.begin());
++    auto neighbours = std::vector<int>(static_cast<std::size_t>(offsets.back()));
++    auto positions = std::vector<int>(offsets.begin(), offsets.end() - 1);
++    for (int r = 0; r != A.Height(); ++r) {
++      const auto a = node(r);
++      if (a < 0) {
++        continue;
++      }
++      for (auto k = Ai[r]; k != Ai[r + 1]; ++k) {
++        const auto b = node(Aj[k]);
++        neighbours[static_cast<std::size_t>(
++            positions[static_cast<std::size_t>(a)]++)] = b;
++      }
++    }
++    // sorted unique neighbours, the couplings with the other processes
++    // (-1) removed
++    auto compact = std::vector<int>(static_cast<std::size_t>(nn) + 1, 0);
++    auto size = std::size_t{0};
++    for (int a = 0; a != nn; ++a) {
++      const auto b = neighbours.begin() + offsets[static_cast<std::size_t>(a)];
++      const auto e =
++          neighbours.begin() + offsets[static_cast<std::size_t>(a) + 1];
++      std::sort(b, e);
++      for (auto i = b; i != e; ++i) {
++        if ((*i >= 0) && ((i == b) || (*i != *(i - 1)))) {
++          neighbours[size++] = *i;
++        }
++      }
++      compact[static_cast<std::size_t>(a) + 1] = static_cast<int>(size);
++    }
++    neighbours.resize(size);
++    const auto order = computeReverseCuthillMcKeeOrdering(compact, neighbours);
++    // permutation of the true degrees of freedom, the components of a node
++    // keeping their positions
++    this->old_numbers.SetSize(n);
++    this->new_numbers.SetSize(n);
++    auto* const o = this->old_numbers.HostWrite();
++    auto* const p = this->new_numbers.HostWrite();
++    for (int k = 0; k != nn; ++k) {
++      const auto v = order[static_cast<std::size_t>(k)];
++      for (int c = 0; c != vdim; ++c) {
++        const auto j = by_vdim ? vdim * k + c : c * nn + k;
++        const auto i = by_vdim ? vdim * v + c : c * nn + v;
++        o[j] = i;
++        p[i] = j;
++      }
++    }
++    // prolongation in the new numbering, P Qᵀ: each local degree of freedom
++    // keeps its single entry, at the new global number of its true degree
++    // of freedom, read in the prolongation of the new numbers (exchanges
++    // between processes; exact in floating point below 2^53)
++    auto new_global = mfem::Vector(n);
++    new_global.UseDevice(false);
++    auto* const g = new_global.HostWrite();
++    for (int i = 0; i != n; ++i) {
++      g[i] = static_cast<real>(first + p[i]);
++    }
++    auto local = mfem::Vector(fes.GetVSize());
++    local.UseDevice(false);
++    P.Mult(new_global, local);
++    const auto* const l = local.HostRead();
++    const auto nl = fes.GetVSize();
++    auto I = std::vector<int>(static_cast<std::size_t>(nl) + 1);
++    auto J = std::vector<HYPRE_BigInt>(static_cast<std::size_t>(nl));
++    auto v = std::vector<real>(static_cast<std::size_t>(nl), real{1});
++    for (int i = 0; i != nl; ++i) {
++      I[static_cast<std::size_t>(i)] = i;
++      J[static_cast<std::size_t>(i)] = static_cast<HYPRE_BigInt>(
++          std::llround(l[i]));
++    }
++    I[static_cast<std::size_t>(nl)] = nl;
++    // (the arrays are copied by MFEM)
++    this->prolongation = std::make_unique<mfem::HypreParMatrix>(
++        fes.GetComm(), nl, fes.GlobalVSize(), fes.GlobalTrueVSize(), I.data(),
++        J.data(), v.data(), fes.GetDofOffsets(), fes.GetTrueDofOffsets());
++    // each row of the new prolongation has a single entry, equal to one
++    const auto T2 = batch::getGlobalTrueDegreesOfFreedom(*(this->prolongation));
++    if (T2.size() != T.size()) {
++      raise(
++          "LinearSystemRenumbering: invalid prolongation in the new "
++          "numbering");
++    }
++    this->setup_time = MPI_Wtime() - start;
++  }  // end of LinearSystemRenumbering
++
++  LinearSystemRenumbering::~LinearSystemRenumbering() = default;
++
++  const mfem::HypreParMatrix& LinearSystemRenumbering::getProlongation()
++      const noexcept {
++    return *(this->prolongation);
++  }  // end of getProlongation
++
++  void LinearSystemRenumbering::toNewNumbering(const mfem::Vector& x,
++                                               mfem::Vector& y) const {
++    gather(y, x, this->old_numbers);
++  }  // end of toNewNumbering
++
++  void LinearSystemRenumbering::toSpaceNumbering(const mfem::Vector& y,
++                                                 mfem::Vector& x) const {
++    gather(x, y, this->new_numbers);
++  }  // end of toSpaceNumbering
++
++  mfem::Array<int> LinearSystemRenumbering::renumber(
++      const mfem::Array<int>& dofs) const {
++    auto r = mfem::Array<int>(dofs.Size());
++    const auto* const d = dofs.HostRead();
++    const auto* const p = this->new_numbers.HostRead();
++    auto* const w = r.HostWrite();
++    for (int i = 0; i != dofs.Size(); ++i) {
++      w[i] = p[d[i]];
++    }
++    return r;
++  }  // end of renumber
++
++  double LinearSystemRenumbering::getSetupTime() const noexcept {
++    return this->setup_time;
++  }  // end of getSetupTime
++
++  NumberedOperator::NumberedOperator(const LinearSystemRenumbering& r,
++                                     const mfem::Operator& m)
++      : mfem::Operator(m.Height(), m.Width()), numbering(r), matrix(m) {
++  }  // end of NumberedOperator
++
++  NumberedOperator::NumberedOperator(const LinearSystemRenumbering& r,
++                                     std::unique_ptr<mfem::Operator> m)
++      : mfem::Operator(m->Height(), m->Width()),
++        numbering(r),
++        owned_operator(std::move(m)),
++        matrix(*(this->owned_operator)) {}  // end of NumberedOperator
++
++  void NumberedOperator::Mult(const mfem::Vector& x, mfem::Vector& y) const {
++    this->numbering.toNewNumbering(x, this->x2);
++    this->y2.UseDevice(this->x2.UseDevice());
++    this->y2.SetSize(this->matrix.Height());
++    this->matrix.Mult(this->x2, this->y2);
++    this->numbering.toSpaceNumbering(this->y2, y);
++  }  // end of Mult
++
++  const mfem::Operator& NumberedOperator::getOperator() const noexcept {
++    return this->matrix;
++  }  // end of getOperator
++
++  const LinearSystemRenumbering& NumberedOperator::getNumbering()
++      const noexcept {
++    return this->numbering;
++  }  // end of getNumbering
++
++  NumberedOperator::~NumberedOperator() = default;
++
++#endif /* MFEM_USE_MPI */
++
++  NumberedLinearSolver::NumberedLinearSolver(std::unique_ptr<LinearSolver> s)
++      : mfem::Solver(s->Height(), s->Width(), s->iterative_mode),
++        solver(std::move(s)) {}  // end of NumberedLinearSolver
++
++  void NumberedLinearSolver::SetOperator(const mfem::Operator& op) {
++    this->height = op.Height();
++    this->width = op.Width();
++#ifdef MFEM_USE_MPI
++    if (const auto* const n = dynamic_cast<const NumberedOperator*>(&op);
++        n != nullptr) {
++      this->numbering = &(n->getNumbering());
++      this->solver->SetOperator(n->getOperator());
++      return;
++    }
++    this->numbering = nullptr;
++#endif /* MFEM_USE_MPI */
++    this->solver->SetOperator(op);
++  }  // end of SetOperator
++
++  void NumberedLinearSolver::Mult(const mfem::Vector& b,
++                                  mfem::Vector& x) const {
++    this->solver->iterative_mode = this->iterative_mode;
++#ifdef MFEM_USE_MPI
++    if (this->numbering != nullptr) {
++      this->numbering->toNewNumbering(b, this->b2);
++      if (this->iterative_mode) {
++        this->numbering->toNewNumbering(x, this->x2);
++      } else {
++        this->x2.UseDevice(this->b2.UseDevice());
++        this->x2.SetSize(this->b2.Size());
++        this->x2 = real{0};
++      }
++      this->solver->Mult(this->b2, this->x2);
++      this->numbering->toSpaceNumbering(this->x2, x);
++      return;
++    }
++#endif /* MFEM_USE_MPI */
++    this->solver->Mult(b, x);
++  }  // end of Mult
++
++  bool NumberedLinearSolver::hasConverged() const noexcept {
++    return mfem_mgis::hasConverged(*(this->solver));
++  }  // end of hasConverged
++
++  std::optional<int> NumberedLinearSolver::getNumberOfIterations()
++      const noexcept {
++    return getNumberOfIterationsAtConvergence(*(this->solver));
++  }  // end of getNumberOfIterations
++
++  std::optional<real> NumberedLinearSolver::getRelativeTolerance()
++      const noexcept {
++    return mfem_mgis::getRelativeTolerance(*(this->solver));
++  }  // end of getRelativeTolerance
++
++  bool NumberedLinearSolver::setRelativeTolerance(const real tol) noexcept {
++    return mfem_mgis::setRelativeTolerance(*(this->solver), tol);
++  }  // end of setRelativeTolerance
++
++  LinearSolver& NumberedLinearSolver::getLinearSolver() noexcept {
++    return *(this->solver);
++  }  // end of getLinearSolver
++
++  const LinearSolver& NumberedLinearSolver::getLinearSolver() const noexcept {
++    return *(this->solver);
++  }  // end of getLinearSolver
++
++  NumberedLinearSolver::~NumberedLinearSolver() = default;
++
++  const LinearSolver& getUnnumberedLinearSolver(
++      const LinearSolver& s) noexcept {
++    if (const auto* const n = dynamic_cast<const NumberedLinearSolver*>(&s);
++        n != nullptr) {
++      return n->getLinearSolver();
++    }
++    return s;
++  }  // end of getUnnumberedLinearSolver
++
++}  // end of namespace mfem_mgis
+diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
+index ec73b794..5aed34ab 100644
+--- a/src/NonLinearEvolutionProblemImplementation.cxx
++++ b/src/NonLinearEvolutionProblemImplementation.cxx
+@@ -709,6 +709,21 @@ namespace mfem_mgis {
+      * (see `TangentOperatorFormat`)
+      */
+     mfem::Operator::Type matrix_type = mfem::Operator::Hypre_ParCSR;
++    /*!
++     * \brief assembly of the operator of the prediction in the new
++     * numbering of the unknowns (`LinearSystemNumbering`), if they are
++     * renumbered: operator seen in the numbering of the space, from the
++     * local matrix, the type of the global matrix, the imposed values, the
++     * right-hand side (from which the product of the operator by the
++     * imposed values is subtracted) and the essential degrees of freedom
++     * (eliminated)
++     */
++    std::function<const mfem::Operator&(const mfem::SparseMatrix&,
++                                        const mfem::Operator::Type,
++                                        const mfem::Vector&,
++                                        mfem::Vector&,
++                                        const mfem::Array<size_type>&)>
++        numbered_assembly = nullptr;
+   };
+ 
+ #ifdef MFEM_MGIS_HAVE_PETSC
+@@ -921,33 +936,39 @@ namespace mfem_mgis {
+         };
+ #ifdef MFEM_USE_MPI
+         if constexpr (parallel) {
+-          mfem::OperatorHandle dA(kernels.matrix_type);
+-          mfem::OperatorHandle Ph(kernels.matrix_type);
+-          // the operator of the prediction, assembled once per time
+-          // step, is the product of hypre (or of PETSc): a global matrix
+-          // whose pattern and exchanges are kept
+-          // (`batch::GlobalStiffnessMatrix`, used for the tangent operator
+-          // in the format of hypre) would keep a second matrix and its
+-          // tables for one assembly per time step
+-          dA.MakeSquareBlockDiag(fespace.GetComm(), fespace.GlobalVSize(),
+-                                 fespace.GetDofOffsets(), m);
+-          Ph.ConvertFrom(fespace.Dof_TrueDof_Matrix());
+-          pK.MakePtAP(dA, Ph);
+-#ifdef MFEM_MGIS_HAVE_PETSC
+-          if (kernels.matrix_type == mfem::Operator::PETSC_MATAIJ) {
+-            auto& K = *(pK.As<mfem::PetscParMatrix>());
+-            K.Mult(real{-1}, X, real{1}, B);
+-            eliminateEssentialDegreesOfFreedom(K, edofs_list);
+-            op = &K;
++          if (kernels.numbered_assembly) {
++            // in the new numbering of the unknowns (`LinearSystemNumbering`)
++            op = &(kernels.numbered_assembly(*m, kernels.matrix_type, X, B,
++                                             edofs_list));
+           } else {
++            mfem::OperatorHandle dA(kernels.matrix_type);
++            mfem::OperatorHandle Ph(kernels.matrix_type);
++            // the operator of the prediction, assembled once per time
++            // step, is the product of hypre (or of PETSc): a global matrix
++            // whose pattern and exchanges are kept
++            // (`batch::GlobalStiffnessMatrix`, used for the tangent operator
++            // in the format of hypre) would keep a second matrix and its
++            // tables for one assembly per time step
++            dA.MakeSquareBlockDiag(fespace.GetComm(), fespace.GlobalVSize(),
++                                   fespace.GetDofOffsets(), m);
++            Ph.ConvertFrom(fespace.Dof_TrueDof_Matrix());
++            pK.MakePtAP(dA, Ph);
++#ifdef MFEM_MGIS_HAVE_PETSC
++            if (kernels.matrix_type == mfem::Operator::PETSC_MATAIJ) {
++              auto& K = *(pK.As<mfem::PetscParMatrix>());
++              K.Mult(real{-1}, X, real{1}, B);
++              eliminateEssentialDegreesOfFreedom(K, edofs_list);
++              op = &K;
++            } else {
+ #endif /* MFEM_MGIS_HAVE_PETSC */
+-            auto& K = *(pK.As<mfem::HypreParMatrix>());
+-            K.Mult(real{-1}, X, real{1}, B);
+-            K.EliminateBC(edofs_list, mfem::Operator::DIAG_ONE);
+-            op = &K;
++              auto& K = *(pK.As<mfem::HypreParMatrix>());
++              K.Mult(real{-1}, X, real{1}, B);
++              K.EliminateBC(edofs_list, mfem::Operator::DIAG_ONE);
++              op = &K;
+ #ifdef MFEM_MGIS_HAVE_PETSC
+-          }
++            }
+ #endif /* MFEM_MGIS_HAVE_PETSC */
++          }
+         } else {
+           eliminateInLocalMatrix();
+         }
+@@ -1233,6 +1254,22 @@ namespace mfem_mgis {
+     if (ls == nullptr) {
+       kernels.matrix_type = this->getTangentOperatorType();
+     }
++    if (this->reverse_cuthill_mckee_numbering) {
++      if (kernels.integrator == nullptr) {
++        return ctx.registerErrorMessage(
++            "computePrediction: the numbering 'RCM' of the unknowns "
++            "(LinearSystemNumbering) requires the operator of the prediction "
++            "assembled by kernels");
++      }
++      kernels.numbered_assembly =
++          [this](const mfem::SparseMatrix& m, const mfem::Operator::Type type,
++                 const mfem::Vector& imposed, mfem::Vector& rhs,
++                 const mfem::Array<size_type>& edofs)
++          -> const mfem::Operator& {
++        return this->assembleNumberedPredictionOperator(m, type, imposed, rhs,
++                                                        edofs);
++      };
++    }
+     const auto oresult = ::mfem_mgis::computePrediction<true>(
+         ctx, *this, (ls != nullptr) ? *ls : *(this->linear_solver), t, dt,
+         discardLinearSolverFailure, kernels);
+@@ -1321,29 +1358,87 @@ namespace mfem_mgis {
+           this->Prolongate(*u), *(this->Grad));
+     }
+     auto* const pfes = this->ParFESpace();
+-    if (this->pGrad.Type() == mfem::Operator::Hypre_ParCSR) {
+-      // global matrix whose pattern and exchanges between processes are
+-      // computed once, if the finite element space allows it (checked once,
+-      // collectively)
++    using Mode = TangentOperatorFormatMode;
++    // numbering of the unknowns of the linear system (`RCM`: built at the
++    // first assembly, the matrices being assembled in it)
++    const auto rcm = this->reverse_cuthill_mckee_numbering;
++    const auto* const prolongation =
++        rcm ? &(this->getLinearSystemRenumbering(*(this->Grad))
++                    .getProlongation())
++            : nullptr;
++    const auto edofs = rcm ? this->renumbering->renumber(this->ess_tdof_list)
++                           : mfem::Array<int>{};
++    const auto& essential_dofs = rcm ? edofs : this->ess_tdof_list;
++    // global matrix whose pattern (and exchanges between processes for
++    // hypre) are computed once, if the finite element space allows it
++    // (checked once, collectively), unless the products are asked for
++    auto* K = static_cast<mfem::Operator*>(nullptr);
++    if ((this->pGrad.Type() == mfem::Operator::Hypre_ParCSR) &&
++        (this->tangent_operator_format != Mode::HYPRE_PRODUCT)) {
+       if (!this->global_tangent_operator_checked) {
+         this->global_tangent_operator_checked = true;
+         if (batch::GlobalStiffnessMatrix::isSupported(*pfes)) {
+           this->global_tangent_operator =
+-              std::make_unique<batch::GlobalStiffnessMatrix>(*pfes);
++              std::make_unique<batch::GlobalStiffnessMatrix>(*pfes,
++                                                             prolongation);
+         }
+       }
+       if (this->global_tangent_operator != nullptr) {
+         auto ctx = Context{};
+-        auto* const K =
++        auto* const H =
+             this->global_tangent_operator->assemble(ctx, *(this->Grad));
+         raiseOnFailureOnAnyProcess(this->getFiniteElementDiscretization(), ctx,
+-                                   K != nullptr,
++                                   H != nullptr,
+                                    "computation of the tangent operator");
+         // the matrix is owned by `global_tangent_operator`
+-        this->pGrad.Reset(K, false);
+-        K->EliminateBC(this->ess_tdof_list, mfem::Operator::DIAG_ONE);
++        this->pGrad.Reset(H, false);
++        H->EliminateBC(essential_dofs, mfem::Operator::DIAG_ONE);
++        K = H;
++      }
++    }
++#ifdef MFEM_MGIS_HAVE_PETSC
++    if ((this->pGrad.Type() == mfem::Operator::PETSC_MATAIJ) &&
++        (this->tangent_operator_format != Mode::PETSC_PRODUCT)) {
++      if (!this->petsc_global_tangent_operator_checked) {
++        this->petsc_global_tangent_operator_checked = true;
++        if (batch::PETScGlobalStiffnessMatrix::isSupported(*pfes)) {
++          this->petsc_global_tangent_operator =
++              std::make_unique<batch::PETScGlobalStiffnessMatrix>(
++                  *pfes, prolongation);
++        }
++      }
++      if (this->petsc_global_tangent_operator != nullptr) {
++        auto ctx = Context{};
++        auto* const M =
++            this->petsc_global_tangent_operator->assemble(ctx, *(this->Grad));
++        raiseOnFailureOnAnyProcess(this->getFiniteElementDiscretization(), ctx,
++                                   M != nullptr,
++                                   "computation of the tangent operator");
++        // the matrix is owned by `petsc_global_tangent_operator`; its pattern
++        // being kept, the elimination is made in place
++        this->pGrad.Reset(M, false);
++        eliminateEssentialDegreesOfFreedom(*M, essential_dofs);
++        K = M;
++      }
++    }
++#endif /* MFEM_MGIS_HAVE_PETSC */
++    if (K != nullptr) {
++      if (!rcm) {
+         return *K;
+       }
++      if ((this->numbered_tangent_operator == nullptr) ||
++          (&(this->numbered_tangent_operator->getOperator()) != K)) {
++        this->numbered_tangent_operator =
++            std::make_unique<NumberedOperator>(*(this->renumbering), *K);
++      }
++      return *(this->numbered_tangent_operator);
++    }
++    if (rcm) {
++      raise(
++          "assembleTangentOperatorByKernels: the numbering 'RCM' of the "
++          "unknowns (LinearSystemNumbering) requires the tangent operator "
++          "assembled with a kept pattern: formats 'Hypre' or 'PETSc' (not "
++          "the products) and a conforming finite element space");
+     }
+     this->pGrad.Clear();
+     mfem::OperatorHandle dA(this->pGrad.Type());
+@@ -1377,6 +1472,86 @@ namespace mfem_mgis {
+     return this->pGrad.Type();
+   }  // end of getTangentOperatorType
+ 
++  const LinearSystemRenumbering*
++  NonLinearEvolutionProblemImplementation<true>::getLinearSystemRenumbering()
++      const noexcept {
++    return this->renumbering.get();
++  }  // end of getLinearSystemRenumbering
++
++  const LinearSystemRenumbering&
++  NonLinearEvolutionProblemImplementation<true>::getLinearSystemRenumbering(
++      const mfem::SparseMatrix& A) const {
++    if (this->renumbering == nullptr) {
++      if (!batch::GlobalStiffnessMatrix::isSupported(*(this->ParFESpace()))) {
++        raise(
++            "getLinearSystemRenumbering: the numbering 'RCM' of the unknowns "
++            "(LinearSystemNumbering) requires a conforming finite element "
++            "space (each row of the prolongation has a single entry, equal "
++            "to one)");
++      }
++      this->renumbering =
++          std::make_unique<LinearSystemRenumbering>(*(this->ParFESpace()), A);
++    }
++    return *(this->renumbering);
++  }  // end of getLinearSystemRenumbering
++
++  const mfem::Operator& NonLinearEvolutionProblemImplementation<true>::
++      assembleNumberedPredictionOperator(const mfem::SparseMatrix& m,
++                                         const mfem::Operator::Type type,
++                                         const mfem::Vector& imposed,
++                                         mfem::Vector& rhs,
++                                         const mfem::Array<size_type>& edofs) {
++    auto* const pfes = this->ParFESpace();
++    const auto& r = this->getLinearSystemRenumbering(m);
++    const auto* const prolongation = &(r.getProlongation());
++    auto ctx = Context{};
++    auto* K = static_cast<mfem::Operator*>(nullptr);
++#ifdef MFEM_MGIS_HAVE_PETSC
++    auto* M = static_cast<mfem::PetscParMatrix*>(nullptr);
++    if (type == mfem::Operator::PETSC_MATAIJ) {
++      if (this->petsc_prediction_operator == nullptr) {
++        this->petsc_prediction_operator =
++            std::make_unique<batch::PETScGlobalStiffnessMatrix>(*pfes,
++                                                                prolongation);
++      }
++      M = this->petsc_prediction_operator->assemble(ctx, m);
++      K = M;
++    }
++#endif /* MFEM_MGIS_HAVE_PETSC */
++    auto* H = static_cast<mfem::HypreParMatrix*>(nullptr);
++    if (type == mfem::Operator::Hypre_ParCSR) {
++      if (this->hypre_prediction_operator == nullptr) {
++        this->hypre_prediction_operator =
++            std::make_unique<batch::GlobalStiffnessMatrix>(*pfes, prolongation);
++      }
++      H = this->hypre_prediction_operator->assemble(ctx, m);
++      K = H;
++    }
++    raiseOnFailureOnAnyProcess(this->getFiniteElementDiscretization(), ctx,
++                               K != nullptr,
++                               "computation of the operator of the prediction");
++    if ((this->numbered_prediction_operator == nullptr) ||
++        (&(this->numbered_prediction_operator->getOperator()) != K)) {
++      this->numbered_prediction_operator =
++          std::make_unique<NumberedOperator>(r, *K);
++    }
++    // rhs -= K imposed, before the elimination
++    auto Kx = mfem::Vector(rhs.Size());
++    Kx.UseDevice(rhs.UseDevice());
++    this->numbered_prediction_operator->Mult(imposed, Kx);
++    rhs -= Kx;
++    const auto renumbered = r.renumber(edofs);
++#ifdef MFEM_MGIS_HAVE_PETSC
++    if (M != nullptr) {
++      eliminateEssentialDegreesOfFreedom(*M, renumbered);
++    }
++#endif /* MFEM_MGIS_HAVE_PETSC */
++    if (H != nullptr) {
++      H->EliminateBC(renumbered, mfem::Operator::DIAG_ONE);
++    }
++    return *(this->numbered_prediction_operator);
++  }  // end of assembleNumberedPredictionOperator
++
+   void NonLinearEvolutionProblemImplementation<true>::
+       selectTangentOperatorType() {
+     using Mode = TangentOperatorFormatMode;
+@@ -1385,8 +1560,10 @@ namespace mfem_mgis {
+     if (this->tangent_operator_format == Mode::AUTOMATIC) {
+       // the Krylov solvers of PETSc of the factory (`PETScLinearSolver`)
+       // use a matrix of PETSc without copy
+-      petsc = dynamic_cast<const mfem::PetscLinearSolver*>(
+-                  this->linear_solver.get()) != nullptr;
++      petsc = (this->linear_solver != nullptr) &&
++              (dynamic_cast<const mfem::PetscLinearSolver*>(
++                   &getUnnumberedLinearSolver(*(this->linear_solver))) !=
++               nullptr);
+     }
+ #endif /* MFEM_MGIS_HAVE_PETSC */
+ #ifdef MFEM_MGIS_HAVE_PETSC
+@@ -1413,7 +1590,15 @@ namespace mfem_mgis {
+     if (this->mgis_integrator != nullptr) {
+       this->mgis_integrator->restoreStatesAtEndOfTimeStep();
+     }
++    const auto rcm_refused = [this](const char* const what) {
++      if (this->reverse_cuthill_mckee_numbering) {
++        raise(std::string{"GetGradient: the numbering 'RCM' of the unknowns "
++                          "(LinearSystemNumbering) is not supported "} +
++              what);
++      }
++    };
+     if (this->appliesTangentOperatorWithoutAssembly()) {
++      rcm_refused("with the tangent operator applied without assembly");
+       checkMatrixFreeTangentOperatorSupport(*this, this->mgis_integrator);
+       return this->getMatrixFreeTangentOperator(
+           this->ess_tdof_list, [this]() -> mfem::Operator& {
+@@ -1422,6 +1607,7 @@ namespace mfem_mgis {
+     }
+     if ((!this->computesStiffnessMatricesByKernels()) ||
+         (this->mgis_integrator == nullptr)) {
++      rcm_refused("with the stiffness matrices computed element by element");
+       return mfem_mgis::NonlinearForm<true>::GetGradient(u);
+     }
+     if (isTheOnlyIntegrator(*this, this->mgis_integrator)) {
+@@ -1433,6 +1619,7 @@ namespace mfem_mgis {
+     // other integrators in the form not supported by
+     // `addOtherIntegratorsContributions`: the stiffness matrices computed by
+     // kernels are copied by the element loop of MFEM
++    rcm_refused("with other integrators assembled element by element");
+     computeStiffnessMatricesByKernels(this->getFiniteElementDiscretization(),
+                                       *(this->mgis_integrator),
+                                       this->getFiniteElementSpace());
+diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
+index 26ac1a5d..13a4882b 100644
+--- a/src/NonLinearEvolutionProblemImplementationBase.cxx
++++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
+@@ -15,6 +15,7 @@
+ #include "MGIS/Raise.hxx"
+ #include "MFEMMGIS/MPI.hxx"
+ #include "MFEMMGIS/Profiler.hxx"
++#include "MFEMMGIS/LinearSystemNumbering.hxx"
+ #include "MFEMMGIS/Parameters.hxx"
+ #include "MFEMMGIS/IntegrationType.hxx"
+ #include "MFEMMGIS/AbstractBoundaryCondition.hxx"
+@@ -61,6 +62,9 @@ namespace mfem_mgis {
+   const char* const
+       NonLinearEvolutionProblemImplementationBase::TangentOperatorFormat =
+           "TangentOperatorFormat";
++  const char* const
++      NonLinearEvolutionProblemImplementationBase::LinearSystemNumbering =
++          "LinearSystemNumbering";
+   const char* const
+       NonLinearEvolutionProblemImplementationBase::QuadratureDataLayout =
+           quadrature_data_layout_parameter;
+@@ -83,6 +87,7 @@ namespace mfem_mgis {
+         NonLinearEvolutionProblemImplementationBase::TangentOperatorComputation,
+         NonLinearEvolutionProblemImplementationBase::TangentOperatorAssembly,
+         NonLinearEvolutionProblemImplementationBase::TangentOperatorFormat,
++        NonLinearEvolutionProblemImplementationBase::LinearSystemNumbering,
+         NonLinearEvolutionProblemImplementationBase::QuadratureDataLayout,
+         NonLinearEvolutionProblemImplementationBase::MeshPointsDataLayout,
+         NonLinearEvolutionProblemImplementationBase::GradientsKernels};
+@@ -263,20 +268,49 @@ namespace mfem_mgis {
+     if (value == "Hypre") {
+       return Mode::HYPRE;
+     }
+-    if (value == "PETSc") {
++    if (value == "HypreProduct") {
++      return Mode::HYPRE_PRODUCT;
++    }
++    if ((value == "PETSc") || (value == "PETScProduct")) {
+ #ifndef MFEM_MGIS_HAVE_PETSC
+-      raise("the format 'PETSc' of the tangent operator requires mfem-mgis "
+-            "built with PETSc");
++      raise("the format '" + value +
++            "' of the tangent operator requires mfem-mgis built with PETSc");
+ #endif /* MFEM_MGIS_HAVE_PETSC */
+-      return Mode::PETSC;
++      return value == "PETSc" ? Mode::PETSC : Mode::PETSC_PRODUCT;
+     }
+     const auto origin = contains(p, n)
+                             ? "parameter '" + std::string{n} + "'"
+                             : "environment variable '" + std::string{v} + "'";
+     raise("invalid value '" + value + "' for " + origin +
+-          " (expected 'Automatic', 'Hypre' or 'PETSc')");
++          " (expected 'Automatic', 'Hypre', 'PETSc', 'HypreProduct' or "
++          "'PETScProduct')");
+   }  // end of getTangentOperatorFormat
+ 
++  /*!
++   * \return true if the unknowns of the linear systems are renumbered by the
++   * reverse Cuthill-McKee ordering, as given by the `LinearSystemNumbering`
++   * parameter, or by the `MFEM_MGIS_LINEAR_SYSTEM_NUMBERING` environment
++   * variable: `Native` (default) or `RCM`
++   * \param[in] p: parameters
++   */
++  [[nodiscard]] static bool useReverseCuthillMcKeeNumbering(
++      attributes::Throwing, const Parameters& p) {
++    const auto* const n =
++        NonLinearEvolutionProblemImplementationBase::LinearSystemNumbering;
++    const auto* const v = "MFEM_MGIS_LINEAR_SYSTEM_NUMBERING";
++    const auto* const e = std::getenv(v);
++    const auto d = std::string{e != nullptr ? e : "Native"};
++    const auto value = get_if<std::string>(throwing, p, n, d);
++    if ((value == "Native") || (value == "RCM")) {
++      return value == "RCM";
++    }
++    const auto origin = contains(p, n)
++                            ? "parameter '" + std::string{n} + "'"
++                            : "environment variable '" + std::string{v} + "'";
++    raise("invalid value '" + value + "' for " + origin +
++          " (expected 'Native' or 'RCM')");
++  }  // end of useReverseCuthillMcKeeNumbering
++
+   /*!
+    * \return true if the kernels of the gradients compute the derivatives of
+    * the unknowns at their points, as given by the `GradientsKernels`
+@@ -348,7 +382,15 @@ namespace mfem_mgis {
+                            TangentOperatorComputation))),
+         ordered_tangent_operator_assembly(
+             useOrderedTangentOperatorAssembly(throwing, p)),
+-        tangent_operator_format(getTangentOperatorFormat(throwing, p)) {
++        tangent_operator_format(getTangentOperatorFormat(throwing, p)),
++        reverse_cuthill_mckee_numbering(
++            useReverseCuthillMcKeeNumbering(throwing, p)) {
++    if ((this->reverse_cuthill_mckee_numbering) &&
++        (!fed.describesAParallelComputation())) {
++      raise(
++          "the numbering 'RCM' of the unknowns (LinearSystemNumbering) is "
++          "only supported by the parallel problems");
++    }
+     // the layouts are checked even without the multi-material integrator
+     const auto layout = getQuadratureDataLayoutSpecification(may_throw, p);
+     const auto mesh_points_layout =
+@@ -1091,6 +1133,11 @@ namespace mfem_mgis {
+       return ctx.registerErrorMessage("invalid linear solver");
+     }
+     this->linear_solver_preconditioner.reset();
++    if (this->reverse_cuthill_mckee_numbering) {
++      // the operators built in the new numbering of the unknowns
++      // (`NumberedOperator`) are solved in it, the vectors being permuted
++      s = std::make_unique<NumberedLinearSolver>(std::move(s));
++    }
+     this->linear_solver = std::move(s);
+     this->solver->setLinearSolver(*(this->linear_solver));
+     return true;
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index a5ef2c3f..ec8f04f1 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1825,6 +1825,34 @@ if(MFEM_MGIS_HAVE_TFEL)
+       endif()
+     endforeach()
+   endif()
++  # LinearSystemNumberingTest executable: reverse Cuthill-McKee ordering of
++  # graphs, global matrices assembled in the new numbering of the unknowns
++  # (hypre, PETSc) compared to the ones of the space, resolutions through
++  # `NumberedLinearSolver`, on one, two and four processes, and on the GPU
++  # with the tests of the GPUs
++  if(MFEM_USE_MPI)
++    add_test_executable(LinearSystemNumberingTest)
++    foreach(_np 1 2 4)
++      add_test(NAME LinearSystemNumberingTest-np${_np}
++               COMMAND mpirun -n ${_np} ./LinearSystemNumberingTest
++                       --mesh
++                       ${CMAKE_CURRENT_SOURCE_DIR}/cube-two-materials.mesh)
++      set_tests_properties(LinearSystemNumberingTest-np${_np}
++                           PROPERTIES PROCESSORS ${_np}
++                           PASS_REGULAR_EXPRESSION "success")
++      if(global_stiffness_matrix_test_device)
++        add_test(NAME LinearSystemNumberingTest-np${_np}-${global_stiffness_matrix_test_device}
++                 COMMAND mpirun -n ${_np} ./LinearSystemNumberingTest
++                         --mesh
++                         ${CMAKE_CURRENT_SOURCE_DIR}/cube-two-materials.mesh)
++        set_tests_properties(LinearSystemNumberingTest-np${_np}-${global_stiffness_matrix_test_device}
++                             PROPERTIES PROCESSORS ${_np} RESOURCE_LOCK gpu
++                             PASS_REGULAR_EXPRESSION "success"
++                             ENVIRONMENT
++                             "MFEM_MGIS_DEVICE=${global_stiffness_matrix_test_device};MFEM_MGIS_HYPRE_DEVICE_POOL_SIZE=1")
++      endif()
++    endforeach()
++  endif()
+   # IntegrationRuleOrderTest executable: order of the integration rules
+   # of the behaviour integrators given by the user, point by point and by
+   # kernels, on the host and on the debug device of MFEM (UMFPack, or the
+diff --git a/tests/LinearSystemNumberingTest.cxx b/tests/LinearSystemNumberingTest.cxx
+new file mode 100644
+index 00000000..c3bfb39c
+--- /dev/null
++++ b/tests/LinearSystemNumberingTest.cxx
+@@ -0,0 +1,372 @@
++/*!
++ * \file   tests/LinearSystemNumberingTest.cxx
++ * \brief  Tests of the numbering of the unknowns of the linear systems
++ * (`LinearSystemNumbering`):
++ * - reverse Cuthill-McKee ordering of graphs (permutations, bandwidths,
++ *   components, determinism);
++ * - global matrices assembled with a kept pattern in the reverse
++ *   Cuthill-McKee numbering, by `batch::GlobalStiffnessMatrix` (hypre) and
++ *   `batch::PETScGlobalStiffnessMatrix` (PETSc), seen in the numbering of the
++ *   space by `NumberedOperator`, compared to the global matrix of the
++ *   space, before and after the elimination of essential degrees of
++ *   freedom, for P1 and P2 spaces of one and three components ordered by
++ *   nodes and by components (the components keeping their positions);
++ * - resolutions by the conjugate gradient of MFEM wrapped in
++ *   `NumberedLinearSolver`, compared to the resolution in the numbering of
++ *   the space.
++ * On the device given by `MFEM_MGIS_DEVICE`, if any.
++ * \date   04/12/2026
++ */
++
++#include <cmath>
++#include <memory>
++#include <string>
++#include <vector>
++#include <numeric>
++#include <cstdlib>
++#include <iostream>
++#include <algorithm>
++#include "mfem/general/optparser.hpp"
++#include "mfem/linalg/hypre.hpp"
++#include "mfem/linalg/solvers.hpp"
++#include "mfem/mesh/pmesh.hpp"
++#include "mfem/fem/pfespace.hpp"
++#include "MFEMMGIS/Config.hxx"
++#include "MFEMMGIS/Batch/StiffnessMatrices.hxx"
++#include "MFEMMGIS/Batch/GlobalStiffnessMatrix.hxx"
++#include "MFEMMGIS/LinearSystemNumbering.hxx"
++#ifdef MFEM_MGIS_HAVE_PETSC
++#include "mfem/linalg/petsc.hpp"
++#endif /* MFEM_MGIS_HAVE_PETSC */
++
++//! \brief number of failed checks
++static int failures = 0;
++
++static void check(const bool b, const std::string& msg) {
++  if (!b) {
++    std::cerr << "check failed: " << msg << '\n';
++    ++failures;
++  }
++}  // end of check
++
++//! \brief graph of a grid of nx x ny vertices (5 points), numbered by `n`
++static std::pair<std::vector<int>, std::vector<int>> grid(
++    const int nx, const int ny, const std::vector<int>& n) {
++  auto offsets = std::vector<int>{0};
++  auto neighbours = std::vector<int>{};
++  auto vertices = std::vector<std::vector<int>>(n.size());
++  for (int j = 0; j != ny; ++j) {
++    for (int i = 0; i != nx; ++i) {
++      auto& v = vertices[static_cast<std::size_t>(n[i + nx * j])];
++      v.push_back(n[i + nx * j]);
++      if (i > 0) v.push_back(n[i - 1 + nx * j]);
++      if (i < nx - 1) v.push_back(n[i + 1 + nx * j]);
++      if (j > 0) v.push_back(n[i + nx * (j - 1)]);
++      if (j < ny - 1) v.push_back(n[i + nx * (j + 1)]);
++    }
++  }
++  for (auto& v : vertices) {
++    std::sort(v.begin(), v.end());
++    neighbours.insert(neighbours.end(), v.begin(), v.end());
++    offsets.push_back(static_cast<int>(neighbours.size()));
++  }
++  return {offsets, neighbours};
++}  // end of grid
++
++//! \return the bandwidth of a graph in an ordering (vertex at each position)
++static int bandwidth(const std::vector<int>& offsets,
++                     const std::vector<int>& neighbours,
++                     const std::vector<int>& ordering) {
++  auto position = std::vector<int>(ordering.size());
++  for (std::size_t k = 0; k != ordering.size(); ++k) {
++    position[static_cast<std::size_t>(ordering[k])] = static_cast<int>(k);
++  }
++  auto b = 0;
++  for (std::size_t v = 0; v + 1 < offsets.size(); ++v) {
++    for (auto k = offsets[v]; k != offsets[v + 1]; ++k) {
++      b = std::max(b, std::abs(position[v] - position[static_cast<std::size_t>(
++                                                 neighbours[static_cast<std::size_t>(k)])]));
++    }
++  }
++  return b;
++}  // end of bandwidth
++
++//! \return true if an ordering is a permutation of n vertices
++static bool isPermutation(std::vector<int> o, const std::size_t n) {
++  std::sort(o.begin(), o.end());
++  auto r = std::vector<int>(n);
++  std::iota(r.begin(), r.end(), 0);
++  return o == r;
++}  // end of isPermutation
++
++static void testGraphs() {
++  using namespace mfem_mgis;
++  check(computeReverseCuthillMcKeeOrdering(std::vector<int>{0},
++                                           std::vector<int>{})
++            .empty(),
++        "empty graph");
++  // chain of 30 vertices numbered by 7 i mod 30: bandwidth 1
++  {
++    auto n = std::vector<int>(30);
++    for (int i = 0; i != 30; ++i) n[static_cast<std::size_t>(i)] = (7 * i) % 30;
++    const auto [o, g] = grid(30, 1, n);
++    const auto r = computeReverseCuthillMcKeeOrdering(o, g);
++    check(isPermutation(r, 30), "chain: permutation");
++    check(bandwidth(o, g, r) == 1, "chain: bandwidth " +
++                                       std::to_string(bandwidth(o, g, r)));
++  }
++  // grid of 20 x 10 vertices numbered by 7 i mod 200: bandwidth reduced to
++  // the order of the width of the grid
++  {
++    auto n = std::vector<int>(200);
++    for (int i = 0; i != 200; ++i) {
++      n[static_cast<std::size_t>(i)] = (7 * i) % 200;
++    }
++    const auto [o, g] = grid(20, 10, n);
++    auto natural = std::vector<int>(200);
++    std::iota(natural.begin(), natural.end(), 0);
++    const auto r = computeReverseCuthillMcKeeOrdering(o, g);
++    check(isPermutation(r, 200), "grid: permutation");
++    check(bandwidth(o, g, r) <= 11,
++          "grid: bandwidth " + std::to_string(bandwidth(o, g, r)) +
++              " (scrambled " + std::to_string(bandwidth(o, g, natural)) + ")");
++    check(computeReverseCuthillMcKeeOrdering(o, g) == r, "grid: determinism");
++  }
++  // two components (chains 0-1-2 and 3-4-5-6) and an isolated vertex (7)
++  {
++    const auto edges = std::vector<std::pair<int, int>>{
++        {0, 1}, {1, 2}, {3, 4}, {4, 5}, {5, 6}};
++    auto adjacency = std::vector<std::vector<int>>(8);
++    for (const auto& [a, b] : edges) {
++      adjacency[static_cast<std::size_t>(a)].push_back(b);
++      adjacency[static_cast<std::size_t>(b)].push_back(a);
++    }
++    auto offsets = std::vector<int>{0};
++    auto neighbours = std::vector<int>{};
++    for (auto& a : adjacency) {
++      std::sort(a.begin(), a.end());
++      neighbours.insert(neighbours.end(), a.begin(), a.end());
++      offsets.push_back(static_cast<int>(neighbours.size()));
++    }
++    const auto r = computeReverseCuthillMcKeeOrdering(offsets, neighbours);
++    check(isPermutation(r, 8), "components: permutation");
++    check(bandwidth(offsets, neighbours, r) == 1,
++          "components: bandwidth " +
++              std::to_string(bandwidth(offsets, neighbours, r)));
++  }
++}  // end of testGraphs
++
++/*!
++ * \brief symmetric values of a local matrix, diagonally dominant, depending
++ * on the global numbers of the degrees of freedom: its global matrix is
++ * symmetric positive definite
++ */
++static void setValues(mfem::SparseMatrix& A,
++                      const std::vector<HYPRE_BigInt>& T) {
++  const auto* const I = A.HostReadI();
++  const auto* const J = A.HostReadJ();
++  auto* const v = A.HostWriteData();
++  for (int i = 0; i != A.Height(); ++i) {
++    auto diagonal = -1;
++    auto sum = mfem_mgis::real{0};
++    for (auto k = I[i]; k != I[i + 1]; ++k) {
++      if (J[k] == i) {
++        diagonal = k;
++        continue;
++      }
++      const auto a = T[static_cast<std::size_t>(i)];
++      const auto b = T[static_cast<std::size_t>(J[k])];
++      v[k] = -mfem_mgis::real{1} /
++             static_cast<mfem_mgis::real>(2 + (a + b) % 7 + std::abs(a - b) % 5);
++      sum += std::abs(v[k]);
++    }
++    if (diagonal >= 0) {
++      v[diagonal] = sum + mfem_mgis::real{1};
++    }
++  }
++}  // end of setValues
++
++//! \return the maximum relative difference of two vectors
++static mfem_mgis::real difference(const mfem::Vector& a,
++                                  const mfem::Vector& b,
++                                  MPI_Comm comm) {
++  auto d = a;
++  d -= b;
++  const auto nd = mfem::InnerProduct(comm, d, d);
++  const auto nb = mfem::InnerProduct(comm, b, b);
++  return std::sqrt(nd / std::max(nb, mfem_mgis::real{1e-300}));
++}  // end of difference
++
++static bool testCase(mfem::ParMesh& mesh,
++                     const int order,
++                     const int vdim,
++                     const mfem::Ordering::Type ordering,
++                     const std::string& name) {
++  using namespace mfem_mgis;
++  auto ctx = Context{};
++  auto fec = mfem::H1_FECollection(order, mesh.Dimension());
++  auto fes = mfem::ParFiniteElementSpace(&mesh, &fec, vdim, ordering);
++  if (!batch::GlobalStiffnessMatrix::isSupported(fes)) {
++    check(false, name + ": conforming space not supported");
++    return false;
++  }
++  auto dofs = mfem::Array<int>{};
++  check(batch::computeElementsDegreesOfFreedom(ctx, dofs, fes),
++        name + ": degrees of freedom of the elements");
++  const auto A = batch::makeAssembledStiffnessMatrix(ctx, fes, dofs);
++  if (A == nullptr) {
++    check(false, name + ": local matrix");
++    return true;
++  }
++  setValues(*A, batch::getGlobalTrueDegreesOfFreedom(*(fes.Dof_TrueDof_Matrix())));
++  const auto r = LinearSystemRenumbering(fes, *A);
++  const auto n = fes.GetTrueVSize();
++  // the components keep their positions
++  {
++    auto x = mfem::Vector(n);
++    auto y = mfem::Vector{};
++    for (int i = 0; i != n; ++i) x(i) = i;
++    r.toNewNumbering(x, y);
++    const auto* const yv = y.HostRead();
++    auto kept = true;
++    auto permutation = std::vector<int>(static_cast<std::size_t>(n));
++    for (int j = 0; j != n; ++j) {
++      const auto i = static_cast<int>(yv[j]);
++      permutation[static_cast<std::size_t>(j)] = i;
++      kept = kept && ((ordering == mfem::Ordering::byVDIM)
++                          ? (i % vdim == j % vdim)
++                          : (i / (n / vdim) == j / (n / vdim)));
++    }
++    check(kept, name + ": positions of the components");
++    check(isPermutation(permutation, static_cast<std::size_t>(n)),
++          name + ": permutation of the true degrees of freedom");
++    auto z = mfem::Vector{};
++    r.toSpaceNumbering(y, z);
++    check(difference(z, x, fes.GetComm()) == 0, name + ": inverse permutation");
++  }
++  auto x = mfem::Vector(n);
++  x.Randomize(1 + mfem::Mpi::WorldRank());
++  auto y = mfem::Vector(n);
++  auto z = mfem::Vector(n);
++  const auto tolerance = real{1e-13};
++  // essential degrees of freedom of the first boundary
++  auto marker = mfem::Array<int>(mesh.bdr_attributes.Max());
++  marker = 0;
++  marker[0] = 1;
++  auto essential_dofs = mfem::Array<int>{};
++  fes.GetEssentialTrueDofs(marker, essential_dofs);
++  const auto renumbered_essential_dofs = r.renumber(essential_dofs);
++  // hypre: numbering of the space and new numbering
++  auto g = batch::GlobalStiffnessMatrix(fes);
++  auto gr = batch::GlobalStiffnessMatrix(fes, &(r.getProlongation()));
++  auto* const K = g.assemble(ctx, *A);
++  auto* const Kr = gr.assemble(ctx, *A);
++  check((K != nullptr) && (Kr != nullptr), name + ": assemblies of hypre");
++  if ((K == nullptr) || (Kr == nullptr)) {
++    return true;
++  }
++  const auto numbered = NumberedOperator(r, *Kr);
++  K->Mult(x, y);
++  numbered.Mult(x, z);
++  const auto d1 = difference(z, y, fes.GetComm());
++  check(d1 < tolerance, name + ": hypre, difference " + std::to_string(d1));
++  K->EliminateBC(essential_dofs, mfem::Operator::DIAG_ONE);
++  Kr->EliminateBC(renumbered_essential_dofs, mfem::Operator::DIAG_ONE);
++  K->Mult(x, y);
++  numbered.Mult(x, z);
++  const auto d2 = difference(z, y, fes.GetComm());
++  check(d2 < tolerance,
++        name + ": hypre, eliminated, difference " + std::to_string(d2));
++  // resolution through `NumberedLinearSolver`
++  {
++    auto cg = std::make_unique<mfem::CGSolver>(fes.GetComm());
++    cg->SetRelTol(1e-12);
++    cg->SetMaxIter(10000);
++    cg->SetOperator(*K);
++    auto s1 = mfem::Vector(n);
++    s1 = real{0};
++    cg->Mult(x, s1);
++    auto wrapped = std::make_unique<mfem::CGSolver>(fes.GetComm());
++    wrapped->SetRelTol(1e-12);
++    wrapped->SetMaxIter(10000);
++    auto solver = NumberedLinearSolver(std::move(wrapped));
++    solver.SetOperator(numbered);
++    auto s2 = mfem::Vector(n);
++    s2 = real{0};
++    solver.Mult(x, s2);
++    const auto d3 = difference(s2, s1, fes.GetComm());
++    check(d3 < 1e-8, name + ": resolution, difference " + std::to_string(d3));
++    check(solver.hasConverged(), name + ": resolution, convergence");
++  }
++#ifdef MFEM_MGIS_HAVE_PETSC
++  {
++    auto p = batch::PETScGlobalStiffnessMatrix(fes);
++    auto pr = batch::PETScGlobalStiffnessMatrix(fes, &(r.getProlongation()));
++    auto* const M = p.assemble(ctx, *A);
++    auto* const Mr = pr.assemble(ctx, *A);
++    check((M != nullptr) && (Mr != nullptr), name + ": assemblies of PETSc");
++    if ((M != nullptr) && (Mr != nullptr)) {
++      // compared to the matrix of hypre before elimination
++      auto* const K0 = g.assemble(ctx, *A);
++      K0->Mult(x, y);
++      M->Mult(x, z);
++      const auto d4 = difference(z, y, fes.GetComm());
++      check(d4 < tolerance, name + ": PETSc, difference " + std::to_string(d4));
++      NumberedOperator(r, *Mr).Mult(x, z);
++      const auto d5 = difference(z, y, fes.GetComm());
++      check(d5 < tolerance,
++            name + ": PETSc, new numbering, difference " + std::to_string(d5));
++    }
++  }
++#endif /* MFEM_MGIS_HAVE_PETSC */
++  if (mfem::Mpi::Root()) {
++    std::cout << name << ": renumbered in " << r.getSetupTime() << " s\n";
++  }
++  return true;
++}  // end of testCase
++
++int main(int argc, char** argv) {
++  using namespace mfem_mgis;
++  initialize(argc, argv);
++#ifdef MFEM_MGIS_HAVE_PETSC
++  mfem::MFEMInitializePetsc(nullptr, nullptr, nullptr, nullptr);
++#endif /* MFEM_MGIS_HAVE_PETSC */
++  const char* mesh_file = "cube-two-materials.mesh";
++  auto args = mfem::OptionsParser(argc, argv);
++  args.AddOption(&mesh_file, "-m", "--mesh", "mesh");
++  args.Parse();
++  if (!args.Good()) {
++    args.PrintUsage(std::cerr);
++    return EXIT_FAILURE;
++  }
++  testGraphs();
++  {
++    auto serial = mfem::Mesh(mesh_file, 1, 1);
++    serial.UniformRefinement();
++    auto mesh = mfem::ParMesh(MPI_COMM_WORLD, serial);
++    for (const auto order : {1, 2}) {
++      for (const auto vdim : {1, 3}) {
++        for (const auto ordering :
++             {mfem::Ordering::byNODES, mfem::Ordering::byVDIM}) {
++          if (!testCase(mesh, order, vdim, ordering,
++                        "order " + std::to_string(order) + ", " +
++                            std::to_string(vdim) + " components, " +
++                            (ordering == mfem::Ordering::byNODES
++                                 ? "byNODES"
++                                 : "byVDIM"))) {
++            return EXIT_FAILURE;
++          }
++        }
++      }
++    }
++  }
++  auto all = 0;
++  MPI_Allreduce(&failures, &all, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
++  if (mfem::Mpi::Root()) {
++    std::cout << (all == 0 ? "success" : "failure") << '\n';
++  }
++#ifdef MFEM_MGIS_HAVE_PETSC
++  mfem::MFEMFinalizePetsc();
++#endif /* MFEM_MGIS_HAVE_PETSC */
++  return all == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
++}  // end of main
+-- 
+2.34.1
+
