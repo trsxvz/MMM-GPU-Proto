@@ -21,6 +21,8 @@
 #   beam/                       manta-beam, libBeamBehaviours-generic.so,
 #                               libTimedBeamBehaviour.so
 #   bin/beam-mesh               the tool of the meshes
+#   bin/amg-ordering            the systems of the two codes solved again in
+#                               other numberings (amg-ordering.c)
 #
 # M holds scripts/ (cases/manta and cases/manta/adastra of the prototype)
 # and local-beam/ (main.cpp, CMakeLists.txt, input_data.xml, petsc-options
@@ -202,4 +204,19 @@ if [ ! -x "$M/bin/beam-mesh" ]; then
   fi
   log "beam-mesh: built"
 fi
-log "beam build: end, $(find "$M" -type f | wc -l) files in $M"
+# the program which solves again the linear systems written by the two
+# codes in several numberings of the unknowns (amg-ordering.c), against the
+# PETSc of the campaign
+if [ ! -x "$M/bin/amg-ordering" ]; then
+  v=$M/tp/petsc/lib/petsc/conf/petscvariables
+  # shellcheck disable=SC2046
+  if ! "$MPICC" -O2 $(sed -n 's/^PETSC_CC_INCLUDES = //p' "$v") \
+    "$S/amg-ordering.c" -o "$M/bin/amg-ordering" \
+    $(sed -n 's/^PETSC_WITH_EXTERNAL_LIB = //p' "$v") \
+    > "$M/logs/amg-ordering.log" 2>&1; then
+    log "amg-ordering: failure (logs/amg-ordering.log)"
+    exit 1
+  fi
+  log "amg-ordering: built"
+fi
+log "beam build: end,$(find "$M" -type f | wc -l) files in $M"

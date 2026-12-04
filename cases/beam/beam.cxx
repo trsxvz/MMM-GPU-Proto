@@ -30,6 +30,9 @@
 #include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
 #include "MFEMMGIS/UniformImposedPressureBoundaryCondition.hxx"
 #include "solver-options.hxx"
+#ifdef MFEM_USE_MPI
+#include "memory-report.hxx"
+#endif /* MFEM_USE_MPI */
 #ifdef PROTO_HAS_KOKKOS
 #include "KokkosRuntime.hxx"
 #endif /* PROTO_HAS_KOKKOS */
@@ -67,6 +70,7 @@ int main(int argc, char** argv) {
   auto verbosity = 0;
   auto prediction = true;
   auto profiling = false;
+  auto memory_report = false;
   auto update_period = 1;
   // reuse of the analysis of the direct solvers (mumps, cudss)
   auto reuse_analysis = false;
@@ -273,6 +277,13 @@ int main(int argc, char** argv) {
   args.AddOption(&profiling, "-prof", "--profiling", "-no-prof",
                  "--no-profiling",
                  "Print the time spent in each phase of the computation.");
+  args.AddOption(&memory_report, "-mem", "--memory-report", "-no-mem",
+                 "--no-memory-report",
+                 "Print the memory of the processes (resident set, its "
+                 "high-water mark, heap in use: mean and maximum) at the "
+                 "start, after the construction of the problem (mesh, "
+                 "spaces), before the loop, after each step and at the end "
+                 "(memory-report.hxx; requires MPI).");
 #ifndef PROTO_KOKKOS_OPTION_OF_MFEM_MGIS
   // option of mfem-mgis otherwise, Kokkos being initialized by initialize
   auto kokkos = false;
@@ -306,6 +317,20 @@ int main(int argc, char** argv) {
                        amgx_nodal_blocks);
   ctx.enableProfiling(profiling);
   auto success = true;
+  // memory of the processes at a point of the computation (--memory-report)
+  const auto report_memory = [memory_report](const std::string& label) {
+#ifdef MFEM_USE_MPI
+    if (memory_report) {
+      proto::reportMemory(label);
+    }
+#else  /* MFEM_USE_MPI */
+    static_cast<void>(label);
+    if (memory_report) {
+      std::cerr << "the option --memory-report requires MPI\n";
+    }
+#endif /* MFEM_USE_MPI */
+  };
+  report_memory("start");
   {
     // the other options of mfem-mgis (computations by kernels) are given
     // by their environment variables
@@ -480,6 +505,7 @@ int main(int argc, char** argv) {
     }
     auto problem =
         construct<NonLinearEvolutionProblem>(ctx, parameters) | or_die;
+    report_memory("problem");
     // the two element attributes of beam-tet.mesh
     for (const auto m : {1, 2}) {
       problem.addBehaviourIntegrator(ctx, "Mechanics", m, library,
@@ -681,6 +707,7 @@ int main(int argc, char** argv) {
     const auto dt = real{1} / steps;
     auto t = real{0};
     auto iterations = std::vector<int>{};
+    report_memory("setup");
     const auto start = std::chrono::steady_clock::now();
     for (int i = 0; i != steps; ++i) {
       const auto r = problem.solve(ctx, t, dt);
@@ -695,6 +722,7 @@ int main(int argc, char** argv) {
       iterations.push_back(r.iterations);
       problem.update(ctx) | or_die;
       t += dt;
+      report_memory("step " + std::to_string(i + 1));
     }
     auto total =
         std::chrono::duration<double>(std::chrono::steady_clock::now() - start)

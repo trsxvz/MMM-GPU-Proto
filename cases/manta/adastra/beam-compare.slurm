@@ -27,10 +27,17 @@
 # behaviour instead of the library of the behaviour.
 #
 # On the cores, the two codes load the same library of the behaviour, built
-# by Manta (beam/libBeamBehaviours-generic.so). Mesh: beam-tet.mesh refined
+# by Manta (beam/libBeamBehaviours-generic.so). FM_BASE_MESH: another mesh
+# of MFEM instead of beam-tet.mesh (beam-base-mesh.py: the same beam with
+# finer cubes), read by both codes. Mesh: beam-tet.mesh refined
 # FM_REFINEMENT times (6 by default): by MFEM in the prototype (-r), by MFEM
 # in meshes/beam-r<r>.msh for Manta (bin/beam-mesh, written if absent).
-# Linear tolerance FM_LT (1e-4), Newton 1e-8, FM_STEPS steps (10).
+# Linear tolerance FM_LT (1e-4), Newton 1e-8, FM_STEPS steps (10), imposed
+# displacement FM_DISPLACEMENT (0.5, the default of both programs; 0.1 with
+# 2 steps: the first two steps of the ten, the behaviour being independent
+# of the rate). FM_MEMORY=1: memory of the processes at the phases of both
+# codes (FM_MEMORY_REPORT=1 of the program of Manta, --memory-report of the
+# prototype on the cores).
 # FM_PETSC_OPTIONS: global options of PETSc of all the computations (variable
 # PETSC_OPTIONS), for instance -log_view.
 #
@@ -56,10 +63,17 @@ nodes=${SLURM_JOB_NUM_NODES:-2}
 np=$((nodes * 96))
 r=${FM_REFINEMENT:-6}
 steps=${FM_STEPS:-10}
+displacement=${FM_DISPLACEMENT:-}
+memory=${FM_MEMORY:-0}
+[ "$memory" = 1 ] && export FM_MEMORY_REPORT=1
 lt=${FM_LT:-1e-4}
 rounds=${FM_ROUNDS:-1}
 read -r -a runs <<< "${FM_RUNS:-manta petsc gpu-k0}"
-tag=${FM_TAG:-beam-r$r}
+# the mesh which the codes refine (the base mesh of the beam by default)
+base=${FM_BASE_MESH:-}
+name=beam-r$r
+[ -z "$base" ] || name=$(basename "$base" .mesh)-r$r
+tag=${FM_TAG:-$name}
 out=$M/runs/$tag-${SLURM_JOB_ID:-none}
 mkdir -p "$out"
 export PATH=$S/mpirun-srun:$PATH
@@ -75,17 +89,17 @@ manta_runs=0
 case " ${FM_RUNS:-manta} ${FM_ONCE:-} " in *" manta"*) manta_runs=1 ;; esac
 if [ "$split" = 1 ]; then
   manta_beam=${FM_MANTA_BEAM:-$M/beam-gmsh/manta-beam}
-  d=$M/meshes/beam-r$r-$np
-  mesh=$d/beam-r$r.*.msh
+  d=$M/meshes/$name-$np
+  mesh=$d/$name.*.msh
   # (complete: written once all the parts are)
   if [ "$manta_runs" = 1 ] && [ ! -e "$d/complete" ]; then
     rm -rf "$d"
     mkdir -p "$d"
     t0=$(date +%s.%N)
     MPICH_GPU_SUPPORT_ENABLED=0 mpirun -n "$np" "$M/bin/beam-mesh" \
-      "$M/meshes/beam-tet.mesh" "$r" "$mesh" beam 1:clamped 2:loaded \
+      "${base:-$M/meshes/beam-tet.mesh}" "$r" "$mesh" beam 1:clamped 2:loaded \
       > "$out/mesh.txt" 2>&1 &&
-      [ "$(find "$d" -name "beam-r$r.*.msh" | wc -l)" = "$np" ] || {
+      [ "$(find "$d" -name "$name.*.msh" | wc -l)" = "$np" ] || {
       log "mesh: failure"
       exit 1
     }
@@ -94,9 +108,9 @@ if [ "$split" = 1 ]; then
   fi
 else
   manta_beam=${FM_MANTA_BEAM:-$M/beam/manta-beam}
-  mesh=$M/meshes/beam-r$r.msh
+  mesh=$M/meshes/$name.msh
   if [ "$manta_runs" = 1 ] && [ ! -s "$mesh" ]; then
-    "$M/bin/beam-mesh" "$M/meshes/beam-tet.mesh" "$r" "$mesh.part" beam \
+    "$M/bin/beam-mesh" "${base:-$M/meshes/beam-tet.mesh}" "$r" "$mesh.part" beam \
       1:clamped 2:loaded > "$out/mesh.txt" 2>&1 && mv "$mesh.part" "$mesh" || {
       log "mesh: failure"
       exit 1
@@ -142,6 +156,9 @@ manta_run() {
     -e "/\"steps\"/s,value=\"[0-9]*\",value=\"$steps\"," \
     -e "/\"linearTolerance\"/s,value=\"[^\"]*\",value=\"$lt\"," \
     "$M/local-beam/input_data.xml" > "$out/$name/input_data.xml"
+  [ -z "$displacement" ] || sed -i \
+    "/\"displacement\"/s,value=\"[^\"]*\",value=\"$displacement\"," \
+    "$out/$name/input_data.xml"
   t0=$(date +%s.%N)
   (
     cd "$out/$name" || exit 1
@@ -170,7 +187,7 @@ prototype_run() {
         MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT=ComponentByComponent \
         MFEM_MGIS_GRADIENTS_KERNELS=Fused OMP_NUM_THREADS=24 \
         timeout "${FM_TIMEOUT:-1800}" mpirun -n "$processes" \
-        --map-by slot:PE=24 "$L/beam/bin/beam" -m "$L/beam/beam-tet.mesh" \
+        --map-by slot:PE=24 "$L/beam/bin/beam" -m "${base:-$L/beam/beam-tet.mesh}" \
         -l "$lib" -ord byNODES --profiling --execution gpu "$@" \
         < /dev/null > "$out/$name.txt" 2>&1
     )
@@ -184,8 +201,8 @@ prototype_run() {
       env MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint OMP_NUM_THREADS=1 \
         MPICH_GPU_SUPPORT_ENABLED=0 PROTO_GPU_PER_RANK= $extra_env \
         timeout "${FM_TIMEOUT:-1800}" mpirun -n "$processes" \
-        "$M/cpu/bin/beam" -m "$M/cpu/beam-tet.mesh" -l "$lib" \
-        --profiling --execution cpu "$@" \
+        "$M/cpu/bin/beam" -m "${base:-$M/cpu/beam-tet.mesh}" -l "$lib" \
+        --profiling --execution cpu $memory_option "$@" \
         < /dev/null > "$out/$name.txt" 2>&1
     )
     status=$?
@@ -193,7 +210,9 @@ prototype_run() {
   finish "$name" "prototype-$mode" "$processes" $status "$t0"
 }
 
-common="-r $r -n $steps -mi 3000 -lt $lt"
+common="-r $r -n $steps -mi 3000 -lt $lt${displacement:+ -u $displacement}"
+memory_option=
+[ "$memory" = 1 ] && memory_option=--memory-report
 newton="$common -nls newton"
 k0="$common -nls fixed-point -fpm newton-k0 -tls CGSolver -els amg -k0 -ls pcg-amg"
 gpu_lib=$L/beam/behaviours/libGenericParallelBehaviour-hip.so
