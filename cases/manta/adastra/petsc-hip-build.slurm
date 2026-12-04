@@ -24,7 +24,8 @@ set -u
 export FM_MANTA=${FM_MANTA:-$SLURM_SUBMIT_DIR}
 M=$FM_MANTA
 W=/lus/scratch/RES1/genden15/tchenaille
-P=${FM_PETSC_HIP:-$M/tp/petsc-hip}
+# (not P: the variable of the root of the prototype, set by env.sh)
+PETSC_PREFIX=${FM_PETSC_HIP:-$M/tp/petsc-hip}
 export PROTO_DEPLOY=${FM_GPU_DEPLOY:-/lus/work/RES1/genden15/tchenaille/mmm}
 export PROTO_MACHINE=adastra-mi300
 set +u
@@ -49,7 +50,7 @@ if ! (
   set -e
   tar xzf "$W/manta-2026-12-03/sources/petsc-3.24.1.tar.gz" -C "$B"
   cd "$B/petsc-3.24.1"
-  python3.11 ./configure --prefix="$P" PETSC_ARCH=arch-hip \
+  python3.11 ./configure --prefix="$PETSC_PREFIX" PETSC_ARCH=arch-hip \
     --with-cc=cc --with-cxx=CC --with-fc=0 \
     --with-debugging=0 --with-shared-libraries=1 --with-x=0 \
     --with-64-bit-indices=1 --with-scalar-type=real --with-precision=double \
@@ -66,14 +67,14 @@ if ! (
     LIBS="-L$PROTO_UMPIRE/lib64 -Wl,-rpath,$PROTO_UMPIRE/lib64 -lumpire $gtl"
   make PETSC_DIR="$PWD" PETSC_ARCH=arch-hip -j 48 all
   make PETSC_DIR="$PWD" PETSC_ARCH=arch-hip install
-  rm -rf "${P:?}/share/petsc/examples"
+  rm -rf "${PETSC_PREFIX:?}/share/petsc/examples"
 ) > "$M/logs/petsc-hip.log" 2>&1; then
   cp "$B/petsc-3.24.1/configure.log" "$M/logs/petsc-hip-configure.log" \
     2> /dev/null
   log "failure (logs/petsc-hip.log, logs/petsc-hip-configure.log)"
   exit 1
 fi
-touch "$P/.installed"
-log "PETSc with HIP: $(find "$P" -type f | wc -l) files," \
-  "$(grep -c 'HAVE_HIP\b\|HAVE_HYPRE_DEVICE' "$P/include/petscconf.h")" \
+touch "$PETSC_PREFIX/.installed"
+log "PETSc with HIP: $(find "$PETSC_PREFIX" -type f | wc -l) files," \
+  "$(grep -c 'HAVE_HIP\b\|HAVE_HYPRE_DEVICE' "$PETSC_PREFIX/include/petscconf.h")" \
   "lines HAVE_HIP or HAVE_HYPRE_DEVICE in petscconf.h"

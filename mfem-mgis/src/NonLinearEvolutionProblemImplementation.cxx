@@ -1598,7 +1598,8 @@ namespace mfem_mgis {
   void NonLinearEvolutionProblemImplementation<true>::
       selectTangentOperatorType() {
     using Mode = TangentOperatorFormatMode;
-    auto petsc = this->tangent_operator_format == Mode::PETSC;
+    auto petsc = (this->tangent_operator_format == Mode::PETSC) ||
+                 (this->tangent_operator_format == Mode::PETSC_PRODUCT);
 #ifdef MFEM_MGIS_HAVE_PETSC
     if (this->tangent_operator_format == Mode::AUTOMATIC) {
       // the Krylov solvers of PETSc of the factory (`PETScLinearSolver`)
