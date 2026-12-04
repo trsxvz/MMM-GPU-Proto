@@ -24,6 +24,24 @@ Times are the ones of Adastra (CET).
   sensitivity study; non-law point kernels reported separately; TFEL of the
   repository (20-24/11) as a lever (done, see below).
 
+## Phase 16 (Opus continuation): Manta's beam in the documents, consistency pass
+
+Requested (04/12, coordinator; main = 12d3ac95): the results of
+`results/manta-beam-2026-12-04` in the three documents for Thomas (outside
+the repository), a check of their numbers against the results READMEs and
+`plan-slides.md`, the description of NewtonK0 corrected everywhere, and a
+morning summary for the user (`synthese/bilan-nuit-2026-12-04.md`). No
+job.
+
+State (04/12, morning): done. In this repository: the description of
+NewtonK0 in `results/manta-layout-2026-12-04/README.md` (section 5) and in
+phase 14 above (Newton whose tangent systems are solved by the conjugate
+gradient of MFEM preconditioned by BoomerAMG built once on K0, implemented
+by the `FixedPoint` solver of mfem-mgis). Outside: the explicit (x7.2) and
+implicit (0.95) comparisons with Manta side by side in every summary,
+NewtonK0 lines given apart, case tables corrected, stale numbers of the
+synthesis and of the slides plan fixed.
+
 ## Phase 15 (Opus continuation): the polycrystal with the four configurations
 
 Requested (04/12, user via the coordinator; main = f011a3a4): (1) an
@@ -103,7 +121,7 @@ State (04/12, 03:10): done.
   (48-49 %), physical shape derivatives stored per point (34-35 %);
   bounds of the time concerned, effects not measured.
 - (3) done, README section 5. beam (job 6157960, `-r 7`, 51 M unknowns,
-  NewtonK0, PCG + BoomerAMG, 1e-4; A to D rotated, 3 rounds): loop 103 to
+  NewtonK0, CG of MFEM + BoomerAMG on K0, 1e-4; A to D rotated, 3 rounds): loop 103 to
   112 s, within the spread of the runs (D 98.6 to 129.1 s); linear solves
   86-87 % of the loop, integration 1 %. Polycrystal (job 6158046, 1200
   grains, 20 steps of 1 s, solvers of the series; no ordering option in

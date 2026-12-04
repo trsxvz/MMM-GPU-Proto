@@ -486,10 +486,12 @@ configurations of section 4 in turn on the same nodes, 3 runs each:
 - **beam** (`cases/beam`, job 6157960): beam-tet.mesh refined 7 times
   (1 serial, 6 parallel refinements), 51,171,075 unknowns, P1 tetrahedra,
   isotropic linear hardening plasticity, clamped end and imposed
-  transverse displacement, 10 steps; NewtonK0 (fixed point whose
-  conjugate gradient is preconditioned by BoomerAMG built once on the
-  elastic operator, relative tolerance 1e-4 of the conjugate gradient,
-  1e-8 of the residual), elastic prediction at each step: options
+  transverse displacement, 10 steps; NewtonK0 (Newton whose tangent
+  systems are solved by the conjugate gradient of MFEM preconditioned by
+  BoomerAMG built once on the elastic operator K0, relative tolerance 1e-4
+  of the conjugate gradient, 1e-8 of the residual; implemented by the
+  `FixedPoint` solver of mfem-mgis), elastic prediction at each step
+  (PCG of hypre and BoomerAMG): options
   `-r 7 -n 10 -mi 3000 -nls fixed-point -fpm newton-k0 -tls CGSolver
   -els amg -k0 -ls pcg-amg -lt 1e-4`; configurations A, B, C, D rotated
   at each round (`cases/beam/adastra/orderings.slurm`);
