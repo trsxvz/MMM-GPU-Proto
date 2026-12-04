@@ -30,6 +30,17 @@
 #   Cuthill-McKee numbering of the unknowns (-num rcm, LinearSystemNumbering
 #   RCM); pcg-amg-rcm, gpu-newton-rcm, gpu-k0-rcm: the lines pcg-amg,
 #   gpu-newton and gpu-k0 in this numbering;
+# - cpu-B, cpu-C, cpu-D: the line petsc-kept (classical Newton, conjugate
+#   gradient of PETSc and BoomerAMG through PETSc, tangent operator of PETSc
+#   with a kept pattern, numbering of the space) in the configurations B, C
+#   and D of results/manta-layout-2026-12-04 (section 4: layout of the data
+#   of the materials, ordering of the nodal vectors, layout of the inverses
+#   of the jacobians, fused kernel of the gradients); not A: its unknowns
+#   ordered by nodes can't be described to BoomerAMG through PCHYPRE, which
+#   only gives the number of functions (components interleaved);
+# - gpu-A, gpu-B, gpu-C, gpu-D: the line gpu-newton (classical Newton, PCG
+#   of hypre and BoomerAMG on the GPUs, built again at each resolution) in
+#   the configurations A to D; gpu-k0-A to gpu-k0-D: NewtonK0 in them;
 # a suffix -timed (manta, petsc, k0) loads the library which times the
 # behaviour instead of the library of the behaviour. FM_CPU: directory of
 # the prototype for the cores (cpu/ of the campaign by default), FM_GPU:
@@ -195,12 +206,14 @@ prototype_run() {
     (
       export FM_CHARPY=$L
       source "$L/scripts/common.sh" > /dev/null
+      # shellcheck disable=SC2086
       env MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent \
         MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT=ComponentByComponent \
-        MFEM_MGIS_GRADIENTS_KERNELS=Fused OMP_NUM_THREADS=24 \
+        MFEM_MGIS_GRADIENTS_KERNELS=Fused OMP_NUM_THREADS=24 $extra_env \
         timeout "${FM_TIMEOUT:-1800}" mpirun -n "$processes" \
         --map-by slot:PE=24 "$gpu/bin/beam" -m "${base:-$gpu/beam-tet.mesh}" \
-        -l "$lib" -ord byNODES --profiling --execution gpu "$@" \
+        -l "$lib" -ord "${gpu_ordering:-byNODES}" --profiling \
+        --execution gpu "$@" \
         < /dev/null > "$out/$name.txt" 2>&1
     )
     status=$?
@@ -232,8 +245,30 @@ newton="$common -nls newton"
 k0="$common -nls fixed-point -fpm newton-k0 -tls CGSolver -els amg -k0 -ls pcg-amg"
 gpu_lib=$gpu/behaviours/libGenericParallelBehaviour-hip.so
 # other variables of the environment of the next computation of the
-# prototype on the cores
+# prototype (and ordering of the unknowns on the GPUs)
 extra_env=
+gpu_ordering=
+# usage: configuration A|B|C|D: layout of the data of the materials,
+# ordering of the nodal vectors, layout of the inverses of the jacobians
+# (results/manta-layout-2026-12-04, section 4)
+configuration() {
+  case $1 in
+    A) echo ComponentByComponent byNODES ComponentByComponent ;;
+    B) echo ComponentByComponent byVDIM ComponentByComponent ;;
+    C) echo PointByPoint byVDIM PointByPoint ;;
+    D) echo Records byVDIM PointByPoint ;;
+  esac
+}
+# usage: configure A|B|C|D: sets the environment (extra_env) and the
+# ordering of the next computation
+configure() {
+  local layout jacobians
+  read -r layout ordering jacobians <<< "$(configuration "$1")"
+  extra_env="MFEM_MGIS_QUADRATURE_DATA_LAYOUT=$layout"
+  extra_env+=" MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT=$jacobians"
+  extra_env+=" MFEM_MGIS_GRADIENTS_KERNELS=Fused"
+  gpu_ordering=$ordering
+}
 # usage: one run name
 one() {
   local run=$1 name=$2 lib=$library
@@ -247,6 +282,20 @@ one() {
       prototype_run "$name" cpu "$lib" $newton -ls petsc \
         -petsco "$out/petsc-prototype" -ord byVDIM -tf $format \
         -num $numbering ;;
+    cpu-B | cpu-C | cpu-D)
+      configure "${run#cpu-}"
+      prototype_run "$name" cpu "$lib" $newton -ls petsc \
+        -petsco "$out/petsc-prototype" -ord "$ordering" -tf PETSc \
+        -num native
+      extra_env= gpu_ordering= ;;
+    gpu-A | gpu-B | gpu-C | gpu-D)
+      configure "${run#gpu-}"
+      prototype_run "$name" gpu "$gpu_lib" $newton -ls pcg-amg -vl 1
+      extra_env= gpu_ordering= ;;
+    gpu-k0-A | gpu-k0-B | gpu-k0-C | gpu-k0-D)
+      configure "${run#gpu-k0-}"
+      prototype_run "$name" gpu "$gpu_lib" $k0 -vl 1
+      extra_env= gpu_ordering= ;;
     pcg-amg-rcm) prototype_run "$name" cpu "$lib" $newton -ls pcg-amg \
       -ord byVDIM -vl 1 -num rcm ;;
     gpu-k0-rcm) prototype_run "$name" gpu "$gpu_lib" $k0 -vl 1 -num rcm ;;
