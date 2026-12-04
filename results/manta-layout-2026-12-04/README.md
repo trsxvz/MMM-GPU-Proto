@@ -44,14 +44,15 @@ D costs 1.14 and 1.07 times AoS by array (C).
 
 **Result (implicit, section 5).** On the beam (51 M unknowns) and on the
 polycrystal of the fait marquant (1200 grains), the configurations do
-not differ beyond the spread of the runs. Beam: loop over the steps 103
-to 112 s in the four configurations (D alone spreads from 98.6 to 129.1
-s), 86-87 % of it in the linear solves, 1 % in the integration of the
-behaviours. Polycrystal (no ordering by dimension: A, C', D'): the records
-cost 1.5 % of the loop (88.1 against 86.8 s), through the integration of
-the behaviours (+4 %), which takes 23-24 % of the loop. mfem-mgis tells
-BoomerAMG the ordering of the unknowns; the matrix is stored in CSR in
-both orderings.
+differ little. Beam: loop over the steps 103 to 112 s in the four
+configurations, within the spread of the runs (D alone spreads from 98.6
+to 129.1 s), 86-87 % of it in the linear solves, 1 % in the integration
+of the behaviours. Polycrystal (with the option `--ordering` added by
+patch 0058 of mm-opera-hpc): the ordering by dimension makes the loop 6 %
+shorter (82.0 against 87.4 s: linear solves 11 % shorter); with it, the
+records cost 0.8 % (integration of the behaviours +3 %). mfem-mgis tells
+BoomerAMG the ordering of the unknowns (checked: it follows the ordering
+of the space); the matrix is stored in CSR in both orderings.
 
 ## 1. What Manta's records hold
 
@@ -492,25 +493,45 @@ configurations of section 4 in turn on the same nodes, 3 runs each:
   `-r 7 -n 10 -mi 3000 -nls fixed-point -fpm newton-k0 -tls CGSolver
   -els amg -k0 -ls pcg-amg -lt 1e-4`; configurations A, B, C, D rotated
   at each round (`cases/beam/adastra/orderings.slurm`);
-- **polycrystal** (job 6158046): the case of the fait marquant, 1200
+- **polycrystal** (job 6158229): the case of the fait marquant, 1200
   grains, Mono_UO2_Cosh_Jaco3, 39,717,234 unknowns, the time stepping of the fait marquant (20 steps of 1 s,
   up to 1 % strain), order 2, refinement 0 (the mesh of the series,
   partitioned for 8 processes), the solvers of the series
-  (`solver_label=best`): NewtonK0 with the Eisenstat-Walker tolerance of
-  the linear solver (initial 0.01), HyprePCG preconditioned by BoomerAMG,
-  backtracking line search, prediction by linear extrapolation; configurations
-  A, C', D' one after the other at each of the 3 repetitions
-  (`cases/polycrystal/adastra-fm/layout-ab.slurm` run through
-  `cases/charpy/adastra/polycrystal.sh`, with the executable and the
-  behaviour library built in the campaign).
+  (`solver_label=best`): NewtonK0 (conjugate gradient, `CGSolver`, with
+  the Eisenstat-Walker tolerance, initial 0.01, preconditioned by BoomerAMG
+  built once on the elastic operator; the option `--linear-solver
+  HyprePCG` of the driver is not used by NewtonK0), backtracking line
+  search, prediction by linear extrapolation; configurations
+  A, B, C, D rotated at each of the 3 rounds
+  (`cases/polycrystal/adastra-fm/layout-ab.slurm`, `FM_CONFIGURATIONS="A
+  B C D"`, run through `cases/charpy/adastra/polycrystal.sh`, with the
+  executable and the behaviour library built in the campaign, mm-opera-hpc
+  with its patch 0058).
 
-The polycrystal has no option for the ordering of the unknowns
-(`UniaxialPolycrystal` of mm-opera-hpc always builds its space by nodes;
-adding one is a change of mm-opera-hpc, not done): **B, C and D cannot
-run on it**. It runs C' (AoS by array) and D' (records), by nodes, with
-the inverse Jacobians component by component, as A; section 4 shows that
-neither the ordering nor the inverse Jacobians weigh anything measurable
-in the explicit cases.
+The polycrystal had no option for the ordering of the unknowns
+(`UniaxialPolycrystal` of mm-opera-hpc built its space by nodes): patch
+0058 of mm-opera-hpc adds `-ord, --ordering` (`byNODES` by default,
+`byVDIM`), given to mfem-mgis as `FiniteElementSpaceOrdering`, as the
+option of the same name of `cases/beam` and `cases/charpy`. The periodic
+boundary conditions of mfem-mgis (`PeriodicNonLinearEvolutionProblem.cxx`)
+read the nodes and fix the unknowns of the corner in both orderings, and
+the description of the unknowns given to BoomerAMG follows the ordering
+(see "Linear solver" below). A first series (jobs 6157961 and 6158046)
+had run C' (AoS by array) and D' (records) by nodes, kept below as side
+lines.
+
+**Test of the ordering** (job 6158228, 1 node, 400 grains, mesh
+partitioned for 4 processes, 13,172,604 unknowns, 3 steps of 1 s,
+solvers of the series; A, B, C, D, 2 rounds): the final axial stresses
+of the configurations by dimension differ from those of A by at most
+1.2e-8 (B), 1.2e-8 (C) and 9.2e-9 (D), relative; the two runs of A by
+1.2e-9; all the runs within 2.2e-8 of each other, far below the
+tolerances of the Newton solver and of the conjugate gradient (the GPU
+runs are not reproducible to the bit). The runs by dimension take 55 to
+57 Newton iterations against 51 and 52 by nodes, and 638 to 652
+iterations of the conjugate gradient against 650 and 659; their loop is
+shorter (26.1 to 26.5 s against 27.2 s, linear solves 13.3 to 13.4 s
+against 14.8 s; `runs/poly-ordering-test-g400-6158228`).
 
 ### Timers
 
@@ -568,42 +589,69 @@ smallest and largest run):
   byVDIM); same iterations (31) and norm (371.8571018) in all four
   (`runs/beam-r6-1node-6157916`).
 
-### Polycrystal (job 6158046, 2 nodes, 3 repetitions)
+### Polycrystal (job 6158229, 2 nodes, 3 rounds, configurations rotated)
 
 Loop over the 20 steps, s (mean over the processes; mean of the 3 runs,
-smallest and largest run):
+smallest and largest run; rounds A B C D, B C D A, C D A B):
 
-| configuration | loop | smallest | largest | integration | assembly | linear solves | other | loop / A |
+| configuration | loop | smallest | largest | integration | assembly | linear solves | other | loop / B |
 |---|---|---|---|---|---|---|---|---|
-| A: SoA, byNODES | **86.84** | 86.45 | 87.54 | 20.36 | 11.00 | 55.38 | 0.10 | 1 |
-| C': AoS, byNODES | 87.25 | 86.99 | 87.49 | 20.83 | 10.98 | 55.33 | 0.11 | 1.005 |
-| D': records, byNODES | 88.10 | 87.55 | 89.03 | 21.17 | 11.05 | 55.63 | 0.25 | 1.015 |
+| A: SoA, byNODES | 87.42 | 86.75 | 88.12 | 20.70 | 11.45 | 55.22 | 0.04 | 1.066 |
+| B: SoA, byVDIM | **81.99** | 80.99 | 82.71 | 20.82 | 11.88 | 49.24 | 0.05 | 1 |
+| C: AoS, byVDIM | 82.75 | 82.29 | 83.03 | 21.06 | 11.71 | 49.94 | 0.04 | 1.009 |
+| D: records, byVDIM | 82.62 | 82.20 | 82.88 | 21.42 | 11.87 | 49.25 | 0.07 | 1.008 |
 
-- The linear solves take 64 % of the loop, the integration of the
-  behaviours 23-24 %, the assembly 13 %. The records cost 1.5 % of the
-  loop (the ranges of A and D' just touch), from the integration of the
-  behaviours (+0.8 s, 4 %): the crystal plasticity law is limited by its
-  computations, not by its accesses to memory. AoS by array: 0.5 %,
-  within the spread.
-- Checks: 47 resolutions of the fixed point on the lateral stresses and
-  158 to 163 Newton iterations in all the runs (A: 158 and 159); final
-  axial stresses within 5.2e-7 of each other, 4.9e-7 between the 3
-  repetitions of A alone (not reproducible to the bit on the GPU, as
-  noted in JOURNAL.md, 2026-11-18); `stresses.txt`: all within the
-  tolerance 1e-5 of the job.
+- **The ordering by dimension makes the loop 6 % shorter** (B against A:
+  82.0 against 87.4 s, the ranges of the runs apart): the linear solves
+  take 49.2 s instead of 55.2 (11 % less) for the same numbers of
+  iterations (Newton: 159 to 160 by nodes, 159 to 163 by dimension;
+  conjugate gradient: 1909 to 1941 in all the runs). A likely reason, not
+  measured apart: by dimension, the three components of a node are
+  neighbours in the vectors and in the columns of each row of the CSR
+  matrix, so the reads of the vector in the products by the matrix are
+  more local. The beam (section above) showed the same trend per
+  iteration, within its larger spread.
+- **The records cost 0.8 % of the loop** (D against B), through the
+  integration of the behaviours (21.4 against 20.8 s, 3 %), which takes
+  25 % of the loop; AoS by array 0.9 %. Within 1 % of each other, the
+  three layouts by dimension overlap (82.2 to 83.0 s).
+- Checks: 47 resolutions of the fixed point on the lateral stresses in
+  all the runs; final axial stresses within 1.5e-6 of each other (the
+  third run of D; the others within 3.9e-7), 9.7e-8 between the three runs
+  of A; the tolerances of the solvers are 1e-4 relative on the residual
+  of the microscopic equilibrium and 1e4 Pa (1.4e-4 of the stress) on the
+  lateral stresses. `stresses.txt`: all within the tolerance 1e-5 of the
+  job.
+- Side line, the first series by nodes (job 6158046, 3 repetitions in a
+  fixed order, mm-opera-hpc without its patch 0058): A 86.84 s (86.45 to
+  87.54), C' (AoS, byNODES) 87.25 (86.99 to 87.49), D' (records, byNODES)
+  88.10 (87.55 to 89.03); the records cost 1.5 % by nodes, through the
+  integration (+4 %); final stresses within 5.2e-7
+  (`runs/poly-g1200-6158046`).
 - Side check, 5 steps (job 6157961): loop A 50.48 s (49.86 to 50.83),
   C' 50.13 (49.13 to 51.26), D' 49.93 (49.56 to 50.25); integration
   13.1 to 13.2 s in all three; final stresses within 4.8e-8, 2.0e-8
   between the repetitions of A (`runs/poly-g1200-6157961`).
 
-
 ### Linear solver
 
 mfem-mgis tells BoomerAMG the ordering of the unknowns
 (`amg.SetSystemsOptions(dimension, ordered by nodes)`,
-`HypreLinearSolvers.cxx`). The ordering changes only the reads of the
+`HypreLinearSolvers.cxx`). Checked (04/12): the second argument of
+`SetSystemsOptions` (`order_bynodes` of MFEM) is
+`fespace.GetOrdering() == mfem::Ordering::byNODES`, `fespace` being the
+space of the problem; `setHypreBoomerAMGPreconditioner` is the only place
+where mfem-mgis builds a BoomerAMG (preconditioner of the linear solvers,
+solver by cycles, linear solver of the elastic operator of NewtonK0, all
+given the space of the problem by the factory), and the setting is
+applied again after each new operator. The description of the unknowns
+given to BoomerAMG thus follows the ordering in both orderings: the runs
+by dimension of the beam (job 6157960) were described correctly and are
+not run again. The ordering changes only the reads of the
 vector in the products by the matrix: the CSR matrix of hypre is read the
-same way in both orderings. The lever on the linear solver would be the
+same way in both orderings (same number of entries; their columns are
+grouped by node by dimension). Measured on the polycrystal, this is worth
+11 % of the time of the linear solves (6 % of the loop). The lever on the linear solver would be the
 storage of the matrix by 3×3 blocks (BSR, as Manta does with PETSc),
 which the path through hypre does not use: an estimate of 25 to 30 % of
 the memory traffic of the product by the matrix, **not measured**.
@@ -623,9 +671,13 @@ the memory traffic of the product by the matrix, **not measured**.
 | 6157916 | 1 | 6 min | beam `-r 6`, 1 node, orderings (cancelled for the 2-node run; side check, section 5) |
 | 6157960 | 2 | 29 min | beam `-r 7`, 3 rounds of A to D (section 5) |
 | 6157961 | 2 | 13 min | polycrystal, 1200 grains, 5 steps, 3 repetitions of A, C', D' (side check, section 5) |
-| 6158046 | 2 | 18 min | polycrystal, 1200 grains, 20 steps, 3 repetitions of A, C', D' (section 5) |
+| 6158046 | 2 | 18 min | polycrystal, 1200 grains, 20 steps, 3 repetitions of A, C', D' (side line, section 5) |
+| 6158219 | 1 | 3 min | build of the polycrystal with patch 0058 of mm-opera-hpc (campaign `poly-ordering-2026-12-04`) |
+| 6158228 | 1 | 7 min | polycrystal, 400 grains, 3 steps, A to D, 2 rounds: test of the ordering (section 5) |
+| 6158229 | 2 | 24 min | polycrystal, 1200 grains, 20 steps, 3 rounds of A to D rotated (section 5) |
+| 6158231 | 2 | 3 min | test of GPU-aware MPI, cancelled (request withdrawn), nothing kept |
 
-Node-hours: 1.0 (sections 1 to 3), 3.2 (sections 4 and 5). The dump of
+Node-hours: 1.0 (sections 1 to 3), 4.2 (sections 4 and 5). The dump of
 Manta's records ran on the login node.
 
 ## Files
@@ -643,6 +695,7 @@ Manta's records ran on the login node.
   `statistics-everywhere-charpy.md`, `statistics-everywhere-rolling.md`;
 - `runs/beam-6157960`, `runs/beam-r6-1node-6157916`: outputs of the beam
   (profile of mfem-mgis, residuals) and `runs.txt`;
+  `runs/poly-g1200-6158229`, `runs/poly-ordering-test-g400-6158228`,
   `runs/poly-g1200-6158046`, `runs/poly-g1200-6157961`: outputs of the
   polycrystal (`series.txt`, `sections.txt`, profiles, macroscopic
   stresses `*.res`, `stresses.txt`); `implicit-sections.py`: the split of

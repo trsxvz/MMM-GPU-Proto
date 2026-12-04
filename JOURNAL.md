@@ -11045,3 +11045,31 @@ impact test of the gallery of Manta).
   the fait marquant (20 steps of 1 s), job 6158046; the 5-step runs are
   kept as a side check.
 - Node-hours: 3.2.
+
+### 2026-12-04, the polycrystal with the four configurations: ordering of its unknowns
+
+- Request (user, via the coordinator): the full comparison A, B, C, D on
+  the polycrystal, whose driver had no option for the ordering of the
+  unknowns; check that BoomerAMG is told the ordering in the runs by
+  dimension (beam included).
+- mm-opera-hpc patch 0058: `-ord, --ordering` of UniaxialPolycrystal
+  (byNODES by default, byVDIM), given to mfem-mgis as
+  FiniteElementSpaceOrdering; series 0001-0058 checked on `4a4f87c`
+  (upstream clone in the scratchpad). layout-ab.slurm: FM_CONFIGURATIONS
+  (configurations rotated at each repetition).
+- BoomerAMG: `order_bynodes` of `SetSystemsOptions` is the ordering of
+  the space of the problem (`setHypreBoomerAMGPreconditioner`, the only
+  place where mfem-mgis builds a BoomerAMG): the beam runs of job 6157960
+  were described correctly. The periodic boundary conditions of
+  mfem-mgis handle both orderings.
+- Test (job 6158228, 400 grains, 1 node, 3 steps): byVDIM and byNODES,
+  same stresses within 1.2e-8 (repetition of A: 1.2e-9).
+- Measurement (job 6158229, 1200 grains, 20 steps, 2 nodes, 3 rounds):
+  A 87.4 s, B 82.0, C 82.7, D 82.6; by dimension the loop is 6 % shorter
+  (linear solves 11 %, same iterations), the records cost 0.8 % with it.
+- Trap: the polycrystal's NewtonK0 does not use `--linear-solver
+  HyprePCG`: its tangent systems are solved by the CGSolver of MFEM
+  preconditioned by BoomerAMG on the elastic operator; the case tables of
+  the documents said HyprePCG (corrected). A test of GPU-aware MPI was
+  requested then withdrawn (job 6158231 cancelled, nothing kept).
+- Node-hours: 1.1.

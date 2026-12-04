@@ -24,6 +24,51 @@ Times are the ones of Adastra (CET).
   sensitivity study; non-law point kernels reported separately; TFEL of the
   repository (20-24/11) as a lever (done, see below).
 
+## Phase 15 (Opus continuation): the polycrystal with the four configurations
+
+Requested (04/12, user via the coordinator; main = f011a3a4): (1) an
+ordering option in UniaxialPolycrystal of mm-opera-hpc, passed to
+mfem-mgis as FiniteElementSpaceOrdering, named as in the other cases,
+documented, next patch number, patch counts updated, series checked on
+its base; (2) check that the description of the unknowns given to
+BoomerAMG (SetSystemsOptions) follows the ordering, fix it and rerun the
+beam otherwise; (3) a small polycrystal: same stresses in both orderings
+to the solver tolerance; (4) 2 nodes, 1200 grains, 20 steps of 1 s,
+solvers of job 6158046: A, B, C, D, 3 rounds rotated; (5) results,
+figures, documents (C, D instead of C', D', kept as a side line).
+Withdrawn during the phase: a test of GPU-aware MPI (job 6158231
+cancelled after 2 min 38 s, nothing kept).
+
+State (04/12, 04:10): done.
+
+- (1) done: patch 0058 of mm-opera-hpc, `-ord, --ordering` (byNODES by
+  default, byVDIM, other values refused), in the help of the driver and
+  in the README of the polycrystal; patch counts in README.md,
+  site/whats-new/differences.md, site/whats-new/additions.md,
+  docs/upstream-integration.md (58); the series 0001-0058 applied on
+  `4a4f87c` (upstream clone) gives the tree of `mm-opera-hpc/`.
+- (2) checked, nothing to fix: `order_bynodes` is
+  `fespace.GetOrdering() == byNODES` of the space of the problem, at the
+  only place where mfem-mgis builds a BoomerAMG; the beam runs of job
+  6157960 are fair, not rerun. The periodic boundary conditions of
+  mfem-mgis handle both orderings too.
+- (3) done, job 6158228 (400 grains, 1 node, 3 steps): byVDIM against
+  byNODES, final stresses within 1.2e-8 (two runs of A: 1.2e-9).
+- (4) done, job 6158229: 3 rounds of A to D rotated: loop A
+  87.42 s, B 81.99, C 82.75, D 82.62; the ordering by dimension makes the
+  loop 6 % shorter (linear solves 55.2 -> 49.2 s, same iterations), the
+  records cost 0.8 % with it (integration +3 %); final stresses within
+  1.5e-6 (runs of A: 9.7e-8; tolerances 1e-4 on the residual, 1e4 Pa on
+  the lateral stresses). The first series by nodes (C', D', job 6158046)
+  is kept as a side line.
+- (5) done: README section 5, figures (four panels A to D), the three
+  documents and their PDFs.
+- Correction: the polycrystal's NewtonK0 does not use `--linear-solver
+  HyprePCG` (ignored by NewtonK0): its tangent systems are solved by the
+  conjugate gradient of MFEM (`CGSolver`) preconditioned by BoomerAMG on
+  the elastic operator, as the beam; the case tables were corrected.
+- Node-hours of phase 15: 1.1 (jobs 6158219, 6158228, 6158229, 6158231).
+
 ## Phase 14 (Opus continuation): documents for Thomas, configurations A to D
 
 Requested (04/12, coordinator): update the three documents for Thomas (the
