@@ -29,9 +29,15 @@
 # setup of BoomerAMG included: hypre sets it up at its first application),
 # NS::processNewUnknownsEstimate.
 #
+# Each line of runs.txt also gives the iterations of the conjugate
+# gradient of the Newton corrections (cg=, the sum of the lines "iterations
+# of the linear solver" of the output).
+#
 # Variables: FM_CHARPY (campaign directory, required), FM_TAG (default
-# beam-configurations), FM_ROUNDS (default 3), FM_CONFIGURATIONS (default
-# "A B C D"), FM_OPTIONS (options of the beam, default: refinement 7,
+# beam-configurations), FM_ROUNDS (default 3), FM_WARMUP=1 (a first
+# computation of the first configuration, named warmup-..., before the
+# rounds, to be left out of the statistics: the first computations of a
+# job are slower), FM_CONFIGURATIONS (default "A B C D"), FM_OPTIONS (options of the beam, default: refinement 7,
 # 51 M unknowns, 10 steps, NewtonK0: Newton whose conjugate gradient is
 # preconditioned by BoomerAMG built once on the elastic operator).
 #
@@ -69,11 +75,12 @@ log "start, nodes ${SLURM_JOB_NODELIST:-}, options $options," \
   "configurations ${configurations[*]}"
 failed=0
 n=${#configurations[@]}
-for round in $(seq "$rounds"); do
-  for k in $(seq 0 $((n - 1))); do
-    c=${configurations[$(((k + round - 1) % n))]}
+# usage: run configuration name-suffix
+run() {
+    local c=$1 layout ordering jacobians name t0 status wall sections cg
     read -r layout ordering jacobians <<< "$(settings "$c")"
-    name=$c-$layout-$ordering-round$round
+    name=$c-$layout-$ordering-$2
+    [ "$2" != warmup ] || name=warmup-$c-$layout-$ordering
     t0=$(date +%s.%N)
     # shellcheck disable=SC2086
     env MFEM_MGIS_QUADRATURE_DATA_LAYOUT="$layout" \
@@ -105,8 +112,15 @@ for line in open(sys.argv[1], errors="replace"):
 print(" ".join(f"{n}={v:.6f}" for n, v in values.items()))
 PY
 )
-    echo "$name status=$status wall=$wall $sections" >> "$out/runs.txt"
-    log "$name: status $status, wall $wall s, $sections"
+    cg=$(awk '/iterations of the linear solver/ {s += $6} END {print s + 0}' \
+      "$out/$name.txt")
+    echo "$name status=$status wall=$wall cg=$cg $sections" >> "$out/runs.txt"
+    log "$name: status $status, wall $wall s, cg $cg, $sections"
+}
+[ "${FM_WARMUP:-0}" != 1 ] || run "${configurations[0]}" warmup
+for round in $(seq "$rounds"); do
+  for k in $(seq 0 $((n - 1))); do
+    run "${configurations[$(((k + round - 1) % n))]}" "round$round"
   done
 done
 log "end"

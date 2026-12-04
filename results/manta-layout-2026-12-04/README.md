@@ -44,10 +44,11 @@ D costs 1.14 and 1.07 times AoS by array (C).
 
 **Result (implicit, section 5).** On the beam (51 M unknowns) and on the
 polycrystal of the fait marquant (1200 grains), the configurations do
-differ little. Beam: loop over the steps 103 to 112 s in the four
-configurations, within the spread of the runs (D alone spreads from 98.6
-to 129.1 s), 86-87 % of it in the linear solves, 1 % in the integration
-of the behaviours. Polycrystal (with the option `--ordering` added by
+differ little in the layout of the data of the materials, but the
+ordering of the unknowns by dimension shortens the loop on both. Beam (7
+rounds): B / A = 0.93 (95 % interval 0.89 to 0.97), the records within
+the spread (D / B = 1.05, 0.98 to 1.14), 85-87 % of the loop in the
+linear solves, 1 % in the integration of the behaviours. Polycrystal (with the option `--ordering` added by
 patch 0058 of mm-opera-hpc): the ordering by dimension makes the loop 6 %
 shorter (82.0 against 87.4 s: linear solves 11 % shorter); with it, the
 records cost 0.8 % (integration of the behaviours +3 %). mfem-mgis tells
@@ -483,7 +484,7 @@ the time concerned, not the effect, which is not measured:
 Two implicit cases on 2 nodes (8 MI300A, one process per GPU), the
 configurations of section 4 in turn on the same nodes, 3 runs each:
 
-- **beam** (`cases/beam`, job 6157960): beam-tet.mesh refined 7 times
+- **beam** (`cases/beam`, jobs 6157960 and 6158802): beam-tet.mesh refined 7 times
   (1 serial, 6 parallel refinements), 51,171,075 unknowns, P1 tetrahedra,
   isotropic linear hardening plasticity, clamped end and imposed
   transverse displacement, 10 steps; NewtonK0 (Newton whose tangent
@@ -494,7 +495,7 @@ configurations of section 4 in turn on the same nodes, 3 runs each:
   (PCG of hypre and BoomerAMG): options
   `-r 7 -n 10 -mi 3000 -nls fixed-point -fpm newton-k0 -tls CGSolver
   -els amg -k0 -ls pcg-amg -lt 1e-4`; configurations A, B, C, D rotated
-  at each round (`cases/beam/adastra/orderings.slurm`);
+  at each round, 7 rounds in two jobs (`cases/beam/adastra/orderings.slurm`);
 - **polycrystal** (job 6158229): the case of the fait marquant, 1200
   grains, Mono_UO2_Cosh_Jaco3, 39,717,234 unknowns, the time stepping of the fait marquant (20 steps of 1 s,
   up to 1 % strain), order 2, refinement 0 (the mesh of the series,
@@ -555,36 +556,49 @@ boundaries (`mgis::setProfilingSynchronization(&synchronizeDevice)`,
 `MFEM_DEVICE_SYNC`, `Config.cxx` of mfem-mgis), so that a kernel is
 counted in the section that launched it.
 
-### Beam (job 6157960, 2 nodes, 3 rounds, configurations rotated)
+### Beam (jobs 6157960 and 6158802, 2 nodes, 7 rounds, configurations rotated)
 
-Loop over the 10 steps, s (mean over the processes; mean of the 3 runs,
-smallest and largest run):
+Job 6157960: 3 rounds; job 6158802: a warm-up computation of A, left
+out, then 4 rounds (the first computations of a job are slower); the same
+executable, nodes of each job, order rotated at each round. Loop over the
+10 steps, s (mean over the processes; mean of the 7 runs, smallest and
+largest run; `beam-statistics.py runs/beam-6157960 runs/beam-6158802`):
 
-| configuration | loop | smallest | largest | integration | assembly | linear solves | other | loop / B |
-|---|---|---|---|---|---|---|---|---|
-| A: SoA, byNODES | 109.26 | 106.60 | 111.98 | 1.04 | 12.99 | 94.76 | 0.47 | 1.06 |
-| B: SoA, byVDIM | **103.19** | 97.97 | 111.45 | 1.05 | 13.15 | 88.52 | 0.47 | 1 |
-| C: AoS, byVDIM | 104.18 | 102.78 | 106.31 | 1.27 | 13.01 | 89.42 | 0.47 | 1.01 |
-| D: records, byVDIM | 111.83 | 98.64 | 129.09 | 1.19 | 13.40 | 96.76 | 0.48 | 1.08 |
+| configuration | loop | smallest | largest | integration | assembly | linear solves | other | loop / B | CG iterations, mean (range) | ms per CG iteration |
+|---|---|---|---|---|---|---|---|---|---|---|
+| A: SoA, byNODES | 109.65 | 103.81 | 117.63 | 1.04 | 12.85 | 95.27 | 0.49 | 1.074 | 2794 (2668 to 2910) | 28.3 |
+| B: SoA, byVDIM | **102.06** | 97.63 | 111.45 | 1.04 | 13.09 | 87.46 | 0.48 | 1 | 2727 (2604 to 2839) | 26.3 |
+| C: AoS, byVDIM | 102.45 | 96.36 | 106.31 | 1.26 | 12.79 | 87.93 | 0.48 | 1.004 | 2793 (2596 to 2944) | 25.9 |
+| D: records, byVDIM | 107.32 | 97.70 | 129.09 | 1.17 | 13.13 | 92.53 | 0.49 | 1.051 | 2736 (2660 to 2825) | 27.8 |
 
-- The linear solves take 86-87 % of the loop, the assembly 12 %, the
-  integration of the behaviours 1 %: the layout of the data of the
+Ratios of the means, bootstrap interval at 95 % (runs of each
+configuration resampled apart):
+
+| | all the rounds (7 runs each) | without the first round of each job (5 runs each) |
+|---|---|---|
+| **B / A** (ordering by dimension) | **0.931** (0.892 to 0.973) | **0.927** (0.876 to 0.980) |
+| D / B (records, by dimension) | 1.051 (0.978 to 1.137) | 1.000 (0.941 to 1.061) |
+| C / B (AoS by array, by dimension) | 1.004 (0.960 to 1.045) | 0.994 (0.938 to 1.051) |
+
+- **The ordering by dimension makes the loop 7 % shorter** (B / A =
+  0.931, interval 0.892 to 0.973, and 0.927 without the first rounds:
+  established, as on the polycrystal), in the linear solves (87.5 against
+  95.3 s): an iteration of the conjugate gradient costs 26.3 ms by
+  dimension against 28.3 by nodes (MFEM::Mult(r,c) divided by the
+  iterations of the Newton corrections, AMG setup included), for about
+  the same iterations (2727 against 2794 on average).
+- **The layout of the data of the materials stays within the spread**:
+  D / B = 1.051 (0.978 to 1.137), 1.000 without the first rounds (the
+  slowest run, D in the first round of job 6157960, 129.1 s); C / B =
+  1.004. The linear solves take 85-87 % of the loop, the assembly 12 %,
+  the integration of the behaviours 1 %: the layout of the data of the
   materials touches 1 % of the loop (and the part of the assembly which
-  reads the tangent operators). The differences between the
-  configurations are within the spread of the runs of one configuration
-  (D: 98.6 to 129.1 s; B: 98.0 to 111.5 s).
-- Per iteration of the conjugate gradient (MFEM::Mult(r,c) divided by the
-  iterations of the Newton solves, AMG setup included): A 28.4 to 29.7 ms
-  (3 runs, byNODES); B, C and D (byVDIM) 24.5 to 27.4 ms in 7 of their 9
-  runs, 29.6 and 35.6 ms in the other two. The ordering by dimension may
-  make an iteration about 10 % cheaper (the three components of a node
-  are neighbours in the vector), not established with 3 runs.
-- Checks: the same number of Newton iterations per step (2 2 3 4 4 4 4 4
-  4 4, 35) in 11 of the 12 runs (B round 2: 34, one step in 3), the same
-  norm of the solution, 1042.839728, in all 12; 2604 to 2944 iterations
-  of the conjugate gradient. The runs are not reproducible to the bit,
-  even for one configuration (B rounds 1 and 2: 2794 and 2604 iterations
-  of the conjugate gradient): hypre on the GPU.
+  reads the tangent operators).
+- Checks: 35 Newton iterations (2 2 3 4 4 4 4 4 4 4) in 24 of the 29
+  computations, the warm-up included, 34 in the other 5; the same norm
+  of the solution, 1042.839728, in all; 2596 to 2944 iterations of the
+  conjugate gradient. The runs are not reproducible to the bit, even for
+  one configuration: hypre on the GPU.
 - Side check, 1 node (job 6157916, cancelled for the 2-node run): `-r 6`
   (6,502,275 unknowns), Newton, 4 MI300A, one run each: loop 72.3 s (SoA,
   byNODES), 66.2 s (SoA, byVDIM), 68.7 s (AoS, byNODES), 71.2 s (AoS,
@@ -611,8 +625,8 @@ smallest and largest run; rounds A B C D, B C D A, C D A B):
   measured apart: by dimension, the three components of a node are
   neighbours in the vectors and in the columns of each row of the CSR
   matrix, so the reads of the vector in the products by the matrix are
-  more local. The beam (section above) showed the same trend per
-  iteration, within its larger spread.
+  more local. The beam (section above) shows the same effect: 7 % of its
+  loop.
 - **The records cost 0.8 % of the loop** (D against B), through the
   integration of the behaviours (21.4 against 20.8 s, 3 %), which takes
   25 % of the loop; AoS by array 0.9 %. Within 1 % of each other, the
@@ -652,8 +666,9 @@ by dimension of the beam (job 6157960) were described correctly and are
 not run again. The ordering changes only the reads of the
 vector in the products by the matrix: the CSR matrix of hypre is read the
 same way in both orderings (same number of entries; their columns are
-grouped by node by dimension). Measured on the polycrystal, this is worth
-11 % of the time of the linear solves (6 % of the loop). The lever on the linear solver would be the
+grouped by node by dimension). Measured, this is worth 11 % of the time
+of the linear solves on the polycrystal (6 % of the loop) and 8 % on the
+beam (7 % of the loop). The lever on the linear solver would be the
 storage of the matrix by 3×3 blocks (BSR, as Manta does with PETSc),
 which the path through hypre does not use: an estimate of 25 to 30 % of
 the memory traffic of the product by the matrix, **not measured**.
@@ -678,8 +693,9 @@ the memory traffic of the product by the matrix, **not measured**.
 | 6158228 | 1 | 7 min | polycrystal, 400 grains, 3 steps, A to D, 2 rounds: test of the ordering (section 5) |
 | 6158229 | 2 | 24 min | polycrystal, 1200 grains, 20 steps, 3 rounds of A to D rotated (section 5) |
 | 6158231 | 2 | 3 min | test of GPU-aware MPI, cancelled (request withdrawn), nothing kept |
+| 6158802 | 2 | 40 min | beam `-r 7`, a warm-up computation then 4 rounds of A to D rotated (section 5) |
 
-Node-hours: 1.0 (sections 1 to 3), 4.2 (sections 4 and 5). The dump of
+Node-hours: 1.0 (sections 1 to 3), 5.5 (sections 4 and 5). The dump of
 Manta's records ran on the login node.
 
 ## Files
@@ -695,8 +711,9 @@ Manta's records ran on the login node.
 - `runs/ev-*`: the runs of section 4 (configurations A to E, rounds 1 to
   4: `series.txt`, outputs, `kernels-*.txt` of the traced round),
   `statistics-everywhere-charpy.md`, `statistics-everywhere-rolling.md`;
-- `runs/beam-6157960`, `runs/beam-r6-1node-6157916`: outputs of the beam
-  (profile of mfem-mgis, residuals) and `runs.txt`;
+- `runs/beam-6157960`, `runs/beam-6158802`, `runs/beam-r6-1node-6157916`:
+  outputs of the beam (profile of mfem-mgis, residuals) and `runs.txt`;
+  `beam-statistics.py`: the statistics of the beam, the jobs pooled;
   `runs/poly-g1200-6158229`, `runs/poly-ordering-test-g400-6158228`,
   `runs/poly-g1200-6158046`, `runs/poly-g1200-6157961`: outputs of the
   polycrystal (`series.txt`, `sections.txt`, profiles, macroscopic
