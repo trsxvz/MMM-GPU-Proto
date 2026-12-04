@@ -56,8 +56,7 @@ State (04/12, 01:55): done, commits ready to merge.
   UCell, the characteristic length and ids. Nodes: one record per node
   holding U, V, G, the two vectors of the central differences and the ids
   (each 3-vector padded to 8 values); mass and forces are not fields.
-  Details and offsets: `results/manta-layout-2026-12-04/README.md` (in
-  progress).
+  Details and offsets: `results/manta-layout-2026-12-04/README.md`.
 - (2) done, commit 750ce278: MGIS patch 0106 (point stride of the
   layouts of the states: the views of MGIS follow it) and mfem-mgis patch
   0323 (layout `Records`: one array of records per material, one record
