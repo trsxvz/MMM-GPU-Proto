@@ -1,0 +1,466 @@
+From a569220acbec631b4f81adaa427bf4ab07147740 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Fri, 4 Dec 2026 03:30:00 +0100
+Subject: [PATCH] Tangent operator in the format of PETSc for the Krylov
+ solvers of PETSc
+
+Parameter TangentOperatorFormat of the parallel non linear evolution
+problems (or MFEM_MGIS_TANGENT_OPERATOR_FORMAT): Automatic (default),
+Hypre or PETSc. With Automatic, the tangent operator is assembled in the
+AIJ format of PETSc when the linear solver of the problem is a Krylov
+solver of PETSc (PETScLinearSolver), which then references the matrix
+instead of copying a matrix of hypre at each SetOperator, and in the
+format of hypre otherwise. The type is selected each time the linear
+solver is set (selectTangentOperatorType, through the gradient type of
+mfem::ParNonlinearForm), PETSc being initialized when its format is
+chosen.
+
+With the stiffness matrices computed by kernels, the matrix of PETSc is
+built as by mfem::ParNonlinearForm::GetGradient (block diagonal local
+matrix and product PtAP of PETSc; the global matrix of hypre whose pattern
+is kept, batch::GlobalStiffnessMatrix, is only used with the format of
+hypre), and the essential degrees of freedom are eliminated in place by
+MatZeroRowsColumns with a diagonal of one, as HypreParMatrix::EliminateBC
+with DIAG_ONE (mfem::OperatorHandle::EliminateRowsCols duplicates the
+matrix to return the eliminated part). The operator of the prediction
+assembled by kernels follows the format of the tangent operator when it
+is given to the linear solver of the problem (matrix_type of
+PredictionKernels). Element by element, MFEM assembles the matrix of
+PETSc itself. NewtonK0 copies an elastic operator of PETSc
+(copyAssembledOperator).
+
+Tested by the beam of the prototype (cases/beam, linear solver petsc: CG
+of PETSc and BoomerAMG through PETSc): same solution with the matrices of
+PETSc, element by element and by kernels, as with the matrices of hypre
+copied by the solver of PETSc and as with the conjugate gradient of
+hypre; the explicit format PETSc is refused by the conjugate gradient of
+hypre.
+---
+ CHANGELOG.md                                      |  10 ++
+ .../NonLinearEvolutionProblemImplementation.hxx   |  12 ++
+ ...onLinearEvolutionProblemImplementationBase.hxx |  31 +++++
+ src/FixedPointSolver.cxx                          |  12 +-
+ src/NonLinearEvolutionProblemImplementation.cxx   | 126 ++++++++++++++++++--
+ ...onLinearEvolutionProblemImplementationBase.cxx |  45 ++++++-
+ 6 files changed, 223 insertions(+), 13 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index a7841fae..d9492e3d 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+ 
+ ### Added
+ 
++- `TangentOperatorFormat` parameter of the parallel non linear evolution
++  problems (default given by the environment variable
++  `MFEM_MGIS_TANGENT_OPERATOR_FORMAT`): the assembled tangent operator and
++  the operator of the prediction assembled by kernels are parallel matrices
++  of hypre (`Hypre`) or matrices of PETSc in the AIJ format (`PETSc`); by
++  default (`Automatic`), matrices of PETSc when the linear solver of the
++  problem is a Krylov solver of PETSc (`PETScLinearSolver`), which then uses
++  them without copy, matrices of hypre otherwise. The essential degrees of
++  freedom of the matrices of PETSc assembled by kernels are eliminated in
++  place. `NewtonK0` copies an elastic operator of PETSc.
+ - update of partial quadrature functions and grid functions defined on
+   different meshes (whole mesh, submeshes of materials or of boundaries),
+   see `MeshDiscretization::getElementsMapping` and `getInverseMapping`
+diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx
+index 192441d6..a6f5d40e 100644
+--- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx
++++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx
+@@ -116,10 +116,22 @@ namespace mfem_mgis {
+     [[nodiscard]] bool executePostProcessings(Context&,
+                                               const real t,
+                                               const real dt) noexcept override;
++    /*!
++     * \return the type of the parallel matrices of the assembled tangent
++     * operator, `mfem::Operator::Hypre_ParCSR` or
++     * `mfem::Operator::PETSC_MATAIJ` (see `TangentOperatorFormat`)
++     */
++    [[nodiscard]] mfem::Operator::Type getTangentOperatorType() const noexcept;
+     //! \brief destructor
+     ~NonLinearEvolutionProblemImplementation() override;
+ 
+    protected:
++    /*!
++     * \brief select the type of the parallel matrices of the assembled
++     * tangent operator from the `TangentOperatorFormat` parameter and from
++     * the linear solver (called each time the linear solver is set)
++     */
++    void selectTangentOperatorType();
+     /*!
+      * \return the tangent operator on the true degrees of freedom, the
+      * stiffness matrices of the elements being computed and assembled by
+diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
+index f8c83c59..6f0ddad0 100644
+--- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
++++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
+@@ -201,6 +201,35 @@ namespace mfem_mgis {
+      * defined.
+      */
+     static const char* const TangentOperatorAssembly;
++    /*!
++     * \brief name of the parameter selecting the format of the parallel
++     * matrices of the assembled tangent operator and of the operator of the
++     * prediction: `Automatic` (default: the AIJ format of PETSc if the
++     * linear solver of the problem is a Krylov solver of PETSc, the
++     * `PETScLinearSolver` of the factory, which then uses the matrices
++     * without copy, the parallel matrices of hypre otherwise), `Hypre` or
++     * `PETSc`. The format of PETSc requires mfem-mgis built with PETSc and a
++     * linear solver which accepts the matrices of PETSc (a solver of PETSc).
++     * With the stiffness matrices computed by kernels, the matrix of PETSc
++     * is built as by `mfem::ParNonlinearForm::GetGradient` (product
++     * PᵀAP of PETSc), the essential degrees of freedom being eliminated in
++     * place (diagonal set to one); element by element, by
++     * `mfem::ParNonlinearForm::GetGradient` itself. The operator of the
++     * prediction follows the same format when it is assembled by kernels.
++     * The sequential problems are not concerned. The default value is given
++     * by the environment variable `MFEM_MGIS_TANGENT_OPERATOR_FORMAT`, if
++     * defined.
++     */
++    static const char* const TangentOperatorFormat;
++    //! \brief format of the parallel matrices of the tangent operator
++    enum struct TangentOperatorFormatMode {
++      //! \brief PETSc with a Krylov solver of PETSc, hypre otherwise
++      AUTOMATIC,
++      //! \brief parallel matrices of hypre
++      HYPRE,
++      //! \brief AIJ format of PETSc
++      PETSC
++    };
+     /*!
+      * \brief name of the parameter giving the layout of the data at the
+      * integration points of the materials of the problem: `PointByPoint`
+@@ -722,6 +751,8 @@ namespace mfem_mgis {
+      * to the sparse matrices in a fixed order (see `TangentOperatorAssembly`)
+      */
+     const bool ordered_tangent_operator_assembly;
++    //! \brief format of the parallel matrices of the tangent operator
++    const TangentOperatorFormatMode tangent_operator_format;
+     /*!
+      * \return if the stiffness matrices of the elements are computed by
+      * kernels: computation by kernels, or tangent operator applied without
+diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
+index 79d9b5c2..c4de4040 100644
+--- a/src/FixedPointSolver.cxx
++++ b/src/FixedPointSolver.cxx
+@@ -17,6 +17,9 @@
+ #ifdef MFEM_USE_MPI
+ #include "mfem/linalg/hypre.hpp"
+ #endif /* MFEM_USE_MPI */
++#ifdef MFEM_MGIS_HAVE_PETSC
++#include "mfem/linalg/petsc.hpp"
++#endif /* MFEM_MGIS_HAVE_PETSC */
+ #include "MGIS/Raise.hxx"
+ #include "MGIS/Profiling.hxx"
+ #include "MFEMMGIS/Profiler.hxx"
+@@ -52,9 +55,16 @@ namespace mfem_mgis {
+       return std::make_unique<mfem::HypreParMatrix>(*m);
+     }
+ #endif /* MFEM_USE_MPI */
++#ifdef MFEM_MGIS_HAVE_PETSC
++    // tangent operator in the format of PETSc (see `TangentOperatorFormat`)
++    if (const auto* const m = dynamic_cast<const mfem::PetscParMatrix*>(a);
++        m != nullptr) {
++      return std::make_unique<mfem::PetscParMatrix>(*m);
++    }
++#endif /* MFEM_MGIS_HAVE_PETSC */
+     raise(
+         "FixedPointSolver: the elastic operator is neither a sparse matrix "
+-        "nor a parallel matrix of hypre");
++        "nor a parallel matrix of hypre or of PETSc");
+   }  // end of copyAssembledOperator
+ 
+   namespace {
+diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
+index 107d657d..ec73b794 100644
+--- a/src/NonLinearEvolutionProblemImplementation.cxx
++++ b/src/NonLinearEvolutionProblemImplementation.cxx
+@@ -11,9 +11,11 @@
+ #include <algorithm>
+ #include <functional>
+ #include <string>
++#include <vector>
+ #include "mfem/fem/datacollection.hpp"
+ 
+ #ifdef MFEM_MGIS_HAVE_PETSC
++#include "petscmat.h"
+ #include "mfem/linalg/petsc.hpp"
+ #endif /* MFEM_MGIS_HAVE_PETSC */
+ #include "mfem/linalg/sparsemat.hpp"
+@@ -43,6 +45,7 @@
+ #include "MFEMMGIS/PostProcessing/NonLinearEvolutionProblemPostProcessingBase.hxx"
+ #include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
+ #include "SolverOverrides.hxx"
++#include "PETScSupport.hxx"
+ 
+ namespace mfem_mgis {
+ 
+@@ -701,8 +704,48 @@ namespace mfem_mgis {
+     std::unique_ptr<mfem::SparseMatrix>* matrix = nullptr;
+     //! \brief work vectors of the inner forces
+     ResidualWorkVectors* work_vectors = nullptr;
++    /*!
++     * \brief type of the parallel matrix of the operator of the prediction
++     * (see `TangentOperatorFormat`)
++     */
++    mfem::Operator::Type matrix_type = mfem::Operator::Hypre_ParCSR;
+   };
+ 
++#ifdef MFEM_MGIS_HAVE_PETSC
++  /*!
++   * \brief eliminate the essential degrees of freedom of a matrix of PETSc
++   * in place, its diagonal being set to one, as
++   * `mfem::HypreParMatrix::EliminateBC` with `mfem::Operator::DIAG_ONE`
++   * (`mfem::PetscParMatrix::EliminateRowsCols`, called by
++   * `mfem::OperatorHandle::EliminateRowsCols`, copies the matrix to return
++   * the eliminated part)
++   * \param[in, out] K: matrix
++   * \param[in] dofs: essential degrees of freedom (local true degrees of
++   * freedom)
++   */
++  template <typename IndexType>
++  static void eliminateEssentialDegreesOfFreedom(
++      mfem::PetscParMatrix& K, const mfem::Array<IndexType>& dofs) {
++    auto check = [](const PetscErrorCode e) {
++      if (e != PETSC_SUCCESS) {
++        raise("eliminateEssentialDegreesOfFreedom: a function of PETSc failed");
++      }
++    };
++    auto A = static_cast<Mat>(K);
++    auto first = PetscInt{};
++    check(MatGetOwnershipRange(A, &first, nullptr));
++    auto rows = std::vector<PetscInt>(static_cast<std::size_t>(dofs.Size()));
++    const auto* const d = dofs.HostRead();
++    for (int i = 0; i != dofs.Size(); ++i) {
++      rows[static_cast<std::size_t>(i)] = first + static_cast<PetscInt>(d[i]);
++    }
++    // each process eliminates its own rows
++    check(MatSetOption(A, MAT_NO_OFF_PROC_ZERO_ROWS, PETSC_TRUE));
++    check(MatZeroRowsColumns(A, static_cast<PetscInt>(rows.size()),
++                             rows.data(), PetscScalar{1}, nullptr, nullptr));
++  }  // end of eliminateEssentialDegreesOfFreedom
++#endif /* MFEM_MGIS_HAVE_PETSC */
++
+   /*!
+    * \return true if a bilinear form has integrators
+    * \param[in] a: bilinear form
+@@ -809,8 +852,9 @@ namespace mfem_mgis {
+       return mfem::SparseMatrix{};
+ #endif /* MFEM_USE_MPI */
+     }();
+-    // operator built by kernels
+-    auto pK = mfem::OperatorHandle(mfem::Operator::Hypre_ParCSR);
++    // operator built by kernels (parallel matrix of hypre or of PETSc, see
++    // `TangentOperatorFormat`)
++    auto pK = mfem::OperatorHandle(kernels.matrix_type);
+     const mfem::Operator* op = &A;
+     mfem::Vector B, X;
+     //
+@@ -877,21 +921,33 @@ namespace mfem_mgis {
+         };
+ #ifdef MFEM_USE_MPI
+         if constexpr (parallel) {
+-          mfem::OperatorHandle dA(mfem::Operator::Hypre_ParCSR);
+-          mfem::OperatorHandle Ph(mfem::Operator::Hypre_ParCSR);
++          mfem::OperatorHandle dA(kernels.matrix_type);
++          mfem::OperatorHandle Ph(kernels.matrix_type);
+           // the operator of the prediction, assembled once per time
+-          // step, is the product of hypre: a global matrix whose pattern
+-          // and exchanges are kept (`batch::GlobalStiffnessMatrix`, used
+-          // for the tangent operator) would keep a second matrix and its
++          // step, is the product of hypre (or of PETSc): a global matrix
++          // whose pattern and exchanges are kept
++          // (`batch::GlobalStiffnessMatrix`, used for the tangent operator
++          // in the format of hypre) would keep a second matrix and its
+           // tables for one assembly per time step
+           dA.MakeSquareBlockDiag(fespace.GetComm(), fespace.GlobalVSize(),
+                                  fespace.GetDofOffsets(), m);
+           Ph.ConvertFrom(fespace.Dof_TrueDof_Matrix());
+           pK.MakePtAP(dA, Ph);
+-          auto& K = *(pK.As<mfem::HypreParMatrix>());
+-          K.Mult(real{-1}, X, real{1}, B);
+-          K.EliminateBC(edofs_list, mfem::Operator::DIAG_ONE);
+-          op = &K;
++#ifdef MFEM_MGIS_HAVE_PETSC
++          if (kernels.matrix_type == mfem::Operator::PETSC_MATAIJ) {
++            auto& K = *(pK.As<mfem::PetscParMatrix>());
++            K.Mult(real{-1}, X, real{1}, B);
++            eliminateEssentialDegreesOfFreedom(K, edofs_list);
++            op = &K;
++          } else {
++#endif /* MFEM_MGIS_HAVE_PETSC */
++            auto& K = *(pK.As<mfem::HypreParMatrix>());
++            K.Mult(real{-1}, X, real{1}, B);
++            K.EliminateBC(edofs_list, mfem::Operator::DIAG_ONE);
++            op = &K;
++#ifdef MFEM_MGIS_HAVE_PETSC
++          }
++#endif /* MFEM_MGIS_HAVE_PETSC */
+         } else {
+           eliminateInLocalMatrix();
+         }
+@@ -1172,6 +1228,11 @@ namespace mfem_mgis {
+     auto* const ls = ((this->solver.get() != nullptr) && elastic_prediction)
+                          ? this->solver->getElasticPredictionLinearSolver()
+                          : nullptr;
++    // the operator of the prediction has the format of the tangent operator
++    // when it is given to the linear solver of the problem
++    if (ls == nullptr) {
++      kernels.matrix_type = this->getTangentOperatorType();
++    }
+     const auto oresult = ::mfem_mgis::computePrediction<true>(
+         ctx, *this, (ls != nullptr) ? *ls : *(this->linear_solver), t, dt,
+         discardLinearSolverFailure, kernels);
+@@ -1297,6 +1358,12 @@ namespace mfem_mgis {
+       // without computing the eliminated part
+       this->pGrad.As<mfem::HypreParMatrix>()->EliminateBC(
+           this->ess_tdof_list, mfem::Operator::DIAG_ONE);
++#ifdef MFEM_MGIS_HAVE_PETSC
++    } else if (this->pGrad.Type() == mfem::Operator::PETSC_MATAIJ) {
++      // in place, without computing the eliminated part
++      eliminateEssentialDegreesOfFreedom(
++          *(this->pGrad.As<mfem::PetscParMatrix>()), this->ess_tdof_list);
++#endif /* MFEM_MGIS_HAVE_PETSC */
+     } else {
+       mfem::OperatorHandle pGrad_e;
+       pGrad_e.EliminateRowsCols(this->pGrad, this->ess_tdof_list);
+@@ -1304,6 +1371,41 @@ namespace mfem_mgis {
+     return *(this->pGrad.Ptr());
+   }  // end of assembleTangentOperatorByKernels
+ 
++  mfem::Operator::Type
++  NonLinearEvolutionProblemImplementation<true>::getTangentOperatorType()
++      const noexcept {
++    return this->pGrad.Type();
++  }  // end of getTangentOperatorType
++
++  void NonLinearEvolutionProblemImplementation<true>::
++      selectTangentOperatorType() {
++    using Mode = TangentOperatorFormatMode;
++    auto petsc = this->tangent_operator_format == Mode::PETSC;
++#ifdef MFEM_MGIS_HAVE_PETSC
++    if (this->tangent_operator_format == Mode::AUTOMATIC) {
++      // the Krylov solvers of PETSc of the factory (`PETScLinearSolver`)
++      // use a matrix of PETSc without copy
++      petsc = dynamic_cast<const mfem::PetscLinearSolver*>(
++                  this->linear_solver.get()) != nullptr;
++    }
++#endif /* MFEM_MGIS_HAVE_PETSC */
++#ifdef MFEM_MGIS_HAVE_PETSC
++    if (petsc) {
++      // the matrices of PETSc require PETSc, initialized by the solvers of
++      // PETSc of mfem-mgis (an explicit format of PETSc may be given with
++      // another linear solver, which then refuses the matrices)
++      internals::initializePETSc();
++    }
++#endif /* MFEM_MGIS_HAVE_PETSC */
++    const auto type =
++        petsc ? mfem::Operator::PETSC_MATAIJ : mfem::Operator::Hypre_ParCSR;
++    if (this->pGrad.Type() != type) {
++      // the matrix of the other format, if any, is released (the matrix
++      // owned by `global_tangent_operator` is not owned by `pGrad`)
++      this->SetGradientType(type);
++    }
++  }  // end of selectTangentOperatorType
++
+   mfem::Operator& NonLinearEvolutionProblemImplementation<true>::GetGradient(
+       const mfem::Vector& u) const {
+     // as for the residual, the states left outdated by an update by
+@@ -1400,6 +1502,7 @@ namespace mfem_mgis {
+       return ctx.registerErrorMessage("invalid linear solver");
+     }
+     this->updateLinearSolver(ctx, std::move(s));
++    this->selectTangentOperatorType();
+     return true;
+   }
+ 
+@@ -1431,6 +1534,7 @@ namespace mfem_mgis {
+       return false;
+     }
+     this->updateLinearSolver(ctx, std::move(s));
++    this->selectTangentOperatorType();
+     return true;
+   }  // end of setLinearSolver
+ 
+diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
+index 65e8a0f9..26ac1a5d 100644
+--- a/src/NonLinearEvolutionProblemImplementationBase.cxx
++++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
+@@ -58,6 +58,9 @@ namespace mfem_mgis {
+   const char* const
+       NonLinearEvolutionProblemImplementationBase::TangentOperatorAssembly =
+           "TangentOperatorAssembly";
++  const char* const
++      NonLinearEvolutionProblemImplementationBase::TangentOperatorFormat =
++          "TangentOperatorFormat";
+   const char* const
+       NonLinearEvolutionProblemImplementationBase::QuadratureDataLayout =
+           quadrature_data_layout_parameter;
+@@ -79,6 +82,7 @@ namespace mfem_mgis {
+         NonLinearEvolutionProblemImplementationBase::InnerForcesComputation,
+         NonLinearEvolutionProblemImplementationBase::TangentOperatorComputation,
+         NonLinearEvolutionProblemImplementationBase::TangentOperatorAssembly,
++        NonLinearEvolutionProblemImplementationBase::TangentOperatorFormat,
+         NonLinearEvolutionProblemImplementationBase::QuadratureDataLayout,
+         NonLinearEvolutionProblemImplementationBase::MeshPointsDataLayout,
+         NonLinearEvolutionProblemImplementationBase::GradientsKernels};
+@@ -235,6 +239,44 @@ namespace mfem_mgis {
+     return false;
+   }  // end of useOrderedTangentOperatorAssembly
+ 
++  /*!
++   * \return the format of the parallel matrices of the tangent operator
++   * given by the `TangentOperatorFormat` parameter, or by the
++   * `MFEM_MGIS_TANGENT_OPERATOR_FORMAT` environment variable: `Automatic`
++   * (default), `Hypre` or `PETSc`
++   * \param[in] p: parameters
++   */
++  [[nodiscard]] static NonLinearEvolutionProblemImplementationBase::
++      TangentOperatorFormatMode
++      getTangentOperatorFormat(attributes::Throwing, const Parameters& p) {
++    using Mode =
++        NonLinearEvolutionProblemImplementationBase::TangentOperatorFormatMode;
++    const auto* const n =
++        NonLinearEvolutionProblemImplementationBase::TangentOperatorFormat;
++    const auto* const v = "MFEM_MGIS_TANGENT_OPERATOR_FORMAT";
++    const auto* const e = std::getenv(v);
++    const auto d = std::string{e != nullptr ? e : "Automatic"};
++    const auto value = get_if<std::string>(throwing, p, n, d);
++    if (value == "Automatic") {
++      return Mode::AUTOMATIC;
++    }
++    if (value == "Hypre") {
++      return Mode::HYPRE;
++    }
++    if (value == "PETSc") {
++#ifndef MFEM_MGIS_HAVE_PETSC
++      raise("the format 'PETSc' of the tangent operator requires mfem-mgis "
++            "built with PETSc");
++#endif /* MFEM_MGIS_HAVE_PETSC */
++      return Mode::PETSC;
++    }
++    const auto origin = contains(p, n)
++                            ? "parameter '" + std::string{n} + "'"
++                            : "environment variable '" + std::string{v} + "'";
++    raise("invalid value '" + value + "' for " + origin +
++          " (expected 'Automatic', 'Hypre' or 'PETSc')");
++  }  // end of getTangentOperatorFormat
++
+   /*!
+    * \return true if the kernels of the gradients compute the derivatives of
+    * the unknowns at their points, as given by the `GradientsKernels`
+@@ -305,7 +347,8 @@ namespace mfem_mgis {
+                        NonLinearEvolutionProblemImplementationBase::
+                            TangentOperatorComputation))),
+         ordered_tangent_operator_assembly(
+-            useOrderedTangentOperatorAssembly(throwing, p)) {
++            useOrderedTangentOperatorAssembly(throwing, p)),
++        tangent_operator_format(getTangentOperatorFormat(throwing, p)) {
+     // the layouts are checked even without the multi-material integrator
+     const auto layout = getQuadratureDataLayoutSpecification(may_throw, p);
+     const auto mesh_points_layout =
+--
+2.34.1
+

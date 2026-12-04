@@ -11,9 +11,11 @@
 #include <algorithm>
 #include <functional>
 #include <string>
+#include <vector>
 #include "mfem/fem/datacollection.hpp"
 
 #ifdef MFEM_MGIS_HAVE_PETSC
+#include "petscmat.h"
 #include "mfem/linalg/petsc.hpp"
 #endif /* MFEM_MGIS_HAVE_PETSC */
 #include "mfem/linalg/sparsemat.hpp"
@@ -43,6 +45,7 @@
 #include "MFEMMGIS/PostProcessing/NonLinearEvolutionProblemPostProcessingBase.hxx"
 #include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
 #include "SolverOverrides.hxx"
+#include "PETScSupport.hxx"
 
 namespace mfem_mgis {
 
@@ -701,7 +704,47 @@ namespace mfem_mgis {
     std::unique_ptr<mfem::SparseMatrix>* matrix = nullptr;
     //! \brief work vectors of the inner forces
     ResidualWorkVectors* work_vectors = nullptr;
+    /*!
+     * \brief type of the parallel matrix of the operator of the prediction
+     * (see `TangentOperatorFormat`)
+     */
+    mfem::Operator::Type matrix_type = mfem::Operator::Hypre_ParCSR;
   };
+
+#ifdef MFEM_MGIS_HAVE_PETSC
+  /*!
+   * \brief eliminate the essential degrees of freedom of a matrix of PETSc
+   * in place, its diagonal being set to one, as
+   * `mfem::HypreParMatrix::EliminateBC` with `mfem::Operator::DIAG_ONE`
+   * (`mfem::PetscParMatrix::EliminateRowsCols`, called by
+   * `mfem::OperatorHandle::EliminateRowsCols`, copies the matrix to return
+   * the eliminated part)
+   * \param[in, out] K: matrix
+   * \param[in] dofs: essential degrees of freedom (local true degrees of
+   * freedom)
+   */
+  template <typename IndexType>
+  static void eliminateEssentialDegreesOfFreedom(
+      mfem::PetscParMatrix& K, const mfem::Array<IndexType>& dofs) {
+    auto check = [](const PetscErrorCode e) {
+      if (e != PETSC_SUCCESS) {
+        raise("eliminateEssentialDegreesOfFreedom: a function of PETSc failed");
+      }
+    };
+    auto A = static_cast<Mat>(K);
+    auto first = PetscInt{};
+    check(MatGetOwnershipRange(A, &first, nullptr));
+    auto rows = std::vector<PetscInt>(static_cast<std::size_t>(dofs.Size()));
+    const auto* const d = dofs.HostRead();
+    for (int i = 0; i != dofs.Size(); ++i) {
+      rows[static_cast<std::size_t>(i)] = first + static_cast<PetscInt>(d[i]);
+    }
+    // each process eliminates its own rows
+    check(MatSetOption(A, MAT_NO_OFF_PROC_ZERO_ROWS, PETSC_TRUE));
+    check(MatZeroRowsColumns(A, static_cast<PetscInt>(rows.size()),
+                             rows.data(), PetscScalar{1}, nullptr, nullptr));
+  }  // end of eliminateEssentialDegreesOfFreedom
+#endif /* MFEM_MGIS_HAVE_PETSC */
 
   /*!
    * \return true if a bilinear form has integrators
@@ -809,8 +852,9 @@ namespace mfem_mgis {
       return mfem::SparseMatrix{};
 #endif /* MFEM_USE_MPI */
     }();
-    // operator built by kernels
-    auto pK = mfem::OperatorHandle(mfem::Operator::Hypre_ParCSR);
+    // operator built by kernels (parallel matrix of hypre or of PETSc, see
+    // `TangentOperatorFormat`)
+    auto pK = mfem::OperatorHandle(kernels.matrix_type);
     const mfem::Operator* op = &A;
     mfem::Vector B, X;
     //
@@ -877,21 +921,33 @@ namespace mfem_mgis {
         };
 #ifdef MFEM_USE_MPI
         if constexpr (parallel) {
-          mfem::OperatorHandle dA(mfem::Operator::Hypre_ParCSR);
-          mfem::OperatorHandle Ph(mfem::Operator::Hypre_ParCSR);
+          mfem::OperatorHandle dA(kernels.matrix_type);
+          mfem::OperatorHandle Ph(kernels.matrix_type);
           // the operator of the prediction, assembled once per time
-          // step, is the product of hypre: a global matrix whose pattern
-          // and exchanges are kept (`batch::GlobalStiffnessMatrix`, used
-          // for the tangent operator) would keep a second matrix and its
+          // step, is the product of hypre (or of PETSc): a global matrix
+          // whose pattern and exchanges are kept
+          // (`batch::GlobalStiffnessMatrix`, used for the tangent operator
+          // in the format of hypre) would keep a second matrix and its
           // tables for one assembly per time step
           dA.MakeSquareBlockDiag(fespace.GetComm(), fespace.GlobalVSize(),
                                  fespace.GetDofOffsets(), m);
           Ph.ConvertFrom(fespace.Dof_TrueDof_Matrix());
           pK.MakePtAP(dA, Ph);
-          auto& K = *(pK.As<mfem::HypreParMatrix>());
-          K.Mult(real{-1}, X, real{1}, B);
-          K.EliminateBC(edofs_list, mfem::Operator::DIAG_ONE);
-          op = &K;
+#ifdef MFEM_MGIS_HAVE_PETSC
+          if (kernels.matrix_type == mfem::Operator::PETSC_MATAIJ) {
+            auto& K = *(pK.As<mfem::PetscParMatrix>());
+            K.Mult(real{-1}, X, real{1}, B);
+            eliminateEssentialDegreesOfFreedom(K, edofs_list);
+            op = &K;
+          } else {
+#endif /* MFEM_MGIS_HAVE_PETSC */
+            auto& K = *(pK.As<mfem::HypreParMatrix>());
+            K.Mult(real{-1}, X, real{1}, B);
+            K.EliminateBC(edofs_list, mfem::Operator::DIAG_ONE);
+            op = &K;
+#ifdef MFEM_MGIS_HAVE_PETSC
+          }
+#endif /* MFEM_MGIS_HAVE_PETSC */
         } else {
           eliminateInLocalMatrix();
         }
@@ -1172,6 +1228,11 @@ namespace mfem_mgis {
     auto* const ls = ((this->solver.get() != nullptr) && elastic_prediction)
                          ? this->solver->getElasticPredictionLinearSolver()
                          : nullptr;
+    // the operator of the prediction has the format of the tangent operator
+    // when it is given to the linear solver of the problem
+    if (ls == nullptr) {
+      kernels.matrix_type = this->getTangentOperatorType();
+    }
     const auto oresult = ::mfem_mgis::computePrediction<true>(
         ctx, *this, (ls != nullptr) ? *ls : *(this->linear_solver), t, dt,
         discardLinearSolverFailure, kernels);
@@ -1297,12 +1358,53 @@ namespace mfem_mgis {
       // without computing the eliminated part
       this->pGrad.As<mfem::HypreParMatrix>()->EliminateBC(
           this->ess_tdof_list, mfem::Operator::DIAG_ONE);
+#ifdef MFEM_MGIS_HAVE_PETSC
+    } else if (this->pGrad.Type() == mfem::Operator::PETSC_MATAIJ) {
+      // in place, without computing the eliminated part
+      eliminateEssentialDegreesOfFreedom(
+          *(this->pGrad.As<mfem::PetscParMatrix>()), this->ess_tdof_list);
+#endif /* MFEM_MGIS_HAVE_PETSC */
     } else {
       mfem::OperatorHandle pGrad_e;
       pGrad_e.EliminateRowsCols(this->pGrad, this->ess_tdof_list);
     }
     return *(this->pGrad.Ptr());
   }  // end of assembleTangentOperatorByKernels
+
+  mfem::Operator::Type
+  NonLinearEvolutionProblemImplementation<true>::getTangentOperatorType()
+      const noexcept {
+    return this->pGrad.Type();
+  }  // end of getTangentOperatorType
+
+  void NonLinearEvolutionProblemImplementation<true>::
+      selectTangentOperatorType() {
+    using Mode = TangentOperatorFormatMode;
+    auto petsc = this->tangent_operator_format == Mode::PETSC;
+#ifdef MFEM_MGIS_HAVE_PETSC
+    if (this->tangent_operator_format == Mode::AUTOMATIC) {
+      // the Krylov solvers of PETSc of the factory (`PETScLinearSolver`)
+      // use a matrix of PETSc without copy
+      petsc = dynamic_cast<const mfem::PetscLinearSolver*>(
+                  this->linear_solver.get()) != nullptr;
+    }
+#endif /* MFEM_MGIS_HAVE_PETSC */
+#ifdef MFEM_MGIS_HAVE_PETSC
+    if (petsc) {
+      // the matrices of PETSc require PETSc, initialized by the solvers of
+      // PETSc of mfem-mgis (an explicit format of PETSc may be given with
+      // another linear solver, which then refuses the matrices)
+      internals::initializePETSc();
+    }
+#endif /* MFEM_MGIS_HAVE_PETSC */
+    const auto type =
+        petsc ? mfem::Operator::PETSC_MATAIJ : mfem::Operator::Hypre_ParCSR;
+    if (this->pGrad.Type() != type) {
+      // the matrix of the other format, if any, is released (the matrix
+      // owned by `global_tangent_operator` is not owned by `pGrad`)
+      this->SetGradientType(type);
+    }
+  }  // end of selectTangentOperatorType
 
   mfem::Operator& NonLinearEvolutionProblemImplementation<true>::GetGradient(
       const mfem::Vector& u) const {
@@ -1400,6 +1502,7 @@ namespace mfem_mgis {
       return ctx.registerErrorMessage("invalid linear solver");
     }
     this->updateLinearSolver(ctx, std::move(s));
+    this->selectTangentOperatorType();
     return true;
   }
 
@@ -1431,6 +1534,7 @@ namespace mfem_mgis {
       return false;
     }
     this->updateLinearSolver(ctx, std::move(s));
+    this->selectTangentOperatorType();
     return true;
   }  // end of setLinearSolver
 

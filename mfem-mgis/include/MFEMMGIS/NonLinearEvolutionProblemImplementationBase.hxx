@@ -202,6 +202,35 @@ namespace mfem_mgis {
      */
     static const char* const TangentOperatorAssembly;
     /*!
+     * \brief name of the parameter selecting the format of the parallel
+     * matrices of the assembled tangent operator and of the operator of the
+     * prediction: `Automatic` (default: the AIJ format of PETSc if the
+     * linear solver of the problem is a Krylov solver of PETSc, the
+     * `PETScLinearSolver` of the factory, which then uses the matrices
+     * without copy, the parallel matrices of hypre otherwise), `Hypre` or
+     * `PETSc`. The format of PETSc requires mfem-mgis built with PETSc and a
+     * linear solver which accepts the matrices of PETSc (a solver of PETSc).
+     * With the stiffness matrices computed by kernels, the matrix of PETSc
+     * is built as by `mfem::ParNonlinearForm::GetGradient` (product
+     * PᵀAP of PETSc), the essential degrees of freedom being eliminated in
+     * place (diagonal set to one); element by element, by
+     * `mfem::ParNonlinearForm::GetGradient` itself. The operator of the
+     * prediction follows the same format when it is assembled by kernels.
+     * The sequential problems are not concerned. The default value is given
+     * by the environment variable `MFEM_MGIS_TANGENT_OPERATOR_FORMAT`, if
+     * defined.
+     */
+    static const char* const TangentOperatorFormat;
+    //! \brief format of the parallel matrices of the tangent operator
+    enum struct TangentOperatorFormatMode {
+      //! \brief PETSc with a Krylov solver of PETSc, hypre otherwise
+      AUTOMATIC,
+      //! \brief parallel matrices of hypre
+      HYPRE,
+      //! \brief AIJ format of PETSc
+      PETSC
+    };
+    /*!
      * \brief name of the parameter giving the layout of the data at the
      * integration points of the materials of the problem: `PointByPoint`
      * (default) or `ComponentByComponent` (see
@@ -722,6 +751,8 @@ namespace mfem_mgis {
      * to the sparse matrices in a fixed order (see `TangentOperatorAssembly`)
      */
     const bool ordered_tangent_operator_assembly;
+    //! \brief format of the parallel matrices of the tangent operator
+    const TangentOperatorFormatMode tangent_operator_format;
     /*!
      * \return if the stiffness matrices of the elements are computed by
      * kernels: computation by kernels, or tangent operator applied without

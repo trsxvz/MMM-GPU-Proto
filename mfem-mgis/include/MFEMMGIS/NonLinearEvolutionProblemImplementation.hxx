@@ -116,10 +116,22 @@ namespace mfem_mgis {
     [[nodiscard]] bool executePostProcessings(Context&,
                                               const real t,
                                               const real dt) noexcept override;
+    /*!
+     * \return the type of the parallel matrices of the assembled tangent
+     * operator, `mfem::Operator::Hypre_ParCSR` or
+     * `mfem::Operator::PETSC_MATAIJ` (see `TangentOperatorFormat`)
+     */
+    [[nodiscard]] mfem::Operator::Type getTangentOperatorType() const noexcept;
     //! \brief destructor
     ~NonLinearEvolutionProblemImplementation() override;
 
    protected:
+    /*!
+     * \brief select the type of the parallel matrices of the assembled
+     * tangent operator from the `TangentOperatorFormat` parameter and from
+     * the linear solver (called each time the linear solver is set)
+     */
+    void selectTangentOperatorType();
     /*!
      * \return the tangent operator on the true degrees of freedom, the
      * stiffness matrices of the elements being computed and assembled by

@@ -375,7 +375,9 @@ an environment variable.
   description (where they compute, kind, accepted preconditioners,
   options) and a generic test:
   - PETSc (Krylov solvers and preconditioners by the options of PETSc,
-    GAMG with the rigid body modes, SNES), Ginkgo (solvers and
+    GAMG with the rigid body modes, SNES; the tangent operator assembled
+    in the AIJ format of PETSc for its Krylov solvers, without copy,
+    parameter `TangentOperatorFormat`), Ginkgo (solvers and
     preconditioners described by configurations of Ginkgo), the solvers
     of hypre not wrapped by MFEM (BiCGSTAB, COGMRES, LGMRES, hybrid
     solver, FSAI, MGR, smoothers), SuperLU_DIST, STRUMPACK, KLU, the
