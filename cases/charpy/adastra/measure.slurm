@@ -66,8 +66,9 @@
 #   addresses of the allocations on the device);
 # - FM_GPU_STATE=1: state of the GPUs of the nodes (rocm-smi: clocks,
 #   temperatures, power, use), free memory of their NUMA nodes, free blocks
-#   of memory by size (/proc/buddyinfo) and huge pages written before and
-#   after each GPU computation in <results>/<name>.gpus.txt;
+#   of memory by size (/proc/buddyinfo) and huge pages written before each
+#   computation (GPUs or cores) and after each GPU computation in
+#   <results>/<name>.gpus.txt;
 #   FM_GPU_STATE=2: the GPUs of the first node are also sampled every 2 s
 #   during the computation (<results>/<name>.gpu-samples.txt);
 # - FM_TRACE_ALL=1: all the GPU computations run under rocprofv3 with all
@@ -84,8 +85,11 @@
 #   freed instead of waiting for the time limit). The history is written by
 #   blocks of about 25 lines.
 #
+# - FM_GPU=0: no computation on the GPUs (the repetitions only make the
+#   computations on the cores of FM_CPU_REPS; no warm-up on the GPUs).
+#
 # A short GPU computation is run first (the first computation of a job
-# sometimes hangs at its start), unless FM_WARMUP=0. One line per
+# sometimes hangs at its start), unless FM_WARMUP=0 or FM_GPU=0. One line per
 # computation is appended to <results>/series.txt (see summary.py), the
 # output of each computation is kept in <results>/<name>.txt with its
 # profiling table.
@@ -188,7 +192,6 @@ run() {
       launcher=$SLURM_SUBMIT_DIR/scripts/trace-ranks.sh
       traced=1
     fi
-    gpu_state "$out/$name.gpus.txt" before
     if [ "${FM_GPU_STATE:-0}" = 2 ]; then
       (while :; do
         echo "-- $(date +%T)"
@@ -199,6 +202,9 @@ run() {
       sampler=$!
     fi
   fi
+  # state of the nodes before the computation (on the cores too: their
+  # free memory and huge pages)
+  gpu_state "$out/$name.gpus.txt" before
   local t0 t1 status
   t0=$(date +%s.%N)
   # shellcheck disable=SC2086
@@ -254,7 +260,8 @@ run() {
   log "$(tail -1 "$out/series.txt")"
 }
 # shellcheck disable=SC2086
-[ "${FM_WARMUP:-1}" = 0 ] || run warmup gpu PointByPoint byNODES -n 20
+[ "${FM_WARMUP:-1}" = 0 ] || [ "${FM_GPU:-1}" = 0 ] ||
+  run warmup gpu PointByPoint byNODES -n 20
 for i in $(seq "${FM_GPU_REPS:-3}"); do
   gpu_layouts=$layouts
   if [ "${FM_ALTERNATE:-0}" = 1 ] && [ $((i % 2)) = 0 ]; then
@@ -265,6 +272,7 @@ for i in $(seq "${FM_GPU_REPS:-3}"); do
   fi
   for ordering in $orderings; do
     for layout in $gpu_layouts; do
+      [ "${FM_GPU:-1}" != 0 ] || break
       # shellcheck disable=SC2086
       run "r$r-gpu-$(short "$layout")-$ordering-rep$i" gpu "$layout" \
         "$ordering" $options

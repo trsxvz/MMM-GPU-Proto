@@ -487,6 +487,72 @@ and of the elements (derivatives of the unknowns, gradients, inner forces:
 see "Charpy impact test: times per step"), the restriction of MFEM and
 MPI.
 
+### Share of each phase, rolling test, two nodes (04/12/2026)
+
+The same method on the rolling test: job 6162777 (a[1025,1078]), the grid
+of 512 x 128 x 128 hexahedra (8.39 M), 128 processes over the two nodes
+(the generator of Manta cuts the grid in equal bricks: 192 do not), 15
+steps, Manta with the behaviour of its Charpy example (`manta-same`: the
+same library file as the prototype, `cores-same`), the same build of
+Manta; processes 0 and 1 sampled by perf (cycles and instructions
+together, 49 per second, call stacks), from 20 s after the launch (its
+start-up takes about 12 s); **60,914.8 ms per step** (60,910 in job
+6153502). Its input file in the campaign lacked the local parameter
+`timingPeriod` (added since to `prepare-cases.sh`, the file was made
+before): it was added to `cases/rolling/input_data.xml` of the campaign (a
+first job, 6162504, had stopped Manta on it); the sources of Manta are not
+changed. Phases of `perf-phases.py`, ms per step = share x 60,914.8 ms
+(`runs/perf-rolling-6162777`):
+
+| phase of the step of Manta | process 1: share of the step | ms per step | share of the step without the constraints | process 0: ms per step | share without the constraints |
+|---|---|---|---|---|---|
+| **constraints: set up of their system and resolution (MUMPS)** | **97.8 %** | **59,601** | | 59,244 * | |
+| behaviour: the function of the MFront library | 0.33 % | 202 | 15.4 % | 113 | 6.8 % |
+| around the behaviour, at each point | 0.70 % | 428 | 32.6 % | 290 | 17.4 % |
+| update of the states at the end of the step | 0.43 % | 264 | 20.1 % | 188 | 11.3 % |
+| element loop: gather, elementary terms, assembly in PETSc | 0.23 % | 142 | 10.8 % | 112 | 6.7 % |
+| waiting in the `MPI_Allreduce` which closes the assembly | 0.09 % | 55 | 4.2 % | 396 | 23.7 % |
+| mesh moved to the new configurations | 0.11 % | 69 | 5.3 % | 66 | 4.0 % |
+| resolution without constraints, nodal fields | 0.11 % | 65 | 5.0 % | 77 | 4.6 % |
+| other | 0.15 % | 89 | 6.8 % | about 429 | 25.7 % |
+| step without the constraints | 2.2 % | 1,314 | 100 % | about 1,671 | 100 % |
+
+\* Process 0 makes the analysis of the system of the constraints alone
+(the analysis of MUMPS is sequential): 71.5 % of its cycles in
+`minBucket`, 9.4 % in `constructLevelSep` (the ordering PORD of MUMPS,
+built in the PETSc of Manta), 9.5 % in `memset`, most of them in samples
+whose call stacks perf truncated (4 KB of stack copied), which
+`perf-phases.py` leaves in `other` (19.5 % of process 0); they are counted
+with the constraints here (78.4 % + 18.8 %), the rest of `other` (0.7 %:
+allocations, MPI) stays in `other`. Process 1 waits for this analysis in
+an `MPI_Allreduce` of MUMPS (63.6 % of its cycles in
+`MPIDI_Cray_shared_mem_coll_bcast` called by `dmumps_ana_driver_`).
+
+- The constraints are 97.8 % of the step; without them the step would
+  take 1.3 to 1.7 s on these two processes (980 ms per step for the whole
+  computation with the multipliers preconditioned by their diagonal,
+  section "Rolling test: times per step").
+- Without the constraints, the shares are the ones of the Charpy impact
+  test (process 1: behaviour 15 % against 13 %, around the behaviour 33 %
+  against 25 %, update of the states 20 % against 16 %, element loop 11 %
+  against 9 %); the function of the behaviour runs at 0.75 instruction
+  per cycle on process 1 (1.13 on process 0), 2.66 in the prototype.
+- **The prototype on the same 128 cores, same 15 steps** (same
+  allocation, `cores-same`: AoS, the same behaviour library): **187.0 ms
+  per step**, 326 times faster than Manta, 7.0 times faster than its step
+  without the constraints (1,314 ms). Its sections (15 steps): integration
+  of the points (derivatives of the unknowns, gradients, behaviour) 144.1
+  ms, inner forces and assembly 45.7 ms, constraints of the roll and of
+  the symmetries 0.76 ms (applied node by node), the rest (prediction,
+  accelerations, correction, update of the states by exchange) 3.0 ms. Its
+  cycles, process 0 sampled over 300 steps in job 6162504 (a[1074,1079],
+  163.3 ms per step, 199 samples per second;
+  `runs/perf-rolling-prototype-6162504`): the behaviour function 30.6 %
+  (about 50 ms per step, against 202 and 113 ms for the two processes of
+  Manta), the generic interface of MGIS around it 11.5 %, the kernels of
+  the derivatives of the unknowns 10.5 %, of the gradients 7.4 % and of
+  the inner forces 9.9 %, the restriction of MFEM 8.6 %, MPI 5.4 %.
+
 ### Around each call of the behaviour (`beh/mfront_behavior_base.cpp`, `MFrontBehaviorBase::integrate_`; `mod/mechanics/solid_finite_element_formulation.h`)
 
 For each integration point and each step, the integrand of the solid
@@ -737,6 +803,8 @@ login node (login8), not in jobs:
 | 6156951 | a[1091-1092] | 2 min 34 | rolling, two nodes, the same |
 | 6156952 | a1091 | 4 min 55 | mesh of Manta, 48 processes (two rounds) and 96 processes, both executables |
 | 6156953 | a1092 | 5 min 56 | start-up of the polycrystal of mm-opera-hpc, both executables, 96 processes |
+| 6162504 | a[1074,1079] | 1 min 22 | 04/12: rolling, 128 processes; Manta stopped by its input (local parameter `timingPeriod` missing); the prototype 15 steps, and 300 steps sampled by perf |
+| 6162777 | a[1025,1078] | 15 min 49 | 04/12: rolling, 128 processes, 15 steps: Manta sampled by perf on two processes, the prototype |
 
 ## Files
 
@@ -749,7 +817,9 @@ login node (login8), not in jobs:
   `validation-update.md`, `validation-no-update.md`.
 - `runs/cpuonly-*`, `runs/cpuo3-*`: the jobs of the evening (series,
   histories; perf reports and phases of Manta: `*.perf-rank*.txt`,
-  `*.phases-rank*.txt`); `runs/startup-polycrystal-6156953`: start-up of
+  `*.phases-rank*.txt`); `runs/perf-rolling-6162777`,
+  `runs/perf-rolling-prototype-6162504`: the profiles of the rolling test
+  (04/12; perf reports and phases); `runs/startup-polycrystal-6156953`: start-up of
   the polycrystal (outputs with the time of each line).
 - `startup/`: start-up of the launches of the prototype (`startup.txt`:
   name, processes, status, whole launch, time of the first line of the

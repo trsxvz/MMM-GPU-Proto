@@ -1,0 +1,6 @@
+JobID|JobName|NNodes|NTasks|Elapsed|ConsumedEnergyRaw|State
+6162777|fm-manta-rolling-perf|2||00:15:49||RUNNING
+6162777.batch|batch|1|1|00:15:49|0|RUNNING
+6162777.extern|extern|2|2|00:15:49|0|RUNNING
+6162777.0|trace-ranks.sh|2|128|00:15:27|2054766|COMPLETED
+6162777.1|rolling|2|128|00:00:12|23874|COMPLETED

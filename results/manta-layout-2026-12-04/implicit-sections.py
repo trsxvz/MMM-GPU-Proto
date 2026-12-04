@@ -4,7 +4,7 @@
 mfem-mgis printed by each computation (sections which wait for the
 kernels of the GPU at their boundaries; mean over the processes).
 
-usage: implicit-sections.py <configuration>=<output file>...
+usage: implicit-sections.py [--ratios <a>/<b>,...] <configuration>=<output file>...
 
 For each computation: the loop (NLEP::solve, without the start-up), the
 integration of the behaviours (FPS::integrate without the sections it
@@ -15,8 +15,12 @@ linear solves (MFEM::Mult(r,c), PRED::solve; the setup of BoomerAMG is
 made by hypre at its first application, inside these sections) and the
 rest of the loop. Then, per configuration, the mean, the smallest and the
 largest value of each, in s, as a Markdown table, and a line of Python
-values for the figures (figures.py of the reports).
+values for the figures (figures.py of the reports). With --ratios, the
+ratios of the mean loops of the configurations given (for instance
+B/A,D/B), with a bootstrap interval at 95 % (the runs of each
+configuration resampled apart, 20000 resamplings, fixed seed).
 """
+import random
 import re
 import statistics
 import sys
@@ -67,7 +71,12 @@ def breakdown(path):
 
 def main():
     runs = {}
-    for argument in sys.argv[1:]:
+    arguments = sys.argv[1:]
+    ratios = []
+    if arguments and arguments[0] == "--ratios":
+        ratios = [r.split("/") for r in arguments[1].split(",")]
+        arguments = arguments[2:]
+    for argument in arguments:
         configuration, _, path = argument.partition("=")
         b = breakdown(path)
         if b["loop"] == 0:
@@ -96,6 +105,17 @@ def main():
                              for k in ("integration", "assembly", "solve",
                                        "other")}
                          for c, v in values.items()})
+    rng = random.Random(20261204)
+    for a, b in ratios:
+        if a not in runs or b not in runs:
+            continue
+        la = [r["loop"] for r in runs[a]]
+        lb = [r["loop"] for r in runs[b]]
+        samples = sorted(
+            statistics.mean(rng.choices(la, k=len(la))) /
+            statistics.mean(rng.choices(lb, k=len(lb))) for _ in range(20000))
+        print(f"- {a} / {b} = {statistics.mean(la) / statistics.mean(lb):.3f}"
+              f" ({samples[500]:.3f} to {samples[19499]:.3f})")
 
 
 if __name__ == "__main__":

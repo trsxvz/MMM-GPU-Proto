@@ -1,0 +1,8 @@
+JobID|JobName|NNodes|NTasks|Elapsed|ConsumedEnergyRaw|State
+6161934|fm-poly-cpu-r3|2||00:41:45||RUNNING
+6161934.batch|batch|1|1|00:41:45|0|RUNNING
+6161934.extern|extern|2|2|00:41:45|0|RUNNING
+6161934.0|uniaxial-polycrystal|2|192|00:10:44|1740870|COMPLETED
+6161934.1|uniaxial-polycrystal|2|192|00:10:17|1671760|COMPLETED
+6161934.2|uniaxial-polycrystal|2|192|00:09:54|1617986|COMPLETED
+6161934.3|uniaxial-polycrystal|2|192|00:10:23|1692298|COMPLETED

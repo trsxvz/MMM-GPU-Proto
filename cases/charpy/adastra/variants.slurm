@@ -30,6 +30,11 @@
 # - FM_TRACE_VARIANTS: names of the variants whose kernels are traced (one
 #   computation per layout, see FM_TRACE of measure.slurm), in the last
 #   round (default: none);
+# - FM_CPU_ONLY=1: the computations on the cores only, in every round (one
+#   per variant and per layout, FM_CPU_STEPS steps), none on the GPUs;
+#   FM_CPU_WARMUP=1 then runs the first variant once before the rounds, in
+#   <tag>-<name>-warmup-<job>, to be left out of the statistics (the first
+#   computations of a job are slower);
 # - FM_SETUP: command run before the measurements, in the allocation (for
 #   instance gpu-tests.sh: the tests on the GPU of a build made on a login
 #   node); the job stops if it fails.
@@ -59,23 +64,21 @@ if [ -n "${FM_SETUP:-}" ] && ! bash -c "$FM_SETUP"; then
 fi
 read -r -a all_layouts <<< "${FM_ALL_LAYOUTS:-PointByPoint ComponentByComponent}"
 nl=${#all_layouts[@]}
-for round in $(seq "$rounds"); do
-  layouts=
-  for j in $(seq 0 $((nl - 1))); do
-    layouts="$layouts ${all_layouts[$(((j + round - 1) % nl))]}"
-  done
-  layouts=${layouts# }
-  for k in $(seq 0 $((n - 1))); do
-    read -r name campaign options <<< "${variants[$(((k + round - 1) % n))]}"
+# usage: measure_variant <line of the variant> <round: number or warmup>
+# <layouts of the round>
+measure_variant() {
+    local name campaign options variant_layouts environment words word
+    local layout cpu trace settings
+    read -r name campaign options <<< "$1"
     # layouts and environment of the variant
-    variant_layouts=$layouts
+    variant_layouts=$3
     environment=()
     words=()
     for word in $options; do
       case $word in
         layouts=*)
           variant_layouts=
-          for layout in $layouts; do
+          for layout in $3; do
             case ",${word#layouts=}," in
               *",$layout,"*) variant_layouts="$variant_layouts $layout" ;;
             esac
@@ -89,21 +92,44 @@ for round in $(seq "$rounds"); do
     cpu=0
     trace=0
     case " ${FM_CPU_VARIANTS:-} " in
-      *" $name "*) [ "$round" != 1 ] || cpu=1 ;;
+      *" $name "*) [ "$2" != 1 ] || cpu=1 ;;
     esac
     case " ${FM_TRACE_VARIANTS:-} " in
-      *" $name "*) [ "$round" != "$rounds" ] || trace=1 ;;
+      *" $name "*) [ "$2" != "$rounds" ] || trace=1 ;;
     esac
     settings=("${environment[@]}" FM_CHARPY="$campaign"
-      FM_TAG="$tag-$name-round$round" FM_LAYOUTS="${variant_layouts# }"
-      FM_GPU_REPS=1 FM_CPU_REPS=$cpu FM_TRACE=$trace
-      FM_WARMUP=$warmup FM_OPTIONS="$base_options $options")
+      FM_LAYOUTS="${variant_layouts# }" FM_OPTIONS="$base_options $options")
+    if [ "$2" = warmup ]; then
+      settings+=(FM_TAG="$tag-$name-warmup")
+    else
+      settings+=(FM_TAG="$tag-$name-round$2")
+    fi
+    if [ "${FM_CPU_ONLY:-0}" = 1 ]; then
+      settings+=(FM_GPU=0 FM_GPU_REPS=1 FM_CPU_REPS=1 FM_CPU_FIRST=1
+        FM_TRACE=0 FM_WARMUP=0)
+    else
+      settings+=(FM_GPU_REPS=1 FM_CPU_REPS=$cpu FM_TRACE=$trace
+        FM_WARMUP=$warmup)
+    fi
     if [ "${FM_CASE:-charpy}" = rolling ]; then
       settings+=(FM_EXECUTABLE="$campaign/rolling/bin/rolling"
         FM_BEHAVIOURS="$campaign/rolling/behaviours")
     fi
     env "${settings[@]}" bash "$S/measure.slurm" || failed=1
     warmup=0
+}
+if [ "${FM_CPU_ONLY:-0}" = 1 ] && [ "${FM_CPU_WARMUP:-0}" = 1 ]; then
+  measure_variant "${variants[0]}" warmup "${FM_ALL_LAYOUTS:-PointByPoint}"
+fi
+for round in $(seq "$rounds"); do
+  layouts=
+  for j in $(seq 0 $((nl - 1))); do
+    layouts="$layouts ${all_layouts[$(((j + round - 1) % nl))]}"
+  done
+  layouts=${layouts# }
+  for k in $(seq 0 $((n - 1))); do
+    measure_variant "${variants[$(((k + round - 1) % n))]}" "$round" \
+      "$layouts"
   done
 done
 exit $failed

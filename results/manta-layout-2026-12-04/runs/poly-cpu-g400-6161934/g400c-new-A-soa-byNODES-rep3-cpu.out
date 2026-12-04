@@ -1,0 +1,13 @@
+date: 2026-12-04 13:17:09
+case: polycrystal
+machine: 192 cores, 501 GB
+load: 88.54 92.97 71.29
+mfem-mgis: cf977dec1b
+mesh: /lus/scratch/RES1/genden15/tchenaille/meshes/part/v400-np192/mesh., refinement 0, order 2
+steps: 20 over 20 s, nodes: 2
+solvers-best: GPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01; CPU --non-linear-solver NewtonK0 --adaptive-linear-solver-tolerance EisenstatWalker1 --adaptive-linear-solver-initial-tolerance 0.01
+== g400c-new-A-soa-byNODES-rep3-r0-cpu-n2-best: 192 processes, 1 threads, cpu, MFEM_MGIS_BEHAVIOUR_INTEGRATION=Batch MFEM_MGIS_GRADIENTS_COMPUTATION=Kernels MFEM_MGIS_INNER_FORCES_COMPUTATION=Kernels MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION=Kernels MPICH_GPU_SUPPORT_ENABLED=0 PROTO_GPU_PER_RANK=
+   status 0
+Info problem: number of finite element unknowns:  13172604
+g400c-new-A-soa-byNODES-rep3 cpu 2 192 0 13172604 581.22 71262399.171335 20 46 156 0 best 0.342844 580.039616 1617986 594 0.380851 0.155339 463.6 1182
+results in /lus/scratch/RES1/genden15/tchenaille/fm/poly-ordering-2026-12-04/layout-ab-g400-6161934

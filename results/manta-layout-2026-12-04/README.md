@@ -40,7 +40,9 @@ ordered by dimension and the inverse jacobians point by point as well
 **1.32 times** (rolling) the one of the best configuration (SoA, A or B);
 nearly all of it comes from the records: the ordering of the nodal
 vectors weighs nothing measurable (B / A = 1.02 and 0.99). On the cores,
-D costs 1.14 and 1.07 times AoS by array (C).
+over the same 1000 steps (3 rounds), D costs 1.08 (Charpy) and 1.11
+(rolling) times AoS by array (C), SoA 1.6 times; the 8 GPUs in SoA are 22
+and 18 times faster than the best configuration of the 192 cores.
 
 **Result (implicit, section 5).** On the beam (51 M unknowns) and on the
 polycrystal of the fait marquant (1200 grains), the configurations do
@@ -53,7 +55,11 @@ patch 0058 of mm-opera-hpc): the ordering by dimension makes the loop 6 %
 shorter (82.0 against 87.4 s: linear solves 11 % shorter); with it, the
 records cost 0.8 % (integration of the behaviours +3 %). mfem-mgis tells
 BoomerAMG the ordering of the unknowns (checked: it follows the ordering
-of the space); the matrix is stored in CSR in both orderings.
+of the space); the matrix is stored in CSR in both orderings. At 400
+grains, the size where the four configurations fit on the cores in a job
+of one hour: GPUs 32.6 to 34.4 s (by dimension 5 % shorter), cores 594 to
+624 s (A the fastest, the ordering by dimension 5 to 8 % longer there,
+the layouts within the spread), 18 to 19 times the GPUs.
 
 ## 1. What Manta's records hold
 
@@ -426,17 +432,108 @@ round, one traced computation per configuration in the last round), jobs
   0.12) and the central differences (0.10 to 0.13); all the kernels: A
   4.59 / 4.72, B 4.62 / 4.71, C 5.11 / 5.32, D 6.37 / 6.45, E 5.03 / 5.29.
 
-### Cores (CPU-only executable, 192 processes, 300 steps, one run each)
+### Cores, the same 1000 steps as the GPUs (CPU-only executable, 192 processes, 3 rounds)
 
-| ms per step | A (SoA, by nodes) | C (AoS everywhere) | D (Manta-like everywhere) | E (AoS by array, by nodes) |
+The time per step of the GPUs above, and the one of Manta in
+`results/manta-cpu-2026-12-03` (Charpy impact test: 816.4 ms per step),
+are means over the first 1000 steps, which hold the impact (contact,
+plasticity) for the Charpy impact test; the computations on the cores of
+the next subsection (300 steps) end before it. Over the same 1000 steps:
+two nodes, the computations on the cores only (`FM_CPU_ONLY=1`), the
+CPU-only executable, the configurations A to D in turn, the order rotated
+at each round, 3 rounds, a warm-up computation of A first, left out, the
+state of the nodes recorded before each computation (`FM_GPU_STATE=1`);
+jobs 6162284 (Charpy) and 6162384 (rolling; a first job, 6162285, was
+cancelled: its warm-up computation of A took 288 ms per step on
+a[1012,1039], the slowness of SoA described below, and the next job
+excluded these nodes); `statistics-cores1000-charpy.md`,
+`statistics-cores1000-rolling.md`. Time per step (ms), mean of the 3 runs,
+smallest and largest run, and the ratio to the cell of the GPUs in SoA
+(A: 5.418 ms for Charpy, 5.836 for rolling; B for rolling: 5.791):
+
+| ms per step, 1000 steps | A (SoA, by nodes) | B (SoA, by dimension) | C (AoS everywhere) | D (Manta-like everywhere) |
 |---|---|---|---|---|
-| Charpy | 178.4 | **107.0** | 121.8 | 114.0 |
-| rolling | 173.3 | **103.5** | 110.9 | 103.8 |
+| Charpy | 191.1 (188.3 to 193.6) | 188.0 (187.3 to 188.9) | **117.8** (116.8 to 118.3) | 127.7 (127.0 to 128.2) |
+| Charpy, / GPUs A (5.418 ms) | 35.3 | 34.7 | 21.7 | 23.6 |
+| rolling | 172.6 (171.5 to 174.5) | 172.3 (171.7 to 172.7) | **104.6** (102.4 to 107.1) | 115.5 (113.3 to 117.9) |
+| rolling, / GPUs A (5.836 ms) | 29.6 | 29.5 | 17.9 | 19.8 |
+| rolling, / GPUs B (5.791 ms) | 29.8 | 29.8 | 18.1 | 20.0 |
 
-- On the cores the best configuration is C (AoS by array): **D / C =
-  1.14 (Charpy) and 1.07 (rolling)**, D / E 1.07 and 1.07; A (SoA) is 1.67
-  times C. The difference between C and E (6 % on Charpy, none on
-  rolling) rests on one run of each.
+Ratios of the means, bootstrap interval at 95 %:
+
+| ratio | Charpy | rolling |
+|---|---|---|
+| **D / C** (Manta-like against AoS everywhere) | **1.084** (1.076 to 1.093) | **1.105** (1.074 to 1.137) |
+| A / C (SoA against AoS) | 1.622 (1.599 to 1.645) | 1.650 (1.612 to 1.685) |
+| B / A (ordering by dimension, SoA) | 0.984 (0.971 to 0.998) | 0.999 (0.988 to 1.007) |
+| D / A | 0.668 (0.660 to 0.678) | 0.670 (0.658 to 0.684), D / B |
+
+- On the cores, over the same steps as the GPUs, AoS by array (C) is the
+  best: the records cost 8 % (Charpy) and 11 % (rolling) more per step,
+  SoA 1.6 times. The ordering of the nodal vectors weighs at most 2 %.
+  The best configuration of the GPUs (A or B, SoA) is 22 times (Charpy)
+  and 18 times (rolling) faster than the best one of the cores (C); in the
+  same configuration A, 35 and 30 times.
+- Charpy over 1000 steps costs 5 to 11 % more per step than over 300 (C:
+  117.8 against 106.3 ms; D: 127.7 against 121.4; A: 191.1 against 181.1,
+  other jobs): the impact begins in the last of the 1000 steps, and the
+  allocations differ by up to 13 % on the cores; D / C is 1.08 over 1000
+  steps, 1.14 over 300.
+- Same histories to the bit for the configurations of the same ordering
+  (4 computations by nodes, the warm-up included, and 9 by dimension, in
+  each job); the final values of the Charpy impact test are the ones of
+  the GPUs and of Manta (norm 3.843158215e-4, deflection -5.226803908e-6
+  m).
+
+### Cores over 300 steps (side line: CPU-only executable, 192 processes, 3 rounds)
+
+Two nodes, the computations on the cores only (`variants.slurm` with
+`FM_CPU_ONLY=1`: no computation on the GPUs), the CPU-only executable of
+the campaign, 300 steps, configurations A to E in turn, the order rotated
+at each round, 3 rounds, a warm-up computation of A first, left out (jobs
+6161887, Charpy, and 6161937, rolling; `statistics-cores-charpy.md`,
+`statistics-cores-rolling.md`). Time per step (ms), mean of the 3 runs,
+smallest and largest run:
+
+| ms per step | A (SoA, by nodes) | B (SoA, by dimension) | C (AoS everywhere) | D (Manta-like everywhere) | E (AoS by array, by nodes) |
+|---|---|---|---|---|---|
+| Charpy | 181.1 (179.6 to 182.6) | 181.3 (178.0 to 186.0) | **106.3** (103.3 to 111.2) | 121.4 (119.4 to 124.6) | 107.5 (104.4 to 112.7) |
+| rolling | 174.4 (172.8 to 175.7) | 170.3 (169.0 to 172.3) | 108.2 (100.6 to 117.7) | 114.0 (110.8 to 118.4) | **106.0** (103.4 to 108.7) |
+
+Ratios of the means, bootstrap interval at 95 %:
+
+| ratio | Charpy | rolling |
+|---|---|---|
+| **D / C** (Manta-like against AoS everywhere) | **1.143** (1.095 to 1.188) | **1.053** (0.973 to 1.137) |
+| D / E (records against AoS by array, by nodes) | 1.129 (1.080 to 1.176) | 1.075 (1.033 to 1.117) |
+| A / C (SoA against AoS) | 1.705 (1.633 to 1.757) | 1.612 (1.484 to 1.730) |
+| B / A (ordering by dimension, SoA) | 1.001 (0.980 to 1.024) | 0.977 (0.965 to 0.988) |
+| E / C (ordering, AoS) | 1.012 (0.962 to 1.064) | 0.980 (0.907 to 1.054) |
+
+- On the cores, AoS by array (C or E) is the best; the records cost 13 %
+  (Charpy) and 5 to 8 % (rolling) more per step, SoA 1.6 to 1.7 times.
+  The ordering of the nodal vectors weighs at most 2 % (rolling, B / A).
+  These numbers agree with the single runs of section 4 above (jobs
+  6157621, 6157622: A 178.4 and 173.3, C 107.0 and 103.5, D 121.8 and
+  110.9 ms).
+- The 300 steps of the Charpy impact test on the cores end before the
+  striker touches the specimen (the histories show no deformation): its
+  time per step on the cores is the one of the free flight, where the
+  computations of the points are the same.
+- Same histories to the bit (all the columns but the wall time) for the
+  configurations of the same ordering, in every job.
+- **The first jobs ran in allocations where SoA was 1.6 to 1.7 times
+  slower** (jobs 6161722 on a[1055,1109] and 6161723 on a[1026,1094], at
+  the same hour, `statistics-cores-first-*.md`): A 312.2 and 282.6 ms, B
+  309.9 and 278.7, C 117.6 and 113.1, D 139.7 and 125.6, E 124.1 and
+  115.3; SoA was 2.5 to 2.7 times AoS there (1.6 to 1.7 elsewhere), AoS 5
+  to 10 % slower than in the other jobs. A computation of A run alone
+  right after, in another allocation (job 6161847, a[1093,1097]), took
+  185.0 ms per step with the GPUs idle, 185.0 and 180.4 after GPU
+  computations: the GPUs being idle does not explain it. The cause was not
+  found (the state of the nodes, free memory and huge pages, is recorded
+  before each computation since, `FM_GPU_STATE=1`); within these jobs, the
+  order of the layouts is the same (D / C = 1.19 and 1.11).
 
 ### Results to the bit
 
@@ -617,6 +714,10 @@ smallest and largest run; rounds A B C D, B C D A, C D A B):
 | C: AoS, byVDIM | 82.75 | 82.29 | 83.03 | 21.06 | 11.71 | 49.94 | 0.04 | 1.009 |
 | D: records, byVDIM | 82.62 | 82.20 | 82.88 | 21.42 | 11.87 | 49.25 | 0.07 | 1.008 |
 
+Ratios of the means, bootstrap interval at 95 % (`implicit-sections.py
+--ratios`): B / A = 0.938 (0.926 to 0.949), D / B = 1.008 (0.998 to
+1.020), C / B = 1.009 (0.999 to 1.021).
+
 - **The ordering by dimension makes the loop 6 % shorter** (B against A:
   82.0 against 87.4 s, the ranges of the runs apart): the linear solves
   take 49.2 s instead of 55.2 (11 % less) for the same numbers of
@@ -648,6 +749,92 @@ smallest and largest run; rounds A B C D, B C D A, C D A B):
   C' 50.13 (49.13 to 51.26), D' 49.93 (49.56 to 50.25); integration
   13.1 to 13.2 s in all three; final stresses within 4.8e-8, 2.0e-8
   between the repetitions of A (`runs/poly-g1200-6157961`).
+
+### Polycrystal at 400 grains, on the GPUs and on the cores
+
+The polycrystal does not fit on the cores at 1200 grains within the jobs
+of one hour: a probe of A on the 192 cores (job 6161717, CPU-only
+executable, 2 steps) took 659 s for 42 Newton iterations, about 42 min
+for the 20 steps (159 iterations), 2.8 h for a round of A to D. The
+comparison GPUs against cores is made at 400 grains, the largest number
+of grains of the series for which a round fits in a job (600 grains:
+about one hour a round): the mesh of the series of 400 grains
+(`meshes/clean/v400`, refined once by the partition, order 2), 13,172,604
+unknowns, partitioned for 8 processes (GPUs) and 192 (cores) by
+`partition.slurm` (jobs 6162266 and 6161798), the same 20 steps of 1 s,
+the same solvers (NewtonK0, conjugate gradient of MFEM with the tolerance
+of Eisenstat and Walker from 0.01, BoomerAMG built once on K0, line
+search, linear extrapolation), the configurations A to D as above, the
+order rotated at each round:
+
+- GPUs: job 6162267, 2 nodes, 3 rounds in the same allocation;
+- cores: CPU-only executable built from the same sources and patches
+  (records 0323, MGIS 0106, mm-opera-hpc 0058; `build-cpu.slurm` of the
+  campaign `poly-ordering-2026-12-04`, job 6161680) and the library of
+  the behaviour for the host (generic interface), 192 processes
+  (`MPICH_GPU_SUPPORT_ENABLED=0`), one round per job (jobs 6161932,
+  6161933, 6161934, rounds 1 to 3: `FM_FIRST_REP` keeps the rotation),
+  20 steps of a computation taking about 10 min.
+
+Loop over the 20 steps, s (mean of 3 runs, smallest and largest run),
+its parts, and the ratio to the fastest configuration of each
+architecture and to the fastest one on the GPUs, with a bootstrap
+interval at 95 % (`statistics-polycrystal-g400-gpu.md`,
+`statistics-polycrystal-g400-cpu.md`):
+
+| 400 grains, 2 nodes | loop | smallest | largest | integration | assembly | linear solves | / fastest of the architecture | / GPUs D |
+|---|---|---|---|---|---|---|---|---|
+| GPUs A: SoA, byNODES | 34.44 | 33.69 | 35.46 | 6.96 | 3.92 | 23.53 | 1.055 (1.032 to 1.086) | 1.06 |
+| GPUs B: SoA, byVDIM | 32.65 | 32.12 | 32.97 | 7.02 | 4.10 | 21.49 | 1.000 (0.984 to 1.010) | 1.00 |
+| GPUs C: AoS, byVDIM | 33.25 | 32.72 | 34.31 | 7.29 | 4.10 | 21.81 | 1.019 (1.002 to 1.051) | 1.02 |
+| GPUs D: records, byVDIM | **32.64** | 32.58 | 32.68 | 7.21 | 4.07 | 21.30 | 1 | 1 |
+| cores A: SoA, byNODES | **593.99** | 573.98 | 627.98 | 226.92 | 48.35 | 318.59 | 1 | 18.2 (17.6 to 19.2) |
+| cores B: SoA, byVDIM | 623.98 | 608.96 | 634.69 | 233.13 | 52.73 | 337.95 | 1.050 (0.997 to 1.098) | 19.1 (18.7 to 19.4) |
+| cores C: AoS, byVDIM | 605.96 | 594.22 | 628.72 | 225.31 | 40.32 | 340.21 | 1.020 (0.965 to 1.072) | 18.6 (18.2 to 19.3) |
+| cores D: records, byVDIM | 595.10 | 587.62 | 603.54 | 225.01 | 38.30 | 331.66 | 1.002 (0.951 to 1.042) | 18.2 (18.0 to 18.5) |
+
+- **On the GPUs**, as at 1200 grains: the ordering by dimension makes the
+  loop 5 % shorter (A / B = 1.055, 1.028 to 1.086), through the linear
+  solves (21.5 against 23.5 s); B, C and D are within 2 % of each other
+  (D / B = 1.000, 0.990 to 1.016).
+- **On the cores, the ordering by dimension does not help** (B / A =
+  1.050, 0.995 to 1.098): the conjugate gradient takes more iterations by
+  dimension (1247 against 1182 for all the Newton corrections, the same in
+  the three repetitions: the computations on the cores are the same at
+  each run) and the linear solves 338 against 319 s. The layouts of the
+  data of the materials are within the spread of the runs (D / A = 1.002,
+  C / A = 1.020); with the same ordering, the records are 5 % faster than
+  SoA (D / B = 0.954, 0.932 to 0.977), through the assembly (38.3 against
+  52.7 s: the tangent operators read per point). The integration of the
+  behaviours takes the same time in the four (225 to 233 s, 38 % of the
+  loop): the crystal plasticity law is limited by its computations.
+- **The first computation of each job on the cores is 5 to 8 % slower**
+  (A in round 1: 628.0 s, B in round 2: 628.3 s, C in round 3: 628.7 s,
+  against 574 to 609 s for the others of these configurations; no warm-up
+  computation fitted in the hour of these jobs). Without them: A 577.0 s
+  (2 runs), B 621.8 (2), C 594.6 (2), D 595.1 (3); B / A = 1.078 (1.050
+  to 1.106), C / A = 1.030 (1.024 to 1.036), D / A = 1.031 (1.017 to
+  1.046), D / B = 0.957 (0.929 to 0.986): the same conclusions, A (SoA,
+  byNODES) the fastest on the cores, the records 3 % above it.
+- **GPUs against cores**: 18.2 to 19.1 times (the fastest configurations
+  of each: 32.6 against 594.0 s); the linear solves 15 times (21.3
+  against 318.6 s), the integration of the behaviours 31 to 33 times.
+- **Final axial stresses**:
+  - cores: the same to the bit at each repetition of a configuration
+    (A: 71,262,399.171335 Pa in the 4 runs, the probe included; B, C and
+    D: 71,262,430.421009 Pa in their 9 runs: the layouts give the same
+    results to the bit); A against the configurations by dimension:
+    31 Pa, 4.4e-7 relative, the ordering changing the iterations of
+    BoomerAMG;
+  - GPUs: within 1.7e-6 of each other (one run of C 120 Pa below the
+    others), 4.0e-8 between the 3 runs of A (hypre on the GPU is not
+    reproducible to the bit), 1.6e-6 at most between A and the
+    configurations by dimension; GPUs against cores: 1.8e-6;
+  - all far below the tolerances of the solvers: 1e-4 relative on the
+    residual of the microscopic equilibrium, 1e4 Pa (1.4e-4 of the
+    stress) on the lateral stresses. Newton iterations: 154 to 162 on the
+    GPUs, 156 (A) and 159 (by dimension) on the cores; 46 resolutions of
+    the fixed point on the lateral stresses everywhere.
 
 ### Linear solver
 
@@ -694,8 +881,22 @@ the memory traffic of the product by the matrix, **not measured**.
 | 6158229 | 2 | 24 min | polycrystal, 1200 grains, 20 steps, 3 rounds of A to D rotated (section 5) |
 | 6158231 | 2 | 3 min | test of GPU-aware MPI, cancelled (request withdrawn), nothing kept |
 | 6158802 | 2 | 40 min | beam `-r 7`, a warm-up computation then 4 rounds of A to D rotated (section 5) |
+| 6161680 | 1 | 6 min | CPU-only build of the polycrystal (and of the two explicit cases) in the campaign `poly-ordering-2026-12-04` |
+| 6161682, 6161683 | 2 | 6 min, 2 min | cores, Charpy and rolling, 300 steps: cancelled (the watchdog of the histories stopped the computations on the cores) |
+| 6161722, 6161723 | 2 | 21 min, 20 min | cores, A to E, 300 steps, 3 rounds: the allocations where SoA was 1.6 to 1.7 times slower (section 4) |
+| 6161847 | 2 | 4 min | cores, A alone with the GPUs idle and after GPU computations (section 4) |
+| 6161887, 6161937 | 2 | 16 min, 16 min | cores, A to E, 300 steps, 3 rounds, state of the nodes recorded (section 4) |
+| 6162284, 6162384 | 2 | 38 min, 35 min | cores, A to D, the 1000 steps of the GPUs, 3 rounds (section 4) |
+| 6162285 | 2 | 9 min | the same for rolling, cancelled in a slow allocation |
+| 6161717 | 2 | 11 min | polycrystal on the cores, 1200 grains, A, 2 steps: probe |
+| 6161778, 6161798 | 2 | 0, 6 min | partitions of 400 and 600 grains for 192 processes (the first one failed: variables of the campaign missing) |
+| 6161830 | 2 | 10 min | polycrystal on the cores, 400 grains, A, 20 steps: probe |
+| 6161932, 6161933, 6161934 | 2 | 42, 41, 42 min | polycrystal on the cores, 400 grains, rounds 1 to 3 of A to D (section 5) |
+| 6162266, 6162267 | 1, 2 | 2, 11 min | partition of 400 grains for 8 processes; polycrystal on the GPUs, 400 grains, 3 rounds of A to D (section 5) |
 
-Node-hours: 1.0 (sections 1 to 3), 5.5 (sections 4 and 5). The dump of
+Node-hours: 1.0 (sections 1 to 3), 16.6 (sections 4 and 5: 5.5, then
+11.1 for the computations on the cores and the polycrystal at 400
+grains). The dump of
 Manta's records ran on the login node.
 
 ## Files
@@ -711,6 +912,12 @@ Manta's records ran on the login node.
 - `runs/ev-*`: the runs of section 4 (configurations A to E, rounds 1 to
   4: `series.txt`, outputs, `kernels-*.txt` of the traced round),
   `statistics-everywhere-charpy.md`, `statistics-everywhere-rolling.md`;
+- `runs/cores-*`, `runs/cores2-*`, `runs/cores1000-*`, `runs/state-*`: the
+  computations on the cores of section 4 (series, outputs, histories, the
+  state of the nodes in `*.gpus.txt`), `statistics-cores-*.md`,
+  `statistics-cores-first-*.md`, `statistics-cores1000-*.md`;
+- `runs/poly-cpu-g400-*`, `runs/poly-gpu-g400-6162267`: the polycrystal at
+  400 grains (section 5), `statistics-polycrystal-g400-*.md`;
 - `runs/beam-6157960`, `runs/beam-6158802`, `runs/beam-r6-1node-6157916`:
   outputs of the beam (profile of mfem-mgis, residuals) and `runs.txt`;
   `beam-statistics.py`: the statistics of the beam, the jobs pooled;

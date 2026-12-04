@@ -1,0 +1,5 @@
+JobID|JobName|NNodes|NTasks|Elapsed|ConsumedEnergyRaw|State
+6161847|fm-cores-gpu-state|2||00:01:15||RUNNING
+6161847.batch|batch|1|1|00:01:15|0|RUNNING
+6161847.extern|extern|2|2|00:01:15|0|RUNNING
+6161847.0|charpy|2|192|00:01:09|176954|COMPLETED
