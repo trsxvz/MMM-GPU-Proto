@@ -73,6 +73,23 @@ namespace mfem_mgis::batch::internals {
       real* const, const int* const, const real* const, const int, const bool);
 
   /*!
+   * \brief values of the local matrix with the eliminated degrees of
+   * freedom (see `PETScGlobalStiffnessMatrix`): `v[k] = a[k]` if
+   * `codes[k]` is 0, 0 if it is 1, 1 if it is 2
+   * \param[out] v: values
+   * \param[in] a: values of the local matrix
+   * \param[in] codes: codes of the entries
+   * \param[in] n: number of entries
+   * \param[in] use_device: if true, the kernel is run on the device and
+   * the pointers are located on the device
+   */
+  void launchEliminatedValuesKernel(real* const,
+                                    const real* const,
+                                    const int* const,
+                                    const int,
+                                    const bool);
+
+  /*!
    * \brief computes each value of the part of the global matrix owned by
    * the process as the sum of its contributions, added in their order
    * \param[in] a: arguments

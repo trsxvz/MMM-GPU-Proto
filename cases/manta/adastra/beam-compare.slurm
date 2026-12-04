@@ -41,6 +41,11 @@
 # - gpu-A, gpu-B, gpu-C, gpu-D: the line gpu-newton (classical Newton, PCG
 #   of hypre and BoomerAMG on the GPUs, built again at each resolution) in
 #   the configurations A to D; gpu-k0-A to gpu-k0-D: NewtonK0 in them;
+# - gpu-petsc-B, gpu-petsc-C, gpu-petsc-D: the line cpu-B (C, D) on the
+#   GPUs: the conjugate gradient of PETSc and PCHYPRE on the device (PETSc
+#   built with HIP, the executable of FM_GPU, beam-build-gpu.slurm), the
+#   tangent operator of PETSc with a kept pattern on the device, the
+#   settings of BoomerAMG of the GPUs (cases/beam/petsc-cg-amg-gpu.txt);
 # a suffix -timed (manta, petsc, k0) loads the library which times the
 # behaviour instead of the library of the behaviour. FM_CPU: directory of
 # the prototype for the cores (cpu/ of the campaign by default), FM_GPU:
@@ -147,6 +152,11 @@ echo "-fieldsplit_u_ksp_converged_reason" >> "$out/petsc-manta"
 cp "$M/petsc-cg-amg.txt" "$out/petsc-prototype"
 echo "-ksp_converged_reason" >> "$out/petsc-prototype"
 sed -i "s/^-ksp_rtol .*/-ksp_rtol $lt/" "$out/petsc-manta" "$out/petsc-prototype"
+if [ -f "$M/petsc-cg-amg-gpu.txt" ]; then
+  cp "$M/petsc-cg-amg-gpu.txt" "$out/petsc-prototype-gpu"
+  echo "-ksp_converged_reason" >> "$out/petsc-prototype-gpu"
+  sed -i "s/^-ksp_rtol .*/-ksp_rtol $lt/" "$out/petsc-prototype-gpu"
+fi
 sed -i "s/^-fieldsplit_u_ksp_rtol .*/-fieldsplit_u_ksp_rtol $lt/" "$out/petsc-manta"
 # global options of PETSc of all the computations (for instance -log_view),
 # read by PetscInitialize in both codes
@@ -243,7 +253,7 @@ memory_option=
 [ "$memory" = 1 ] && memory_option=--memory-report
 newton="$common -nls newton"
 k0="$common -nls fixed-point -fpm newton-k0 -tls CGSolver -els amg -k0 -ls pcg-amg"
-gpu_lib=$gpu/behaviours/libGenericParallelBehaviour-hip.so
+gpu_lib=${FM_GPU_LIBRARY:-$L/beam/behaviours/libGenericParallelBehaviour-hip.so}
 # other variables of the environment of the next computation of the
 # prototype (and ordering of the unknowns on the GPUs)
 extra_env=
@@ -291,6 +301,11 @@ one() {
     gpu-A | gpu-B | gpu-C | gpu-D)
       configure "${run#gpu-}"
       prototype_run "$name" gpu "$gpu_lib" $newton -ls pcg-amg -vl 1
+      extra_env= gpu_ordering= ;;
+    gpu-petsc-B | gpu-petsc-C | gpu-petsc-D)
+      configure "${run#gpu-petsc-}"
+      prototype_run "$name" gpu "$gpu_lib" $newton -ls petsc \
+        -petsco "$out/petsc-prototype-gpu" -tf PETSc -num native
       extra_env= gpu_ordering= ;;
     gpu-k0-A | gpu-k0-B | gpu-k0-C | gpu-k0-D)
       configure "${run#gpu-k0-}"

@@ -131,19 +131,22 @@ namespace mfem_mgis {
     [[nodiscard]] const LinearSystemRenumbering* getLinearSystemRenumbering()
         const noexcept;
     /*!
-     * \return the operator of the prediction assembled by kernels in the new
-     * numbering of the unknowns (see `LinearSystemNumbering`), seen in the
-     * numbering of the space (`NumberedOperator`): the global matrix is
-     * assembled with a kept pattern from the local matrix, the product of
-     * the operator by the imposed values is subtracted from the right-hand
-     * side, then the essential degrees of freedom are eliminated
+     * \return the operator of the prediction assembled by kernels with a
+     * kept pattern: in the new numbering of the unknowns (see
+     * `LinearSystemNumbering`), seen in the numbering of the space
+     * (`NumberedOperator`), or, for the matrices of PETSc on the device, in
+     * the numbering of the space. The product of the operator by the
+     * imposed values is subtracted from the right-hand side (by the local
+     * matrix), then the global matrix is assembled from the local matrix and
+     * the essential degrees of freedom are eliminated
      * \param[in] m: local matrix of the operator of the prediction
      * \param[in] type: type of the global matrix
      * \param[in] X: imposed values (true degrees of freedom)
      * \param[in, out] B: right-hand side (true degrees of freedom)
      * \param[in] edofs: essential degrees of freedom
      */
-    [[nodiscard]] const mfem::Operator& assembleNumberedPredictionOperator(
+    [[nodiscard]] const mfem::Operator&
+    assemblePredictionOperatorWithKeptPattern(
         const mfem::SparseMatrix& m,
         const mfem::Operator::Type type,
         const mfem::Vector& X,

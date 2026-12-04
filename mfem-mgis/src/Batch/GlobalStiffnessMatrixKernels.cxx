@@ -20,6 +20,16 @@ namespace mfem_mgis::batch::internals {
                         [v] MFEM_HOST_DEVICE(int i) { v[i] = real{1}; });
   }  // end of launchGlobalStiffnessMatrixOnesKernel
 
+  void launchEliminatedValuesKernel(real* const v,
+                                    const real* const a,
+                                    const int* const codes,
+                                    const int n,
+                                    const bool use_device) {
+    mfem::forall_switch(use_device, n, [v, a, codes] MFEM_HOST_DEVICE(int i) {
+      v[i] = (codes[i] == 0) ? a[i] : ((codes[i] == 2) ? real{1} : real{0});
+    });
+  }  // end of launchEliminatedValuesKernel
+
   void launchGlobalStiffnessMatrixSentValuesKernel(real* const s,
                                                    const int* const entries,
                                                    const real* const a,

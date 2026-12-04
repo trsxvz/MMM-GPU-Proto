@@ -710,9 +710,10 @@ namespace mfem_mgis {
      */
     mfem::Operator::Type matrix_type = mfem::Operator::Hypre_ParCSR;
     /*!
-     * \brief assembly of the operator of the prediction in the new
-     * numbering of the unknowns (`LinearSystemNumbering`), if they are
-     * renumbered: operator seen in the numbering of the space, from the
+     * \brief assembly of the operator of the prediction with a kept pattern
+     * (in the new numbering of the unknowns, `LinearSystemNumbering`, if
+     * they are renumbered; on the device for the matrices of PETSc):
+     * operator seen in the numbering of the space, from the
      * local matrix, the type of the global matrix, the imposed values, the
      * right-hand side (from which the product of the operator by the
      * imposed values is subtracted) and the essential degrees of freedom
@@ -723,7 +724,7 @@ namespace mfem_mgis {
                                         const mfem::Vector&,
                                         mfem::Vector&,
                                         const mfem::Array<size_type>&)>
-        numbered_assembly = nullptr;
+        kept_pattern_assembly = nullptr;
   };
 
 #ifdef MFEM_MGIS_HAVE_PETSC
@@ -936,10 +937,11 @@ namespace mfem_mgis {
         };
 #ifdef MFEM_USE_MPI
         if constexpr (parallel) {
-          if (kernels.numbered_assembly) {
-            // in the new numbering of the unknowns (`LinearSystemNumbering`)
-            op = &(kernels.numbered_assembly(*m, kernels.matrix_type, X, B,
-                                             edofs_list));
+          if (kernels.kept_pattern_assembly) {
+            // with a kept pattern (new numbering of the unknowns,
+            // `LinearSystemNumbering`, or matrices of PETSc on the device)
+            op = &(kernels.kept_pattern_assembly(*m, kernels.matrix_type, X,
+                                                 B, edofs_list));
           } else {
             mfem::OperatorHandle dA(kernels.matrix_type);
             mfem::OperatorHandle Ph(kernels.matrix_type);
@@ -1254,20 +1256,34 @@ namespace mfem_mgis {
     if (ls == nullptr) {
       kernels.matrix_type = this->getTangentOperatorType();
     }
-    if (this->reverse_cuthill_mckee_numbering) {
-      if (kernels.integrator == nullptr) {
-        return ctx.registerErrorMessage(
-            "computePrediction: the numbering 'RCM' of the unknowns "
-            "(LinearSystemNumbering) requires the operator of the prediction "
-            "assembled by kernels");
-      }
-      kernels.numbered_assembly =
+    if ((this->reverse_cuthill_mckee_numbering) &&
+        (kernels.integrator == nullptr)) {
+      return ctx.registerErrorMessage(
+          "computePrediction: the numbering 'RCM' of the unknowns "
+          "(LinearSystemNumbering) requires the operator of the prediction "
+          "assembled by kernels");
+    }
+    // assembly with a kept pattern: in the new numbering of the unknowns,
+    // or on the device for the matrices of PETSc, whose product PtAP is
+    // made on the host
+    auto kept_pattern = this->reverse_cuthill_mckee_numbering;
+#ifdef MFEM_MGIS_HAVE_PETSC
+    kept_pattern = kept_pattern ||
+                   ((kernels.matrix_type == mfem::Operator::PETSC_MATAIJ) &&
+                    (this->tangent_operator_format !=
+                     TangentOperatorFormatMode::PETSC_PRODUCT) &&
+                    batch::PETScGlobalStiffnessMatrix::usesDevice() &&
+                    batch::PETScGlobalStiffnessMatrix::isSupported(
+                        *(this->ParFESpace())));
+#endif /* MFEM_MGIS_HAVE_PETSC */
+    if (kept_pattern && (kernels.integrator != nullptr)) {
+      kernels.kept_pattern_assembly =
           [this](const mfem::SparseMatrix& m, const mfem::Operator::Type type,
                  const mfem::Vector& imposed, mfem::Vector& rhs,
                  const mfem::Array<size_type>& edofs)
           -> const mfem::Operator& {
-        return this->assembleNumberedPredictionOperator(m, type, imposed, rhs,
-                                                        edofs);
+        return this->assemblePredictionOperatorWithKeptPattern(
+            m, type, imposed, rhs, edofs);
       };
     }
     const auto oresult = ::mfem_mgis::computePrediction<true>(
@@ -1409,15 +1425,21 @@ namespace mfem_mgis {
       }
       if (this->petsc_global_tangent_operator != nullptr) {
         auto ctx = Context{};
-        auto* const M =
-            this->petsc_global_tangent_operator->assemble(ctx, *(this->Grad));
+        // on the device, the essential degrees of freedom are eliminated by
+        // the values given to the matrix (`MatZeroRowsColumns` works on the
+        // host)
+        const auto device = batch::PETScGlobalStiffnessMatrix::usesDevice();
+        auto* const M = this->petsc_global_tangent_operator->assemble(
+            ctx, *(this->Grad), device ? &essential_dofs : nullptr);
         raiseOnFailureOnAnyProcess(this->getFiniteElementDiscretization(), ctx,
                                    M != nullptr,
                                    "computation of the tangent operator");
         // the matrix is owned by `petsc_global_tangent_operator`; its pattern
         // being kept, the elimination is made in place
         this->pGrad.Reset(M, false);
-        eliminateEssentialDegreesOfFreedom(*M, essential_dofs);
+        if (!device) {
+          eliminateEssentialDegreesOfFreedom(*M, essential_dofs);
+        }
         K = M;
       }
     }
@@ -1496,61 +1518,82 @@ namespace mfem_mgis {
   }  // end of getLinearSystemRenumbering
 
   const mfem::Operator& NonLinearEvolutionProblemImplementation<true>::
-      assembleNumberedPredictionOperator(const mfem::SparseMatrix& m,
-                                         const mfem::Operator::Type type,
-                                         const mfem::Vector& imposed,
-                                         mfem::Vector& rhs,
-                                         const mfem::Array<size_type>& edofs) {
+      assemblePredictionOperatorWithKeptPattern(
+          const mfem::SparseMatrix& m,
+          const mfem::Operator::Type type,
+          const mfem::Vector& imposed,
+          mfem::Vector& rhs,
+          const mfem::Array<size_type>& edofs) {
     auto* const pfes = this->ParFESpace();
-    const auto& r = this->getLinearSystemRenumbering(m);
-    const auto* const prolongation = &(r.getProlongation());
+    const auto rcm = this->reverse_cuthill_mckee_numbering;
+    const auto* const r = rcm ? &(this->getLinearSystemRenumbering(m)) : nullptr;
+    const auto* const prolongation = rcm ? &(r->getProlongation()) : nullptr;
+    // rhs -= Pᵀ m P imposed: the operator applied to the imposed values,
+    // before the elimination, by the local matrix (where the vectors are)
+    {
+      const auto* const prolongate = pfes->GetProlongationMatrix();
+      auto xl = mfem::Vector(pfes->GetVSize());
+      auto yl = mfem::Vector(pfes->GetVSize());
+      auto y = mfem::Vector(rhs.Size());
+      xl.UseDevice(rhs.UseDevice());
+      yl.UseDevice(rhs.UseDevice());
+      y.UseDevice(rhs.UseDevice());
+      prolongate->Mult(imposed, xl);
+      m.Mult(xl, yl);
+      prolongate->MultTranspose(yl, y);
+      rhs -= y;
+    }
+    const auto eliminated = rcm ? r->renumber(edofs) : edofs;
     auto ctx = Context{};
     auto* K = static_cast<mfem::Operator*>(nullptr);
 #ifdef MFEM_MGIS_HAVE_PETSC
-    auto* M = static_cast<mfem::PetscParMatrix*>(nullptr);
     if (type == mfem::Operator::PETSC_MATAIJ) {
       if (this->petsc_prediction_operator == nullptr) {
         this->petsc_prediction_operator =
             std::make_unique<batch::PETScGlobalStiffnessMatrix>(*pfes,
                                                                 prolongation);
       }
-      M = this->petsc_prediction_operator->assemble(ctx, m);
+      // on the device, the essential degrees of freedom are eliminated by
+      // the values given to the matrix
+      const auto device = batch::PETScGlobalStiffnessMatrix::usesDevice();
+      auto* const M = this->petsc_prediction_operator->assemble(
+          ctx, m, device ? &eliminated : nullptr);
+      raiseOnFailureOnAnyProcess(
+          this->getFiniteElementDiscretization(), ctx, M != nullptr,
+          "computation of the operator of the prediction");
+      if (!device) {
+        eliminateEssentialDegreesOfFreedom(*M, eliminated);
+      }
       K = M;
     }
 #endif /* MFEM_MGIS_HAVE_PETSC */
-    auto* H = static_cast<mfem::HypreParMatrix*>(nullptr);
     if (type == mfem::Operator::Hypre_ParCSR) {
       if (this->hypre_prediction_operator == nullptr) {
         this->hypre_prediction_operator =
             std::make_unique<batch::GlobalStiffnessMatrix>(*pfes, prolongation);
       }
-      H = this->hypre_prediction_operator->assemble(ctx, m);
+      auto* const H = this->hypre_prediction_operator->assemble(ctx, m);
+      raiseOnFailureOnAnyProcess(
+          this->getFiniteElementDiscretization(), ctx, H != nullptr,
+          "computation of the operator of the prediction");
+      H->EliminateBC(eliminated, mfem::Operator::DIAG_ONE);
       K = H;
     }
-    raiseOnFailureOnAnyProcess(this->getFiniteElementDiscretization(), ctx,
-                               K != nullptr,
-                               "computation of the operator of the prediction");
+    if (K == nullptr) {
+      raise(
+          "assemblePredictionOperatorWithKeptPattern: unsupported type of "
+          "matrix");
+    }
+    if (!rcm) {
+      return *K;
+    }
     if ((this->numbered_prediction_operator == nullptr) ||
         (&(this->numbered_prediction_operator->getOperator()) != K)) {
       this->numbered_prediction_operator =
-          std::make_unique<NumberedOperator>(r, *K);
-    }
-    // rhs -= K imposed, before the elimination
-    auto Kx = mfem::Vector(rhs.Size());
-    Kx.UseDevice(rhs.UseDevice());
-    this->numbered_prediction_operator->Mult(imposed, Kx);
-    rhs -= Kx;
-    const auto renumbered = r.renumber(edofs);
-#ifdef MFEM_MGIS_HAVE_PETSC
-    if (M != nullptr) {
-      eliminateEssentialDegreesOfFreedom(*M, renumbered);
-    }
-#endif /* MFEM_MGIS_HAVE_PETSC */
-    if (H != nullptr) {
-      H->EliminateBC(renumbered, mfem::Operator::DIAG_ONE);
+          std::make_unique<NumberedOperator>(*r, *K);
     }
     return *(this->numbered_prediction_operator);
-  }  // end of assembleNumberedPredictionOperator
+  }  // end of assemblePredictionOperatorWithKeptPattern
 
   void NonLinearEvolutionProblemImplementation<true>::
       selectTangentOperatorType() {

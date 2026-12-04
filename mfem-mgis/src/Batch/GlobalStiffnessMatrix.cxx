@@ -880,6 +880,14 @@ namespace mfem_mgis::batch {
     return GlobalStiffnessMatrix::isSupported(fes);
   }  // end of isSupported
 
+  bool PETScGlobalStiffnessMatrix::usesDevice() noexcept {
+#if defined(PETSC_HAVE_HIP) || defined(PETSC_HAVE_CUDA)
+    return mfem::Device::Allows(mfem::Backend::DEVICE_MASK);
+#else
+    return false;
+#endif
+  }  // end of usesDevice
+
   PETScGlobalStiffnessMatrix::PETScGlobalStiffnessMatrix(
       const mfem::ParFiniteElementSpace& f, const mfem::HypreParMatrix* const P)
       : fes(&f), prolongation(P) {}  // end of PETScGlobalStiffnessMatrix
@@ -940,7 +948,13 @@ namespace mfem_mgis::batch {
     this->matrix.reset();
     check(MatCreate(comm, &M));
     check(MatSetSizes(M, nt, nt, Nt, Nt));
+#if defined(PETSC_HAVE_HIP)
+    check(MatSetType(M, usesDevice() ? MATAIJHIPSPARSE : MATAIJ));
+#elif defined(PETSC_HAVE_CUDA)
+    check(MatSetType(M, usesDevice() ? MATAIJCUSPARSE : MATAIJ));
+#else
     check(MatSetType(M, MATAIJ));
+#endif
     check(MatSetPreallocationCOO(M, static_cast<PetscCount>(n), I.data(),
                                  J.data()));
     auto all = int{0};
@@ -957,11 +971,14 @@ namespace mfem_mgis::batch {
     this->matrix = std::make_unique<mfem::PetscParMatrix>(M, false);
     this->number_of_rows = A.Height();
     this->number_of_entries = A.NumNonZeroElems();
+    this->codes_valid = false;
     return true;
   }  // end of setup
 
   mfem::PetscParMatrix* PETScGlobalStiffnessMatrix::assemble(
-      Context& ctx, const mfem::SparseMatrix& A) noexcept {
+      Context& ctx,
+      const mfem::SparseMatrix& A,
+      const mfem::Array<int>* const eliminated) noexcept {
     try {
       const auto comm = this->fes->GetComm();
       // a new setup is made by all the processes if the local matrix or the
@@ -986,9 +1003,64 @@ namespace mfem_mgis::batch {
         this->columns = Aj;
         this->sequence = this->fes->GetSequence();
       }
+      const auto use_device = usesDevice();
+      const auto* a = A.ReadData(use_device);
+      if (eliminated != nullptr) {
+        // codes of the entries of the local matrix, computed again when the
+        // eliminated degrees of freedom change: an entry is set to zero if
+        // its row or its column is eliminated, to one if it is the
+        // diagonal entry of an eliminated degree of freedom owned by the
+        // process (marked on the true degrees of freedom, prolongated to
+        // the local ones)
+        const auto same = this->codes_valid &&
+                          (this->eliminated_dofs.Size() == eliminated->Size()) &&
+                          std::equal(eliminated->HostRead(),
+                                     eliminated->HostRead() + eliminated->Size(),
+                                     this->eliminated_dofs.HostRead());
+        if (!same) {
+          const auto& P = (this->prolongation != nullptr)
+                              ? *(this->prolongation)
+                              : *(this->fes->Dof_TrueDof_Matrix());
+          const auto T = getGlobalTrueDegreesOfFreedom(P);
+          const hypre_ParCSRMatrix* const p = P;
+          const auto first = hypre_ParCSRMatrixFirstColDiag(p);
+          const auto nt = this->fes->GetTrueVSize();
+          auto marker = mfem::Vector(nt);
+          marker.UseDevice(false);
+          marker = real{0};
+          const auto* const d = eliminated->HostRead();
+          for (int i = 0; i != eliminated->Size(); ++i) {
+            marker(d[i]) = real{1};
+          }
+          auto local = mfem::Vector(A.Height());
+          local.UseDevice(false);
+          P.Mult(marker, local);
+          const auto* const l = local.HostRead();
+          this->codes.SetSize(A.NumNonZeroElems());
+          auto* const c = this->codes.HostWrite();
+          for (int r = 0; r != A.Height(); ++r) {
+            const auto er = l[r] > real{0.5};
+            const auto owned =
+                (T[static_cast<std::size_t>(r)] >= first) &&
+                (T[static_cast<std::size_t>(r)] < first + nt);
+            for (auto k = Ai[r]; k != Ai[r + 1]; ++k) {
+              const auto ec = l[Aj[k]] > real{0.5};
+              c[k] = (!(er || ec)) ? 0 : ((er && (Aj[k] == r) && owned) ? 2 : 1);
+            }
+          }
+          this->eliminated_dofs = *eliminated;
+          this->codes_valid = true;
+        }
+        this->values.UseDevice(use_device);
+        this->values.SetSize(A.NumNonZeroElems());
+        internals::launchEliminatedValuesKernel(
+            this->values.Write(use_device), a, this->codes.Read(use_device),
+            A.NumNonZeroElems(), use_device);
+        a = this->values.Read(use_device);
+      }
       // all the values of the global matrix are replaced (collective)
-      const auto e = MatSetValuesCOO(static_cast<Mat>(*(this->matrix)),
-                                     A.HostReadData(), INSERT_VALUES);
+      const auto e =
+          MatSetValuesCOO(static_cast<Mat>(*(this->matrix)), a, INSERT_VALUES);
       auto status = (e == PETSC_SUCCESS) ? 1 : 0;
       auto all = int{0};
       MPI_Allreduce(&status, &all, 1, MPI_INT, MPI_MIN, comm);
