@@ -1,0 +1,6 @@
+[2026-12-04T05:14:31.845] error: Detected 2 oom_kill events in StepId=6158675.1. Some of the step tasks have been OOM Killed.
+[2026-12-04T05:14:34.832] error: Detected 2 oom_kill events in StepId=6158675.1. Some of the step tasks have been OOM Killed.
+srun: error: a1029: tasks 143,189: Out Of Memory
+srun: Terminating StepId=6158675.1
+[2026-12-04T05:14:35.489] error: *** STEP 6158675.1 ON a1026 CANCELLED AT 2026-12-04T05:14:35 DUE TO TASK FAILURE ***
+(1150 lines of information of gmsh removed)

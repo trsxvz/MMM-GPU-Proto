@@ -62,9 +62,12 @@ brackets:
   same Newton** (37.7 s against 189.7), 6.0 times with NewtonK0 (31.5 s),
   although this size under-fills them (0.81 M unknowns per MI300A). On the
   mesh refined 7 times (51.2 M unknowns, 6.4 M per GPU), the GPUs take
-  116.4 s with NewtonK0 (job 6158271; the same configuration took 106 to
-  112 s in job 6157960 of the campaign of the layouts); Manta was not run
-  there (see "Size").
+  126 to 130 s with the same Newton and 104 to 116 s with NewtonK0, the
+  prototype on the 192 cores 1,990 s with the solver of PETSc (15.6 times
+  the GPUs). Manta reads this mesh split by process (gmsh SDK built,
+  module `io_gmsh`), but is killed by the lack of memory on two nodes:
+  more than 5.5 GB per process, 1.15 to 1.3 TB for 192 processes (an
+  estimate) against 1.08 TB (see "The mesh refined 7 times").
 
 ## What is compared
 
@@ -108,7 +111,10 @@ the classes of Manta it uses:
 
 - reads the mesh of gmsh on one process and distributes it
   (`readAndPartition`, method RIB of Zoltan), with the cell set of the beam
-  and the two facet sets of the ends (`Mesh`, `MeshSet`);
+  and the two facet sets of the ends (`Mesh`, `MeshSet`); or, when the
+  name of the mesh holds `*` (the rank of the process), the files split by
+  process with the reader of the module `io_gmsh` (`SPLITTEDGMSH`,
+  partition kept), if Manta has this module;
 - the unknowns: `NodeField<>` of 3 components and its `DofVar`;
 - the behaviour: `MFrontBehaviorComponent` on `GeoType::tet4` with
   `QuadId::tet1` (one point), the library built by Manta, hypothesis
@@ -189,6 +195,9 @@ the MI300A: same `-march=native`), outside of jobs:
   same sources except `cases/beam/beam.cxx`, older there (without the
   options of the accelerations and of the solver `petsc`, which are not
   used here).
+- **gmsh 4.13.1 and Manta with its module `io_gmsh`**, in separate
+  installations, for the mesh refined 7 times: see "The mesh refined 7
+  times".
 
 ### mfem-mgis patch 0324: the tangent operator in the format of PETSc
 
@@ -274,13 +283,110 @@ of the layouts (refined 7 times, 100.7 M tetrahedra, 51.2 M unknowns) would
 take about 2,500 s to read at this pace (an estimate, not tried), and its
 loop about 8 times the one of the mesh refined 6 times (211 s): more than
 the hour of a job, without counting the memory of the process which reads
-it. Manta has no parallel uniform refinement, and its reader of meshes
-split by process (module `io_gmsh`) requires the SDK of gmsh, which is not
-built. The comparison on the cores is therefore made on the mesh refined 6
-times (6,502,275 unknowns, 33,866 per core) for the three lines. This size
-under-fills the 8 MI300A (0.81 M unknowns per GPU): the GPUs are also
-measured on the mesh refined 7 times (6.4 M unknowns per GPU), with the
-NewtonK0 of the campaign of the layouts.
+it. Manta has no parallel uniform refinement; its reader of meshes split
+by process (module `io_gmsh`) requires the SDK of gmsh, built afterwards
+for the mesh refined 7 times: Manta reads it, but does not fit in the
+memory of two nodes (next section). The comparison on the cores is
+therefore made on the mesh refined 6 times (6,502,275 unknowns, 33,866 per
+core) for the three lines. This size under-fills the 8 MI300A (0.81 M
+unknowns per GPU): the prototype is also measured on the mesh refined 7
+times (6.4 M unknowns per GPU), on the cores and on the GPUs.
+
+## The mesh refined 7 times (51.2 M unknowns): Manta does not fit in two nodes
+
+To fill the GPUs on two nodes for the three lines, the mesh refined 7 times
+(100.7 M tetrahedra, 17,057,025 nodes, 51,171,075 unknowns, the mesh of the
+campaign of the layouts) was given to Manta split by process, read with
+its reader of meshes split by process (module `io_gmsh`, format
+`SPLITTEDGMSH` of `readAndPartition`, partition kept), which reads each
+file with the SDK of gmsh:
+
+- **gmsh 4.13.1**: the source archive downloaded on the workstation, its
+  sha256 the one of the recipe of Spack (`77972145…be8d`), built on the
+  login node without GUI with the variants of the recipe of Manta (Eigen;
+  no alglib, CGNS, compression, FLTK, GMP, MED, METIS, MMG, Netgen nor
+  Voro++; the copy of METIS in gmsh does not compile with GCC 14 anyway,
+  an implicit declaration of `strptime` in GKlib), the build tree removed
+  after the installation (12 files installed). Manta built again with
+  the module `io_gmsh` in a separate installation (`install-gmsh/`, 1,219
+  files), the program of the beam against it (`beam-gmsh/`); the
+  installations used on the mesh refined 6 times are kept
+  (`cases/manta/adastra/beam-build.sh` with `FM_WITH_GMSH=1`;
+  `cases/manta/build-manta.sh` takes the extra modules and third parties).
+- **The parts**: `cases/manta/beam-mesh.cxx`, run with 192 MPI processes,
+  refines and partitions `beam-tet.mesh` as the beam of the prototype does
+  with 192 processes (sequential refinements until 8 elements per process,
+  2 here, partition of METIS by `mfem::ParMesh`, then parallel
+  refinements), and each process writes its part in the format 2.2 of gmsh,
+  the global numbers of the vertices (plus one) as tags of the nodes, which
+  the reader of Manta uses to glue the parts: 14 s for the 192 parts of
+  the mesh refined 7 times (5.5 GB), written by the job before Manta runs.
+  Manta then computes on the partition of the prototype. Its reader
+  requires each physical group in each file (otherwise: "The region named
+  clamped to import has not been found in the input mesh file"): a part
+  without triangle of a boundary group is given one triangle of another
+  part, one of its nodes at least not being a node of the part, which the
+  reader sends to the parts which have its nodes.
+- **The reader gives the same results**: one part of the mesh refined 3
+  times (login node): norm 18.38573629, as the prototype; 192 parts of the
+  mesh refined 5 times (job 6158671): 133.695848, as before, the mesh read
+  in 0.8 s instead of 35 s; 192 parts of the mesh refined 6 times (job
+  6158693): 371.8571018, read in 2.6 s instead of 280 to 309 s.
+- **On the mesh refined 7 times, Manta is killed by the lack of memory**
+  (job 6158675): 74 s after its launch, once gmsh had read the 192 files and
+  before the program printed anything (it prints at the end), the
+  out-of-memory killer of a node stopped two processes. The last sample of
+  Slurm gave 5.48 GB per process on average (5.82 GB at most): 526 GB for
+  the 96 processes of a node, whose memory for the jobs is 513,500 MiB
+  (538 GB). On the smaller meshes, with the split reader, Manta uses 0.20
+  GB per process on average (refined 5 times) and 0.94 GB (refined 6
+  times; 1.03 GB at most), the prototype on the cores with the solver of
+  PETSc 0.15 and 0.67 GB. On the mesh refined 7 times the prototype runs
+  with 4.2 GB per process on average (4.5 GB at most, job 6158600), 0.81
+  TB in all; Manta needs more than the 5.5 GB it had reached: 6.0 GB per
+  process if its memory grows as the one of the prototype from 6 to 7
+  refinements, 6.8 GB if it grows as its own from 5 to 6 (estimates), 1.15
+  to 1.3 TB for 192 processes against 1.08 TB for two nodes. Where its
+  memory goes was not investigated.
+- **What it would take**: three nodes at least for Manta (an estimate,
+  from the memory only; 288 processes then, the prototype on two), outside
+  the rule of one or two nodes per job and not an equal footing; or a
+  smaller memory footprint of Manta. The comparison with Manta stays on the
+  mesh refined 6 times (above), the reference of this campaign.
+
+The prototype on the mesh refined 7 times, two nodes (the lines of the
+comparison on the cores and on the GPUs, the same protocol: same
+executables, options of PETSc, Newton and stopping tests as on the mesh
+refined 6 times):
+
+| 51.2 M unknowns, two nodes | loop (s) | assembly with the behaviour | solves | resolutions, Krylov iterations | Newton iterations | norm | start-up (s) |
+|---|---|---|---|---|---|---|---|
+| Manta, 192 cores (job 6158675) | killed (memory) | | | | | | |
+| prototype, 192 cores, the same solver stack (`petsc`, job 6158600) | **1,989.9** | 142.0 | 1,847.3 | 45, 2,365 | 35 (2 2 3 4 4 ...) | 1042.839728 | 17.8 |
+| prototype, 8 GPUs, the same Newton (PCG of hypre on the GPUs; jobs 6158652, 6158675, 6158600) | **126.1, 126.3, 129.7** | 12.7, 13.1, 13.0 | 112.9, 112.7, 116.2 | 2,756, 2,810, 2,849 for the 35 corrections | 35 | 1042.839728 | 48, 50, 51 |
+| prototype, 8 GPUs, NewtonK0 (jobs 6158271, 6158652, 6158600) | 116.4, 105.4, 104.1 | 14.6, 14.6, 14.8 (the loop less the solves) | 101.9, 90.8, 89.3 | 3,098, 2,611, 2,740 for the corrections | 35 | 1042.839728 | 48, 39, 41 |
+
+- **The 8 GPUs are 15.6 times faster than the 192 cores** with the same
+  Newton (the prototype on both, 127.4 s against 1,989.9), against 5.3
+  times on the mesh refined 6 times (37.7 s against 199.5): on the cores
+  the loop grows 10 times for 7.9 times more unknowns (22 % more conjugate
+  gradient iterations, 2,365 against 1,842 to 1,964, and the time of an
+  iteration, setups included, grows as the number of unknowns: 0.78 s
+  against 0.09 to 0.10 s), on the GPUs 3.4 times.
+- One computation on the cores (33 minutes), its predictions solved in
+  239.5 s and its 35 corrections in 1,607.8 s; the solves are 93 % of the
+  loop.
+
+With the partition of the prototype (split reader), on the mesh refined 6
+times (job 6158693, one computation, the same allocation for both codes):
+Manta 181.0 s, the prototype with the same solver stack 200.0 s (0.91, as
+in job 6158337; 0.94 to 0.96 in the other rounds), norm 371.8571018 for
+both; the start-up of Manta is 16.4 s (300 to 330 s with the mesh read
+on one process). Manta assembles in 15.9 s (18.5 to 27.2 s with the
+partition of Zoltan) and solves in 164.8 s for 43 resolutions and 1,791 conjugate
+gradient iterations, the prototype 183.0 s for 45 and 1,936: with the same
+partition, the prototype still makes 8 % more iterations, the numbering of
+the unknowns inside the parts being different.
 
 ## Times per phase
 
@@ -402,10 +508,14 @@ hypre, is not written.
   `consistentTangent`) all integrate; the prediction operators of MGIS
   (negative values, no integration) are not exposed.
 - **The mesh is read by one process** (gmsh, `readAndPartition`: 35 s for
-  1.57 M tetrahedra, 280 to 309 s for 12.6 M); the parallel reader of split gmsh files
-  (module `io_gmsh`) requires the SDK of gmsh, not built here, and Manta
-  has no parallel uniform refinement: the mesh of the campaign of the
-  layouts (100.7 M tetrahedra, `-r 7`) was not tried (see "Size").
+  1.57 M tetrahedra, 280 to 309 s for 12.6 M), and Manta has no parallel
+  uniform refinement. Its parallel reader of split gmsh files (module
+  `io_gmsh`) requires the SDK of gmsh, and each physical group in each
+  file; with them, the mesh refined 6 times is read in 2.6 s.
+- **Its memory**: 0.94 GB per process on the mesh refined 6 times (the
+  prototype 0.67 GB with the same solver stack); on the mesh refined 7
+  times (51.2 M unknowns), more than the 1.08 TB of two nodes (see "The
+  mesh refined 7 times").
 - With `-fieldsplit_u_ksp_max_it 20000` (and CG + Jacobi), the program of
   Manta stopped by a segmentation fault before its first output, with
   2000 it ran; not investigated (the comparison uses 2000, the value of the
@@ -413,10 +523,11 @@ hypre, is not written.
 
 ## Limits
 
-- One mesh for the three lines (refined 6 times), the largest that Manta
-  reads on one process within the hour of a job; it under-fills the GPUs,
-  which are also given on the mesh refined 7 times (NewtonK0 only, one
-  computation).
+- One mesh for the three lines (refined 6 times): Manta reads the mesh
+  refined 7 times split by process, but does not fit in the memory of two
+  nodes there. The mesh refined 6 times under-fills the GPUs; the
+  prototype is also given on the mesh refined 7 times (one computation on
+  the cores, three for each line on the GPUs).
 - Three computations per configuration on the cores in two allocations,
   and one with the log of PETSc in a third; the computations vary by 12 to
   18 % from one round to the next on the same nodes (first round slower):
@@ -461,11 +572,28 @@ validations with one process were made on the login node login5.
 | 6158271 | a[1001,1027] | 40 min 37 | the same, one round; then the behaviour timed (Manta, prototype), the matrices of hypre copied, `cg-amg`, the GPUs on the mesh refined 7 times |
 | 6158337 | a[1032,1078] | 15 min 26 | Manta, prototype `petsc` and with the matrices of hypre copied, with the log of PETSc |
 
-3.4 node-hours in all (103 minutes of 2 nodes).
+3.4 node-hours in all (103 minutes of 2 nodes). Then, for the mesh refined
+7 times:
+
+| job | nodes | duration | content |
+|---|---|---|---|
+| 6158596, 6158597 | a[1094,1096], a[1026,1029] | 6 min 47, 5 min 21 | cancelled: the writer of the parts blocked (the global number of nodes asked by the first process only, a collective operation of MFEM; corrected) |
+| 6158598 | | | cancelled before its start (two jobs would have written the same parts) |
+| 6158600 | a[1033,1092] | 38 min 59 | prototype on the mesh refined 7 times: `petsc` on the cores, Newton and NewtonK0 on the GPUs |
+| 6158650, 6158652 | a[1094,1096], a[1026,1029] | 1 min 11, 5 min 56 | Manta stopped by its reader (a part without the group `clamped`; corrected); prototype `petsc` on the mesh refined 5 times, the GPUs on the mesh refined 7 times |
+| 6158671 | a[1094,1096] | 0 min 56 | Manta, 192 parts of the mesh refined 5 times |
+| 6158675 | a[1026,1029] | 4 min 30 | Manta on the mesh refined 7 times (killed: memory), Newton on the GPUs |
+| 6158693 | a[1026,1029] | 7 min 12 | Manta (192 parts) and prototype `petsc`, mesh refined 6 times |
+
+2.4 node-hours for these jobs.
 
 ## Files
 
-- `runs/<tag>-<job>/`: `series.txt` (one line per computation: name,
+- `runs/<tag>-<job>/`: `beam-r6-*` and `test-r5-*` (mesh read on one
+  process), `split-r5-*` and `split-r6-*` (parts written by
+  `beam-mesh`, `mesh.txt`), `beam-r7-*` (mesh refined 7 times); in the
+  outputs of Manta read with gmsh, the lines `Info` of gmsh are removed;
+  `series.txt` (one line per computation: name,
   code, processes, status, wall time, values of
   `cases/manta/adastra/beam-values.py`), the output of each computation,
   the options of PETSc given to each code (`petsc-manta`,
@@ -475,6 +603,9 @@ validations with one process were made on the login node login5.
 - Tables: `python3 cases/manta/adastra/beam-tables.py runs/*/series.txt`.
 - Not here (AGPL): the program of the beam of Manta and its build,
   `/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/local-beam`
-  and `beam/`; the campaign directory also holds the installations of
-  PETSc and of Manta (`tp/`, `install/`), the prototype for the cores with
-  PETSc (`cpu/`), the meshes (`meshes/`) and the outputs (`runs/`).
+  and `beam/` (`beam-gmsh/`: built against Manta with `io_gmsh`); the
+  campaign directory also holds the installations of PETSc, gmsh and Manta
+  (`tp/`, `install/`, `install-gmsh/`), the prototype for the cores with
+  PETSc (`cpu/`), the meshes (`meshes/`; the parts are written again by
+  the jobs, in 14 s for the mesh refined 7 times) and the outputs
+  (`runs/`).

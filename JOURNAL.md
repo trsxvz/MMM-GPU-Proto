@@ -11126,3 +11126,34 @@ impact test of the gallery of Manta).
   systems are solved by the conjugate gradient of MFEM preconditioned by
   BoomerAMG built once on K0 (implemented by the `FixedPoint` solver of
   mfem-mgis, hence the options `-nls fixed-point -fpm newton-k0`).
+
+### 2026-12-04 (morning), the beam refined 7 times for Manta: read, but not in two nodes
+
+- Request: the comparison of Manta with the prototype on the beam refined
+  7 times (51.2 M unknowns, the GPUs filled on two nodes), through the
+  reader of Manta of meshes split by process, which needs the SDK of gmsh.
+- gmsh 4.13.1 built on the login node (archive from the workstation,
+  sha256 of the recipe of Spack; the variants of the recipe of Manta, so
+  without METIS, whose copy in gmsh does not compile with GCC 14), Manta
+  built again with `io_gmsh` in a separate installation.
+- `cases/manta/beam-mesh.cxx` writes the parts with 192 processes, refined
+  and partitioned as the prototype does (14 s at `-r 7`). Two traps: the
+  global number of nodes of MFEM asked by one process only blocks (its
+  first call builds the prolongation, collective); the reader of Manta
+  requires each physical group in each file, so a part without triangle of
+  a boundary group is given one triangle of another part. The reader then
+  gives the same norms at `-r 5` and `-r 6` (the mesh read in 2.6 s
+  instead of 280 to 309 s at `-r 6`).
+- At `-r 7`, Manta is killed by the lack of memory on two nodes (job
+  6158675): 5.48 GB per process at the last sample, nodes full; 1.15 to
+  1.3 TB for 192 processes estimated from `-r 5`, `-r 6` and the prototype
+  (4.2 GB per process at `-r 7`), against 1.08 TB. It would take three
+  nodes at least: outside the rules, so the comparison with Manta stays at
+  `-r 6`.
+- The prototype at `-r 7` on two nodes: 1,990 s on the 192 cores with the
+  solver of PETSc, 127.4 s on the 8 GPUs with the same Newton (15.6
+  times), 104 to 116 s with NewtonK0; same norm 1042.839728. With the
+  partition of the prototype at `-r 6`, Manta / prototype 0.91 (one
+  computation), the prototype still making 8 % more iterations.
+- Results in results/manta-beam-2026-12-04 (section "The mesh refined 7
+  times"). Node-hours: 2.4.
