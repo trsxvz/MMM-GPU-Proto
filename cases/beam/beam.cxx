@@ -60,6 +60,8 @@ int main(int argc, char** argv) {
   auto amgx_aggregation = false;
   auto amgx_nodal_blocks = false;
   const char* ordering = "byNODES";
+  const char* numbering = "native";
+  const char* tangent_operator_format = "";
   auto anderson_depth = 4;
   auto elastic_operator_once = false;
   auto prediction_by_elastic_operator = false;
@@ -227,6 +229,18 @@ int main(int argc, char** argv) {
                  "component are contiguous) or byVDIM (the components of a "
                  "node are contiguous, as required by the nodal blocks of "
                  "AmgX).");
+  args.AddOption(&numbering, "-num", "--numbering",
+                 "Numbering of the unknowns of the linear systems: native "
+                 "(the true degrees of freedom of the space) or rcm (reverse "
+                 "Cuthill-McKee ordering of the nodes of each process, "
+                 "parameter LinearSystemNumbering of mfem-mgis: parallel "
+                 "computations, tangent operator assembled by kernels with a "
+                 "kept pattern).");
+  args.AddOption(&tangent_operator_format, "-tf", "--tangent-format",
+                 "Format of the assembled tangent operator (parameter "
+                 "TangentOperatorFormat of mfem-mgis): Automatic, Hypre, "
+                 "PETSc, HypreProduct or PETScProduct (the product PtAP at "
+                 "each assembly); by default, the one of mfem-mgis.");
   args.AddOption(&adaptive_linear_solver_tolerance, "-alst",
                  "--adaptive-linear-solver-tolerance",
                  "Relative tolerance of the iterative linear solver of the "
@@ -346,6 +360,19 @@ int main(int argc, char** argv) {
     if (!std::string_view{behaviour_integration}.empty()) {
       parameters.insert(ctx, "BehaviourIntegration",
                         std::string{behaviour_integration}) |
+          or_die;
+    }
+    if (std::string_view{numbering} == "rcm") {
+      parameters.insert(ctx, "LinearSystemNumbering", std::string{"RCM"}) |
+          or_die;
+    } else if (std::string_view{numbering} != "native") {
+      std::cerr << "invalid numbering '" << numbering
+                << "' (expected native or rcm)\n";
+      abort(EXIT_FAILURE);
+    }
+    if (!std::string_view{tangent_operator_format}.empty()) {
+      parameters.insert(ctx, "TangentOperatorFormat",
+                        std::string{tangent_operator_format}) |
           or_die;
     }
     const auto nls = std::string{non_linear_solver};
@@ -768,6 +795,21 @@ int main(int argc, char** argv) {
       }
       success = false;
     }
+#ifdef MFEM_USE_MPI
+    // time of the computation of the numbering of the unknowns (maximum
+    // over the processes)
+    if (parallel && (std::string_view{numbering} == "rcm")) {
+      const auto* const r =
+          problem.getImplementation<true>().getLinearSystemRenumbering();
+      auto setup = (r != nullptr) ? r->getSetupTime() : -1.;
+      MPI_Allreduce(MPI_IN_PLACE, &setup, 1, MPI_DOUBLE, MPI_MAX,
+                    MPI_COMM_WORLD);
+      if (isMainProcess(fed)) {
+        std::cout << std::fixed << std::setprecision(3)
+                  << "numbering rcm: setup " << setup << " s\n";
+      }
+    }
+#endif /* MFEM_USE_MPI */
     if (profiling) {
       Profiler::OutputManager::printTimeTable(ctx);
     }

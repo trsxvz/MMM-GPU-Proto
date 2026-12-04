@@ -24,6 +24,10 @@
 #include "mfem/linalg/handle.hpp"
 #include "mfem/linalg/sparsemat.hpp"
 #include "mfem/fem/pfespace.hpp"
+#ifdef MFEM_MGIS_HAVE_PETSC
+#include "petscmat.h"
+#include "mfem/linalg/petsc.hpp"
+#endif /* MFEM_MGIS_HAVE_PETSC */
 #include "HostThreads.hxx"
 #include "GlobalStiffnessMatrixKernels.hxx"
 
@@ -90,16 +94,9 @@ namespace mfem_mgis::batch {
     return c;
   }  // end of copyBlock
 
-  /*!
-   * \return the global numbers of the true degrees of freedom of the local
-   * degrees of freedom of a finite element space, read in a copy of the
-   * prolongation, or an empty vector if a row of the prolongation has not a
-   * single entry equal to one (on this process)
-   * \param[in] fes: finite element space
-   */
-  static std::vector<HYPRE_BigInt> getGlobalTrueDegreesOfFreedom(
-      const mfem::ParFiniteElementSpace& fes) {
-    const hypre_ParCSRMatrix* const p = *(fes.Dof_TrueDof_Matrix());
+  std::vector<HYPRE_BigInt> getGlobalTrueDegreesOfFreedom(
+      const mfem::HypreParMatrix& P) {
+    const hypre_ParCSRMatrix* const p = P;
     const auto diag = copyBlock(hypre_ParCSRMatrixDiag(p), true);
     const auto offd = copyBlock(hypre_ParCSRMatrixOffd(p), true);
     const auto* const cmap = hypre_ParCSRMatrixColMapOffd(p);
@@ -324,7 +321,9 @@ namespace mfem_mgis::batch {
    * \param[in] A: local matrix
    */
   static std::unique_ptr<mfem::HypreParMatrix> makeGlobalPattern(
-      const mfem::ParFiniteElementSpace& fes, const mfem::SparseMatrix& A) {
+      const mfem::ParFiniteElementSpace& fes,
+      const mfem::HypreParMatrix& P,
+      const mfem::SparseMatrix& A) {
     // matrix of ones of the pattern of `A`, built where hypre computes: on a
     // GPU, its arrays are copied from the ones of `A` on the GPU, which the
     // kernels of the assembly use, and its values are set by a kernel,
@@ -341,7 +340,7 @@ namespace mfem_mgis::batch {
     auto G = mfem::OperatorHandle(mfem::Operator::Hypre_ParCSR);
     dA.MakeSquareBlockDiag(fes.GetComm(), fes.GlobalVSize(),
                            fes.GetDofOffsets(), &ones);
-    Ph.ConvertFrom(fes.Dof_TrueDof_Matrix());
+    Ph.ConvertFrom(const_cast<mfem::HypreParMatrix*>(&P));
     G.MakePtAP(dA, Ph);
     G.SetOperatorOwner(false);
     return std::unique_ptr<mfem::HypreParMatrix>(G.As<mfem::HypreParMatrix>());
@@ -523,7 +522,8 @@ namespace mfem_mgis::batch {
       // all the processes, including the ones without degree of freedom
       static_cast<void>(fes.Dof_TrueDof_Matrix());
       supported = ((fes.GetVSize() == 0) ||
-                   (!getGlobalTrueDegreesOfFreedom(fes).empty()))
+                   (!getGlobalTrueDegreesOfFreedom(*(fes.Dof_TrueDof_Matrix()))
+                         .empty()))
                       ? 1
                       : 0;
     } catch (const std::exception& e) {
@@ -539,8 +539,14 @@ namespace mfem_mgis::batch {
   }  // end of isSupported
 
   GlobalStiffnessMatrix::GlobalStiffnessMatrix(
-      const mfem::ParFiniteElementSpace& f)
-      : fes(&f) {}  // end of GlobalStiffnessMatrix
+      const mfem::ParFiniteElementSpace& f, const mfem::HypreParMatrix* const P)
+      : fes(&f), prolongation(P) {}  // end of GlobalStiffnessMatrix
+
+  const mfem::HypreParMatrix& GlobalStiffnessMatrix::getProlongation()
+      const noexcept {
+    return (this->prolongation != nullptr) ? *(this->prolongation)
+                                           : *(this->fes->Dof_TrueDof_Matrix());
+  }  // end of getProlongation
 
   GlobalStiffnessMatrix::GlobalStiffnessMatrix(
       GlobalStiffnessMatrix&&) noexcept = default;
@@ -558,7 +564,7 @@ namespace mfem_mgis::batch {
     MPI_Comm_rank(comm, &rank);
     // checks made before the collective calls, whose result is shared by
     // all the processes: no process returns while the others wait
-    const auto T = getGlobalTrueDegreesOfFreedom(*(this->fes));
+    const auto T = getGlobalTrueDegreesOfFreedom(this->getProlongation());
     const auto valid = (A.Finalized()) &&
                        (A.Height() == this->fes->GetVSize()) &&
                        (A.Width() == this->fes->GetVSize()) &&
@@ -577,7 +583,8 @@ namespace mfem_mgis::batch {
     auto found = std::atomic<bool>{true};
     // the tables read by the kernels are located where hypre computes
     const auto use_device = isHypreUsingGPU();
-    this->matrix = makeGlobalPattern(*(this->fes), A);
+    this->matrix =
+        makeGlobalPattern(*(this->fes), this->getProlongation(), A);
     const hypre_ParCSRMatrix* const g = *(this->matrix);
     const auto nd = hypre_CSRMatrixNumNonzeros(hypre_ParCSRMatrixDiag(g));
     const auto no = hypre_CSRMatrixNumNonzeros(hypre_ParCSRMatrixOffd(g));
@@ -865,6 +872,146 @@ namespace mfem_mgis::batch {
     }
     return nullptr;
   }  // end of assemble
+
+#ifdef MFEM_MGIS_HAVE_PETSC
+
+  bool PETScGlobalStiffnessMatrix::isSupported(
+      const mfem::ParFiniteElementSpace& fes) noexcept {
+    return GlobalStiffnessMatrix::isSupported(fes);
+  }  // end of isSupported
+
+  PETScGlobalStiffnessMatrix::PETScGlobalStiffnessMatrix(
+      const mfem::ParFiniteElementSpace& f, const mfem::HypreParMatrix* const P)
+      : fes(&f), prolongation(P) {}  // end of PETScGlobalStiffnessMatrix
+
+  PETScGlobalStiffnessMatrix::PETScGlobalStiffnessMatrix(
+      PETScGlobalStiffnessMatrix&&) noexcept = default;
+
+  PETScGlobalStiffnessMatrix& PETScGlobalStiffnessMatrix::operator=(
+      PETScGlobalStiffnessMatrix&&) noexcept = default;
+
+  PETScGlobalStiffnessMatrix::~PETScGlobalStiffnessMatrix() = default;
+
+  bool PETScGlobalStiffnessMatrix::setup(Context& ctx,
+                                         const mfem::SparseMatrix& A) {
+    const auto comm = this->fes->GetComm();
+    // checks made before the collective calls, whose result is shared by
+    // all the processes: no process returns while the others wait
+    const auto T = getGlobalTrueDegreesOfFreedom(
+        (this->prolongation != nullptr) ? *(this->prolongation)
+                                        : *(this->fes->Dof_TrueDof_Matrix()));
+    const auto valid = (A.Finalized()) &&
+                       (A.Height() == this->fes->GetVSize()) &&
+                       (A.Width() == this->fes->GetVSize()) &&
+                       (T.size() == static_cast<std::size_t>(A.Height()));
+    auto all_valid = int{0};
+    const auto local_valid = valid ? 1 : 0;
+    MPI_Allreduce(&local_valid, &all_valid, 1, MPI_INT, MPI_MIN, comm);
+    if (all_valid == 0) {
+      return ctx.registerErrorMessage(
+          valid ? "PETScGlobalStiffnessMatrix: failure on another process"
+                : "PETScGlobalStiffnessMatrix: unsupported finite element "
+                  "space or local matrix of a wrong size");
+    }
+    // global coordinates of the entries of the local matrix
+    const auto* const Ai = A.HostReadI();
+    const auto* const Aj = A.HostReadJ();
+    const auto n = static_cast<std::size_t>(A.NumNonZeroElems());
+    auto I = std::vector<PetscInt>(n);
+    auto J = std::vector<PetscInt>(n);
+    for (int r = 0; r != A.Height(); ++r) {
+      const auto R = static_cast<PetscInt>(T[static_cast<std::size_t>(r)]);
+      for (auto k = Ai[r]; k != Ai[r + 1]; ++k) {
+        I[static_cast<std::size_t>(k)] = R;
+        J[static_cast<std::size_t>(k)] =
+            static_cast<PetscInt>(T[static_cast<std::size_t>(Aj[k])]);
+      }
+    }
+    // from here, all the processes take part in all the collective calls
+    auto status = int{1};
+    auto M = Mat{};
+    const auto nt = static_cast<PetscInt>(this->fes->GetTrueVSize());
+    const auto Nt = static_cast<PetscInt>(this->fes->GlobalTrueVSize());
+    auto check = [&status](const PetscErrorCode e) {
+      if (e != PETSC_SUCCESS) {
+        status = 0;
+      }
+    };
+    this->matrix.reset();
+    check(MatCreate(comm, &M));
+    check(MatSetSizes(M, nt, nt, Nt, Nt));
+    check(MatSetType(M, MATAIJ));
+    check(MatSetPreallocationCOO(M, static_cast<PetscCount>(n), I.data(),
+                                 J.data()));
+    auto all = int{0};
+    MPI_Allreduce(&status, &all, 1, MPI_INT, MPI_MIN, comm);
+    if (all == 0) {
+      std::ignore = MatDestroy(&M);
+      return ctx.registerErrorMessage(
+          status == 1 ? "PETScGlobalStiffnessMatrix: failure on another "
+                        "process"
+                      : "PETScGlobalStiffnessMatrix: a function of PETSc "
+                        "failed");
+    }
+    // the matrix of PETSc is owned by the matrix of MFEM
+    this->matrix = std::make_unique<mfem::PetscParMatrix>(M, false);
+    this->number_of_rows = A.Height();
+    this->number_of_entries = A.NumNonZeroElems();
+    return true;
+  }  // end of setup
+
+  mfem::PetscParMatrix* PETScGlobalStiffnessMatrix::assemble(
+      Context& ctx, const mfem::SparseMatrix& A) noexcept {
+    try {
+      const auto comm = this->fes->GetComm();
+      // a new setup is made by all the processes if the local matrix or the
+      // finite element space changed on one of them (the arrays of the
+      // pattern of the local matrix are compared, not their contents)
+      const auto* const Ai = A.HostReadI();
+      const auto* const Aj = A.HostReadJ();
+      const auto changed = (this->matrix == nullptr) ||
+                           (A.Height() != this->number_of_rows) ||
+                           (A.NumNonZeroElems() != this->number_of_entries) ||
+                           (Ai != this->rows) || (Aj != this->columns) ||
+                           (this->fes->GetSequence() != this->sequence);
+      auto local_changed = changed ? 1 : 0;
+      auto any_changed = int{0};
+      MPI_Allreduce(&local_changed, &any_changed, 1, MPI_INT, MPI_MAX, comm);
+      if (any_changed == 1) {
+        if (!this->setup(ctx, A)) {
+          this->matrix.reset();
+          return nullptr;
+        }
+        this->rows = Ai;
+        this->columns = Aj;
+        this->sequence = this->fes->GetSequence();
+      }
+      // all the values of the global matrix are replaced (collective)
+      const auto e = MatSetValuesCOO(static_cast<Mat>(*(this->matrix)),
+                                     A.HostReadData(), INSERT_VALUES);
+      auto status = (e == PETSC_SUCCESS) ? 1 : 0;
+      auto all = int{0};
+      MPI_Allreduce(&status, &all, 1, MPI_INT, MPI_MIN, comm);
+      if (all == 0) {
+        std::ignore = ctx.registerErrorMessage(
+            status == 1 ? "PETScGlobalStiffnessMatrix::assemble: failure on "
+                          "another process"
+                        : "PETScGlobalStiffnessMatrix::assemble: "
+                          "MatSetValuesCOO failed");
+        return nullptr;
+      }
+      return this->matrix.get();
+    } catch (std::exception& e) {
+      std::ignore = ctx.registerErrorMessage(
+          std::string{"PETScGlobalStiffnessMatrix::assemble: "} + e.what());
+    } catch (...) {
+      std::ignore = ctx.registerErrorMessage(
+          "PETScGlobalStiffnessMatrix::assemble: unknown exception");
+    }
+    return nullptr;
+  }  // end of assemble
+
+#endif /* MFEM_MGIS_HAVE_PETSC */
 
 }  // end of namespace mfem_mgis::batch
 

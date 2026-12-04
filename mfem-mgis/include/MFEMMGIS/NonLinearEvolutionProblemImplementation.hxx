@@ -15,6 +15,7 @@
 #ifdef MFEM_USE_MPI
 #include "mfem/fem/pnonlinearform.hpp"
 #include "MFEMMGIS/Batch/GlobalStiffnessMatrix.hxx"
+#include "MFEMMGIS/LinearSystemNumbering.hxx"
 #endif /* MFEM_USE_MPI */
 #include "MFEMMGIS/Config.hxx"
 #include "MFEMMGIS/Parameters.hxx"
@@ -122,6 +123,32 @@ namespace mfem_mgis {
      * `mfem::Operator::PETSC_MATAIJ` (see `TangentOperatorFormat`)
      */
     [[nodiscard]] mfem::Operator::Type getTangentOperatorType() const noexcept;
+    /*!
+     * \return the numbering of the unknowns of the linear systems, if they
+     * are renumbered (see `LinearSystemNumbering`) and the numbering was
+     * built (at the first assembly), null otherwise
+     */
+    [[nodiscard]] const LinearSystemRenumbering* getLinearSystemRenumbering()
+        const noexcept;
+    /*!
+     * \return the operator of the prediction assembled by kernels in the new
+     * numbering of the unknowns (see `LinearSystemNumbering`), seen in the
+     * numbering of the space (`NumberedOperator`): the global matrix is
+     * assembled with a kept pattern from the local matrix, the product of
+     * the operator by the imposed values is subtracted from the right-hand
+     * side, then the essential degrees of freedom are eliminated
+     * \param[in] m: local matrix of the operator of the prediction
+     * \param[in] type: type of the global matrix
+     * \param[in] X: imposed values (true degrees of freedom)
+     * \param[in, out] B: right-hand side (true degrees of freedom)
+     * \param[in] edofs: essential degrees of freedom
+     */
+    [[nodiscard]] const mfem::Operator& assembleNumberedPredictionOperator(
+        const mfem::SparseMatrix& m,
+        const mfem::Operator::Type type,
+        const mfem::Vector& X,
+        mfem::Vector& B,
+        const mfem::Array<size_type>& edofs);
     //! \brief destructor
     ~NonLinearEvolutionProblemImplementation() override;
 
@@ -164,6 +191,44 @@ namespace mfem_mgis {
         global_tangent_operator;
     //! \brief if true, the support of `global_tangent_operator` was checked
     mutable bool global_tangent_operator_checked = false;
+#ifdef MFEM_MGIS_HAVE_PETSC
+    /*!
+     * \brief the same in the AIJ format of PETSc (see
+     * `batch::PETScGlobalStiffnessMatrix`), null otherwise (product of PETSc
+     * at each assembly)
+     */
+    mutable std::unique_ptr<batch::PETScGlobalStiffnessMatrix>
+        petsc_global_tangent_operator;
+    /*!
+     * \brief if true, the support of `petsc_global_tangent_operator` was
+     * checked
+     */
+    mutable bool petsc_global_tangent_operator_checked = false;
+    //! \brief operator of the prediction in the format of PETSc (`RCM`)
+    std::unique_ptr<batch::PETScGlobalStiffnessMatrix>
+        petsc_prediction_operator;
+#endif /* MFEM_MGIS_HAVE_PETSC */
+    /*!
+     * \return the numbering of the unknowns of the linear systems, built at
+     * the first call from a local matrix (collective call)
+     * \param[in] A: local matrix
+     */
+    const LinearSystemRenumbering& getLinearSystemRenumbering(
+        const mfem::SparseMatrix& A) const;
+    //! \brief numbering of the unknowns of the linear systems (`RCM`)
+    mutable std::unique_ptr<LinearSystemRenumbering> renumbering;
+    /*!
+     * \brief tangent operator in the new numbering, seen in the numbering of
+     * the space (`RCM`)
+     */
+    mutable std::unique_ptr<NumberedOperator> numbered_tangent_operator;
+    //! \brief operator of the prediction in the format of hypre (`RCM`)
+    std::unique_ptr<batch::GlobalStiffnessMatrix> hypre_prediction_operator;
+    /*!
+     * \brief operator of the prediction in the new numbering, seen in the
+     * numbering of the space (`RCM`)
+     */
+    std::unique_ptr<NumberedOperator> numbered_prediction_operator;
   };  // end of struct NonLinearEvolutionProblemImplementation
 
 #endif /* MFEM_USE_MPI */

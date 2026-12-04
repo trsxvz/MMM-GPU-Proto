@@ -23,8 +23,18 @@
 #   behaviour of the campaign of the layouts, SoA, unknowns by nodes), its
 #   NewtonK0 or the same Newton as the others with the conjugate gradient
 #   of hypre (pcg-amg);
+# - petsc-product, petsc-kept, petsc-rcm: the line petsc with the tangent
+#   operator assembled by the product PtAP of PETSc at each assembly
+#   (TangentOperatorFormat PETScProduct, mfem-mgis patch 0324), with a kept
+#   pattern (PETSc, MatSetValuesCOO), and with a kept pattern in the reverse
+#   Cuthill-McKee numbering of the unknowns (-num rcm, LinearSystemNumbering
+#   RCM); pcg-amg-rcm, gpu-newton-rcm, gpu-k0-rcm: the lines pcg-amg,
+#   gpu-newton and gpu-k0 in this numbering;
 # a suffix -timed (manta, petsc, k0) loads the library which times the
-# behaviour instead of the library of the behaviour.
+# behaviour instead of the library of the behaviour. FM_CPU: directory of
+# the prototype for the cores (cpu/ of the campaign by default), FM_GPU:
+# directory of the prototype for the GPUs (beam/ of the campaign of the
+# layouts by default).
 #
 # On the cores, the two codes load the same library of the behaviour, built
 # by Manta (beam/libBeamBehaviours-generic.so). FM_BASE_MESH: another mesh
@@ -78,6 +88,8 @@ out=$M/runs/$tag-${SLURM_JOB_ID:-none}
 mkdir -p "$out"
 export PATH=$S/mpirun-srun:$PATH
 library=$M/beam/libBeamBehaviours-generic.so
+cpu=${FM_CPU:-$M/cpu}
+gpu=${FM_GPU:-$L/beam}
 timed=$M/beam/libTimedBeamBehaviour.so
 # the mesh of Manta: one file read by one process, or, with FM_SPLIT=1 (the
 # default from 7 refinements on), one file per process, partitioned by MFEM
@@ -131,8 +143,8 @@ export PETSC_OPTIONS=${FM_PETSC_OPTIONS:-}
 log "start, nodes ${SLURM_JOB_NODELIST:-}, runs ${runs[*]}, rounds $rounds," \
   "refinement $r, steps $steps, linear tolerance $lt," \
   "Manta $(sha256sum "$manta_beam" | cut -c1-12)," \
-  "prototype cores $(sha256sum "$M/cpu/bin/beam" | cut -c1-12)," \
-  "GPU $(sha256sum "$L/beam/bin/beam" | cut -c1-12)," \
+  "prototype cores $(sha256sum "$cpu/bin/beam" | cut -c1-12)," \
+  "GPU $(sha256sum "$gpu/bin/beam" | cut -c1-12)," \
   "library $(sha256sum "$library" | cut -c1-12)"
 failed=0
 
@@ -187,7 +199,7 @@ prototype_run() {
         MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT=ComponentByComponent \
         MFEM_MGIS_GRADIENTS_KERNELS=Fused OMP_NUM_THREADS=24 \
         timeout "${FM_TIMEOUT:-1800}" mpirun -n "$processes" \
-        --map-by slot:PE=24 "$L/beam/bin/beam" -m "${base:-$L/beam/beam-tet.mesh}" \
+        --map-by slot:PE=24 "$gpu/bin/beam" -m "${base:-$gpu/beam-tet.mesh}" \
         -l "$lib" -ord byNODES --profiling --execution gpu "$@" \
         < /dev/null > "$out/$name.txt" 2>&1
     )
@@ -201,7 +213,8 @@ prototype_run() {
       env MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint OMP_NUM_THREADS=1 \
         MPICH_GPU_SUPPORT_ENABLED=0 PROTO_GPU_PER_RANK= $extra_env \
         timeout "${FM_TIMEOUT:-1800}" mpirun -n "$processes" \
-        "$M/cpu/bin/beam" -m "${base:-$M/cpu/beam-tet.mesh}" -l "$lib" \
+        LD_LIBRARY_PATH=$cpu/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} \
+        "$cpu/bin/beam" -m "${base:-$cpu/beam-tet.mesh}" -l "$lib" \
         --profiling --execution cpu $memory_option "$@" \
         < /dev/null > "$out/$name.txt" 2>&1
     )
@@ -215,7 +228,7 @@ memory_option=
 [ "$memory" = 1 ] && memory_option=--memory-report
 newton="$common -nls newton"
 k0="$common -nls fixed-point -fpm newton-k0 -tls CGSolver -els amg -k0 -ls pcg-amg"
-gpu_lib=$L/beam/behaviours/libGenericParallelBehaviour-hip.so
+gpu_lib=$gpu/behaviours/libGenericParallelBehaviour-hip.so
 # other variables of the environment of the next computation of the
 # prototype on the cores
 extra_env=
@@ -225,6 +238,18 @@ one() {
   case $run in *-timed) lib=$timed ;; esac
   case ${run%-timed} in
     manta) manta_run "$name" "$lib" ;;
+    petsc-product | petsc-kept | petsc-rcm)
+      local format=PETSc numbering=native
+      [ "${run%-timed}" = petsc-product ] && format=PETScProduct
+      [ "${run%-timed}" = petsc-rcm ] && numbering=rcm
+      prototype_run "$name" cpu "$lib" $newton -ls petsc \
+        -petsco "$out/petsc-prototype" -ord byVDIM -tf $format \
+        -num $numbering ;;
+    pcg-amg-rcm) prototype_run "$name" cpu "$lib" $newton -ls pcg-amg \
+      -ord byVDIM -vl 1 -num rcm ;;
+    gpu-k0-rcm) prototype_run "$name" gpu "$gpu_lib" $k0 -vl 1 -num rcm ;;
+    gpu-newton-rcm) prototype_run "$name" gpu "$gpu_lib" $newton \
+      -ls pcg-amg -vl 1 -num rcm ;;
     petsc) prototype_run "$name" cpu "$lib" $newton -ls petsc \
       -petsco "$out/petsc-prototype" -ord byVDIM ;;
     petsc-hypre-format)

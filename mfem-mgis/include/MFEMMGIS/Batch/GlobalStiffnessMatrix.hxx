@@ -22,9 +22,24 @@ namespace mfem {
   // forward declarations
   class SparseMatrix;
   class ParFiniteElementSpace;
+#ifdef MFEM_MGIS_HAVE_PETSC
+  class PetscParMatrix;
+#endif /* MFEM_MGIS_HAVE_PETSC */
 }  // end of namespace mfem
 
 namespace mfem_mgis::batch {
+
+  /*!
+   * \return the global numbers of the true degrees of freedom of the local
+   * degrees of freedom of a finite element space, read in a copy of its
+   * prolongation (or of a prolongation in another numbering of the true
+   * degrees of freedom, see `LinearSystemRenumbering`), or an empty vector
+   * if a row of the prolongation has not a single entry equal to one (on
+   * this process)
+   * \param[in] P: prolongation
+   */
+  MFEM_MGIS_EXPORT std::vector<HYPRE_BigInt> getGlobalTrueDegreesOfFreedom(
+      const mfem::HypreParMatrix& P);
 
   /*!
    * \brief global matrix of a parallel finite element space, `Pᵀ A P`, `A`
@@ -90,8 +105,13 @@ namespace mfem_mgis::batch {
      * \brief constructor
      * \param[in] f: finite element space (see `isSupported`), which must
      * outlive this object
+     * \param[in] P: prolongation giving the numbering of the true degrees
+     * of freedom of the global matrix (`LinearSystemRenumbering`), the one
+     * of the space if null; it must outlive this object
      */
-    explicit GlobalStiffnessMatrix(const mfem::ParFiniteElementSpace& f);
+    explicit GlobalStiffnessMatrix(
+        const mfem::ParFiniteElementSpace& f,
+        const mfem::HypreParMatrix* const P = nullptr);
     //! \brief move constructor
     GlobalStiffnessMatrix(GlobalStiffnessMatrix&&) noexcept;
     //! \brief move assignment
@@ -124,8 +144,13 @@ namespace mfem_mgis::batch {
      * \param[in] A: local matrix
      */
     [[nodiscard]] bool setup(Context&, const mfem::SparseMatrix&);
+    //! \return the prolongation of the numbering of the global matrix
+    [[nodiscard]] const mfem::HypreParMatrix& getProlongation()
+        const noexcept;
     //! \brief finite element space
     const mfem::ParFiniteElementSpace* fes;
+    //! \brief prolongation of the numbering of the global matrix, if given
+    const mfem::HypreParMatrix* prolongation = nullptr;
     //! \brief global matrix
     std::unique_ptr<mfem::HypreParMatrix> matrix;
     //! \brief rows of the pattern of the local matrix of the setup
@@ -179,6 +204,99 @@ namespace mfem_mgis::batch {
     //! \brief values received (workspace)
     mfem::Vector receive_buffer;
   };
+
+#ifdef MFEM_MGIS_HAVE_PETSC
+
+  /*!
+   * \brief the same global matrix in the AIJ format of PETSc, whose pattern
+   * is computed once by PETSc from the entries of the local matrix, as
+   * `MatSetPreallocationCOO` does it.
+   *
+   * The spaces are the ones of `GlobalStiffnessMatrix` (each row of the
+   * prolongation has a single entry, equal to one): the entry `(i, j)` of
+   * the local matrix goes to the entry `(T(i), T(j))` of the global
+   * matrix. The first assembly gives these global coordinates of the
+   * entries of the local matrix to `MatSetPreallocationCOO` (collective:
+   * PETSc computes the pattern of the global matrix, the sums of the
+   * entries of the same position and the exchanges of the entries of the
+   * rows owned by other processes). The following assemblies only give the
+   * values of the local matrix, in the order of its entries, to
+   * `MatSetValuesCOO`, which replaces all the values of the global matrix,
+   * as long as, on every process, the local matrix has the same number of
+   * rows, the same number of entries and the same arrays of the pattern,
+   * and the finite element space is not updated (as `GlobalStiffnessMatrix`;
+   * otherwise, the setup is made again by all the processes). The values
+   * are the ones of the product `Pᵀ A P` of PETSc up to round-off errors
+   * (sums in another order). The global matrix is the same object at each
+   * assembly: its pattern being kept, the essential degrees of freedom may
+   * be eliminated in it in place (`MatZeroRowsColumns`, which keeps the
+   * pattern), the next assembly replacing all its values. Computed on the
+   * host.
+   */
+  struct MFEM_MGIS_EXPORT PETScGlobalStiffnessMatrix {
+    /*!
+     * \return true if the global matrices of a finite element space can be
+     * assembled by this class (see `GlobalStiffnessMatrix::isSupported`,
+     * collective call)
+     * \param[in] fes: finite element space
+     */
+    [[nodiscard]] static bool isSupported(
+        const mfem::ParFiniteElementSpace& fes) noexcept;
+    /*!
+     * \brief constructor
+     * \param[in] f: finite element space (see `isSupported`), which must
+     * outlive this object
+     */
+    explicit PETScGlobalStiffnessMatrix(
+        const mfem::ParFiniteElementSpace& f,
+        const mfem::HypreParMatrix* const P = nullptr);
+    //! \brief move constructor
+    PETScGlobalStiffnessMatrix(PETScGlobalStiffnessMatrix&&) noexcept;
+    //! \brief move assignment
+    PETScGlobalStiffnessMatrix& operator=(
+        PETScGlobalStiffnessMatrix&&) noexcept;
+    //! \brief destructor
+    ~PETScGlobalStiffnessMatrix();
+    /*!
+     * \brief assembles the global matrix from the local matrix of the
+     * process (collective call)
+     * \return the global matrix, owned by this object, whose address does
+     * not change while the setup is not made again, or a null pointer on
+     * error (on all the processes, as `GlobalStiffnessMatrix::assemble`)
+     * \param[in, out] ctx: execution context
+     * \param[in] A: local matrix, finalized, on the local vector of the
+     * finite element space
+     */
+    [[nodiscard]] mfem::PetscParMatrix* assemble(
+        Context& ctx, const mfem::SparseMatrix& A) noexcept;
+
+   private:
+    /*!
+     * \brief computes the pattern of the global matrix (collective call)
+     * \return true on success
+     * \param[in, out] ctx: execution context
+     * \param[in] A: local matrix
+     */
+    [[nodiscard]] bool setup(Context&, const mfem::SparseMatrix&);
+    //! \brief finite element space
+    const mfem::ParFiniteElementSpace* fes;
+    //! \brief prolongation of the numbering of the global matrix, if given
+    const mfem::HypreParMatrix* prolongation = nullptr;
+    //! \brief global matrix
+    std::unique_ptr<mfem::PetscParMatrix> matrix;
+    //! \brief rows of the pattern of the local matrix of the setup
+    const int* rows = nullptr;
+    //! \brief columns of the pattern of the local matrix of the setup
+    const int* columns = nullptr;
+    //! \brief sequence of the finite element space at the setup
+    long sequence = -1;
+    //! \brief number of rows of the local matrix
+    int number_of_rows = -1;
+    //! \brief number of entries of the local matrix
+    int number_of_entries = -1;
+  };
+
+#endif /* MFEM_MGIS_HAVE_PETSC */
 
 }  // end of namespace mfem_mgis::batch
 

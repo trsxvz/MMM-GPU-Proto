@@ -1825,6 +1825,34 @@ if(MFEM_MGIS_HAVE_TFEL)
       endif()
     endforeach()
   endif()
+  # LinearSystemNumberingTest executable: reverse Cuthill-McKee ordering of
+  # graphs, global matrices assembled in the new numbering of the unknowns
+  # (hypre, PETSc) compared to the ones of the space, resolutions through
+  # `NumberedLinearSolver`, on one, two and four processes, and on the GPU
+  # with the tests of the GPUs
+  if(MFEM_USE_MPI)
+    add_test_executable(LinearSystemNumberingTest)
+    foreach(_np 1 2 4)
+      add_test(NAME LinearSystemNumberingTest-np${_np}
+               COMMAND mpirun -n ${_np} ./LinearSystemNumberingTest
+                       --mesh
+                       ${CMAKE_CURRENT_SOURCE_DIR}/cube-two-materials.mesh)
+      set_tests_properties(LinearSystemNumberingTest-np${_np}
+                           PROPERTIES PROCESSORS ${_np}
+                           PASS_REGULAR_EXPRESSION "success")
+      if(global_stiffness_matrix_test_device)
+        add_test(NAME LinearSystemNumberingTest-np${_np}-${global_stiffness_matrix_test_device}
+                 COMMAND mpirun -n ${_np} ./LinearSystemNumberingTest
+                         --mesh
+                         ${CMAKE_CURRENT_SOURCE_DIR}/cube-two-materials.mesh)
+        set_tests_properties(LinearSystemNumberingTest-np${_np}-${global_stiffness_matrix_test_device}
+                             PROPERTIES PROCESSORS ${_np} RESOURCE_LOCK gpu
+                             PASS_REGULAR_EXPRESSION "success"
+                             ENVIRONMENT
+                             "MFEM_MGIS_DEVICE=${global_stiffness_matrix_test_device};MFEM_MGIS_HYPRE_DEVICE_POOL_SIZE=1")
+      endif()
+    endforeach()
+  endif()
   # IntegrationRuleOrderTest executable: order of the integration rules
   # of the behaviour integrators given by the user, point by point and by
   # kernels, on the host and on the debug device of MFEM (UMFPack, or the
