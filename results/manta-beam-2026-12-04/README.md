@@ -895,7 +895,7 @@ against 3.1 s for the global matrix of hypre whose pattern is kept). Patch
   the operator of the prediction are assembled with a kept pattern directly
   in the new numbering (the prolongation `P Qᵀ` given to the global
   matrix; the prediction in the local and global matrices of the tangent
-  operator since commits e3206249 and 20bd207e, in a second matrix for
+  operator in the final version of the patch, in a second matrix for
   the computations below), given to the
   solvers as `NumberedOperator`, and the linear
   solvers are wrapped in `NumberedLinearSolver`, which permute the

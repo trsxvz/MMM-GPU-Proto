@@ -350,13 +350,13 @@ sent to the global matrix in another order.
   the two numberings (product PᵀAP in native, a global matrix with a kept
   pattern in RCM). This is how the feature works; its effect on
   `PRED::assemble` is not separated from the setup of the numbering.
-  These computations used a second global matrix for the prediction;
-  since commits e3206249 and 20bd207e (results/manta-beam-2026-12-04,
-  "PETSc on the GPUs"), the operator of the prediction is assembled from
-  the local matrix and in the global matrix of the tangent operator (same
-  pattern), which saves the memory and the setup of the pattern of the
-  second matrix. Not measured again here: the computations above are
-  those of the second matrix.
+  These computations used a second global matrix for the prediction; in
+  the final version of mfem-mgis patch 0325
+  (results/manta-beam-2026-12-04, "PETSc on the GPUs"), the operator of
+  the prediction is assembled from the local matrix and in the global
+  matrix of the tangent operator (same pattern), which saves the memory
+  and the setup of the pattern of the second matrix. Not measured again
+  here: the computations above are those of the second matrix.
 - The jobs of the beam by nodes (6162200, 6162201) ran `beam-rcm.slurm`
   before the variable `FM_ORDERING` was added; its default reproduces them.
 
