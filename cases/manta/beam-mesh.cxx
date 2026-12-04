@@ -27,6 +27,10 @@
  *   the nodes (the global numbers of the degrees of freedom of P1 scalar
  *   elements, plus one), which Manta uses to glue the parts (format
  *   SPLITTEDGMSH of `readAndPartition`, module io_gmsh, partition kept).
+ *   The reader of Manta requires each physical group in each file: a part
+ *   without boundary triangle of a group is given one triangle of another
+ *   part with its nodes (one at least is not a node of the part, so that the
+ *   reader sends the triangle to the parts which have its nodes).
  *
  * usage: beam-mesh <input.mesh> <refinements> <output.msh> <volume name>
  *          <attribute>:<name> [<attribute>:<name>...]
@@ -41,6 +45,8 @@
 #include <functional>
 #include <iostream>
 #include <string>
+#include <algorithm>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 #include "mfem.hpp"
@@ -49,6 +55,24 @@ namespace {
 
   //! \brief physical group of boundary triangles: attribute and name
   using Group = std::pair<int, std::string>;
+
+  /*!
+   * \brief boundary triangle of another part, written in a part which has
+   * no triangle of its group: the reader of Manta requires each physical
+   * group in each file; a triangle with a node of another part is sent by
+   * the reader to the parts which have its nodes (as the boundary elements
+   * of the parts of gmsh which are not with their cells)
+   */
+  struct ForeignTriangle {
+    //! \brief physical group
+    int group = 0;
+    //! \brief tags of the nodes
+    std::array<long long, 3> tags = {};
+    //! \brief coordinates of the nodes
+    std::array<double, 9> x = {};
+    //! \brief if true, the node is not a node of the part
+    std::array<bool, 3> foreign = {};
+  };
 
   /*!
    * \brief write the tetrahedra and the boundary triangles of the groups of
@@ -60,13 +84,16 @@ namespace {
    * \param[in] tag: tag of the node of a vertex
    * \param[in] volume: name of the physical group of the tetrahedra
    * \param[in] groups: groups of boundary triangles
+   * \param[out] ntriangles: number of boundary triangles of the mesh
+   * \param[in] foreign: triangles of other parts, with their foreign nodes
    */
   long write(const std::string& path,
              const mfem::Mesh& mesh,
              const std::function<long long(int)>& tag,
              const std::string& volume,
              const std::vector<Group>& groups,
-             std::size_t& ntriangles) {
+             std::size_t& ntriangles,
+             const std::vector<ForeignTriangle>& foreign = {}) {
     for (int e = 0; e != mesh.GetNE(); ++e) {
       if (mesh.GetElementType(e) != mfem::Element::TETRAHEDRON) {
         std::cerr << "beam-mesh: only tetrahedra are supported\n";
@@ -104,17 +131,36 @@ namespace {
     for (std::size_t g = 0; g != groups.size(); ++g) {
       std::fprintf(f, "2 %zu \"%s\"\n", g + 2, groups[g].second.c_str());
     }
-    std::fprintf(f, "$EndPhysicalNames\n$Nodes\n%d\n", mesh.GetNV());
+    auto nforeign = 0;
+    for (const auto& t : foreign) {
+      for (int k = 0; k != 3; ++k) {
+        nforeign += t.foreign[k] ? 1 : 0;
+      }
+    }
+    std::fprintf(f, "$EndPhysicalNames\n$Nodes\n%d\n", mesh.GetNV() + nforeign);
     for (int i = 0; i != mesh.GetNV(); ++i) {
       const auto* const x = mesh.GetVertex(i);
       std::fprintf(f, "%lld %.17g %.17g %.17g\n", tag(i), x[0], x[1], x[2]);
     }
+    for (const auto& t : foreign) {
+      for (int k = 0; k != 3; ++k) {
+        if (t.foreign[k]) {
+          std::fprintf(f, "%lld %.17g %.17g %.17g\n", t.tags[k], t.x[3 * k],
+                       t.x[3 * k + 1], t.x[3 * k + 2]);
+        }
+      }
+    }
     std::fprintf(f, "$EndNodes\n$Elements\n%zu\n",
-                 triangles.size() + static_cast<std::size_t>(mesh.GetNE()));
+                 triangles.size() + foreign.size() +
+                     static_cast<std::size_t>(mesh.GetNE()));
     auto id = std::size_t{};
     for (const auto& t : triangles) {
       std::fprintf(f, "%zu 2 2 %d %d %lld %lld %lld\n", ++id, t[0], t[0],
                    tag(t[1]), tag(t[2]), tag(t[3]));
+    }
+    for (const auto& t : foreign) {
+      std::fprintf(f, "%zu 2 2 %d %d %lld %lld %lld\n", ++id, t.group,
+                   t.group, t.tags[0], t.tags[1], t.tags[2]);
     }
     auto inverted = long{};
     for (int e = 0; e != mesh.GetNE(); ++e) {
@@ -221,15 +267,76 @@ int main(int argc, char** argv) {
                  "the P1 elements\n";
     return EXIT_FAILURE;
   }
+  // collective (the prolongation matrix is built at the first call): by
+  // all the processes
+  const auto nnodes = fespace.GlobalTrueVSize();
+  const auto tag = [&fespace](const int v) {
+    return static_cast<long long>(fespace.GetGlobalTDofNumber(v)) + 1;
+  };
+  // each part holds each group: a part without triangle of a group is given
+  // one of another part (see ForeignTriangle), among the first triangles of
+  // the first part which has some, one with a node of another part
+  constexpr auto ncandidates = 8;
+  auto local_tags = std::unordered_set<long long>{};
+  for (int v = 0; v != pmesh.GetNV(); ++v) {
+    local_tags.insert(tag(v));
+  }
+  auto foreign = std::vector<ForeignTriangle>{};
+  for (std::size_t g = 0; g != groups.size(); ++g) {
+    auto candidates = std::vector<ForeignTriangle>{};
+    for (int b = 0; b != pmesh.GetNBE(); ++b) {
+      if ((pmesh.GetBdrAttribute(b) != groups[g].first) ||
+          (static_cast<int>(candidates.size()) == ncandidates)) {
+        continue;
+      }
+      mfem::Array<int> v;
+      pmesh.GetBdrElementVertices(b, v);
+      auto t = ForeignTriangle{};
+      t.group = static_cast<int>(g) + 2;
+      for (int k = 0; k != 3; ++k) {
+        t.tags[k] = tag(v[k]);
+        const auto* const x = pmesh.GetVertex(v[k]);
+        std::copy(x, x + 3, t.x.begin() + 3 * k);
+      }
+      candidates.push_back(t);
+    }
+    auto owner = candidates.empty() ? nprocs : rank;
+    MPI_Allreduce(MPI_IN_PLACE, &owner, 1, MPI_INT, MPI_MIN, MPI_COMM_WORLD);
+    if (owner == nprocs) {
+      continue;
+    }
+    auto n = static_cast<int>(candidates.size());
+    MPI_Bcast(&n, 1, MPI_INT, owner, MPI_COMM_WORLD);
+    candidates.resize(static_cast<std::size_t>(n));
+    for (auto& t : candidates) {
+      MPI_Bcast(t.tags.data(), 3, MPI_LONG_LONG, owner, MPI_COMM_WORLD);
+      MPI_Bcast(t.x.data(), 9, MPI_DOUBLE, owner, MPI_COMM_WORLD);
+      t.group = static_cast<int>(g) + 2;
+    }
+    auto has_group = false;
+    for (int b = 0; (b != pmesh.GetNBE()) && (!has_group); ++b) {
+      has_group = pmesh.GetBdrAttribute(b) == groups[g].first;
+    }
+    if (has_group) {
+      continue;
+    }
+    for (auto t : candidates) {
+      auto any = false;
+      for (int k = 0; k != 3; ++k) {
+        t.foreign[k] = !local_tags.contains(t.tags[k]);
+        any = any || t.foreign[k];
+      }
+      if (any) {
+        foreign.push_back(t);
+        break;
+      }
+    }
+  }
   auto path = output;
   path.replace(star, 1, std::to_string(rank));
   auto ntriangles = std::size_t{};
-  const auto inverted = write(
-      path, pmesh,
-      [&fespace](const int v) {
-        return static_cast<long long>(fespace.GetGlobalTDofNumber(v)) + 1;
-      },
-      argv[4], groups, ntriangles);
+  const auto inverted =
+      write(path, pmesh, tag, argv[4], groups, ntriangles, foreign);
   auto counts = std::array<long long, 4>{
       static_cast<long long>(pmesh.GetNE()), static_cast<long long>(inverted),
       static_cast<long long>(ntriangles), inverted < 0 ? 1LL : 0LL};
@@ -238,7 +345,7 @@ int main(int argc, char** argv) {
   if (rank == 0) {
     std::cout << "beam-mesh: " << refinements << " refinements ("
               << sequential << " sequential), " << nprocs << " parts, "
-              << fespace.GlobalTrueVSize() << " nodes, " << counts[0]
+              << nnodes << " nodes, " << counts[0]
               << " tetrahedra (" << counts[1]
               << " written with two vertices exchanged), " << counts[2]
               << " boundary triangles" << (counts[3] != 0 ? ", FAILURES" : "")
