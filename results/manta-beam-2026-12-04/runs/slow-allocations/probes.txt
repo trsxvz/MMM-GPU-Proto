@@ -12,3 +12,5 @@
 2026-12-04 20:10:29 job 6166314 (fm-beam-cells2-r3y): SoA probe of the allocation (nodes a[1024,1035]): status 3 (0: healthy, 3: slow, 4: failure), 240.2118 ms limit 226 ms: slow
 2026-12-04 20:12:29 job 6166355 (fm-beam-cells2-r2y): SoA probe of the allocation (nodes a[1051,1083]): status 0 (0: healthy, 3: slow, 4: failure), 187.5240 ms limit 226 ms: healthy
 2026-12-04 20:12:44 job 6166356 (fm-beam-cells2-r3y): SoA probe of the allocation (nodes a[1018,1023]): status 0 (0: healthy, 3: slow, 4: failure), 179.6999 ms limit 226 ms: healthy
+2026-12-04 20:54:10 job 6166610 (fm-beam-gpucells4-g1): SoA probe of the allocation (nodes a[1018,1023]): status 0 (0: healthy, 3: slow, 4: failure), 178.6550 ms limit 226 ms: healthy
+2026-12-04 20:54:11 job 6166611 (fm-beam-gpucells4-g2): SoA probe of the allocation (nodes a[1030,1051]): status 0 (0: healthy, 3: slow, 4: failure), 168.7741 ms limit 226 ms: healthy
