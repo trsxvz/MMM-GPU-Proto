@@ -1,0 +1,211 @@
+#!/bin/bash
+# The beam of the prototype (cases/beam) computed by Manta and by the
+# prototype on the same nodes of the MI300A partition of Adastra, in the
+# same allocation (results/manta-beam-2026-12-04):
+#
+# - manta: the beam of Manta (local-beam/ of the campaign, not in this
+#   repository), one process per core, Newton with an elastic prediction,
+#   linear systems solved by the conjugate gradient of PETSc and BoomerAMG
+#   through PETSc, built again at each resolution (the policy of Manta);
+# - petsc: the prototype on the cores (executable without the runtime of the
+#   GPUs, beam-build-cpu.sh), same Newton, same linear solver: the same
+#   options of PETSc (cases/beam/petsc-cg-amg.txt, with the prefix of the
+#   system of Manta for Manta), the same PETSc and the same hypre, the
+#   tangent operator assembled in the format of PETSc (TangentOperatorFormat
+#   Automatic); petsc-hypre-format: the same with the matrices of hypre
+#   copied by the Krylov solver of PETSc;
+# - pcg-amg, cg-amg: the prototype on the cores, same Newton, the conjugate
+#   gradient of hypre (resp. of MFEM) and BoomerAMG of mfem-mgis;
+# - k0: the prototype on the cores, its NewtonK0 (configuration of the
+#   campaign of the layouts: -nls fixed-point -fpm newton-k0 -tls CGSolver
+#   -els amg -k0 -ls pcg-amg);
+# - gpu-k0, gpu-newton: the prototype on the 8 GPUs (executable and
+#   behaviour of the campaign of the layouts, SoA, unknowns by nodes), its
+#   NewtonK0 or the same Newton as the others with the conjugate gradient
+#   of hypre (pcg-amg);
+# a suffix -timed (manta, petsc, k0) loads the library which times the
+# behaviour instead of the library of the behaviour.
+#
+# On the cores, the two codes load the same library of the behaviour, built
+# by Manta (beam/libBeamBehaviours-generic.so). Mesh: beam-tet.mesh refined
+# FM_REFINEMENT times (6 by default): by MFEM in the prototype (-r), by MFEM
+# in meshes/beam-r<r>.msh for Manta (bin/beam-mesh, written if absent).
+# Linear tolerance FM_LT (1e-4), Newton 1e-8, FM_STEPS steps (10).
+#
+# usage: FM_RUNS="manta petsc ..." [FM_ROUNDS=2] [FM_REFINEMENT=6] \
+#          sbatch -A <account> scripts/adastra/beam-compare.slurm
+# from the campaign directory (common.sh). Each computation writes one line
+# in runs/<tag>-<job>/series.txt.
+#SBATCH --job-name=fm-manta-beam
+#SBATCH --constraint=MI300
+#SBATCH --nodes=2
+#SBATCH --exclusive
+#SBATCH --ntasks-per-node=96
+#SBATCH --cpus-per-task=1
+#SBATCH --gpus-per-node=4
+#SBATCH --hint=nomultithread
+#SBATCH --time=00:59:00
+#SBATCH --output=%x-%j.out
+export FM_MANTA=${FM_MANTA:-$SLURM_SUBMIT_DIR}
+source "$FM_MANTA/scripts/adastra/common.sh"
+S=$M/scripts
+L=${FM_LAYOUT:-$W/manta-layout-unit-2026-12-04}
+nodes=${SLURM_JOB_NUM_NODES:-2}
+np=$((nodes * 96))
+r=${FM_REFINEMENT:-6}
+steps=${FM_STEPS:-10}
+lt=${FM_LT:-1e-4}
+rounds=${FM_ROUNDS:-1}
+read -r -a runs <<< "${FM_RUNS:-manta petsc gpu-k0}"
+tag=${FM_TAG:-beam-r$r}
+out=$M/runs/$tag-${SLURM_JOB_ID:-none}
+mkdir -p "$out"
+export PATH=$S/mpirun-srun:$PATH
+library=$M/beam/libBeamBehaviours-generic.so
+timed=$M/beam/libTimedBeamBehaviour.so
+mesh=$M/meshes/beam-r$r.msh
+if [ ! -s "$mesh" ]; then
+  "$M/bin/beam-mesh" "$M/meshes/beam-tet.mesh" "$r" "$mesh.part" beam \
+    1:clamped 2:loaded > "$out/mesh.txt" 2>&1 && mv "$mesh.part" "$mesh" || {
+    log "mesh: failure"
+    exit 1
+  }
+fi
+# options of PETSc: the file of the beam, for each code with its prefix,
+# with the number of iterations of each resolution printed
+sed -n "s/^-/-fieldsplit_u_/p" "$M/petsc-cg-amg.txt" > "$out/petsc-manta"
+echo "-fieldsplit_u_ksp_converged_reason" >> "$out/petsc-manta"
+cp "$M/petsc-cg-amg.txt" "$out/petsc-prototype"
+echo "-ksp_converged_reason" >> "$out/petsc-prototype"
+sed -i "s/^-ksp_rtol .*/-ksp_rtol $lt/" "$out/petsc-manta" "$out/petsc-prototype"
+sed -i "s/^-fieldsplit_u_ksp_rtol .*/-fieldsplit_u_ksp_rtol $lt/" "$out/petsc-manta"
+log "start, nodes ${SLURM_JOB_NODELIST:-}, runs ${runs[*]}, rounds $rounds," \
+  "refinement $r, steps $steps, linear tolerance $lt," \
+  "Manta $(sha256sum "$M/beam/manta-beam" | cut -c1-12)," \
+  "prototype cores $(sha256sum "$M/cpu/bin/beam" | cut -c1-12)," \
+  "GPU $(sha256sum "$L/beam/bin/beam" | cut -c1-12)," \
+  "library $(sha256sum "$library" | cut -c1-12)"
+failed=0
+
+# usage: finish name code processes status begin
+finish() {
+  local name=$1 code=$2 processes=$3 status=$4 t0=$5 values
+  [ "$status" = 0 ] || failed=1
+  values=$(python3 -I "$S/adastra/beam-values.py" "$out/$name.txt")
+  echo "$name $code $processes $status $(echo "$(date +%s.%N) - $t0" | bc)" \
+    "$values" >> "$out/series.txt"
+  log "$(tail -1 "$out/series.txt")"
+}
+
+# usage: manta_run name library
+manta_run() {
+  local name=$1 lib=$2 t0
+  mkdir -p "$out/$name"
+  sed -e "s,value=\"beam-r3.msh\",value=\"$mesh\"," \
+    -e "s,value=\"./libBeamBehaviours-generic.so\",value=\"$lib\"," \
+    -e "s,value=\"newton-k0\",value=\"newton\"," \
+    -e "/\"steps\"/s,value=\"[0-9]*\",value=\"$steps\"," \
+    -e "/\"linearTolerance\"/s,value=\"[^\"]*\",value=\"$lt\"," \
+    "$M/local-beam/input_data.xml" > "$out/$name/input_data.xml"
+  t0=$(date +%s.%N)
+  (
+    cd "$out/$name" || exit 1
+    MPICH_GPU_SUPPORT_ENABLED=0 timeout "${FM_TIMEOUT:-1800}" \
+      mpirun -n "$np" "$M/beam/manta-beam" \
+      --petsc-options-file "$out/petsc-manta" < /dev/null \
+      > "$out/$name.txt" 2>&1
+  )
+  finish "$name" manta "$np" $? "$t0"
+}
+
+# usage: prototype_run name mode library options...
+# mode cpu: the executable without the runtime of the GPUs, one process
+# per core, data of the points point by point; mode gpu: the executable of
+# the campaign of the layouts, one process per GPU, SoA
+prototype_run() {
+  local name=$1 mode=$2 lib=$3 t0 status processes
+  shift 3
+  t0=$(date +%s.%N)
+  if [ "$mode" = gpu ]; then
+    processes=$((nodes * 4))
+    (
+      export FM_CHARPY=$L
+      source "$L/scripts/common.sh" > /dev/null
+      env MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent \
+        MFEM_MGIS_INVERSE_JACOBIANS_LAYOUT=ComponentByComponent \
+        MFEM_MGIS_GRADIENTS_KERNELS=Fused OMP_NUM_THREADS=24 \
+        timeout "${FM_TIMEOUT:-1800}" mpirun -n "$processes" \
+        --map-by slot:PE=24 "$L/beam/bin/beam" -m "$L/beam/beam-tet.mesh" \
+        -l "$lib" -ord byNODES --profiling --execution gpu "$@" \
+        < /dev/null > "$out/$name.txt" 2>&1
+    )
+    status=$?
+  else
+    processes=$np
+    (
+      export FM_CHARPY=$L
+      source "$L/scripts/common.sh" > /dev/null
+      # shellcheck disable=SC2086
+      env MFEM_MGIS_QUADRATURE_DATA_LAYOUT=PointByPoint OMP_NUM_THREADS=1 \
+        MPICH_GPU_SUPPORT_ENABLED=0 PROTO_GPU_PER_RANK= $extra_env \
+        timeout "${FM_TIMEOUT:-1800}" mpirun -n "$processes" \
+        "$M/cpu/bin/beam" -m "$M/cpu/beam-tet.mesh" -l "$lib" \
+        --profiling --execution cpu "$@" \
+        < /dev/null > "$out/$name.txt" 2>&1
+    )
+    status=$?
+  fi
+  finish "$name" "prototype-$mode" "$processes" $status "$t0"
+}
+
+common="-r $r -n $steps -mi 3000 -lt $lt"
+newton="$common -nls newton"
+k0="$common -nls fixed-point -fpm newton-k0 -tls CGSolver -els amg -k0 -ls pcg-amg"
+gpu_lib=$L/beam/behaviours/libGenericParallelBehaviour-hip.so
+# other variables of the environment of the next computation of the
+# prototype on the cores
+extra_env=
+# usage: one run name
+one() {
+  local run=$1 name=$2 lib=$library
+  case $run in *-timed) lib=$timed ;; esac
+  case ${run%-timed} in
+    manta) manta_run "$name" "$lib" ;;
+    petsc) prototype_run "$name" cpu "$lib" $newton -ls petsc \
+      -petsco "$out/petsc-prototype" -ord byVDIM ;;
+    petsc-hypre-format)
+      extra_env=MFEM_MGIS_TANGENT_OPERATOR_FORMAT=Hypre
+      prototype_run "$name" cpu "$lib" $newton -ls petsc \
+        -petsco "$out/petsc-prototype" -ord byVDIM
+      extra_env= ;;
+    pcg-amg) prototype_run "$name" cpu "$lib" $newton -ls pcg-amg \
+      -ord byVDIM -vl 1 ;;
+    cg-amg) prototype_run "$name" cpu "$lib" $newton -ls cg-amg \
+      -ord byVDIM -vl 1 ;;
+    k0) prototype_run "$name" cpu "$lib" $k0 -ord byNODES -vl 1 ;;
+    gpu-k0) prototype_run "$name" gpu "$gpu_lib" $k0 -vl 1 ;;
+    gpu-k0-r7) prototype_run "$name" gpu "$gpu_lib" \
+      ${k0/-r $r/-r 7} -vl 1 ;;
+    gpu-newton) prototype_run "$name" gpu "$gpu_lib" $newton -ls pcg-amg \
+      -vl 1 ;;
+    *)
+      log "unknown run $run"
+      failed=1
+      ;;
+  esac
+}
+
+n=${#runs[@]}
+for round in $(seq "$rounds"); do
+  for k in $(seq 0 $((n - 1))); do
+    # the order of the runs turns from one round to the next
+    run=${runs[$(((k + round - 1) % n))]}
+    one "$run" "$run-round$round"
+  done
+done
+# runs made once, after the rounds (FM_ONCE)
+for run in ${FM_ONCE:-}; do
+  one "$run" "$run-once"
+done
+log "end"
+exit $failed
