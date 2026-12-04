@@ -65,9 +65,10 @@ brackets:
   126 to 130 s with the same Newton and 104 to 116 s with NewtonK0, the
   prototype on the 192 cores 1,990 s with the solver of PETSc (15.6 times
   the GPUs). Manta reads this mesh split by process (gmsh SDK built,
-  module `io_gmsh`), but is killed by the lack of memory on two nodes:
-  more than 5.5 GB per process, 1.15 to 1.3 TB for 192 processes (an
-  estimate) against 1.08 TB (see "The mesh refined 7 times").
+  module `io_gmsh`), but is killed by the lack of memory on two nodes at
+  its first assembly: about 8 GB per process extrapolated from its memory
+  per phase, 1.5 to 1.6 TB for 192 processes against 1.08 TB (see "The
+  mesh refined 7 times" and "Where the memory goes").
 
 ## What is compared
 
@@ -145,7 +146,12 @@ the classes of Manta it uses:
 - prints the norm of the unknowns (`innerProduct`), the Newton iterations
   of each step, and the wall time of the loop and of its phases
   (`MPI_Wtime` on the first process: assemblies of the predictions,
-  their solves, the assemblies of the iterations, their solves, updates).
+  their solves, the assemblies of the iterations, their solves, updates);
+- diagnostics, by environment variables: `FM_MEMORY_REPORT=1`, the memory
+  of the processes at its phases (as `--memory-report` of the beam of the
+  prototype, see "Where the memory goes"); `FM_DUMP_DOFS=<prefix>`, the
+  coordinates and the component of the node of each of its unknowns and
+  its rows per process (see "The gap of conjugate gradient iterations").
 
 Manta's own `NewtonAlgorithm` is not used: it has no elastic prediction,
 and its relative criterion divides the norm of the residual and of the
@@ -343,13 +349,13 @@ file with the SDK of gmsh:
   times; 1.03 GB at most), the prototype on the cores with the solver of
   PETSc 0.15 and 0.67 GB. On the mesh refined 7 times the prototype runs
   with 4.2 GB per process on average (4.5 GB at most, job 6158600), 0.81
-  TB in all; Manta needs more than the 5.5 GB it had reached: 6.0 GB per
-  process if its memory grows as the one of the prototype from 6 to 7
-  refinements, 6.8 GB if it grows as its own from 5 to 6 (estimates), 1.15
-  to 1.3 TB for 192 processes against 1.08 TB for two nodes. Where its
-  memory goes was not investigated.
-- **What it would take**: three nodes at least for Manta (an estimate,
-  from the memory only; 288 processes then, the prototype on two), outside
+  TB in all; Manta needs about 8.0 GB per process (8.6 GB for the largest),
+  1.5 to 1.6 TB for 192 processes against 1.08 TB for two nodes,
+  extrapolated from its memory per phase on the mesh refined 6 times (see
+  "Where the memory goes": its first assembly makes its peak).
+- **What it would take**: three nodes at the limit for Manta, four with a
+  margin (estimates, from the memory only; 288 or 384 processes then, the
+  prototype on two), outside
   the rule of one or two nodes per job and not an equal footing; or a
   smaller memory footprint of Manta. The comparison with Manta stays on the
   mesh refined 6 times (above), the reference of this campaign.
@@ -387,6 +393,165 @@ partition of Zoltan) and solves in 164.8 s for 43 resolutions and 1,791 conjugat
 gradient iterations, the prototype 183.0 s for 45 and 1,936: with the same
 partition, the prototype still makes 8 % more iterations, the numbering of
 the unknowns inside the parts being different.
+
+## The gap of conjugate gradient iterations: numbering or code?
+
+With the same solver stack, the prototype makes 6 to 8 % more conjugate
+gradient iterations than Manta over the ten steps (above; 1,936 against
+1,791 with the same partition, job 6158693), and its setups of BoomerAMG
+take longer. Is it the numbering of the unknowns inside each process
+(Manta: the order of its `DofManager`; the prototype: the order of the
+vertices of MFEM after refinement, `-ord byVDIM`) or the code?
+
+**Method** (jobs 6161639 and 6161663, mesh refined 6 times split by
+process, the partition of the prototype for both codes, 192 processes):
+
+- The two codes compute the first two steps of the ten (`FM_STEPS=2
+  FM_DISPLACEMENT=0.1`: the same imposed displacements, the behaviour being
+  independent of the rate; the same iterations as in the ten steps) and
+  write the operator and the right-hand side of each resolution with
+  options of PETSc only (`-<prefix>ksp_view_mat binary:<file>::append`,
+  `-<prefix>ksp_view_rhs ...`): 4 systems for Manta (prediction and one
+  correction per step), 6 for the prototype (prediction and two
+  corrections per step), 4.65 GB each. The program of Manta also writes
+  the coordinates and the component of the node of each of its unknowns
+  and its rows per process (`FM_DUMP_DOFS`); `beam-mesh` prints the rows
+  of each process of the prototype.
+- `cases/manta/adastra/dof-map.py` matches the unknowns of the two codes
+  (the nodes of the parts by their coordinates, the rows of the prototype
+  by the global numbers of the vertices): all the 6,502,275 rows.
+- `cases/manta/amg-ordering.c` (PETSc 3.24.1 and hypre 3.2.0 of the
+  campaign, `cases/beam/petsc-cg-amg.txt`) loads each system with the
+  ownership of the code which wrote it and solves it in: its own numbering
+  (twice: the solve is deterministic, the same iterations as in the code);
+  the numbering and the ownership of the other code (`map`); reverse
+  Cuthill-McKee (`MATORDERINGRCM`) of the graph of the nodes of the
+  diagonal block of each process, ownership unchanged; the nodes of each
+  process in reverse order; three random orders of the nodes inside each
+  process (the three components of a node stay contiguous, as BoomerAMG
+  with 3 functions expects them).
+
+**The same systems.** Mapped into the numbering of the prototype, the
+matrices of Manta differ from the ones of the prototype by 1.2e-16
+(relative Frobenius norm) for the first three systems, 6e-7 for the
+correction of the second step (the states differ after a step solved
+with one or two corrections); the right-hand side of the first prediction
+is the opposite of the one of the prototype to 3e-16 (sign convention). With
+Jacobi, the four numberings give the same residual after 200 iterations
+(2.08275e+07): the permutations are exact.
+
+**Iterations and setups** (sum of the iterations over the systems of each
+code; mean of the setups of BoomerAMG, `KSPSetUp`; locality: mean distance
+|i - j| of the entries of the diagonal block of each process):
+
+| numbering | Manta's 4 systems: iterations | setup (s) | prototype's 6 systems: iterations | setup (s) | locality |
+|---|---|---|---|---|---|
+| Manta's | **164** (24 58 24 58) | **1.000** | 262 (23 55 50 22 58 54) | 0.995 | 1,485 |
+| the prototype's | 158 (23 56 23 56) | 1.075 | **266** (23 57 59 18 59 50) | **1.096** | 7,780 |
+| RCM inside each process | 158 (20 59 20 59) | 1.022 | 272 (19 59 59 23 59 53) | 1.039 | 580 |
+| reverse inside each process | 168 | 0.989 | 252 | 1.023 | as the code's |
+| random inside each process (3 seeds) | 154, 162, 162 | 1.16-1.20 | 266, 273, 271 | 1.19 | 10,470 |
+
+- **The iterations follow neither the code nor, systematically, the
+  numbering.** On the first prediction, the same system in both codes,
+  the numbering of the prototype takes 23 iterations on both matrices,
+  the one of Manta 24 on Manta's matrix and 23 on the prototype's (the
+  rounding of the assembly is enough to change one iteration). Changing
+  the numbering changes each resolution by up to 10 % either way (random
+  orders: 17 to 23 iterations for the first prediction of the prototype),
+  and over the systems by -6 to +3 %: the systems of Manta take 4 % fewer
+  iterations in the numbering of the prototype, the ones of the prototype
+  1.5 % fewer in the numbering of Manta.
+- **The gap of the computations comes from their Newton iterations.** At
+  the first two steps, the prototype makes two corrections, Manta one.
+  These steps are almost linear: after a correction, the Newton residual
+  is about the residual left by the conjugate gradient of the prediction
+  times the one left by the correction, each stopped at 1e-4 in the natural
+  norm but leaving 0.8e-4 to 1.7e-4 in the norm of the residual, and the
+  Newton tolerance is 1e-8 = (1e-4)^2: 1.271e-4 x 1.025e-4 = 1.30e-8 for
+  the prototype at step 1 (printed by its Newton: 1.30179e-08), 1.616e-4 x
+  0.874e-4 = 1.41e-8 at step 2 (printed: 1.46e-8), above 1e-8, so a second
+  correction; 1.030e-4 x 0.840e-4 = 0.87e-8 for Manta at both steps,
+  below. In the computation of job 6158693,
+  these two corrections cost 59 + 55 = 114 of the 145 extra iterations of
+  the prototype; the other 31 over the 43 resolutions common to both
+  codes (0.7 per resolution, 1.7 %) are within the effect of the
+  numbering. Which code needs the extra corrections is a matter of
+  chance: in the computations with the partition of Zoltan, Manta made 34
+  Newton iterations and the prototype 33 to 35.
+- **The setups follow the locality of the numbering.** The numbering of
+  the prototype (the vertices of MFEM after refinement: the new vertices
+  of each refinement after the old ones, far from their neighbours) makes
+  the setups of BoomerAMG 8 to 10 % longer than the numbering of Manta, on
+  the matrices of both codes (1.075 against 1.000 s, 1.096 against 0.995
+  s); random orders 16 to 20 %. The time of an iteration (65 to 71 ms) varies by
+  as much from one repetition to the next: no effect is measured there.
+- **Reverse Cuthill-McKee for the prototype**: setups 5 % shorter (1.039
+  against 1.096 s) and 2 % more iterations (272 against 266, within the
+  effect of the numbering): about 2.5 s of the 200 s of the loop at 6.5 M
+  unknowns (45 setups of 1.07 s), not worth adopting for the iterations;
+  for the setups, a numbering as local as Manta's (1,485) would gain at
+  most 10 % of them, about 5 s (2.5 % of the loop). If wanted, it can be
+  done in the prototype only, without changing the partition: renumber the
+  vertices of each process of the `ParMesh` before the spaces are built
+  (for instance by sorting them along a space-filling curve, or by the
+  reverse Cuthill-McKee of the graph of the vertices), in mfem-mgis where
+  the mesh is refined. Not implemented.
+
+## Where the memory goes
+
+Memory of the processes at the phases of the two codes (mesh refined 6
+times, 192 processes, job 6161640; resident set and its high-water mark
+from /proc/self/status, heap in use from `mallinfo2`, mean and maximum
+over the processes, GB; `FM_MEMORY_REPORT=1` of the program of Manta,
+`--memory-report` of the beam, `cases/beam/memory-report.hxx`; options of
+PETSc `-log_view -log_view_memory -memory_view`):
+
+| Manta | resident | high-water mark | heap |
+|---|---|---|---|
+| start (libraries, MPI) | 0.077 / 0.079 | 0.077 / 0.079 | 0.056 |
+| mesh read (192 parts, gmsh) | 0.159 / 0.167 | 0.159 / 0.167 | 0.128 |
+| objects created (fields, formulations, systems) | 0.161 / 0.170 | | 0.129 |
+| initialised (`rm.init`: unknowns, constraint sets) | 0.317 / 0.338 | 0.317 / 0.338 | 0.273 |
+| **first assembly** (matrix, its preallocation) | 0.777 / 0.853 | **0.836 / 0.908** | 0.851 |
+| first resolution (setup of BoomerAMG included) | 0.926 / 0.987 | 0.926 / 0.995 | 0.950 |
+| end of step 1 | 0.949 / 1.023 | 1.020 / 1.101 | 0.978 |
+| end of step 10 | 0.985 / 1.065 | **1.073 / 1.144** | 0.981 |
+
+| prototype (`petsc`) | resident | high-water mark | heap |
+|---|---|---|---|
+| start | 0.076 / 0.079 | 0.076 / 0.079 | 0.054 |
+| problem built (mesh refined, spaces) | 0.101 / 0.104 | 0.101 / 0.104 | 0.077 |
+| before the loop (behaviours, conditions, solvers) | 0.152 / 0.157 | 0.152 / 0.157 | 0.124 |
+| end of step 1 (assemblies, setups of BoomerAMG) | 0.580 / 0.616 | 0.626 / 0.665 | 0.433 |
+| end of step 10 | 0.711 / 0.778 | **0.745 / 0.795** | 0.455 |
+
+- **The peak of Manta is made at its first assembly**: +0.52 GB per
+  process of resident memory (0.317 to 0.836 GB of high-water mark, heap
+  +0.58 GB), half of its final peak. The log of PETSc places 254 MB of it in
+  `MatSetPreallocationCOO` (increase of the high-water mark of the memory
+  allocated by PETSc, per process: the matrix preallocated from the
+  coordinates of the entries of each element, the arrays of the COO
+  assembly kept with it); the rest is Manta's (its assembly data, its
+  unknowns: `rm.init` +0.16 GB). BoomerAMG then adds 0.09 GB, the steps
+  0.15 GB of high-water mark. The reading of the parts costs 0.08 GB; the
+  model of gmsh is cleared by the reader ("Done clearing all models"), and
+  the heap in use is above the resident memory: no freed memory to give
+  back (`malloc_trim` would not help).
+- **The prototype** peaks at 0.745 GB (0.795 at most): its memory of PETSc
+  is the same as Manta's (334 and 326 MB of high-water mark of the memory
+  allocated by PETSc), Manta adds about 0.33 GB per process of its own.
+- **Extrapolated to the mesh refined 7 times** (the part above the 0.077 GB
+  of the start grows with the number of elements of a process: 0.13 GB at
+  -r 5 (job 6158671, Slurm), 1.00 GB at -r 6): 0.077 + 8 x 0.996 = 8.0 GB per process on
+  average, 8.6 GB for the largest (estimates), 770 to 830 GB per node
+  against 538; the first assembly alone would reach about 6.2 GB per
+  process, which is where Manta was killed at 5.48 GB (job 6158675).
+- **No change on our side makes it fit**: the memory is in the matrix of
+  Manta and its assembly (`LinearSystem`), in BoomerAMG and in the
+  unknowns of Manta, not in the program of the beam (its own fields and
+  vectors: a few MB); the mesh is not kept twice. The mesh refined 7 times
+  stays out of reach of Manta on two nodes.
 
 ## Times per phase
 

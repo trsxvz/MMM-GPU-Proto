@@ -1,0 +1,3698 @@
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3156593 236260357  0.000    13  113    74.8  -4.208e+08   2.707e+09
+  2 1004737 184515191  0.000    30  313   183.6  -7.220e+08   3.337e+09
+  3  277842  90815702  0.001    38  613   326.9  -9.756e+08   3.790e+09
+  4   68908  31390286  0.007    63  910   455.5  -1.583e+09   4.090e+09
+  5   15467   7438009  0.031    57 1369   480.9  -1.252e+10   3.279e+10
+  6    3355   1178363  0.105    64 1038   351.2  -5.300e+10   4.588e+10
+  7     596     91514  0.258    54  344   153.5  -5.893e+09   4.873e+10
+  8     103      5103  0.481    20   88    49.5  -1.521e+11   1.686e+11
+  9      16       240  0.938    10   16    15.0  -2.752e+09   1.471e+11
+ 10       6        36  1.000     6    6     6.0  -1.928e+08   7.989e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3156593   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3156593 x 1004737   1    4   4.0  -1.219e-02   1.000e+00   2.812e-01   1.000e+00
+  2 1004737 x 277842    1    4   3.9  -1.908e-01   1.000e+00   9.194e-02   1.001e+00
+  3  277842 x 68908     1    4   3.9  -1.040e+02   1.050e+02   4.943e-02   1.000e+00
+  4   68908 x 15467     1    4   3.8  -2.961e+03   1.116e+03   4.672e-02   1.040e+00
+  5   15467 x 3355      0    4   3.5  -4.011e+01   5.466e+01  -8.954e-01   1.356e+00
+  6    3355 x 596       1    4   2.8  -1.987e+01   3.841e+01  -8.059e-02   1.270e+00
+  7     596 x 103       1    4   2.4  -1.254e+02   1.264e+02   1.245e-01   1.054e+00
+  8     103 x 16        1    4   1.6   2.668e-02   1.000e+00   2.508e-01   1.000e+00
+  9      16 x 6         1    2   1.3   3.365e-01   1.000e+00   4.411e-01   1.000e+00
+
+
+     Complexity:   grid = 1.696314
+               operator = 2.918807
+                 memory = 3.000595
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 0 natural: iterations 23 (CONVERGED_RTOL) | setup 1.173 s | solve 1.550 s | 64.59 ms per iteration | true residual 1.271e-04 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3142522 236687788  0.000    14  113    75.3  -4.208e+08   2.638e+09
+  2  992767 184525511  0.000    25  327   185.9  -6.798e+08   3.488e+09
+  3  268973  88607677  0.001    40  605   329.4  -1.210e+09   3.788e+09
+  4   67904  31338750  0.007    40  878   461.5  -1.740e+09   4.159e+09
+  5   15208   7299102  0.032    73 1209   480.0  -2.046e+13   2.048e+13
+  6    3357   1171499  0.104    65  827   349.0  -4.196e+09   3.752e+10
+  7     597     89475  0.251    59  327   149.9  -7.820e+09   9.072e+10
+  8      87      3589  0.474    21   70    41.3  -2.929e+09   7.391e+10
+  9      18       266  0.821     6   17    14.8  -9.370e+08   1.125e+11
+ 10       6        36  1.000     6    6     6.0  -7.471e+08   7.139e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3142522   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3142522 x 992767    1    4   4.0  -3.546e-03   1.000e+00   2.891e-01   1.000e+00
+  2  992767 x 268973    1    4   3.9  -2.429e-01   1.061e+00   9.447e-02   1.002e+00
+  3  268973 x 67904     1    4   3.8  -1.115e+01   1.381e+01   5.631e-02   1.000e+00
+  4   67904 x 15208     1    4   3.8  -1.583e+03   1.583e+03  -7.049e-01   1.004e+00
+  5   15208 x 3357      1    4   3.4  -2.430e+02   5.020e+02  -1.035e+00   1.000e+00
+  6    3357 x 597       0    4   2.8  -3.584e+01   3.684e+01   0.000e+00   1.023e+00
+  7     597 x 87        1    4   2.2  -1.236e+01   5.008e+00   1.053e-01   1.000e+00
+  8      87 x 18        1    4   1.9   7.825e-02   1.000e+00   2.722e-01   1.000e+00
+  9      18 x 6         1    2   1.1   2.543e-01   1.000e+00   3.602e-01   1.000e+00
+
+
+     Complexity:   grid = 1.690749
+               operator = 2.911952
+                 memory = 2.993497
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 0 map:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/proto-in-manta.q:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/manta-layout.txt: iterations 23 (CONVERGED_RTOL) | setup 0.973 s | solve 1.532 s | 63.83 ms per iteration | true residual 1.272e-04 | locality 1485.1, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3107364 234908206  0.000    14  112    75.6  -4.297e+08   2.502e+09
+  2 1102879 198519283  0.000    20  322   180.0  -7.046e+08   3.503e+09
+  3  372367 121248677  0.001    38  682   325.6  -1.171e+09   3.792e+09
+  4   96928  44931002  0.005    68 1066   463.6  -1.659e+09   4.052e+09
+  5   22308  11236518  0.023    87 1168   503.7  -2.138e+09   5.520e+09
+  6    4807   1865713  0.081    65 1017   388.1  -2.547e+11   2.380e+11
+  7     873    158317  0.208    57  380   181.3  -2.605e+10   5.930e+10
+  8     135      8175  0.449    21  107    60.6  -1.042e+10   1.017e+11
+  9      27       481  0.660    10   27    17.8  -3.751e+09   9.511e+10
+ 10       8        58  0.906     6    8     7.2  -6.380e+06   1.005e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3107364   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3107364 x 1102879   1    4   3.9   1.686e-03   1.000e+00   3.055e-01   1.000e+00
+  2 1102879 x 372367    1    4   3.9  -1.599e-01   1.000e+00   8.263e-02   1.007e+00
+  3  372367 x 96928     1    4   3.9  -2.064e+01   2.164e+01   5.124e-02   1.000e+00
+  4   96928 x 22308     1    4   3.8  -1.181e+03   2.777e+03   2.713e-02   1.000e+00
+  5   22308 x 4807      0    4   3.5  -1.291e+03   7.960e+02   0.000e+00   1.007e+00
+  6    4807 x 873       1    4   2.9  -5.284e+01   3.185e+01   5.648e-02   1.405e+00
+  7     873 x 135       1    4   2.4  -1.212e+00   2.799e+00   1.214e-01   1.085e+00
+  8     135 x 27        1    4   1.9  -8.176e-02   1.000e+00   7.884e-02   1.000e+00
+  9      27 x 8         1    2   1.3   3.512e-01   1.000e+00   3.808e-01   1.000e+00
+
+
+     Complexity:   grid = 1.724008
+               operator = 3.131599
+                 memory = 3.213596
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 0 rcm: iterations 19 (CONVERGED_RTOL) | setup 1.020 s | solve 1.385 s | 69.23 ms per iteration | true residual 1.425e-04 | locality 580.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3175900 236777988  0.000    15  113    74.6  -4.081e+08   2.707e+09
+  2 1002091 186101647  0.000    26  327   185.7  -6.670e+08   3.740e+09
+  3  249337  80200389  0.001    47  585   321.7  -1.046e+09   4.087e+09
+  4   61005  27564181  0.007    64  880   451.8  -1.439e+09   4.248e+09
+  5   13581   6430103  0.035    65 1145   473.5  -4.089e+09   8.345e+09
+  6    2988   1019442  0.114    80  849   341.2  -1.170e+13   1.655e+13
+  7     541     76731  0.262    54  277   141.8  -3.839e+10   1.802e+12
+  8      86      3798  0.514    22   79    44.2  -5.990e+10   2.253e+12
+  9      14       172  0.878     8   14    12.3  -1.080e+11   2.279e+12
+ 10       5        25  1.000     5    5     5.0   1.000e+07   1.703e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3175900   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3175900 x 1002091   1    4   4.0  -2.033e-02   1.000e+00   2.950e-01   1.000e+00
+  2 1002091 x 249337    1    4   3.9  -1.285e-01   1.000e+00   1.007e-01   1.010e+00
+  3  249337 x 61005     1    4   3.8  -2.616e+01   2.716e+01   4.716e-02   1.000e+00
+  4   61005 x 13581     1    4   3.8  -1.694e+02   1.718e+02   2.273e-02   1.001e+00
+  5   13581 x 2988      0    4   3.4  -5.025e+01   7.105e+01   0.000e+00   1.793e+01
+  6    2988 x 541       0    4   2.7  -1.238e+01   8.211e+00   0.000e+00   8.211e+00
+  7     541 x 86        1    4   2.2  -7.065e-01   2.238e+00   1.491e-01   2.238e+00
+  8      86 x 14        1    3   1.6   1.271e-01   1.713e+00   3.186e-01   1.713e+00
+  9      14 x 5         1    2   1.3   1.231e-01   1.004e+00   1.231e-01   1.004e+00
+
+
+     Complexity:   grid = 1.692919
+               operator = 2.871783
+                 memory = 2.953743
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 0 reverse: iterations 23 (CONVERGED_RTOL) | setup 0.994 s | solve 1.511 s | 62.94 ms per iteration | true residual 1.109e-04 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3141012 236797150  0.000    14  112    75.4  -4.416e+08   2.690e+09
+  2  981814 184805742  0.000    24  326   188.2  -7.177e+08   3.470e+09
+  3  247858  80547910  0.001    32  608   325.0  -1.165e+09   3.959e+09
+  4   61654  28109092  0.007    55  882   455.9  -1.614e+09   4.157e+09
+  5   13821   6569545  0.034    66 1132   475.3  -2.767e+09   7.581e+09
+  6    3090   1084372  0.114    70  814   350.9  -9.459e+09   1.973e+10
+  7     579     91613  0.273    60  347   158.2  -1.430e+10   6.784e+10
+  8     105      5867  0.532    23   97    55.9  -2.376e+10   8.911e+10
+  9      21       369  0.837    11   21    17.6  -4.265e+08   8.403e+10
+ 10       6        36  1.000     6    6     6.0   1.000e+07   9.621e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3141012   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3141012 x 981814    1    4   4.0  -9.220e-03   1.000e+00   2.812e-01   1.000e+00
+  2  981814 x 247858    1    4   3.9  -4.013e-01   1.032e+00   8.000e-02   1.009e+00
+  3  247858 x 61654     1    4   3.8  -2.973e+00   2.197e+00   5.867e-02   1.000e+00
+  4   61654 x 13821     0    4   3.8  -2.335e+02   1.468e+02   0.000e+00   1.000e+00
+  5   13821 x 3090      0    4   3.5  -2.391e+02   1.234e+02  -9.751e-02   1.002e+00
+  6    3090 x 579       0    4   2.9  -4.950e+00   5.655e+00   0.000e+00   2.049e+00
+  7     579 x 105       1    4   2.6  -6.346e+00   7.542e+00   1.182e-01   1.196e+00
+  8     105 x 21        1    4   1.8   4.327e-02   1.010e+00   1.701e-01   1.010e+00
+  9      21 x 6         1    2   1.3   1.804e-01   1.000e+00   4.107e-01   1.000e+00
+
+
+     Complexity:   grid = 1.684370
+               operator = 2.871217
+                 memory = 2.952730
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 0 random:1: iterations 17 (CONVERGED_RTOL) | setup 1.162 s | solve 1.170 s | 65.01 ms per iteration | true residual 1.645e-04 | locality 10470.8, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3140516 236781214  0.000    15  112    75.4  -4.245e+08   2.684e+09
+  2  982207 184828051  0.000    25  331   188.2  -7.140e+08   3.402e+09
+  3  247812  80481670  0.001    38  565   324.8  -1.138e+09   3.850e+09
+  4   61640  28113386  0.007    46  908   456.1  -1.788e+09   4.195e+09
+  5   13747   6502937  0.034    50 1112   473.0  -4.492e+09   7.859e+09
+  6    3023   1026355  0.112    66  802   339.5  -2.415e+11   2.581e+11
+  7     538     76418  0.264    41  272   142.0  -5.748e+09   5.270e+10
+  8      81      3295  0.502    24   72    40.7  -3.655e+09   5.070e+10
+  9      16       210  0.820     9   16    13.1  -1.919e+09   7.543e+10
+ 10       6        36  1.000     6    6     6.0   1.000e+07   8.150e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3140516   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3140516 x 982207    1    4   4.0  -2.033e-02   1.000e+00   2.950e-01   1.000e+00
+  2  982207 x 247812    1    4   3.9  -2.637e-01   1.011e+00   1.040e-01   1.002e+00
+  3  247812 x 61640     1    4   3.8  -1.857e+03   1.858e+03   6.273e-02   1.000e+00
+  4   61640 x 13747     1    4   3.8  -3.705e+01   2.547e+01   2.531e-02   1.007e+00
+  5   13747 x 3023      0    4   3.5  -1.508e+02   4.285e+02  -4.654e+00   1.227e+00
+  6    3023 x 538       0    4   2.8  -3.756e+01   1.552e+01   0.000e+00   1.008e+00
+  7     538 x 81        1    4   2.3  -2.122e+00   2.227e+00   9.160e-02   1.000e+00
+  8      81 x 16        1    3   1.8   6.593e-02   1.000e+00   3.240e-01   1.000e+00
+  9      16 x 6         0    2   1.2   2.165e-01   9.971e-01   0.000e+00   1.000e+00
+
+
+     Complexity:   grid = 1.684312
+               operator = 2.870528
+                 memory = 2.952026
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 0 random:2: iterations 23 (CONVERGED_RTOL) | setup 1.166 s | solve 1.571 s | 65.46 ms per iteration | true residual 1.576e-04 | locality 10470.5, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3140724 236789720  0.000    16  112    75.4  -4.081e+08   2.707e+09
+  2  982550 184919134  0.000    26  325   188.2  -6.787e+08   3.525e+09
+  3  248123  80605773  0.001    45  568   324.9  -1.030e+09   3.984e+09
+  4   61769  28146955  0.007    55  926   455.7  -1.955e+09   4.231e+09
+  5   13788   6518626  0.034    45 1076   472.8  -3.172e+09   1.526e+10
+  6    3034   1036232  0.113    68  814   341.5  -4.568e+10   6.471e+10
+  7     563     83355  0.263    40  323   148.1  -7.417e+12   1.282e+13
+  8     100      5062  0.506    23   96    50.6  -2.657e+09   1.336e+11
+  9      20       352  0.880    13   20    17.6  -3.360e+09   1.420e+11
+ 10       6        36  1.000     6    6     6.0   1.000e+07   1.149e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3140724   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3140724 x 982550    1    4   4.0  -8.572e-03   1.000e+00   2.812e-01   1.000e+00
+  2  982550 x 248123    1    4   3.9  -1.863e-01   1.000e+00   1.034e-01   1.007e+00
+  3  248123 x 61769     1    4   3.8  -9.700e+00   1.070e+01   6.343e-02   1.000e+00
+  4   61769 x 13788     1    4   3.8  -1.974e+02   1.821e+02  -1.746e-01   1.059e+00
+  5   13788 x 3034      0    4   3.4  -8.783e+01   4.032e+01  -2.711e-01   2.561e+00
+  6    3034 x 563       0    4   2.8  -8.002e+01   1.383e+02   0.000e+00   5.423e+00
+  7     563 x 100       0    4   2.5  -6.155e+00   4.073e+00   0.000e+00   1.053e+00
+  8     100 x 20        1    4   2.0  -2.229e-01   1.223e+00   3.857e-01   1.015e+00
+  9      20 x 6         1    2   1.4   2.149e-01   1.000e+00   2.204e-01   1.000e+00
+
+
+     Complexity:   grid = 1.684480
+               operator = 2.871543
+                 memory = 2.953058
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 0 random:3: iterations 23 (CONVERGED_RTOL) | setup 1.145 s | solve 1.582 s | 65.93 ms per iteration | true residual 1.488e-04 | locality 10471.1, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3156593 236260357  0.000    13  113    74.8  -4.208e+08   2.707e+09
+  2 1004737 184515191  0.000    30  313   183.6  -7.220e+08   3.337e+09
+  3  277842  90815702  0.001    38  613   326.9  -9.756e+08   3.790e+09
+  4   68908  31390286  0.007    63  910   455.5  -1.583e+09   4.090e+09
+  5   15467   7438009  0.031    57 1369   480.9  -1.252e+10   3.279e+10
+  6    3355   1178363  0.105    64 1038   351.2  -5.300e+10   4.588e+10
+  7     596     91514  0.258    54  344   153.5  -5.893e+09   4.873e+10
+  8     103      5103  0.481    20   88    49.5  -1.521e+11   1.686e+11
+  9      16       240  0.938    10   16    15.0  -2.752e+09   1.471e+11
+ 10       6        36  1.000     6    6     6.0  -1.928e+08   7.989e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3156593   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3156593 x 1004737   1    4   4.0  -1.219e-02   1.000e+00   2.812e-01   1.000e+00
+  2 1004737 x 277842    1    4   3.9  -1.908e-01   1.000e+00   9.194e-02   1.001e+00
+  3  277842 x 68908     1    4   3.9  -1.040e+02   1.050e+02   4.943e-02   1.000e+00
+  4   68908 x 15467     1    4   3.8  -2.961e+03   1.116e+03   4.672e-02   1.040e+00
+  5   15467 x 3355      0    4   3.5  -4.011e+01   5.466e+01  -8.954e-01   1.356e+00
+  6    3355 x 596       1    4   2.8  -1.987e+01   3.841e+01  -8.059e-02   1.270e+00
+  7     596 x 103       1    4   2.4  -1.254e+02   1.264e+02   1.245e-01   1.054e+00
+  8     103 x 16        1    4   1.6   2.668e-02   1.000e+00   2.508e-01   1.000e+00
+  9      16 x 6         1    2   1.3   3.365e-01   1.000e+00   4.411e-01   1.000e+00
+
+
+     Complexity:   grid = 1.696314
+               operator = 2.918807
+                 memory = 3.000595
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 0 natural: iterations 23 (CONVERGED_RTOL) | setup 1.069 s | solve 1.555 s | 64.81 ms per iteration | true residual 1.271e-04 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3156593 236260357  0.000    13  113    74.8  -4.208e+08   2.707e+09
+  2 1004762 184518526  0.000    30  313   183.6  -7.220e+08   3.337e+09
+  3  277876  90821506  0.001    38  615   326.8  -9.756e+08   3.790e+09
+  4   68881  31391333  0.007    67  905   455.7  -1.583e+09   4.097e+09
+  5   15562   7505740  0.031    55 1204   482.3  -5.197e+10   3.279e+10
+  6    3474   1248498  0.103    62  911   359.4  -6.960e+09   4.319e+10
+  7     644    104852  0.253    45  325   162.8  -1.189e+10   6.436e+10
+  8     105      5611  0.509    21   91    53.4  -8.520e+09   1.041e+11
+  9      20       334  0.835     9   20    16.7  -2.882e+09   1.377e+11
+ 10       7        49  1.000     7    7     7.0  -4.506e+08   1.464e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3156593   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3156593 x 1004762   1    4   4.0  -1.219e-02   1.000e+00   2.812e-01   1.000e+00
+  2 1004762 x 277876    1    4   3.9  -1.908e-01   1.000e+00   9.194e-02   1.001e+00
+  3  277876 x 68881     1    4   3.9  -1.040e+02   1.050e+02   4.943e-02   1.000e+00
+  4   68881 x 15562     1    4   3.8  -2.961e+03   1.116e+03   4.599e-02   1.000e+00
+  5   15562 x 3474      0    4   3.5  -4.334e+02   3.729e+02   0.000e+00   1.270e+00
+  6    3474 x 644       1    4   2.8  -6.432e+00   7.373e+00   4.671e-02   1.104e+00
+  7     644 x 105       1    4   2.4  -8.752e+00   9.752e+00   1.530e-01   1.005e+00
+  8     105 x 20        1    4   1.7  -1.079e+00   1.714e+00   1.543e-01   1.000e+00
+  9      20 x 7         1    2   1.5   3.582e-01   1.000e+00   4.121e-01   1.000e+00
+
+
+     Complexity:   grid = 1.696360
+               operator = 2.919371
+                 memory = 3.001159
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 1 natural: iterations 57 (CONVERGED_RTOL) | setup 1.073 s | solve 3.739 s | 64.46 ms per iteration | true residual 1.025e-04 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3142522 236687788  0.000    14  113    75.3  -4.208e+08   2.638e+09
+  2  992789 184529459  0.000    25  327   185.9  -6.798e+08   3.488e+09
+  3  268993  88617167  0.001    40  606   329.4  -1.139e+09   3.788e+09
+  4   67870  31310486  0.007    40  908   461.3  -1.672e+09   4.159e+09
+  5   15188   7278196  0.032    72 1215   479.2  -2.046e+13   2.048e+13
+  6    3379   1188343  0.104    63  914   351.7  -2.299e+10   6.443e+10
+  7     604     91162  0.250    59  284   150.9  -1.705e+10   9.561e+10
+  8     102      5170  0.497    23   85    50.7  -8.648e+09   1.055e+11
+  9      19       305  0.845    10   19    16.1  -3.372e+09   1.403e+11
+ 10       8        60  0.938     6    8     7.5  -1.549e+09   8.669e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3142522   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3142522 x 992789    1    4   4.0  -3.546e-03   1.000e+00   2.891e-01   1.000e+00
+  2  992789 x 268993    1    4   3.9  -2.429e-01   1.061e+00   9.447e-02   1.002e+00
+  3  268993 x 67870     1    4   3.8  -1.115e+01   1.381e+01   5.631e-02   1.000e+00
+  4   67870 x 15188     1    4   3.8  -2.572e+03   2.396e+03  -7.049e-01   1.000e+00
+  5   15188 x 3379      0    4   3.5  -1.537e+02   1.547e+02  -1.045e+00   1.000e+00
+  6    3379 x 604       0    4   2.8  -4.885e+01   3.545e+01  -3.127e-02   1.171e+00
+  7     604 x 102       1    4   2.4  -2.095e+01   1.041e+01   1.518e-01   1.001e+00
+  8     102 x 19        1    3   1.8   9.607e-02   1.000e+00   3.206e-01   1.000e+00
+  9      19 x 8         1    2   1.5   2.545e-01   1.000e+00   4.966e-01   1.000e+00
+
+
+     Complexity:   grid = 1.690754
+               operator = 2.911898
+                 memory = 2.993444
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 1 map:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/proto-in-manta.q:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/manta-layout.txt: iterations 55 (CONVERGED_RTOL) | setup 0.983 s | solve 3.685 s | 65.80 ms per iteration | true residual 9.102e-05 | locality 1485.1, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3107364 234908206  0.000    14  112    75.6  -4.297e+08   2.502e+09
+  2 1102875 198517981  0.000    20  322   180.0  -7.046e+08   3.503e+09
+  3  372367 121243113  0.001    38  681   325.6  -1.171e+09   3.792e+09
+  4   96973  44940013  0.005    68 1064   463.4  -1.659e+09   4.052e+09
+  5   22218  11186220  0.023    87 1148   503.5  -2.099e+09   5.322e+09
+  6    4825   1876251  0.081    67 1062   388.9  -1.086e+10   1.431e+10
+  7     947    179873  0.201    70  413   189.9  -8.309e+09   1.762e+10
+  8     159     10507  0.416    27  119    66.1  -1.433e+10   5.835e+10
+  9      26       458  0.678     8   26    17.6  -2.880e+09   1.353e+11
+ 10       9        81  1.000     9    9     9.0  -4.552e+09   1.450e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3107364   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3107364 x 1102875   1    4   3.9   1.686e-03   1.000e+00   3.055e-01   1.000e+00
+  2 1102875 x 372367    1    4   3.9  -1.599e-01   1.000e+00   8.263e-02   1.007e+00
+  3  372367 x 96973     1    4   3.9  -3.886e+01   2.560e+01   5.124e-02   1.000e+00
+  4   96973 x 22218     1    4   3.8  -1.361e+02   1.575e+02   5.617e-02   1.003e+00
+  5   22218 x 4825      0    4   3.5  -7.051e+03   3.133e+03   0.000e+00   1.000e+00
+  6    4825 x 947       0    4   2.9  -3.040e+02   1.941e+02   0.000e+00   1.005e+00
+  7     947 x 159       1    4   2.4  -5.712e+00   3.369e+00   9.669e-02   1.000e+00
+  8     159 x 26        1    4   1.8  -2.969e+01   1.069e+01   3.062e-01   1.000e+00
+  9      26 x 9         1    3   1.6   2.083e-01   1.000e+00   3.678e-01   1.000e+00
+
+
+     Complexity:   grid = 1.724018
+               operator = 3.131551
+                 memory = 3.213551
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 1 rcm: iterations 59 (CONVERGED_RTOL) | setup 1.033 s | solve 4.400 s | 73.33 ms per iteration | true residual 7.603e-05 | locality 580.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3175900 236777988  0.000    15  113    74.6  -4.081e+08   2.707e+09
+  2 1002097 186102311  0.000    26  327   185.7  -6.670e+08   3.740e+09
+  3  249333  80198877  0.001    47  587   321.7  -1.046e+09   4.087e+09
+  4   61118  27632840  0.007    64  873   452.1  -1.439e+09   4.249e+09
+  5   13612   6448728  0.035    65 1225   473.8  -1.353e+10   1.102e+10
+  6    2992   1014908  0.113    70  792   339.2  -1.172e+11   9.874e+10
+  7     524     72550  0.264    43  296   138.5  -4.892e+10   2.321e+11
+  8      71      2761  0.548    19   66    38.9  -4.472e+09   9.215e+10
+  9      15       189  0.840     8   15    12.6  -5.947e+08   1.142e+11
+ 10       5        25  1.000     5    5     5.0   1.000e+07   1.111e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3175900   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3175900 x 1002097   1    4   4.0  -2.033e-02   1.000e+00   2.950e-01   1.000e+00
+  2 1002097 x 249333    1    4   3.9  -1.285e-01   1.000e+00   1.007e-01   1.010e+00
+  3  249333 x 61118     1    4   3.8  -6.862e+00   1.003e+01   4.952e-02   1.000e+00
+  4   61118 x 13612     1    4   3.8  -7.162e+02   3.717e+02  -1.556e-02   1.000e+00
+  5   13612 x 2992      0    4   3.4  -2.551e+02   1.370e+02   0.000e+00   1.915e+00
+  6    2992 x 524       1    4   2.8  -1.751e+02   1.761e+02  -1.041e-01   2.674e+00
+  7     524 x 71        0    4   2.1  -5.420e-01   1.542e+00   0.000e+00   1.166e+00
+  8      71 x 15        1    4   1.6   1.294e-01   1.000e+00   3.052e-01   1.002e+00
+  9      15 x 5         1    2   1.2   3.054e-01   1.000e+00   3.091e-01   1.000e+00
+
+
+     Complexity:   grid = 1.692937
+               operator = 2.872050
+                 memory = 2.954010
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 1 reverse: iterations 58 (CONVERGED_RTOL) | setup 1.023 s | solve 4.163 s | 70.56 ms per iteration | true residual 9.312e-05 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3141012 236797150  0.000    14  112    75.4  -4.416e+08   2.690e+09
+  2  981825 184807901  0.000    24  326   188.2  -7.177e+08   3.470e+09
+  3  247881  80556429  0.001    34  611   325.0  -1.165e+09   3.959e+09
+  4   61541  28048761  0.007    55  875   455.8  -1.615e+09   4.309e+09
+  5   13760   6510208  0.034    64 1112   473.1  -2.690e+09   6.641e+09
+  6    3055   1049845  0.112    68  762   343.6  -1.870e+10   2.112e+10
+  7     544     79946  0.270    40  308   147.0  -8.877e+09   5.701e+10
+  8      93      4585  0.530    20   83    49.3  -1.563e+10   6.612e+10
+  9      16       238  0.930     9   16    14.9  -1.576e+07   9.616e+10
+ 10       6        36  1.000     6    6     6.0   1.000e+07   1.011e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3141012   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3141012 x 981825    1    4   4.0  -9.220e-03   1.000e+00   2.812e-01   1.000e+00
+  2  981825 x 247881    1    4   3.9  -4.013e-01   1.032e+00   8.000e-02   1.009e+00
+  3  247881 x 61541     1    4   3.8  -9.059e+00   1.208e+01   5.867e-02   1.000e+00
+  4   61541 x 13760     0    4   3.8  -8.093e+02   1.459e+03   0.000e+00   1.000e+00
+  5   13760 x 3055      0    4   3.4  -3.514e+02   2.801e+02  -3.411e-01   1.223e+00
+  6    3055 x 544       0    4   2.8  -4.817e+01   2.289e+01  -1.691e-01   1.033e+00
+  7     544 x 93        1    4   2.4  -2.359e+00   2.289e+00   2.132e-01   1.000e+00
+  8      93 x 16        1    4   1.7   4.866e-02   1.000e+00   2.512e-01   1.000e+00
+  9      16 x 6         1    2   1.3   4.615e-01   9.993e-01   4.615e-01   1.000e+00
+
+
+     Complexity:   grid = 1.684335
+               operator = 2.870673
+                 memory = 2.952182
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 1 random:1: iterations 58 (CONVERGED_RTOL) | setup 1.198 s | solve 4.450 s | 75.42 ms per iteration | true residual 8.380e-05 | locality 10470.8, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3140516 236781214  0.000    15  112    75.4  -4.245e+08   2.684e+09
+  2  982204 184827190  0.000    25  331   188.2  -7.140e+08   3.402e+09
+  3  247842  80498538  0.001    38  565   324.8  -1.138e+09   3.850e+09
+  4   61573  28041765  0.007    47  890   455.4  -1.836e+09   4.198e+09
+  5   13716   6483820  0.034    53 1076   472.7  -2.274e+09   7.139e+09
+  6    3052   1040030  0.112    59 1013   340.8  -3.816e+10   1.024e+11
+  7     566     82516  0.258    44  341   145.8  -6.589e+09   8.979e+10
+  8      81      3273  0.499    15   75    40.4  -8.647e+09   1.033e+11
+  9      17       249  0.862     9   17    14.6  -7.567e+08   1.488e+11
+ 10       6        36  1.000     6    6     6.0   1.000e+07   9.090e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3140516   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3140516 x 982204    1    4   4.0  -2.033e-02   1.000e+00   2.950e-01   1.000e+00
+  2  982204 x 247842    1    4   3.9  -2.637e-01   1.011e+00   1.040e-01   1.002e+00
+  3  247842 x 61573     1    4   3.8  -1.857e+03   1.858e+03   6.273e-02   1.000e+00
+  4   61573 x 13716     1    4   3.8  -7.171e+02   1.895e+03   3.623e-02   1.007e+00
+  5   13716 x 3052      0    4   3.4  -1.504e+02   3.463e+02   0.000e+00   1.001e+00
+  6    3052 x 566       0    4   2.7  -4.878e+00   5.878e+00   0.000e+00   1.018e+00
+  7     566 x 81        1    4   2.2  -4.356e+00   5.356e+00   9.937e-02   1.000e+00
+  8      81 x 17        1    3   1.6   1.302e-01   1.000e+00   2.470e-01   1.000e+00
+  9      17 x 6         1    2   1.4   3.559e-01   1.000e+00   3.559e-01   1.000e+00
+
+
+     Complexity:   grid = 1.684310
+               operator = 2.870337
+                 memory = 2.951835
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 1 random:2: iterations 56 (CONVERGED_RTOL) | setup 1.200 s | solve 4.081 s | 71.59 ms per iteration | true residual 6.826e-05 | locality 10470.5, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3140724 236789720  0.000    16  112    75.4  -4.081e+08   2.707e+09
+  2  982554 184919558  0.000    26  325   188.2  -6.787e+08   3.525e+09
+  3  248136  80613084  0.001    45  567   324.9  -1.030e+09   3.984e+09
+  4   61742  28121262  0.007    54  907   455.5  -1.952e+09   4.194e+09
+  5   13783   6515585  0.034    83 1202   472.7  -3.439e+09   1.143e+10
+  6    2996   1025028  0.114    79  827   342.1  -1.619e+12   1.562e+12
+  7     537     79847  0.277    41  295   148.7  -3.967e+11   3.093e+11
+  8      83      3433  0.498    20   74    41.4  -9.373e+09   3.445e+11
+  9      14       174  0.888     9   14    12.4  -4.862e+09   1.364e+11
+ 10       5        25  1.000     5    5     5.0   1.000e+07   1.310e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3140724   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3140724 x 982554    1    4   4.0  -8.572e-03   1.000e+00   2.812e-01   1.000e+00
+  2  982554 x 248136    1    4   3.9  -1.863e-01   1.000e+00   1.034e-01   1.007e+00
+  3  248136 x 61742     1    4   3.8  -9.700e+00   1.070e+01   6.343e-02   1.000e+00
+  4   61742 x 13783     1    4   3.8  -7.447e+04   2.664e+04  -1.800e-01   1.001e+00
+  5   13783 x 2996      0    4   3.4  -9.067e+01   9.724e+01  -3.828e+00   1.000e+00
+  6    2996 x 537       1    4   2.8  -8.401e+01   2.119e+02  -3.205e+00   1.000e+00
+  7     537 x 83        1    4   2.1  -5.586e+00   6.617e+00   1.169e-01   1.031e+00
+  8      83 x 14        1    3   1.7   1.125e-02   1.004e+00   9.801e-02   1.004e+00
+  9      14 x 5         1    2   1.1   2.861e-01   1.003e+00   2.861e-01   1.003e+00
+
+
+     Complexity:   grid = 1.684464
+               operator = 2.871412
+                 memory = 2.952927
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 1 random:3: iterations 53 (CONVERGED_RTOL) | setup 1.179 s | solve 3.685 s | 68.24 ms per iteration | true residual 6.993e-05 | locality 10471.1, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3156593 236260357  0.000    13  113    74.8  -4.208e+08   2.707e+09
+  2 1004762 184518526  0.000    30  313   183.6  -7.220e+08   3.337e+09
+  3  277876  90821506  0.001    38  615   326.8  -9.756e+08   3.790e+09
+  4   68881  31391333  0.007    67  905   455.7  -1.583e+09   4.097e+09
+  5   15562   7505740  0.031    55 1204   482.3  -5.197e+10   3.279e+10
+  6    3474   1248498  0.103    62  911   359.4  -6.960e+09   4.319e+10
+  7     644    104852  0.253    45  325   162.8  -1.189e+10   6.436e+10
+  8     105      5611  0.509    21   91    53.4  -8.520e+09   1.041e+11
+  9      20       334  0.835     9   20    16.7  -2.882e+09   1.377e+11
+ 10       7        49  1.000     7    7     7.0  -4.506e+08   1.464e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3156593   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3156593 x 1004762   1    4   4.0  -1.219e-02   1.000e+00   2.812e-01   1.000e+00
+  2 1004762 x 277876    1    4   3.9  -1.908e-01   1.000e+00   9.194e-02   1.001e+00
+  3  277876 x 68881     1    4   3.9  -1.040e+02   1.050e+02   4.943e-02   1.000e+00
+  4   68881 x 15562     1    4   3.8  -2.961e+03   1.116e+03   4.599e-02   1.000e+00
+  5   15562 x 3474      0    4   3.5  -4.334e+02   3.729e+02   0.000e+00   1.270e+00
+  6    3474 x 644       1    4   2.8  -6.432e+00   7.373e+00   4.671e-02   1.104e+00
+  7     644 x 105       1    4   2.4  -8.752e+00   9.752e+00   1.530e-01   1.005e+00
+  8     105 x 20        1    4   1.7  -1.079e+00   1.714e+00   1.543e-01   1.000e+00
+  9      20 x 7         1    2   1.5   3.582e-01   1.000e+00   4.121e-01   1.000e+00
+
+
+     Complexity:   grid = 1.696360
+               operator = 2.919371
+                 memory = 3.001159
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 1 natural: iterations 57 (CONVERGED_RTOL) | setup 1.084 s | solve 4.129 s | 71.19 ms per iteration | true residual 1.025e-04 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3156593 236260357  0.000    13  113    74.8  -4.208e+08   2.707e+09
+  2 1004757 184517781  0.000    30  313   183.6  -7.220e+08   3.337e+09
+  3  277896  90831906  0.001    38  613   326.9  -9.756e+08   3.790e+09
+  4   68971  31435699  0.007    66  912   455.8  -1.583e+09   4.097e+09
+  5   15554   7506288  0.031    59 1212   482.6  -1.252e+10   3.279e+10
+  6    3436   1217094  0.103    65 1021   354.2  -6.953e+09   1.825e+10
+  7     627     95423  0.243    51  326   152.2  -1.324e+11   7.668e+10
+  8     102      5338  0.513    23  101    52.3  -1.531e+10   1.111e+11
+  9      21       337  0.764    11   21    16.0  -2.338e+09   1.055e+11
+ 10       8        64  1.000     8    8     8.0  -8.648e+08   1.350e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3156593   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3156593 x 1004757   1    4   4.0  -1.219e-02   1.000e+00   2.812e-01   1.000e+00
+  2 1004757 x 277896    1    4   3.9  -1.908e-01   1.000e+00   9.194e-02   1.001e+00
+  3  277896 x 68971     1    4   3.9  -1.040e+02   1.050e+02   4.943e-02   1.000e+00
+  4   68971 x 15554     1    4   3.8  -2.961e+03   1.116e+03   3.405e-02   1.000e+00
+  5   15554 x 3436      0    4   3.4  -9.906e+02   1.466e+03   0.000e+00   1.003e+00
+  6    3436 x 627       0    4   2.7  -9.832e+00   1.689e+01   0.000e+00   1.012e+00
+  7     627 x 102       1    4   2.2  -1.278e+01   2.443e+01   1.218e-01   1.000e+00
+  8     102 x 21        1    4   1.7   7.298e-02   1.000e+00   3.658e-01   1.000e+00
+  9      21 x 8         1    3   1.6   2.564e-01   1.000e+00   3.560e-01   1.000e+00
+
+
+     Complexity:   grid = 1.696366
+               operator = 2.919418
+                 memory = 3.001204
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 2 natural: iterations 59 (CONVERGED_RTOL) | setup 1.088 s | solve 3.940 s | 65.66 ms per iteration | true residual 7.778e-05 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 12
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3142522 236687788  0.000    14  113    75.3  -4.208e+08   2.638e+09
+  2  992785 184529077  0.000    25  327   185.9  -6.798e+08   3.488e+09
+  3  268972  88605504  0.001    40  605   329.4  -1.139e+09   3.788e+09
+  4   67872  31324240  0.007    40  938   461.5  -1.672e+09   4.159e+09
+  5   15253   7325793  0.031    73 1212   480.3  -8.776e+09   1.810e+10
+  6    3304   1152204  0.106    73  890   348.7  -1.825e+10   3.100e+10
+  7     586     87894  0.256    59  312   150.0  -9.205e+09   4.682e+10
+  8     104      5392  0.499    20   95    51.8  -5.709e+09   7.726e+10
+  9      24       430  0.747    12   24    17.9  -2.441e+09   1.208e+11
+ 10      10        96  0.960     8   10     9.6  -3.376e+08   7.360e+10
+ 11       4        16  1.000     4    4     4.0   1.000e+07   1.102e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3142522   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3142522 x 992785    1    4   4.0  -3.546e-03   1.000e+00   2.891e-01   1.000e+00
+  2  992785 x 268972    1    4   3.9  -2.429e-01   1.061e+00   9.447e-02   1.002e+00
+  3  268972 x 67872     1    4   3.8  -1.648e+01   1.381e+01   5.631e-02   1.000e+00
+  4   67872 x 15253     1    4   3.8  -3.287e+02   1.489e+02   2.400e-02   1.000e+00
+  5   15253 x 3304      1    4   3.4  -1.782e+02   1.898e+02  -1.043e+00   1.253e+00
+  6    3304 x 586       0    4   2.8  -2.674e+01   1.053e+01   0.000e+00   1.447e+00
+  7     586 x 104       1    4   2.3  -3.144e+00   4.144e+00   2.219e-01   1.002e+00
+  8     104 x 24        1    4   1.9   9.032e-02   1.000e+00   1.844e-01   1.000e+00
+  9      24 x 10        1    2   1.6   1.977e-01   9.998e-01   2.404e-01   1.000e+00
+ 10      10 x 4         1    1   1.0   3.413e-01   1.000e+00   3.413e-01   1.000e+00
+
+
+     Complexity:   grid = 1.690748
+               operator = 2.911934
+                 memory = 2.993479
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 2 map:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/proto-in-manta.q:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/manta-layout.txt: iterations 50 (CONVERGED_RTOL) | setup 0.995 s | solve 3.316 s | 65.02 ms per iteration | true residual 8.773e-05 | locality 1485.1, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3107364 234908206  0.000    14  112    75.6  -4.297e+08   2.502e+09
+  2 1102876 198518378  0.000    20  322   180.0  -7.046e+08   3.503e+09
+  3  372366 121246682  0.001    38  682   325.6  -1.171e+09   3.792e+09
+  4   96967  44931659  0.005    68 1068   463.4  -1.659e+09   4.052e+09
+  5   22300  11264574  0.023    64 1202   505.1  -2.096e+09   5.712e+09
+  6    4844   1903834  0.081    86 1115   393.0  -1.588e+10   4.078e+10
+  7     924    172726  0.202    58  508   186.9  -1.605e+11   1.722e+11
+  8     137      8073  0.430    21  115    58.9  -1.295e+10   6.846e+10
+  9      27       523  0.717    12   27    19.4  -4.775e+09   1.297e+11
+ 10       9        77  0.951     7    9     8.6  -2.927e+08   1.088e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3107364   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3107364 x 1102876   1    4   3.9   1.686e-03   1.000e+00   3.055e-01   1.000e+00
+  2 1102876 x 372366    1    4   3.9  -1.599e-01   1.000e+00   8.263e-02   1.007e+00
+  3  372366 x 96967     1    4   3.9  -2.064e+01   2.164e+01   5.124e-02   1.000e+00
+  4   96967 x 22300     1    4   3.8  -1.263e+02   1.445e+02   1.927e-02   1.000e+00
+  5   22300 x 4844      0    4   3.5  -1.756e+02   1.766e+02   0.000e+00   1.633e+00
+  6    4844 x 924       1    4   2.9  -4.683e+02   4.332e+02   3.460e-02   1.327e+00
+  7     924 x 137       0    4   2.4  -3.138e+01   3.238e+01   0.000e+00   1.113e+00
+  8     137 x 27        1    4   2.1   4.103e-02   1.000e+00   1.568e-01   1.019e+00
+  9      27 x 9         1    3   1.7   1.246e-01   1.000e+00   3.379e-01   1.000e+00
+
+
+     Complexity:   grid = 1.724026
+               operator = 3.131871
+                 memory = 3.213872
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 2 rcm: iterations 59 (CONVERGED_RTOL) | setup 1.042 s | solve 4.232 s | 70.53 ms per iteration | true residual 9.801e-05 | locality 580.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3175900 236777988  0.000    15  113    74.6  -4.081e+08   2.707e+09
+  2 1002095 186102163  0.000    26  327   185.7  -6.670e+08   3.740e+09
+  3  249336  80201400  0.001    47  585   321.7  -1.046e+09   4.087e+09
+  4   61049  27594595  0.007    64  873   452.0  -1.439e+09   4.254e+09
+  5   13554   6400530  0.035    66 1088   472.2  -4.208e+09   8.423e+09
+  6    2966   1017596  0.116    72  823   343.1  -6.210e+09   2.045e+10
+  7     529     74991  0.268    44  347   141.8  -8.453e+09   4.339e+10
+  8      77      2919  0.492    22   70    37.9  -8.032e+09   1.202e+11
+  9      16       214  0.836     8   16    13.4  -5.548e+08   1.726e+11
+ 10       5        25  1.000     5    5     5.0  -2.183e+08   1.817e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3175900   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3175900 x 1002095   1    4   4.0  -2.033e-02   1.000e+00   2.950e-01   1.000e+00
+  2 1002095 x 249336    1    4   3.9  -1.285e-01   1.000e+00   1.007e-01   1.010e+00
+  3  249336 x 61049     1    4   3.8  -2.616e+01   2.716e+01   4.952e-02   1.000e+00
+  4   61049 x 13554     1    4   3.8  -8.226e+01   7.063e+01  -1.361e-01   1.000e+00
+  5   13554 x 2966      0    4   3.5  -7.772e+03   2.282e+04   0.000e+00   1.118e+00
+  6    2966 x 529       1    4   2.8  -2.065e+01   8.252e+00   9.031e-02   1.006e+00
+  7     529 x 77        1    4   2.1  -6.430e-01   1.036e+00   1.587e-01   1.000e+00
+  8      77 x 16        1    3   1.8  -1.028e-01   1.000e+00   3.459e-01   1.000e+00
+  9      16 x 5         1    2   1.3   3.048e-01   1.000e+00   3.873e-01   1.000e+00
+
+
+     Complexity:   grid = 1.692915
+               operator = 2.871776
+                 memory = 2.953736
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 2 reverse: iterations 49 (CONVERGED_RTOL) | setup 1.033 s | solve 3.190 s | 63.81 ms per iteration | true residual 8.072e-05 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3141012 236797150  0.000    14  112    75.4  -4.416e+08   2.690e+09
+  2  981828 184808460  0.000    24  326   188.2  -7.177e+08   3.470e+09
+  3  247845  80549317  0.001    32  608   325.0  -1.165e+09   3.959e+09
+  4   61517  28039093  0.007    55  891   455.8  -1.614e+09   4.359e+09
+  5   13753   6503069  0.034    62 1119   472.8  -1.293e+11   2.800e+11
+  6    3072   1046518  0.111    70  891   340.7  -4.797e+09   1.540e+10
+  7     591     91437  0.262    49  343   154.7  -1.665e+11   2.100e+11
+  8      96      4806  0.521    18   89    50.1  -7.869e+09   7.955e+10
+  9      17       235  0.813    10   17    13.8  -3.731e+09   8.893e+10
+ 10       8        64  1.000     8    8     8.0   1.000e+07   1.170e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3141012   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3141012 x 981828    1    4   4.0  -9.220e-03   1.000e+00   2.812e-01   1.000e+00
+  2  981828 x 247845    1    4   3.9  -4.013e-01   1.032e+00   8.000e-02   1.009e+00
+  3  247845 x 61517     1    4   3.8  -6.665e+00   7.665e+00   5.867e-02   1.000e+00
+  4   61517 x 13753     0    4   3.8  -8.566e+01   1.911e+02  -1.855e+00   1.000e+00
+  5   13753 x 3072      0    4   3.4  -1.225e+02   4.745e+01   0.000e+00   1.142e+00
+  6    3072 x 591       0    4   2.8  -2.383e+03   3.130e+03   0.000e+00   1.003e+00
+  7     591 x 96        1    4   2.3  -1.652e+00   2.652e+00   1.566e-01   1.180e+00
+  8      96 x 17        0    3   1.6  -1.448e+00   1.091e+00  -5.925e-01   1.000e+00
+  9      17 x 8         1    2   1.7   2.272e-01   1.000e+00   2.351e-01   1.000e+00
+
+
+     Complexity:   grid = 1.684336
+               operator = 2.870621
+                 memory = 2.952130
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 2 random:1: iterations 57 (CONVERGED_RTOL) | setup 1.197 s | solve 3.856 s | 66.47 ms per iteration | true residual 7.617e-05 | locality 10470.8, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3140516 236781214  0.000    15  112    75.4  -4.245e+08   2.684e+09
+  2  982206 184827550  0.000    25  331   188.2  -7.140e+08   3.402e+09
+  3  247810  80485464  0.001    38  566   324.8  -1.138e+09   3.850e+09
+  4   61606  28097032  0.007    47  874   456.1  -1.807e+09   4.198e+09
+  5   13684   6483314  0.035    51 1124   473.8  -2.202e+09   6.963e+09
+  6    3028   1045364  0.114    63  848   345.2  -2.714e+09   1.824e+10
+  7     574     87084  0.264    55  304   151.7  -3.947e+11   1.491e+12
+  8      90      4574  0.565    20   88    50.8  -4.104e+10   2.564e+12
+  9      18       268  0.827    11   18    14.9  -2.421e+09   7.944e+10
+ 10       8        62  0.969     7    8     7.8  -6.792e+08   1.053e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3140516   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3140516 x 982206    1    4   4.0  -2.033e-02   1.000e+00   2.950e-01   1.000e+00
+  2  982206 x 247810    1    4   3.9  -1.974e-01   1.011e+00   1.040e-01   1.002e+00
+  3  247810 x 61606     1    4   3.8  -1.857e+03   1.858e+03   6.273e-02   1.000e+00
+  4   61606 x 13684     1    4   3.8  -3.464e+03   8.628e+03   3.240e-02   1.007e+00
+  5   13684 x 3028      0    4   3.4  -4.545e+01   4.308e+01  -1.083e-03   1.000e+00
+  6    3028 x 574       0    4   2.9  -3.078e+01   2.272e+01  -4.558e+00   1.002e+00
+  7     574 x 90        0    4   2.3  -3.845e+00   2.723e+00   0.000e+00   1.001e+00
+  8      90 x 18        0    4   1.8   5.930e-02   1.000e+00   0.000e+00   1.000e+00
+  9      18 x 8         1    2   1.5   2.657e-01   9.966e-01   2.657e-01   1.000e+00
+
+
+     Complexity:   grid = 1.684305
+               operator = 2.870522
+                 memory = 2.952021
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 2 random:2: iterations 57 (CONVERGED_RTOL) | setup 1.195 s | solve 3.932 s | 67.79 ms per iteration | true residual 9.993e-05 | locality 10470.5, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3140724 236789720  0.000    16  112    75.4  -4.081e+08   2.707e+09
+  2  982547 184917925  0.000    26  325   188.2  -6.787e+08   3.525e+09
+  3  248097  80597381  0.001    45  574   324.9  -1.030e+09   3.984e+09
+  4   61752  28147120  0.007    53  933   455.8  -1.955e+09   4.231e+09
+  5   13815   6555173  0.034    51 1172   474.5  -5.961e+09   7.648e+09
+  6    2970   1004238  0.114    77  825   338.1  -2.857e+11   3.330e+11
+  7     571     86625  0.266    39  363   151.7  -2.613e+10   1.588e+11
+  8      92      4740  0.560    26   87    51.5  -1.456e+10   1.286e+11
+  9      19       297  0.823    11   19    15.6  -7.940e+08   8.060e+10
+ 10       6        36  1.000     6    6     6.0   1.000e+07   5.565e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3140724   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3140724 x 982547    1    4   4.0  -8.572e-03   1.000e+00   2.812e-01   1.000e+00
+  2  982547 x 248097    1    4   3.9  -1.863e-01   1.000e+00   1.034e-01   1.007e+00
+  3  248097 x 61752     1    4   3.8  -9.700e+00   1.070e+01   6.343e-02   1.000e+00
+  4   61752 x 13815     1    4   3.8  -1.668e+02   1.938e+02   1.542e-02   1.000e+00
+  5   13815 x 2970      0    4   3.4  -5.511e+02   6.562e+02  -4.853e+00   1.004e+00
+  6    2970 x 571       0    4   2.8  -5.998e+00   6.998e+00   0.000e+00   2.444e+00
+  7     571 x 92        1    4   2.5  -2.653e+00   1.541e+00   1.487e-01   1.442e+00
+  8      92 x 19        1    4   2.2   7.459e-02   1.008e+00   3.932e-01   1.008e+00
+  9      19 x 6         1    2   1.2   3.288e-01   1.000e+00   3.288e-01   1.000e+00
+
+
+     Complexity:   grid = 1.684467
+               operator = 2.871536
+                 memory = 2.953050
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 2 random:3: iterations 57 (CONVERGED_RTOL) | setup 1.212 s | solve 4.272 s | 73.65 ms per iteration | true residual 5.960e-05 | locality 10471.1, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3156593 236260357  0.000    13  113    74.8  -4.208e+08   2.707e+09
+  2 1004757 184517781  0.000    30  313   183.6  -7.220e+08   3.337e+09
+  3  277896  90831906  0.001    38  613   326.9  -9.756e+08   3.790e+09
+  4   68971  31435699  0.007    66  912   455.8  -1.583e+09   4.097e+09
+  5   15554   7506288  0.031    59 1212   482.6  -1.252e+10   3.279e+10
+  6    3436   1217094  0.103    65 1021   354.2  -6.953e+09   1.825e+10
+  7     627     95423  0.243    51  326   152.2  -1.324e+11   7.668e+10
+  8     102      5338  0.513    23  101    52.3  -1.531e+10   1.111e+11
+  9      21       337  0.764    11   21    16.0  -2.338e+09   1.055e+11
+ 10       8        64  1.000     8    8     8.0  -8.648e+08   1.350e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3156593   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3156593 x 1004757   1    4   4.0  -1.219e-02   1.000e+00   2.812e-01   1.000e+00
+  2 1004757 x 277896    1    4   3.9  -1.908e-01   1.000e+00   9.194e-02   1.001e+00
+  3  277896 x 68971     1    4   3.9  -1.040e+02   1.050e+02   4.943e-02   1.000e+00
+  4   68971 x 15554     1    4   3.8  -2.961e+03   1.116e+03   3.405e-02   1.000e+00
+  5   15554 x 3436      0    4   3.4  -9.906e+02   1.466e+03   0.000e+00   1.003e+00
+  6    3436 x 627       0    4   2.7  -9.832e+00   1.689e+01   0.000e+00   1.012e+00
+  7     627 x 102       1    4   2.2  -1.278e+01   2.443e+01   1.218e-01   1.000e+00
+  8     102 x 21        1    4   1.7   7.298e-02   1.000e+00   3.658e-01   1.000e+00
+  9      21 x 8         1    3   1.6   2.564e-01   1.000e+00   3.560e-01   1.000e+00
+
+
+     Complexity:   grid = 1.696366
+               operator = 2.919418
+                 memory = 3.001204
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 2 natural: iterations 59 (CONVERGED_RTOL) | setup 1.126 s | solve 4.550 s | 75.83 ms per iteration | true residual 7.778e-05 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3156593 236260357  0.000    13  113    74.8  -4.208e+08   2.707e+09
+  2 1004740 184515284  0.000    30  313   183.6  -7.220e+08   3.337e+09
+  3  277899  90838415  0.001    38  611   326.9  -9.756e+08   3.790e+09
+  4   68879  31398749  0.007    62  909   455.9  -1.583e+09   4.285e+09
+  5   15598   7511772  0.031    62 1366   481.6  -9.499e+09   2.477e+10
+  6    3392   1175062  0.102    69  971   346.4  -5.380e+12   1.622e+13
+  7     614     94142  0.250    69  318   153.3  -2.025e+11   4.671e+13
+  8     104      5448  0.504    18   99    52.4  -3.790e+09   5.619e+10
+  9      19       289  0.801    12   19    15.2  -4.075e+08   1.266e+11
+ 10       7        49  1.000     7    7     7.0  -3.947e+07   1.632e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3156593   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3156593 x 1004740   1    4   4.0  -1.219e-02   1.000e+00   2.812e-01   1.000e+00
+  2 1004740 x 277899    1    4   3.9  -1.908e-01   1.000e+00   9.194e-02   1.001e+00
+  3  277899 x 68879     1    4   3.9  -1.040e+02   1.050e+02   4.943e-02   1.000e+00
+  4   68879 x 15598     1    4   3.8  -1.334e+04   6.689e+03   3.405e-02   1.000e+00
+  5   15598 x 3392      0    4   3.4  -1.257e+03   4.382e+02  -1.754e+01   1.007e+00
+  6    3392 x 614       0    4   2.8  -6.714e+01   8.418e+01  -2.963e+00   1.017e+00
+  7     614 x 104       0    4   2.5  -8.829e+00   4.826e+00   0.000e+00   1.020e+00
+  8     104 x 19        1    3   1.7  -2.288e-01   1.000e+00   2.162e-01   1.000e+00
+  9      19 x 7         1    2   1.5   3.211e-01   1.000e+00   4.113e-01   1.000e+00
+
+
+     Complexity:   grid = 1.696348
+               operator = 2.919172
+                 memory = 3.000959
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 3 natural: iterations 18 (CONVERGED_RTOL) | setup 1.095 s | solve 1.366 s | 71.90 ms per iteration | true residual 1.616e-04 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3142522 236687788  0.000    14  113    75.3  -4.208e+08   2.638e+09
+  2  992762 184524992  0.000    25  327   185.9  -6.798e+08   3.488e+09
+  3  268955  88600521  0.001    40  605   329.4  -1.210e+09   3.788e+09
+  4   67948  31370940  0.007    40  893   461.7  -1.740e+09   4.159e+09
+  5   15251   7321111  0.031    82 1140   480.0  -5.297e+09   1.197e+10
+  6    3358   1176492  0.104    77  865   350.4  -9.009e+09   2.283e+10
+  7     595     91837  0.259    61  324   154.3  -6.519e+09   5.015e+10
+  8      97      4675  0.497    23   88    48.2  -7.971e+09   8.381e+10
+  9      16       210  0.820     8   16    13.1  -7.072e+09   8.481e+10
+ 10       7        49  1.000     7    7     7.0   1.000e+07   1.103e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3142522   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3142522 x 992762    1    4   4.0  -3.546e-03   1.000e+00   2.891e-01   1.000e+00
+  2  992762 x 268955    1    4   3.9  -2.429e-01   1.061e+00   9.447e-02   1.002e+00
+  3  268955 x 67948     1    4   3.8  -1.115e+01   1.381e+01   5.631e-02   1.000e+00
+  4   67948 x 15251     1    4   3.8  -1.883e+02   1.771e+02   2.400e-02   1.004e+00
+  5   15251 x 3358      0    4   3.4  -6.706e+01   6.806e+01   0.000e+00   1.000e+00
+  6    3358 x 595       0    4   2.9  -5.188e+01   5.221e+01   0.000e+00   1.005e+00
+  7     595 x 97        1    4   2.5  -5.419e+00   3.566e+00   1.268e-01   1.025e+00
+  8      97 x 16        1    3   1.6   1.168e-01   1.000e+00   3.045e-01   1.000e+00
+  9      16 x 7         1    2   1.4   3.472e-01   1.000e+00   3.653e-01   1.000e+00
+
+
+     Complexity:   grid = 1.690760
+               operator = 2.912143
+                 memory = 2.993689
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 3 map:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/proto-in-manta.q:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/manta-layout.txt: iterations 22 (CONVERGED_RTOL) | setup 1.013 s | solve 1.608 s | 69.91 ms per iteration | true residual 1.425e-04 | locality 1485.1, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3107364 234908206  0.000    14  112    75.6  -4.297e+08   2.502e+09
+  2 1102869 198516993  0.000    20  322   180.0  -7.046e+08   3.503e+09
+  3  372320 121228592  0.001    38  681   325.6  -1.171e+09   3.792e+09
+  4   96904  44895712  0.005    68 1069   463.3  -1.659e+09   4.052e+09
+  5   22299  11238873  0.023    65 1169   504.0  -2.109e+09   5.402e+09
+  6    4881   1908245  0.080    63 1090   391.0  -3.897e+10   3.482e+10
+  7     968    189724  0.202    49  411   196.0  -1.446e+10   3.288e+10
+  8     153      9967  0.426    24  120    65.1  -6.003e+09   4.921e+10
+  9      25       443  0.709    12   25    17.7  -6.413e+08   9.155e+10
+ 10       7        49  1.000     7    7     7.0   1.000e+07   1.168e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3107364   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3107364 x 1102869   1    4   3.9   1.686e-03   1.000e+00   3.055e-01   1.000e+00
+  2 1102869 x 372320    1    4   3.9  -1.599e-01   1.000e+00   8.263e-02   1.007e+00
+  3  372320 x 96904     1    4   3.9  -2.064e+01   2.164e+01   5.124e-02   1.000e+00
+  4   96904 x 22299     1    4   3.8  -2.416e+02   8.876e+01   2.713e-02   1.002e+00
+  5   22299 x 4881      0    4   3.5  -8.587e+02   1.966e+03   0.000e+00   1.915e+00
+  6    4881 x 968       1    4   3.0  -1.665e+02   1.675e+02   5.176e-02   1.212e+00
+  7     968 x 153       1    4   2.3  -3.350e+00   4.350e+00   7.555e-02   1.000e+00
+  8     153 x 25        1    4   1.8  -3.942e-01   1.394e+00   3.478e-01   1.000e+00
+  9      25 x 7         1    2   1.4   2.015e-01   1.000e+00   3.971e-01   1.000e+00
+
+
+     Complexity:   grid = 1.724022
+               operator = 3.131669
+                 memory = 3.213671
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 3 rcm: iterations 23 (CONVERGED_RTOL) | setup 1.052 s | solve 1.707 s | 71.14 ms per iteration | true residual 1.191e-04 | locality 580.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3175900 236777988  0.000    15  113    74.6  -4.081e+08   2.707e+09
+  2 1002095 186101909  0.000    26  327   185.7  -6.670e+08   3.740e+09
+  3  249297  80186119  0.001    47  587   321.6  -1.046e+09   4.087e+09
+  4   61001  27541817  0.007    64  883   451.5  -1.439e+09   4.244e+09
+  5   13501   6359543  0.035    65 1041   471.0  -2.792e+09   8.053e+09
+  6    2966   1011306  0.115    70  814   341.0  -5.606e+09   1.627e+10
+  7     524     74694  0.272    43  274   142.5  -1.446e+10   3.356e+10
+  8      84      3664  0.519    21   75    43.6  -2.545e+09   7.340e+10
+  9      18       308  0.951    15   18    17.1  -3.809e+09   8.041e+10
+ 10       6        36  1.000     6    6     6.0   1.000e+07   9.361e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3175900   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3175900 x 1002095   1    4   4.0  -2.033e-02   1.000e+00   2.950e-01   1.000e+00
+  2 1002095 x 249297    1    4   3.9  -1.285e-01   1.000e+00   1.007e-01   1.010e+00
+  3  249297 x 61001     1    4   3.8  -6.862e+00   1.003e+01   4.952e-02   1.000e+00
+  4   61001 x 13501     1    4   3.8  -8.446e+01   1.059e+02   2.273e-02   1.000e+00
+  5   13501 x 2966      0    4   3.4  -2.501e+02   1.372e+02  -2.408e-02   1.000e+00
+  6    2966 x 524       0    4   2.9  -1.682e+02   4.291e+02   0.000e+00   1.001e+00
+  7     524 x 84        1    4   2.4  -2.453e+00   1.829e+00   1.584e-01   1.003e+00
+  8      84 x 18        1    4   2.0   6.652e-02   1.000e+00   1.992e-01   1.000e+00
+  9      18 x 6         1    2   1.2   3.474e-01   1.000e+00   4.252e-01   1.000e+00
+
+
+     Complexity:   grid = 1.692895
+               operator = 2.871376
+                 memory = 2.953338
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 3 reverse: iterations 22 (CONVERGED_RTOL) | setup 1.021 s | solve 1.496 s | 65.06 ms per iteration | true residual 1.644e-04 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3141012 236797150  0.000    14  112    75.4  -4.416e+08   2.690e+09
+  2  981823 184807157  0.000    24  326   188.2  -7.177e+08   3.470e+09
+  3  247802  80530846  0.001    32  613   325.0  -1.165e+09   3.959e+09
+  4   61555  28070607  0.007    55  918   456.0  -1.614e+09   4.156e+09
+  5   13812   6568070  0.034    61 1095   475.5  -3.942e+10   4.923e+10
+  6    3113   1103019  0.114    70  789   354.3  -4.159e+10   2.070e+10
+  7     550     82582  0.273    38  300   150.1  -7.543e+09   4.676e+10
+  8      93      4489  0.519    23   91    48.3  -1.204e+10   5.104e+10
+  9      23       407  0.769     9   23    17.7  -1.845e+09   9.978e+10
+ 10       7        47  0.959     6    7     6.7  -7.440e+07   7.971e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3141012   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3141012 x 981823    1    4   4.0  -9.220e-03   1.000e+00   2.812e-01   1.000e+00
+  2  981823 x 247802    1    4   3.9  -4.013e-01   1.032e+00   8.000e-02   1.009e+00
+  3  247802 x 61555     1    4   3.8  -3.502e+00   4.502e+00   5.867e-02   1.000e+00
+  4   61555 x 13812     0    4   3.8  -6.077e+01   5.919e+01   0.000e+00   1.000e+00
+  5   13812 x 3113      0    4   3.5  -1.022e+02   1.021e+02   0.000e+00   1.001e+00
+  6    3113 x 550       0    4   2.8  -7.375e+01   3.069e+01   0.000e+00   1.002e+00
+  7     550 x 93        1    4   2.6  -2.637e+00   7.206e+00   8.133e-02   1.002e+00
+  8      93 x 23        1    4   1.9   5.811e-02   1.000e+00   3.084e-01   1.000e+00
+  9      23 x 7         1    3   1.6   5.470e-02   1.000e+00   5.221e-01   1.000e+00
+
+
+     Complexity:   grid = 1.684344
+               operator = 2.871053
+                 memory = 2.952565
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 3 random:1: iterations 22 (CONVERGED_RTOL) | setup 1.183 s | solve 1.544 s | 67.14 ms per iteration | true residual 1.685e-04 | locality 10470.8, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3140516 236781214  0.000    15  112    75.4  -4.245e+08   2.684e+09
+  2  982210 184828772  0.000    25  331   188.2  -7.140e+08   3.402e+09
+  3  247826  80487070  0.001    38  565   324.8  -1.138e+09   3.850e+09
+  4   61558  28089718  0.007    47  874   456.3  -1.836e+09   4.198e+09
+  5   13640   6432950  0.035    48 1168   471.6  -2.145e+09   8.195e+09
+  6    3040   1050862  0.114    80  833   345.7  -7.176e+11   8.488e+11
+  7     580     89758  0.267    52  291   154.8  -3.429e+09   2.913e+10
+  8      82      3252  0.484    22   68    39.7  -1.035e+10   5.597e+10
+  9      17       229  0.792     9   17    13.5  -1.065e+10   1.058e+11
+ 10       6        36  1.000     6    6     6.0   1.000e+07   1.230e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3140516   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3140516 x 982210    1    4   4.0  -2.033e-02   1.000e+00   2.950e-01   1.000e+00
+  2  982210 x 247826    1    4   3.9  -2.637e-01   1.011e+00   1.040e-01   1.002e+00
+  3  247826 x 61558     1    4   3.8  -1.857e+03   1.858e+03   6.273e-02   1.000e+00
+  4   61558 x 13640     1    4   3.8  -4.272e+01   5.695e+01   2.176e-02   1.005e+00
+  5   13640 x 3040      0    4   3.5  -1.665e+02   2.704e+02  -3.000e+00   1.000e+00
+  6    3040 x 580       0    4   2.9  -2.011e+01   4.184e+01   0.000e+00   1.015e+00
+  7     580 x 82        0    4   2.2  -1.889e+00   2.594e+00   0.000e+00   1.001e+00
+  8      82 x 17        1    3   1.7   7.742e-02   1.000e+00   2.710e-01   1.000e+00
+  9      17 x 6         1    2   1.4   3.413e-01   1.000e+00   3.937e-01   1.000e+00
+
+
+     Complexity:   grid = 1.684295
+               operator = 2.870355
+                 memory = 2.951855
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 3 random:2: iterations 23 (CONVERGED_RTOL) | setup 1.189 s | solve 1.590 s | 66.24 ms per iteration | true residual 1.040e-04 | locality 10470.5, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3140724 236789720  0.000    16  112    75.4  -4.081e+08   2.707e+09
+  2  982548 184917822  0.000    26  325   188.2  -6.787e+08   3.525e+09
+  3  248108  80609872  0.001    45  574   324.9  -1.030e+09   3.984e+09
+  4   61719  28121759  0.007    52  891   455.6  -1.952e+09   4.232e+09
+  5   13706   6466550  0.034    59 1122   471.8  -2.360e+09   6.702e+09
+  6    3008   1012108  0.112    71  843   336.5  -8.788e+09   1.572e+10
+  7     513     69513  0.264    37  298   135.5  -8.928e+09   4.182e+10
+  8      88      4000  0.517    23   79    45.5  -1.741e+10   3.723e+10
+  9      19       279  0.773     9   19    14.7  -3.242e+09   8.793e+10
+ 10       6        34  0.944     5    6     5.7   1.000e+07   9.598e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3140724   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3140724 x 982548    1    4   4.0  -8.572e-03   1.000e+00   2.812e-01   1.000e+00
+  2  982548 x 248108    1    4   3.9  -1.863e-01   1.000e+00   1.034e-01   1.007e+00
+  3  248108 x 61719     1    4   3.8  -9.700e+00   1.070e+01   6.015e-02   1.000e+00
+  4   61719 x 13706     1    4   3.8  -8.544e+02   8.554e+02   3.492e-02   1.000e+00
+  5   13706 x 3008      0    4   3.4  -9.110e+01   2.520e+02   0.000e+00   1.003e+00
+  6    3008 x 513       0    4   2.8  -1.222e+01   5.625e+00   0.000e+00   1.051e+00
+  7     513 x 88        1    4   2.4  -2.856e+00   2.566e+00   9.190e-02   1.003e+00
+  8      88 x 19        1    4   2.0   5.382e-02   1.000e+00   3.241e-01   1.000e+00
+  9      19 x 6         1    2   1.2   2.204e-01   1.000e+00   2.562e-01   1.000e+00
+
+
+     Complexity:   grid = 1.684443
+               operator = 2.871148
+                 memory = 2.952660
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 3 random:3: iterations 22 (CONVERGED_RTOL) | setup 1.183 s | solve 1.533 s | 66.67 ms per iteration | true residual 1.477e-04 | locality 10471.1, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.296e+08   1.683e+09
+  1 3156593 236260357  0.000    13  113    74.8  -4.208e+08   2.707e+09
+  2 1004740 184515284  0.000    30  313   183.6  -7.220e+08   3.337e+09
+  3  277899  90838415  0.001    38  611   326.9  -9.756e+08   3.790e+09
+  4   68879  31398749  0.007    62  909   455.9  -1.583e+09   4.285e+09
+  5   15598   7511772  0.031    62 1366   481.6  -9.499e+09   2.477e+10
+  6    3392   1175062  0.102    69  971   346.4  -5.380e+12   1.622e+13
+  7     614     94142  0.250    69  318   153.3  -2.025e+11   4.671e+13
+  8     104      5448  0.504    18   99    52.4  -3.790e+09   5.619e+10
+  9      19       289  0.801    12   19    15.2  -4.075e+08   1.266e+11
+ 10       7        49  1.000     7    7     7.0  -3.947e+07   1.632e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3156593   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3156593 x 1004740   1    4   4.0  -1.219e-02   1.000e+00   2.812e-01   1.000e+00
+  2 1004740 x 277899    1    4   3.9  -1.908e-01   1.000e+00   9.194e-02   1.001e+00
+  3  277899 x 68879     1    4   3.9  -1.040e+02   1.050e+02   4.943e-02   1.000e+00
+  4   68879 x 15598     1    4   3.8  -1.334e+04   6.689e+03   3.405e-02   1.000e+00
+  5   15598 x 3392      0    4   3.4  -1.257e+03   4.382e+02  -1.754e+01   1.007e+00
+  6    3392 x 614       0    4   2.8  -6.714e+01   8.418e+01  -2.963e+00   1.017e+00
+  7     614 x 104       0    4   2.5  -8.829e+00   4.826e+00   0.000e+00   1.020e+00
+  8     104 x 19        1    3   1.7  -2.288e-01   1.000e+00   2.162e-01   1.000e+00
+  9      19 x 7         1    2   1.5   3.211e-01   1.000e+00   4.113e-01   1.000e+00
+
+
+     Complexity:   grid = 1.696348
+               operator = 2.919172
+                 memory = 3.000959
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 3 natural: iterations 18 (CONVERGED_RTOL) | setup 1.083 s | solve 1.239 s | 65.19 ms per iteration | true residual 1.616e-04 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.859e+08   1.683e+09
+  1 3156593 236260357  0.000    13  113    74.8  -4.208e+08   2.707e+09
+  2 1004733 184514141  0.000    29  313   183.6  -7.220e+08   3.337e+09
+  3  277898  90835660  0.001    38  613   326.9  -9.756e+08   3.790e+09
+  4   68869  31385837  0.007    63  925   455.7  -1.583e+09   4.091e+09
+  5   15522   7468372  0.031    52 1293   481.1  -1.640e+10   2.438e+10
+  6    3362   1177240  0.104    65  915   350.2  -6.432e+09   1.868e+10
+  7     610     91342  0.245    59  306   149.7  -6.243e+09   4.587e+10
+  8      85      3859  0.534     9   75    45.4  -9.247e+09   8.435e+10
+  9      21       395  0.896    11   21    18.8  -1.555e+07   1.529e+11
+ 10       6        36  1.000     6    6     6.0  -1.734e+09   1.122e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3156593   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3156593 x 1004733   1    4   4.0  -1.219e-02   1.000e+00   2.812e-01   1.000e+00
+  2 1004733 x 277898    1    4   3.9  -1.908e-01   1.000e+00   9.194e-02   1.001e+00
+  3  277898 x 68869     1    4   3.9  -1.040e+02   1.050e+02   4.943e-02   1.000e+00
+  4   68869 x 15522     1    4   3.8  -2.961e+03   1.116e+03   3.419e-02   1.000e+00
+  5   15522 x 3362      0    4   3.4  -7.177e+02   5.861e+02  -1.733e-02   1.001e+00
+  6    3362 x 610       0    4   2.8  -5.739e+01   2.193e+01   0.000e+00   1.004e+00
+  7     610 x 85        1    4   2.0  -2.485e+00   1.648e+00   1.402e-01   1.001e+00
+  8      85 x 21        1    4   1.8  -2.989e-01   1.000e+00   3.050e-01   1.000e+00
+  9      21 x 6         1    2   1.3   3.967e-01   1.000e+00   3.967e-01   1.000e+00
+
+
+     Complexity:   grid = 1.696325
+               operator = 2.918955
+                 memory = 3.000742
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 4 natural: iterations 59 (CONVERGED_RTOL) | setup 1.093 s | solve 3.957 s | 65.95 ms per iteration | true residual 8.738e-05 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.859e+08   1.683e+09
+  1 3142522 236687788  0.000    14  113    75.3  -4.208e+08   2.638e+09
+  2  992787 184530063  0.000    25  327   185.9  -6.798e+08   3.488e+09
+  3  268967  88604365  0.001    40  605   329.4  -1.139e+09   3.788e+09
+  4   67891  31327817  0.007    40  905   461.4  -1.672e+09   4.159e+09
+  5   15238   7330938  0.032    74 1159   481.1  -2.028e+12   2.030e+12
+  6    3282   1127936  0.105    65  939   343.7  -4.531e+10   5.370e+10
+  7     577     86623  0.260    56  287   150.1  -5.522e+11   5.952e+11
+  8      85      3835  0.531    15   81    45.1  -6.180e+09   1.104e+11
+  9      17       245  0.848    11   17    14.4  -5.370e+09   1.464e+11
+ 10       6        36  1.000     6    6     6.0   1.000e+07   9.651e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3142522   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3142522 x 992787    1    4   4.0  -3.546e-03   1.000e+00   2.891e-01   1.000e+00
+  2  992787 x 268967    1    4   3.9  -2.429e-01   1.061e+00   9.447e-02   1.002e+00
+  3  268967 x 67891     1    4   3.8  -1.648e+01   1.381e+01   5.631e-02   1.000e+00
+  4   67891 x 15238     1    4   3.8  -5.096e+02   5.100e+02   3.253e-02   1.000e+00
+  5   15238 x 3282      0    4   3.4  -1.322e+02   4.793e+01  -1.139e+00   1.034e+00
+  6    3282 x 577       0    4   2.8  -2.326e+01   2.316e+01  -6.239e-01   2.312e+00
+  7     577 x 85        1    4   2.4  -3.045e+00   1.747e+00   1.058e-01   1.000e+00
+  8      85 x 17        1    3   1.7  -3.104e+00   2.170e+00   2.719e-01   1.000e+00
+  9      17 x 6         0    2   1.2   3.534e-01   1.000e+00   0.000e+00   1.000e+00
+
+
+     Complexity:   grid = 1.690739
+               operator = 2.911868
+                 memory = 2.993411
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 4 map:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/proto-in-manta.q:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/manta-layout.txt: iterations 58 (CONVERGED_RTOL) | setup 0.999 s | solve 3.861 s | 65.43 ms per iteration | true residual 7.784e-05 | locality 1485.1, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.859e+08   1.683e+09
+  1 3107364 234908206  0.000    14  112    75.6  -4.297e+08   2.502e+09
+  2 1102867 198515413  0.000    20  322   180.0  -7.046e+08   3.503e+09
+  3  372367 121244775  0.001    38  681   325.6  -1.171e+09   3.792e+09
+  4   96959  44954809  0.005    68 1063   463.6  -1.659e+09   4.052e+09
+  5   22210  11160850  0.023    82 1192   502.5  -2.468e+09   5.559e+09
+  6    4807   1856275  0.080    70  981   386.2  -4.031e+10   4.192e+10
+  7     858    150412  0.204    47  400   175.3  -1.740e+13   5.967e+13
+  8     141      8659  0.436    27  112    61.4  -1.830e+11   1.352e+14
+  9      26       522  0.772    11   26    20.1  -1.291e+09   8.079e+10
+ 10       9        77  0.951     7    9     8.6  -2.131e+08   9.838e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3107364   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3107364 x 1102867   1    4   3.9   1.686e-03   1.000e+00   3.055e-01   1.000e+00
+  2 1102867 x 372367    1    4   3.9  -1.599e-01   1.000e+00   8.263e-02   1.007e+00
+  3  372367 x 96959     1    4   3.9  -3.886e+01   2.560e+01   5.124e-02   1.000e+00
+  4   96959 x 22210     1    4   3.8  -1.396e+03   1.397e+03   1.927e-02   1.000e+00
+  5   22210 x 4807      0    4   3.5  -1.331e+02   5.499e+01  -5.670e-01   1.001e+00
+  6    4807 x 858       0    4   2.8  -1.119e+02   1.129e+02  -6.557e-01   1.930e+01
+  7     858 x 141       0    4   2.4  -1.140e+01   9.286e+00   0.000e+00   4.797e+00
+  8     141 x 26        0    4   1.9  -9.017e-01   1.238e+00   0.000e+00   1.000e+00
+  9      26 x 9         1    2   1.5   1.743e-01   1.000e+00   1.743e-01   1.000e+00
+
+
+     Complexity:   grid = 1.723994
+               operator = 3.131333
+                 memory = 3.213329
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 4 rcm: iterations 59 (CONVERGED_RTOL) | setup 1.041 s | solve 4.251 s | 70.84 ms per iteration | true residual 7.025e-05 | locality 580.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.859e+08   1.683e+09
+  1 3175900 236777988  0.000    15  113    74.6  -4.081e+08   2.707e+09
+  2 1002095 186102687  0.000    26  327   185.7  -6.670e+08   3.740e+09
+  3  249332  80198944  0.001    47  585   321.7  -1.046e+09   4.087e+09
+  4   61095  27609197  0.007    64  886   451.9  -1.439e+09   4.253e+09
+  5   13634   6439784  0.035    65 1125   472.3  -1.177e+11   1.743e+11
+  6    3021   1032083  0.113    68  901   341.6  -4.778e+09   3.919e+10
+  7     569     86257  0.266    55  307   151.6  -5.157e+09   5.902e+10
+  8      88      4150  0.536    19   80    47.2  -1.339e+10   9.501e+10
+  9      24       452  0.785    12   24    18.8  -1.082e+10   1.025e+11
+ 10       7        49  1.000     7    7     7.0   1.000e+07   1.277e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3175900   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3175900 x 1002095   1    4   4.0  -2.033e-02   1.000e+00   2.950e-01   1.000e+00
+  2 1002095 x 249332    1    4   3.9  -1.285e-01   1.000e+00   1.007e-01   1.010e+00
+  3  249332 x 61095     1    4   3.8  -2.616e+01   2.716e+01   4.952e-02   1.000e+00
+  4   61095 x 13634     1    4   3.8  -1.499e+02   2.118e+02  -9.191e-03   2.313e+00
+  5   13634 x 3021      0    4   3.4  -1.273e+01   2.282e+01   0.000e+00   1.704e+00
+  6    3021 x 569       0    4   2.9  -1.586e+01   8.126e+00   0.000e+00   1.002e+00
+  7     569 x 88        1    4   2.3  -4.404e+00   1.202e+01   9.502e-02   1.242e+00
+  8      88 x 24        1    4   2.0  -4.064e-02   1.000e+00   2.180e-01   1.000e+00
+  9      24 x 7         1    2   1.2   3.322e-01   1.000e+00   3.322e-01   1.000e+00
+
+
+     Complexity:   grid = 1.692952
+               operator = 2.872052
+                 memory = 2.954013
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 4 reverse: iterations 53 (CONVERGED_RTOL) | setup 1.030 s | solve 3.501 s | 64.83 ms per iteration | true residual 9.859e-05 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.859e+08   1.683e+09
+  1 3141012 236797150  0.000    14  112    75.4  -4.416e+08   2.690e+09
+  2  981827 184808073  0.000    23  326   188.2  -7.177e+08   3.470e+09
+  3  247854  80549956  0.001    34  611   325.0  -1.165e+09   3.959e+09
+  4   61487  28003259  0.007    55  871   455.4  -1.615e+09   4.338e+09
+  5   13722   6497740  0.035    64 1179   473.5  -5.695e+10   1.302e+11
+  6    3072   1058910  0.112    56  756   344.7  -4.311e+10   4.227e+10
+  7     566     84902  0.265    48  292   150.0  -8.085e+09   3.672e+10
+  8      81      3507  0.535    22   66    43.3  -5.431e+09   5.708e+10
+  9      19       309  0.856    10   19    16.3  -1.487e+09   1.616e+11
+ 10       5        25  1.000     5    5     5.0  -2.487e+09   9.255e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3141012   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3141012 x 981827    1    4   4.0  -9.220e-03   1.000e+00   2.950e-01   1.000e+00
+  2  981827 x 247854    1    4   3.9  -4.013e-01   1.032e+00   8.000e-02   1.009e+00
+  3  247854 x 61487     1    4   3.8  -9.059e+00   1.208e+01   5.867e-02   1.000e+00
+  4   61487 x 13722     1    4   3.8  -4.124e+01   3.801e+01  -1.443e+00   1.644e+00
+  5   13722 x 3072      0    4   3.4  -4.851e+01   4.655e+01  -1.040e+00   1.330e+00
+  6    3072 x 566       0    4   2.8  -2.653e+01   4.703e+01   0.000e+00   1.031e+00
+  7     566 x 81        1    4   2.2  -4.313e+00   5.313e+00   1.746e-01   1.045e+00
+  8      81 x 19        1    4   1.8   5.265e-02   1.000e+00   2.801e-01   1.000e+00
+  9      19 x 5         1    2   1.1   2.781e-01   1.000e+00   4.118e-01   1.000e+00
+
+
+     Complexity:   grid = 1.684321
+               operator = 2.870494
+                 memory = 2.952003
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 4 random:1: iterations 55 (CONVERGED_RTOL) | setup 1.194 s | solve 3.798 s | 67.82 ms per iteration | true residual 7.589e-05 | locality 10470.8, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.859e+08   1.683e+09
+  1 3140516 236781214  0.000    15  112    75.4  -4.245e+08   2.684e+09
+  2  982206 184828046  0.000    25  331   188.2  -7.140e+08   3.402e+09
+  3  247796  80477566  0.001    38  565   324.8  -1.138e+09   3.850e+09
+  4   61531  28035927  0.007    46  893   455.6  -1.788e+09   4.115e+09
+  5   13691   6486483  0.035    51 1111   473.8  -1.155e+10   1.296e+10
+  6    2985   1019061  0.114    62  767   341.4  -1.650e+13   1.497e+13
+  7     556     84766  0.274    56  332   152.5  -4.335e+12   6.599e+12
+  8      87      4275  0.565    18   79    49.1  -1.100e+10   2.325e+11
+  9      16       226  0.883    10   16    14.1  -2.847e+07   2.372e+11
+ 10       7        49  1.000     7    7     7.0   1.000e+07   9.818e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3140516   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3140516 x 982206    1    4   4.0  -2.033e-02   1.000e+00   2.950e-01   1.000e+00
+  2  982206 x 247796    1    4   3.9  -2.637e-01   1.011e+00   1.040e-01   1.002e+00
+  3  247796 x 61531     1    4   3.8  -1.857e+03   1.858e+03   6.132e-02   1.000e+00
+  4   61531 x 13691     1    4   3.8  -6.793e+01   9.357e+01   2.825e-02   1.003e+00
+  5   13691 x 2985      0    4   3.4  -5.152e+01   5.393e+01   0.000e+00   1.600e+01
+  6    2985 x 556       0    4   2.9  -9.303e+00   7.501e+00  -4.996e-02   2.512e+00
+  7     556 x 87        1    4   2.3  -1.087e+00   1.481e+00   2.242e-01   1.481e+00
+  8      87 x 16        1    4   1.8   6.392e-02   1.004e+00   2.545e-01   1.004e+00
+  9      16 x 7         1    2   1.6   1.940e-01   1.000e+00   1.940e-01   1.000e+00
+
+
+     Complexity:   grid = 1.684282
+               operator = 2.870194
+                 memory = 2.951692
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 4 random:2: iterations 58 (CONVERGED_RTOL) | setup 1.209 s | solve 4.427 s | 75.03 ms per iteration | true residual 7.114e-05 | locality 10470.5, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.859e+08   1.683e+09
+  1 3140724 236789720  0.000    16  112    75.4  -4.081e+08   2.707e+09
+  2  982553 184918907  0.000    26  325   188.2  -6.787e+08   3.525e+09
+  3  248071  80590717  0.001    45  567   324.9  -1.030e+09   3.984e+09
+  4   61704  28095992  0.007    55  874   455.3  -1.955e+09   4.231e+09
+  5   13719   6473973  0.034    49 1153   471.9  -2.772e+09   7.750e+09
+  6    3000   1006518  0.112    78  811   335.5  -8.351e+10   1.201e+11
+  7     539     77153  0.266    48  293   143.1  -1.800e+11   6.025e+11
+  8      77      3271  0.552    19   72    42.5  -1.280e+10   7.276e+10
+  9      15       199  0.884    10   15    13.3  -3.080e+08   7.654e+10
+ 10       5        25  1.000     5    5     5.0  -1.172e+08   8.962e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3140724   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3140724 x 982553    1    4   4.0  -8.572e-03   1.000e+00   2.812e-01   1.000e+00
+  2  982553 x 248071    1    4   3.9  -1.863e-01   1.000e+00   1.034e-01   1.007e+00
+  3  248071 x 61704     1    4   3.8  -9.819e+00   1.070e+01   6.343e-02   1.000e+00
+  4   61704 x 13719     1    4   3.8  -5.031e+02   1.216e+03  -1.746e-01   1.000e+00
+  5   13719 x 3000      0    4   3.4  -2.404e+02   2.414e+02  -7.852e-01   1.500e+00
+  6    3000 x 539       0    4   2.9  -2.905e+01   1.537e+01   0.000e+00   2.514e+00
+  7     539 x 77        0    4   2.2  -6.116e+00   1.188e+01   0.000e+00   1.581e+00
+  8      77 x 15        1    3   1.6   1.639e-01   1.003e+00   2.689e-01   1.003e+00
+  9      15 x 5         1    2   1.2   2.738e-01   1.000e+00   4.339e-01   1.000e+00
+
+
+     Complexity:   grid = 1.684438
+               operator = 2.871025
+                 memory = 2.952539
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 4 random:3: iterations 60 (CONVERGED_RTOL) | setup 1.244 s | solve 4.789 s | 78.51 ms per iteration | true residual 1.044e-04 | locality 10471.1, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.859e+08   1.683e+09
+  1 3156593 236260357  0.000    13  113    74.8  -4.208e+08   2.707e+09
+  2 1004733 184514141  0.000    29  313   183.6  -7.220e+08   3.337e+09
+  3  277898  90835660  0.001    38  613   326.9  -9.756e+08   3.790e+09
+  4   68869  31385837  0.007    63  925   455.7  -1.583e+09   4.091e+09
+  5   15522   7468372  0.031    52 1293   481.1  -1.640e+10   2.438e+10
+  6    3362   1177240  0.104    65  915   350.2  -6.432e+09   1.868e+10
+  7     610     91342  0.245    59  306   149.7  -6.243e+09   4.587e+10
+  8      85      3859  0.534     9   75    45.4  -9.247e+09   8.435e+10
+  9      21       395  0.896    11   21    18.8  -1.555e+07   1.529e+11
+ 10       6        36  1.000     6    6     6.0  -1.734e+09   1.122e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3156593   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3156593 x 1004733   1    4   4.0  -1.219e-02   1.000e+00   2.812e-01   1.000e+00
+  2 1004733 x 277898    1    4   3.9  -1.908e-01   1.000e+00   9.194e-02   1.001e+00
+  3  277898 x 68869     1    4   3.9  -1.040e+02   1.050e+02   4.943e-02   1.000e+00
+  4   68869 x 15522     1    4   3.8  -2.961e+03   1.116e+03   3.419e-02   1.000e+00
+  5   15522 x 3362      0    4   3.4  -7.177e+02   5.861e+02  -1.733e-02   1.001e+00
+  6    3362 x 610       0    4   2.8  -5.739e+01   2.193e+01   0.000e+00   1.004e+00
+  7     610 x 85        1    4   2.0  -2.485e+00   1.648e+00   1.402e-01   1.001e+00
+  8      85 x 21        1    4   1.8  -2.989e-01   1.000e+00   3.050e-01   1.000e+00
+  9      21 x 6         1    2   1.3   3.967e-01   1.000e+00   3.967e-01   1.000e+00
+
+
+     Complexity:   grid = 1.696325
+               operator = 2.918955
+                 memory = 3.000742
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 4 natural: iterations 59 (CONVERGED_RTOL) | setup 1.099 s | solve 4.446 s | 74.11 ms per iteration | true residual 8.738e-05 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.848e+08   1.683e+09
+  1 3156593 236260357  0.000    13  113    74.8  -4.208e+08   2.707e+09
+  2 1004743 184515987  0.000    29  313   183.6  -7.220e+08   3.337e+09
+  3  277866  90822416  0.001    38  613   326.9  -9.756e+08   3.790e+09
+  4   68910  31435940  0.007    62  947   456.2  -1.583e+09   4.297e+09
+  5   15439   7416095  0.031    46 1245   480.3  -9.350e+09   2.438e+10
+  6    3428   1201966  0.102    73  907   350.6  -1.298e+11   2.920e+11
+  7     590     89270  0.256    50  291   151.3  -6.241e+09   5.587e+10
+  8      86      4088  0.553    24   77    47.5  -9.726e+09   9.797e+10
+  9      18       264  0.815    10   18    14.7  -3.760e+08   9.635e+10
+ 10       6        36  1.000     6    6     6.0  -7.865e+08   1.086e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3156593   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3156593 x 1004743   1    4   4.0  -1.219e-02   1.000e+00   2.812e-01   1.000e+00
+  2 1004743 x 277866    1    4   3.9  -1.908e-01   1.000e+00   9.194e-02   1.001e+00
+  3  277866 x 68910     1    4   3.9  -1.040e+02   1.050e+02   4.943e-02   1.000e+00
+  4   68910 x 15439     1    4   3.8  -2.961e+03   1.116e+03   3.405e-02   1.000e+00
+  5   15439 x 3428      0    4   3.4  -1.694e+02   1.199e+02   0.000e+00   1.004e+00
+  6    3428 x 590       0    4   2.8  -4.662e+02   1.820e+02   0.000e+00   1.010e+00
+  7     590 x 86        0    4   2.4  -4.766e+00   5.766e+00   0.000e+00   1.046e+00
+  8      86 x 18        1    4   1.9  -8.339e-01   1.000e+00  -1.405e-02   1.000e+00
+  9      18 x 6         1    2   1.3   2.979e-01   1.000e+00   3.021e-01   1.000e+00
+
+
+     Complexity:   grid = 1.696322
+               operator = 2.918987
+                 memory = 3.000774
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 5 natural: iterations 50 (CONVERGED_RTOL) | setup 1.079 s | solve 3.380 s | 66.28 ms per iteration | true residual 8.766e-05 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.848e+08   1.683e+09
+  1 3142522 236687788  0.000    14  113    75.3  -4.208e+08   2.638e+09
+  2  992766 184525216  0.000    25  327   185.9  -6.798e+08   3.488e+09
+  3  268968  88605990  0.001    40  605   329.4  -1.210e+09   3.788e+09
+  4   67916  31343482  0.007    40  892   461.5  -1.740e+09   4.159e+09
+  5   15151   7236301  0.032    83 1145   477.6  -2.046e+13   2.048e+13
+  6    3297   1140971  0.105    65  859   346.1  -4.257e+09   4.654e+10
+  7     608     94194  0.255    48  313   154.9  -8.061e+09   1.030e+11
+  8      92      4266  0.504    15   76    46.4  -9.163e+09   8.294e+10
+  9      18       246  0.759     8   18    13.7  -1.880e+09   1.287e+11
+ 10       6        36  1.000     6    6     6.0  -8.003e+08   9.405e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3142522   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3142522 x 992766    1    4   4.0  -3.546e-03   1.000e+00   2.891e-01   1.000e+00
+  2  992766 x 268968    1    4   3.9  -2.429e-01   1.061e+00   9.447e-02   1.002e+00
+  3  268968 x 67916     1    4   3.8  -1.115e+01   1.381e+01   5.631e-02   1.000e+00
+  4   67916 x 15151     1    4   3.8  -2.572e+03   2.396e+03  -7.049e-01   1.003e+00
+  5   15151 x 3297      0    4   3.4  -3.797e+03   9.859e+03   0.000e+00   1.002e+00
+  6    3297 x 608       0    4   2.8  -2.349e+01   1.854e+01   0.000e+00   1.250e+00
+  7     608 x 92        1    4   2.4  -7.746e+00   3.143e+00   1.230e-01   1.010e+00
+  8      92 x 18        1    4   1.7   7.076e-02   1.000e+00   2.596e-01   1.000e+00
+  9      18 x 6         1    2   1.3   1.274e-01   1.000e+00   4.003e-01   1.000e+00
+
+
+     Complexity:   grid = 1.690734
+               operator = 2.911656
+                 memory = 2.993200
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 5 map:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/proto-in-manta.q:/lus/scratch/RES1/genden15/tchenaille/manta-beam-2026-12-04/dumps/r6/manta-layout.txt: iterations 54 (CONVERGED_RTOL) | setup 1.005 s | solve 3.634 s | 66.07 ms per iteration | true residual 9.183e-05 | locality 1485.1, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.848e+08   1.683e+09
+  1 3107364 234908206  0.000    14  112    75.6  -4.297e+08   2.502e+09
+  2 1102870 198517458  0.000    20  322   180.0  -7.046e+08   3.503e+09
+  3  372290 121214644  0.001    38  681   325.6  -1.171e+09   3.792e+09
+  4   96921  44918851  0.005    68 1063   463.5  -1.659e+09   4.052e+09
+  5   22250  11185482  0.023    89 1254   502.7  -2.109e+09   5.467e+09
+  6    4849   1883479  0.080    66 1048   388.4  -1.577e+11   9.611e+10
+  7     964    184074  0.198    65  412   190.9  -9.940e+09   2.306e+10
+  8     149      9393  0.423    29  112    63.0  -2.876e+11   8.795e+11
+  9      27       547  0.750    13   27    20.3  -4.562e+09   6.016e+10
+ 10       7        47  0.959     6    7     6.7  -2.026e+08   1.178e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3107364   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3107364 x 1102870   1    4   3.9   1.686e-03   1.000e+00   3.055e-01   1.000e+00
+  2 1102870 x 372290    1    4   3.9  -1.599e-01   1.000e+00   8.263e-02   1.007e+00
+  3  372290 x 96921     1    4   3.9  -2.064e+01   2.164e+01   5.124e-02   1.000e+00
+  4   96921 x 22250     1    4   3.8  -2.888e+02   1.430e+02   2.713e-02   1.002e+00
+  5   22250 x 4849      0    4   3.5  -1.605e+02   1.024e+02   0.000e+00   1.907e+00
+  6    4849 x 964       1    4   2.9  -4.302e+01   3.524e+01   5.465e-02   1.034e+00
+  7     964 x 149       0    4   2.4  -3.116e+00   8.141e+00   0.000e+00   3.593e+00
+  8     149 x 27        1    4   2.1  -1.340e-02   1.000e+00   1.863e-01   1.000e+00
+  9      27 x 7         1    2   1.3   2.327e-01   1.000e+00   3.494e-01   1.000e+00
+
+
+     Complexity:   grid = 1.724007
+               operator = 3.131410
+                 memory = 3.213411
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 5 rcm: iterations 53 (CONVERGED_RTOL) | setup 1.043 s | solve 3.825 s | 70.84 ms per iteration | true residual 9.568e-05 | locality 580.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.848e+08   1.683e+09
+  1 3175900 236777988  0.000    15  113    74.6  -4.081e+08   2.707e+09
+  2 1002089 186101271  0.000    26  327   185.7  -6.670e+08   3.740e+09
+  3  249297  80188249  0.001    47  587   321.7  -1.046e+09   4.087e+09
+  4   61116  27633326  0.007    64  910   452.1  -1.439e+09   4.246e+09
+  5   13631   6462869  0.035    66 1076   474.1  -2.312e+09   8.077e+09
+  6    3014   1010520  0.111    77  935   335.3  -2.723e+10   1.633e+10
+  7     525     73013  0.265    43  291   139.1  -9.299e+09   3.917e+10
+  8      77      3167  0.534    23   70    41.1  -1.317e+10   7.295e+10
+  9      15       197  0.876     9   15    13.1  -2.292e+09   1.304e+11
+ 10       6        36  1.000     6    6     6.0   1.000e+07   8.376e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3175900   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3175900 x 1002089   1    4   4.0  -2.033e-02   1.000e+00   2.950e-01   1.000e+00
+  2 1002089 x 249297    1    4   3.9  -1.285e-01   1.000e+00   1.007e-01   1.010e+00
+  3  249297 x 61116     1    4   3.8  -2.616e+01   2.716e+01   4.952e-02   1.000e+00
+  4   61116 x 13631     1    4   3.8  -1.895e+03   1.665e+03   2.273e-02   1.000e+00
+  5   13631 x 3014      0    4   3.4  -6.251e+01   6.367e+01   0.000e+00   1.003e+00
+  6    3014 x 525       0    4   2.7  -6.235e+00   3.848e+00   0.000e+00   1.059e+00
+  7     525 x 77        1    4   2.1  -3.623e+00   2.247e+00   7.861e-02   1.000e+00
+  8      77 x 15        1    4   1.6  -8.543e-01   1.134e+00   3.309e-01   1.000e+00
+  9      15 x 6         1    2   1.3   4.362e-01   1.000e+00   4.362e-01   1.000e+00
+
+
+     Complexity:   grid = 1.692937
+               operator = 2.872048
+                 memory = 2.954005
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 5 reverse: iterations 47 (CONVERGED_RTOL) | setup 1.038 s | solve 3.112 s | 64.83 ms per iteration | true residual 9.359e-05 | locality 7780.3, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.848e+08   1.683e+09
+  1 3141012 236797150  0.000    14  112    75.4  -4.416e+08   2.690e+09
+  2  981826 184807716  0.000    23  326   188.2  -7.177e+08   3.470e+09
+  3  247856  80554166  0.001    34  611   325.0  -1.165e+09   3.959e+09
+  4   61521  28034487  0.007    55  898   455.7  -1.605e+09   4.136e+09
+  5   13773   6538129  0.034    62 1098   474.7  -2.998e+09   1.201e+10
+  6    3077   1063635  0.112    70  834   345.7  -1.548e+10   1.442e+10
+  7     532     74708  0.264    52  288   140.4  -4.940e+10   1.345e+11
+  8      85      3647  0.505    22   77    42.9  -1.888e+10   9.048e+10
+  9      16       196  0.766     7   16    12.2  -1.607e+09   8.584e+10
+ 10       7        49  1.000     7    7     7.0  -4.585e+08   9.905e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3141012   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3141012 x 981826    1    4   4.0  -9.220e-03   1.000e+00   2.950e-01   1.000e+00
+  2  981826 x 247856    1    4   3.9  -4.013e-01   1.032e+00   8.000e-02   1.009e+00
+  3  247856 x 61521     1    4   3.8  -9.059e+00   1.208e+01   5.867e-02   1.000e+00
+  4   61521 x 13773     1    4   3.8  -1.056e+02   1.958e+02  -1.910e-01   1.000e+00
+  5   13773 x 3077      0    4   3.4  -1.513e+03   8.974e+02  -5.552e-02   1.002e+00
+  6    3077 x 532       0    4   2.7  -1.867e+01   2.012e+01  -1.463e+00   2.010e+00
+  7     532 x 85        1    4   2.3  -7.697e-01   1.418e+00   1.065e-01   1.418e+00
+  8      85 x 16        0    4   1.6   8.511e-02   1.000e+00   0.000e+00   1.000e+00
+  9      16 x 7         1    2   1.3   3.058e-01   9.965e-01   3.058e-01   1.000e+00
+
+
+     Complexity:   grid = 1.684330
+               operator = 2.870738
+                 memory = 2.952246
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 5 random:1: iterations 57 (CONVERGED_RTOL) | setup 1.195 s | solve 3.907 s | 67.36 ms per iteration | true residual 9.720e-05 | locality 10470.8, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.848e+08   1.683e+09
+  1 3140516 236781214  0.000    15  112    75.4  -4.245e+08   2.684e+09
+  2  982201 184827181  0.000    25  331   188.2  -7.140e+08   3.402e+09
+  3  247777  80472619  0.001    38  564   324.8  -1.138e+09   3.850e+09
+  4   61623  28094779  0.007    47  932   455.9  -1.836e+09   4.101e+09
+  5   13745   6505327  0.034    52 1108   473.3  -2.854e+10   4.625e+10
+  6    2995   1005693  0.112    64  872   335.8  -1.596e+11   2.494e+11
+  7     542     80310  0.273    57  309   148.2  -5.899e+10   2.010e+11
+  8      93      4287  0.496    26   93    46.1  -8.304e+09   1.219e+11
+  9      17       227  0.785     8   17    13.4  -4.792e+08   1.412e+11
+ 10       5        25  1.000     5    5     5.0   1.000e+07   7.878e+10
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3140516   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3140516 x 982201    1    4   4.0  -2.033e-02   1.000e+00   2.950e-01   1.000e+00
+  2  982201 x 247777    1    4   3.9  -2.637e-01   1.011e+00   1.040e-01   1.002e+00
+  3  247777 x 61623     1    4   3.8  -1.857e+03   1.858e+03   6.132e-02   1.000e+00
+  4   61623 x 13745     1    4   3.8  -1.719e+02   1.548e+02   3.240e-02   2.073e+00
+  5   13745 x 2995      0    4   3.4  -4.889e+01   4.989e+01   0.000e+00   2.212e+00
+  6    2995 x 542       1    4   2.8  -2.842e+01   1.298e+01  -1.293e-01   2.139e+00
+  7     542 x 93        1    4   2.3  -1.042e+01   1.142e+01   5.537e-02   1.211e+00
+  8      93 x 17        1    3   1.6   9.497e-02   1.020e+00   3.825e-01   1.020e+00
+  9      17 x 5         1    2   1.3   2.076e-01   1.006e+00   2.076e-01   1.006e+00
+
+
+     Complexity:   grid = 1.684301
+               operator = 2.870382
+                 memory = 2.951879
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 5 random:2: iterations 56 (CONVERGED_RTOL) | setup 1.189 s | solve 3.890 s | 68.24 ms per iteration | true residual 6.977e-05 | locality 10470.5, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.848e+08   1.683e+09
+  1 3140724 236789720  0.000    16  112    75.4  -4.081e+08   2.707e+09
+  2  982554 184919090  0.000    26  325   188.2  -6.787e+08   3.525e+09
+  3  248116  80611912  0.001    45  574   324.9  -1.030e+09   3.984e+09
+  4   61710  28113378  0.007    52  872   455.6  -1.952e+09   4.233e+09
+  5   13768   6516506  0.034    54 1083   473.3  -8.605e+09   1.992e+10
+  6    3001   1004417  0.112    60  827   334.7  -1.268e+11   4.965e+10
+  7     533     75821  0.267    42  323   142.3  -8.822e+09   6.495e+10
+  8      73      2899  0.544    18   67    39.7  -3.977e+09   9.288e+10
+  9      14       174  0.888     9   14    12.4  -9.029e+08   1.124e+11
+ 10       5        25  1.000     5    5     5.0   1.000e+07   1.398e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3140724   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3140724 x 982554    1    4   4.0  -8.572e-03   1.000e+00   2.812e-01   1.000e+00
+  2  982554 x 248116    1    4   3.9  -1.863e-01   1.000e+00   1.034e-01   1.007e+00
+  3  248116 x 61710     1    4   3.8  -9.700e+00   1.070e+01   5.820e-02   1.000e+00
+  4   61710 x 13768     1    4   3.8  -9.229e+02   3.878e+02   4.144e-03   1.010e+00
+  5   13768 x 3001      0    4   3.4  -6.186e+02   7.700e+02  -7.475e-01   1.103e+00
+  6    3001 x 533       0    4   2.8  -2.071e+01   1.793e+01   0.000e+00   1.038e+00
+  7     533 x 73        1    4   2.2  -1.249e+00   2.249e+00   1.786e-01   1.000e+00
+  8      73 x 14        1    4   1.7   8.937e-02   1.000e+00   4.340e-01   1.000e+00
+  9      14 x 5         1    2   1.3   1.905e-01   1.000e+00   1.905e-01   1.000e+00
+
+
+     Complexity:   grid = 1.684452
+               operator = 2.871295
+                 memory = 2.952807
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 5 random:3: iterations 56 (CONVERGED_RTOL) | setup 1.194 s | solve 3.863 s | 67.76 ms per iteration | true residual 9.099e-05 | locality 10471.1, outside 0.0660
+
+
+ Num MPI tasks = 192
+ Num OpenMP threads = 1
+ Execution policy = Host
+
+ Max levels = 25
+ Num levels = 11
+
+ Strength Threshold = 0.500000
+ Interpolation Truncation Factor = 0.000000
+ Maximum Row Sum Threshold for Dependency Weakening = 0.900000
+
+ Coarsening Type = HMIS 
+ measures are determined locally
+
+ Interpolation = extended+i
+ Number of functions = 3
+ Functions filtering is off
+
+Operator Matrix Information:
+
+             nonzero             entries/row          row sums
+lev    rows   entries sparse   min  max     avg      min         max
+=======================================================================
+  0 6502275 287519625  0.000    15   45    44.2  -2.848e+08   1.683e+09
+  1 3156593 236260357  0.000    13  113    74.8  -4.208e+08   2.707e+09
+  2 1004743 184515987  0.000    29  313   183.6  -7.220e+08   3.337e+09
+  3  277866  90822416  0.001    38  613   326.9  -9.756e+08   3.790e+09
+  4   68910  31435940  0.007    62  947   456.2  -1.583e+09   4.297e+09
+  5   15439   7416095  0.031    46 1245   480.3  -9.350e+09   2.438e+10
+  6    3428   1201966  0.102    73  907   350.6  -1.298e+11   2.920e+11
+  7     590     89270  0.256    50  291   151.3  -6.241e+09   5.587e+10
+  8      86      4088  0.553    24   77    47.5  -9.726e+09   9.797e+10
+  9      18       264  0.815    10   18    14.7  -3.760e+08   9.635e+10
+ 10       6        36  1.000     6    6     6.0  -7.865e+08   1.086e+11
+
+
+Interpolation Matrix Information:
+                        entries/row        min        max            row sums
+lev    rows x cols    min  max  avgW     weight      weight       min         max
+====================================================================================
+  0 6502275 x 3156593   0    4   2.0   1.005e-01   1.000e+00   0.000e+00   1.000e+00
+  1 3156593 x 1004743   1    4   4.0  -1.219e-02   1.000e+00   2.812e-01   1.000e+00
+  2 1004743 x 277866    1    4   3.9  -1.908e-01   1.000e+00   9.194e-02   1.001e+00
+  3  277866 x 68910     1    4   3.9  -1.040e+02   1.050e+02   4.943e-02   1.000e+00
+  4   68910 x 15439     1    4   3.8  -2.961e+03   1.116e+03   3.405e-02   1.000e+00
+  5   15439 x 3428      0    4   3.4  -1.694e+02   1.199e+02   0.000e+00   1.004e+00
+  6    3428 x 590       0    4   2.8  -4.662e+02   1.820e+02   0.000e+00   1.010e+00
+  7     590 x 86        0    4   2.4  -4.766e+00   5.766e+00   0.000e+00   1.046e+00
+  8      86 x 18        1    4   1.9  -8.339e-01   1.000e+00  -1.405e-02   1.000e+00
+  9      18 x 6         1    2   1.3   2.979e-01   1.000e+00   3.021e-01   1.000e+00
+
+
+     Complexity:   grid = 1.696322
+               operator = 2.918987
+                 memory = 3.000774
+
+
+
+
+BoomerAMG SOLVER PARAMETERS:
+
+  Maximum number of cycles:         1 
+  Stopping Tolerance:               0.000000e+00 
+  Cycle type (1 = V, 2 = W, etc.):  1
+
+  Relaxation Parameters:
+   Visiting Grid:                     down   up  coarse
+            Number of sweeps:            1    1     1 
+   Type 0=Jac, 3=hGS, 6=hSGS, 9=GE:      8    8     9 
+   Point types, partial sweeps (1=C, -1=F):
+                  Pre-CG relaxation (down):   0
+                   Post-CG relaxation (up):   0
+                             Coarsest grid:   0
+
+amg-ordering: prototype system 5 natural: iterations 50 (CONVERGED_RTOL) | setup 1.085 s | solve 3.360 s | 65.89 ms per iteration | true residual 8.766e-05 | locality 7780.3, outside 0.0660
