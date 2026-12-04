@@ -1,0 +1,78 @@
+#0 : * Batch #0 (num. entities = 20457) :
+#0 :    -                                     local node , fIdx= -5
+#0 :    -                                    global node , fIdx=  4
+#0 :    -                                               U, fIdx=  6
+#0 :    -                                               V, fIdx=  7
+#0 :    -                                               G, fIdx=  8
+#0 :    -                                       Reactions, fIdx= 18
+#0 :    -                                           Probe, fIdx= 19
+#0 :    -                                           Unit0, fIdx= 20
+#0 :    -                                         UnitUp0, fIdx= 21
+#0 :    -                                       UnitDown0, fIdx= 22
+#0 :    -                                           Unit1, fIdx= 23
+#0 :    -                                         UnitUp1, fIdx= 24
+#0 :    -                                       UnitDown1, fIdx= 25
+#0 :    -                                           Unit2, fIdx= 26
+#0 :    -                                         UnitUp2, fIdx= 27
+#0 :    -                                       UnitDown2, fIdx= 28
+#0 :    -            CentralDifferenceTimeIntegrator_dU_0, fIdx= 29
+#0 :    -      CentralDifferenceWContactTimeIntegrator_V0, fIdx= 30
+#0 : * Batch #1 (num. entities = 17184) :
+#0 :    -              Configuration::jacobianDeterminant, fIdx=-33
+#0 :    -                            CharacteristicLength, fIdx=-31
+#0 :    -external state variables of behavior 'IsotropicLinearHardeningPlasticity' at the end of the time step, fIdx=-16
+#0 :    -external state variables of behavior 'IsotropicLinearHardeningPlasticity' at the beginning of the time step, fIdx=-15
+#0 :    -                                  local cell Id , fIdx= -3
+#0 :    -                                      domain Id , fIdx= -1
+#0 :    -                                    global cell , fIdx=  2
+#0 :    -gradients of behavior 'IsotropicLinearHardeningPlasticity' at the beginning of the time step, fIdx=  9
+#0 :    -gradients of behavior 'IsotropicLinearHardeningPlasticity' at the end of the time step, fIdx= 10
+#0 :    -thermodynamic forces of behavior 'IsotropicLinearHardeningPlasticity' at the beginning of the time step, fIdx= 11
+#0 :    -thermodynamic forces of behavior 'IsotropicLinearHardeningPlasticity' at the end of the time step, fIdx= 12
+#0 :    -internal state variables of behavior 'IsotropicLinearHardeningPlasticity' at the beginning of the time step, fIdx= 13
+#0 :    -internal state variables of behavior 'IsotropicLinearHardeningPlasticity' at the end of the time step, fIdx= 14
+#0 :    -BaseSolidMechanicsNonLinearFiniteElementFormulation::UCell, fIdx= 17
+#0 :    -           VerticesConfiguration::verticesMatrix, fIdx= 32
+#0 :    -                Configuration::shapesDerivatives, fIdx= 34
+#0 : * Memory consumption for the 'fields':
+#0 :   - Total allocated size : 166.5 MiB
+#0 :   - Total padding size   : 21.29 MiB
+RECORD alignment=64 computeValueStride(9,1)=16 (7,1)=8 (3,1)=8 (3,8)=32
+RECORD element base%64=0 base%128=64
+RECORD   offset=0 rows=1 cols=1 values=8 value_stride=1 field='Configuration::jacobianDeterminant'
+RECORD   offset=8 rows=1 cols=1 values=1 value_stride=0 field='CharacteristicLength'
+RECORD   offset=9 rows=1 cols=1 values=8 value_stride=1 field='external state variables of behavior 'IsotropicLinearHardeningPlasticity' at the end of the time step'
+RECORD   offset=17 rows=1 cols=1 values=8 value_stride=1 field='external state variables of behavior 'IsotropicLinearHardeningPlasticity' at the beginning of the time step'
+RECORD   offset=25 rows=1 cols=1 values=1 value_stride=0 field='local cell Id '
+RECORD   offset=26 rows=1 cols=1 values=1 value_stride=0 field='domain Id '
+RECORD   offset=64 rows=1 cols=2 values=1 value_stride=0 field='global cell '
+RECORD   offset=72 rows=9 cols=1 values=8 value_stride=16 field='gradients of behavior 'IsotropicLinearHardeningPlasticity' at the beginning of the time step'
+RECORD   offset=200 rows=9 cols=1 values=8 value_stride=16 field='gradients of behavior 'IsotropicLinearHardeningPlasticity' at the end of the time step'
+RECORD   offset=328 rows=9 cols=1 values=8 value_stride=16 field='thermodynamic forces of behavior 'IsotropicLinearHardeningPlasticity' at the beginning of the time step'
+RECORD   offset=456 rows=9 cols=1 values=8 value_stride=16 field='thermodynamic forces of behavior 'IsotropicLinearHardeningPlasticity' at the end of the time step'
+RECORD   offset=584 rows=7 cols=1 values=8 value_stride=8 field='internal state variables of behavior 'IsotropicLinearHardeningPlasticity' at the beginning of the time step'
+RECORD   offset=648 rows=7 cols=1 values=8 value_stride=8 field='internal state variables of behavior 'IsotropicLinearHardeningPlasticity' at the end of the time step'
+RECORD   offset=712 rows=3 cols=8 values=1 value_stride=0 field='BaseSolidMechanicsNonLinearFiniteElementFormulation::UCell'
+RECORD   offset=744 rows=8 cols=3 values=1 value_stride=0 field='VerticesConfiguration::verticesMatrix'
+RECORD   offset=776 rows=8 cols=3 values=8 value_stride=32 field='Configuration::shapesDerivatives'
+RECORD node base%64=0 base%128=0
+RECORD   offset=0 rows=1 cols=1 values=1 value_stride=0 field='local node '
+RECORD   offset=64 rows=1 cols=2 values=1 value_stride=0 field='global node '
+RECORD   offset=72 rows=3 cols=1 values=1 value_stride=0 field='U'
+RECORD   offset=80 rows=3 cols=1 values=1 value_stride=0 field='V'
+RECORD   offset=88 rows=3 cols=1 values=1 value_stride=0 field='G'
+RECORD   offset=96 rows=3 cols=1 values=1 value_stride=0 field='Reactions'
+RECORD   offset=104 rows=3 cols=1 values=1 value_stride=0 field='Probe'
+RECORD   offset=112 rows=3 cols=1 values=1 value_stride=0 field='Unit0'
+RECORD   offset=120 rows=3 cols=1 values=1 value_stride=0 field='UnitUp0'
+RECORD   offset=128 rows=3 cols=1 values=1 value_stride=0 field='UnitDown0'
+RECORD   offset=136 rows=3 cols=1 values=1 value_stride=0 field='Unit1'
+RECORD   offset=144 rows=3 cols=1 values=1 value_stride=0 field='UnitUp1'
+RECORD   offset=152 rows=3 cols=1 values=1 value_stride=0 field='UnitDown1'
+RECORD   offset=160 rows=3 cols=1 values=1 value_stride=0 field='Unit2'
+RECORD   offset=168 rows=3 cols=1 values=1 value_stride=0 field='UnitUp2'
+RECORD   offset=176 rows=3 cols=1 values=1 value_stride=0 field='UnitDown2'
+RECORD   offset=184 rows=3 cols=1 values=1 value_stride=0 field='CentralDifferenceTimeIntegrator_dU_0'
+RECORD   offset=192 rows=3 cols=1 values=1 value_stride=0 field='CentralDifferenceWContactTimeIntegrator_V0'
+RECORD elements entities=17184 min_stride=1032 pairs_at_min_stride=17183 span=17732856
+RECORD elements(UCell) entities=17184 min_stride=1032 pairs_at_min_stride=17183 span=17732856

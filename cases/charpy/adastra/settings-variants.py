@@ -10,7 +10,7 @@ usage: settings-variants.py [--steps <n>] [--pairs <pairs>]
 Each argument is a results directory of measure.slurm run by
 variants.slurm (<tag>-<variant>-round<k>-<job>): the variant is the name
 between the tag and `-round`. The runs on the GPUs are grouped by variant
-and layout (aos, soa). Prints (Markdown):
+and layout (aos, soa, rec). Prints (Markdown):
 
 - per group: number of runs, mean, median, smallest and largest time per
   step (ms), standard deviation, and the same for the section
@@ -19,7 +19,8 @@ and layout (aos, soa). Prints (Markdown):
 - the ratios of the means given by --pairs (comma separated
   `<variant>:<layout>/<variant>:<layout>`, default: AoS over SoA of each
   variant measured in both layouts, and each variant over the variant
-  `base` in its layout), with a bootstrap interval at 95 % (runs drawn
+  `base` in its layout, and SoA over the records, rec, of each variant
+  measured in both), with a bootstrap interval at 95 % (runs drawn
   with replacement within each group, 20,000 draws);
 - the kernels of the traced computations (kernels-<layout>.txt written by
   kernels.py, one GPU): time per step (ms) of the kernels of the
@@ -44,6 +45,7 @@ KERNELS = (
     ("inner forces", "launchInnerForcesKernel"),
     ("restriction (E-vector)", "ElementRestriction::Mult("),
     ("restriction transposed", "ElementRestriction::TAddMultTranspose<true>"),
+    ("central differences (nodes)", "launchCentralDifference"),
 )
 
 
@@ -93,7 +95,7 @@ def load(directories, without=()):
                        "integrate": integrate(
                            os.path.join(directory, fields[0] + ".txt"))}
                 groups.setdefault((variant, fields[2]), []).append(run)
-        for layout in ("aos", "soa"):
+        for layout in ("aos", "soa", "rec"):
             path = os.path.join(directory, f"kernels-{layout}.txt")
             if os.path.exists(path):
                 kernels[(variant, layout)] = path
@@ -190,6 +192,8 @@ def main():
         for v in variants:
             if (v, "aos") in groups and (v, "soa") in groups:
                 pairs.append([f"{v}:aos", f"{v}:soa"])
+            if (v, "soa") in groups and (v, "rec") in groups:
+                pairs.append([f"{v}:soa", f"{v}:rec"])
         for (v, layout) in groups:
             if v != "base" and ("base", layout) in groups:
                 pairs.append([f"{v}:{layout}", f"base:{layout}"])
