@@ -17,6 +17,11 @@
 # - FM_TFEL_TESTS=0: the tests of TFEL are not run;
 # - FM_UNIT_TESTS: tests of mfem-mgis built and run on the host and with the
 #   kernels on a MI300A (default CentralDifferenceTimeIntegratorTest);
+# - FM_UNIT_TARGETS: other targets of mfem-mgis built with the tests, for
+#   the files their commands name (for instance
+#   GenericParallelBehaviour-openmp, the libraries of the generic-parallel
+#   interface read by MaterialArraysTest and BatchIntegrationTest, which
+#   are then kept with them);
 # - FM_DEVICE_TESTS: tests of mfem-mgis also run with the option
 #   `--device hip` added to their command (for instance
 #   GradientsKernelsTest, whose GPU variant is only declared for CUDA);
@@ -105,7 +110,7 @@ fi
 unit=${FM_UNIT_TESTS:-CentralDifferenceTimeIntegratorTest}
 # shellcheck disable=SC2086
 cmake --build "$B/build/mfem-mgis" --target $unit ${FM_DEVICE_TESTS:-} \
-  BehaviourTest -j "$J" > "$F/logs/build-tests-${SLURM_JOB_ID:-login}.log" \
+  ${FM_UNIT_TARGETS:-} BehaviourTest -j "$J" > "$F/logs/build-tests-${SLURM_JOB_ID:-login}.log" \
   2>&1 || failed=1
 regex="^($(echo $unit | tr ' ' '|'))"
 if [ $keep = 1 ]; then
