@@ -59,6 +59,12 @@ add_test(NAME rolling-kernels-soa
   COMMAND mpirun -n 2 ${_run} --execution cpu)
 set_tests_properties(rolling-kernels-soa PROPERTIES ENVIRONMENT
   "MFEM_MGIS_QUADRATURE_DATA_LAYOUT=ComponentByComponent")
+# the arrays of the states of the material in records, one record of all
+# the arrays per point (as Manta)
+add_test(NAME rolling-kernels-records
+  COMMAND mpirun -n 2 ${_run} --execution cpu)
+set_tests_properties(rolling-kernels-records PROPERTIES ENVIRONMENT
+  "MFEM_MGIS_QUADRATURE_DATA_LAYOUT=Records")
 add_test(NAME rolling-kernels-byvdim
   COMMAND mpirun -n 2 ${_run} --execution cpu -ord byVDIM)
 # update of the states of the behaviour by copy (their arrays are exchanged
@@ -95,7 +101,7 @@ endif()
 foreach(_backend ${rolling-behaviours_BACKENDS})
   set(_library "${CMAKE_CURRENT_BINARY_DIR}/generic-parallel-${_backend}/src/libGenericParallelBehaviour-${_backend}.so")
   if(_backend STREQUAL PROTO_GPU_BACKEND)
-    foreach(_layout PointByPoint ComponentByComponent)
+    foreach(_layout PointByPoint ComponentByComponent Records)
       foreach(_ordering byNODES byVDIM)
         set(_test rolling-gpu-${_layout}-${_ordering})
         add_test(NAME ${_test}

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Mutations of the explicit dynamics of mfem-mgis (lumped mass matrix,
 critical time step, central difference scheme), of the update of the
-states of the materials by exchange of their arrays, of the layouts of the
+states of the materials by exchange of their arrays (and of the offsets of
+the arrays stored in records), of the layouts of the
 arrays of the kernels over the points of the mesh and of the kernels of the
 gradients computing the derivatives of the unknowns, of the kernels of the
 Charpy impact test and of the rolling case.
@@ -433,6 +434,12 @@ MUTATIONS = {
            "            dr, a.element_values + nd * static_cast<std::size_t>(V) "
            "* (e / 2),",
            GRADIENTS_TEST),
+    "d1": ("host", "records of the arrays of the states: offsets of the two "
+           "states not exchanged by an exchange of the states",
+           ARRAYS,
+           "      std::swap(offsets[0], offsets[1]);",
+           "      static_cast<void>(offsets);",
+           EXCHANGE),
 }
 
 

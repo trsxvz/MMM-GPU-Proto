@@ -24,6 +24,57 @@ Times are the ones of Adastra (CET).
   sensitivity study; non-law point kernels reported separately; TFEL of the
   repository (20-24/11) as a lever (done, see below).
 
+## Phase 13 (Opus continuation): Manta's real layout on the GPU
+
+Requested (04/12, user via the coordinator): (1) establish from Manta's
+sources (`336599c9`) and its two programs which fields share the records
+of its FieldDataStore at the integration points and at the nodes, with
+their order, sizes and padding; (2) a third layout of the arrays of the
+materials in mfem-mgis reproducing it (one record per point holding all
+the arrays of both states, strided views, exchange of the states by
+offsets), patch 0323; (3) measure on 2 nodes, both cases, with the fair
+baseline of phase 12 (fused gradients kernel, internal arrays component
+by component): GPUs SoA / AoS-by-array / Manta-like records, 5 alternated
+runs each plus one rocprofv3 trace per layout; the cores (CPU-only
+executable), one run per layout. Budget about 1.5 node-hours.
+
+State (04/12, morning).
+
+- (1) done, from the sources and from a dump of the records made by the
+  two programs of Manta themselves (local diagnostic copy of their mains
+  on the scratch, built and run on the login node, 1 process, one step;
+  nothing of it in the repository). Both cases: the records are per
+  ELEMENT (hex8, 8 points), 1032 values (8256 bytes) per element, the
+  fields of an element in the order of their creation, scalars first, and
+  each field holding its 8 point values one after the other, each value
+  padded to 64 bytes (alignment 64 = EIGEN_MAX_ALIGN_BYTES of the
+  -march=native build on Zen 4). Behaviour data of a point: F (9 values,
+  stride 16) and PK1 (9, stride 16) of both states, internal state
+  variables (7, stride 8) of both states, i.e. 80 values per point,
+  inside element records which also hold the shape derivatives at the
+  points (8x3, stride 32), the temperatures of both states, the vertices,
+  UCell, the characteristic length and ids. Nodes: one record per node
+  holding U, V, G, the two vectors of the central differences and the ids
+  (each 3-vector padded to 8 values); mass and forces are not fields.
+  Details and offsets: `results/manta-layout-2026-12-04/README.md` (in
+  progress).
+- (2) done, commit 750ce278: MGIS patch 0106 (point stride of the
+  layouts of the states: the views of MGIS follow it) and mfem-mgis patch
+  0323 (layout `Records`: one array of records per material, one record
+  of 80 values per point for the two cases, F/PK1/ISV of both states at
+  offsets 0, 16, 32, 48, 64, 72 as in Manta's records; records 64-byte
+  aligned on the host, 256 on the GPU; exchange of the states by exchange
+  of the offsets). Tests on the workstation (host and debug device):
+  MGIS 61/61 (new test of records), MaterialArraysTest (new records
+  test), BatchIntegrationTest (records: same results to the bit by
+  batches), CentralDifferenceTimeIntegratorTest with Records; mutation d1
+  (offsets not exchanged) detected. Series checked: MGIS 0001-0106 on
+  `53947f1`, mfem-mgis 0001-0323 on `a00ef65480` reproduce the trees.
+  Nodes: not reproduced (MFEM vectors stay separate), see the README.
+- (3) in progress: campaign `manta-layout-2026-12-04`, GPU build on the
+  login node (01:01), then the CPU-only build, then the tests job and two
+  measurement jobs of 2 nodes (3 layouts x 5 rounds, traces, cores).
+
 ## Phase 12 (Opus continuation)
 
 Requested (03/12, evening): A. executables without the runtime of the

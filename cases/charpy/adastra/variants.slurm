@@ -4,8 +4,8 @@
 # in the same allocation, on the same nodes: each round runs measure.slurm
 # once per variant, with one repetition of the GPU computations (one
 # computation per layout and per ordering). The order of the layouts is
-# reversed in the even rounds, and the order of the variants is rotated at
-# each round.
+# rotated at each round (reversed in the even rounds for two layouts), as
+# the order of the variants.
 #
 # usage: sbatch -A <account> --nodes=<n> --time=<limit> scripts/variants.slurm
 # from a campaign directory (its scripts are used for all the variants),
@@ -21,6 +21,10 @@
 # - FM_CASE: charpy (default: bin/charpy and behaviours/ of each campaign
 #   directory) or rolling (rolling/bin/rolling, rolling/behaviours/);
 # - FM_ROUNDS: number of rounds (default 5);
+# - FM_ALL_LAYOUTS: layouts measured (values of
+#   MFEM_MGIS_QUADRATURE_DATA_LAYOUT, default "PointByPoint
+#   ComponentByComponent"; for instance "PointByPoint ComponentByComponent
+#   Records");
 # - FM_CPU_VARIANTS: names of the variants whose computations on the cores
 #   are made, in the first round (default: none);
 # - FM_TRACE_VARIANTS: names of the variants whose kernels are traced (one
@@ -53,9 +57,14 @@ if [ -n "${FM_SETUP:-}" ] && ! bash -c "$FM_SETUP"; then
   echo "variants.slurm: $FM_SETUP failed" >&2
   exit 1
 fi
+read -r -a all_layouts <<< "${FM_ALL_LAYOUTS:-PointByPoint ComponentByComponent}"
+nl=${#all_layouts[@]}
 for round in $(seq "$rounds"); do
-  layouts="PointByPoint ComponentByComponent"
-  [ $((round % 2)) = 1 ] || layouts="ComponentByComponent PointByPoint"
+  layouts=
+  for j in $(seq 0 $((nl - 1))); do
+    layouts="$layouts ${all_layouts[$(((j + round - 1) % nl))]}"
+  done
+  layouts=${layouts# }
   for k in $(seq 0 $((n - 1))); do
     read -r name campaign options <<< "${variants[$(((k + round - 1) % n))]}"
     # layouts and environment of the variant

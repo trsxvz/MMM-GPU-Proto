@@ -140,6 +140,7 @@ short() {
   case $1 in
     PointByPoint) echo aos ;;
     ComponentByComponent) echo soa ;;
+    Records) echo rec ;;
     *) echo "$1" ;;
   esac
 }
