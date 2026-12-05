@@ -1,0 +1,54 @@
+== before 20:00:57
+-- a1018
+-- a1023
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,52.0,46.0,(2000Mhz),3,(1300Mhz),3,(94Mhz),S,(36Mhz),S,130.0,0
+card1,53.0,49.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,126.0,0
+card2,51.0,48.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,127.0,0
+card3,52.0,49.0,(1600Mhz),1,(1100Mhz),1,(94Mhz),S,(30Mhz),S,103.0,0
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,49.0,45.0,(1900Mhz),2,(94Mhz),S,(35Mhz),S,143.0,0
+card1,50.0,48.0,N/A,N/A,(94Mhz),S,(35Mhz),S,138.0,0
+card2,50.0,45.0,(1900Mhz),2,(94Mhz),S,(34Mhz),S,145.0,0
+card3,50.0,45.0,(1900Mhz),2,(94Mhz),S,(34Mhz),S,139.0,0
+node 0 free: 122900 MB;node 1 free: 124244 MB;node 2 free: 124275 MB;node 3 free: 124157 MB;
+Node 0, zone   Normal   9202  27159  29397  24299  21810  17503  12831  10988   8748   5526  21816 
+Node 1, zone   Normal  17958  24613  24166  22796  20910  15849  12279  10574   8277   8107  21689 
+Node 2, zone   Normal  14180  15368  20287  21309  16886  13022  10917   8969   7746   5371  23683 
+Node 3, zone   Normal  16947  13807  20685  21683  16567  12437  12152   8370   6890   5320  23910 
+node 0 free: 123310 MB;node 1 free: 124181 MB;node 2 free: 123951 MB;node 3 free: 124291 MB;
+Node 0, zone   Normal  10473  18584  20036  19461  15295  11351   8036   6320   5952   4868  24213 
+Node 1, zone   Normal  13882  13590  18587  14614  11582   7171   4462   4394   3689   3250  27038 
+Node 2, zone   Normal  12019  10604  15653  14901  11724   7266   5317   5376   4973   4334  25953 
+Node 3, zone   Normal  11702  11585  11985  11935  10358   6839   4495   4785   3985   3610  26843 
+Cached: 11104320 kB;SwapCached: 0 kB;AnonHugePages: 135168 kB;HugePages_Total: 4;HugePages_Free: 0;
+[always] madvise never
+Cached: 11078908 kB;SwapCached: 0 kB;AnonHugePages: 133120 kB;HugePages_Total: 4;HugePages_Free: 0;
+[always] madvise never
+== after 20:01:21
+-- a1023
+-- a1018
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,51.0,46.0,(2000Mhz),3,(1300Mhz),3,(108Mhz),S,(36Mhz),S,151.0,0
+card1,51.0,48.0,(2000Mhz),3,(1300Mhz),3,(102Mhz),S,(36Mhz),S,146.0,0
+card2,52.0,46.0,(2000Mhz),3,(1300Mhz),3,(102Mhz),S,(36Mhz),S,146.0,0
+card3,51.0,46.0,N/A,N/A,N/A,N/A,(100Mhz),S,(35Mhz),S,144.0,0
+device,Temperature (Sensor junction) (C),Temperature (Sensor memory) (C),fclk clock speed:,fclk clock level:,mclk clock speed:,mclk clock level:,sclk clock speed:,sclk clock level:,socclk clock speed:,socclk clock level:,Current Socket Graphics Package Power (W),GPU use (%)
+card0,53.0,47.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,130.0,0
+card1,54.0,49.0,N/A,N/A,N/A,N/A,(95Mhz),S,(29Mhz),S,90.0,0
+card2,52.0,47.0,(2000Mhz),3,(1300Mhz),3,(95Mhz),S,(36Mhz),S,127.0,0
+card3,54.0,49.0,N/A,N/A,N/A,N/A,(95Mhz),S,(32Mhz),S,112.0,0
+node 0 free: 122375 MB;node 1 free: 123282 MB;node 2 free: 123618 MB;node 3 free: 123831 MB;
+node 0 free: 122921 MB;node 1 free: 123712 MB;node 2 free: 122795 MB;node 3 free: 123189 MB;
+Node 0, zone   Normal  10761  22006  23864  18042  20937  17441  12835  10985   8748   5469  21808 
+Node 1, zone   Normal   7959  16845  17031  16918  20951  15842  12291  10568   8280   7921  21639 
+Node 2, zone   Normal  10762   9458  14074  17481  17109  13285  10929   8967   7742   5304  23610 
+Node 3, zone   Normal  12235   9843  13400  19229  16904  12553  12149   8372   6892   5301  23888 
+Node 0, zone   Normal   6416  15181  14952  16088  15152  11428   8033   6311   5946   4825  24196 
+Node 1, zone   Normal   7438   8575  12870   9304   9506   7354   4481   4392   3685   3248  27028 
+Node 2, zone   Normal   4158   6064   9751   9737  11703   7577   5325   5373   4972   3998  25902 
+Node 3, zone   Normal   6956   4158   7925   8642  10718   7204   4516   4780   3983   3284  26773 
+Cached: 12730724 kB;SwapCached: 0 kB;AnonHugePages: 135168 kB;HugePages_Total: 4;HugePages_Free: 0;
+[always] madvise never
+Cached: 12716908 kB;SwapCached: 0 kB;AnonHugePages: 133120 kB;HugePages_Total: 4;HugePages_Free: 0;
+[always] madvise never

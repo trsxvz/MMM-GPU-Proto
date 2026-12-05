@@ -1,0 +1,6 @@
+JobID|JobName|NNodes|NTasks|Elapsed|ConsumedEnergyRaw|State
+6166261|fm-ev2-rolling|2||00:00:29||RUNNING
+6166261.batch|batch|1|1|00:00:29|0|RUNNING
+6166261.extern|extern|2|2|00:00:29|0|RUNNING
+6166261.0|bash|2|2|00:00:00|517|COMPLETED
+6166261.1|rolling|2|192|00:00:22|50542|COMPLETED

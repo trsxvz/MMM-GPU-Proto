@@ -1,0 +1,32 @@
+srun: Job step's --cpus-per-task value exceeds that of job (24 > 1). Job step may never run.
+elements 8388608 | dofs 25610499 | smallest edge 0.0001953125 m | critical time step 1.219726172e-06 s | time step 9.757809372e-07 s
+steps 1000 | time 0.0009757809372 s | ||u|| 14.24678948 | roll force -96418.75414 N along y and -38252.09692 N along x on 2598 nodes | push force 19353.20874 N
+kinetic energy 24336.25959 J | internal work 97.51774364 J | constraints work 58.52459429 J | balance 0 J
+momentum along x 9741.890908 kg.m/s | impulse of the constraints -8.109091762 N.s | balance 6.167510946e-12 kg.m/s
+norms of Manta | ||Ux||1 0.0048759871775402698 | ||Uy||1 3.4240643691302612e-06 | ||Uz||1 1.5050018605182012e-06 | ||Ux||inf 6.0270638139877563e-10 | ||Uy||inf 2.0863984333582373e-10 | ||Uz||inf 5.231847387567156e-11
+time 6.212 s | first step 0.330 s | outputs 0.003 s | per step 5.8850 ms | after the loop 0.000 s
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+ |-- start timetable -----------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                      |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                      |                  1 |           6.393195 |           6.424859 |           6.460978 |        100.000000% |          0.562175% |
+ | |--> FED::Constructor       |                  1 |           0.185646 |           0.211181 |           0.249718 |          3.865013% |         18.247880% |
+ | |--> CDTI::advance          |               1000 |           6.175322 |           6.177276 |           6.178887 |         95.633923% |          0.026075% |
+ |    |--> CDTI::predict       |               1000 |           0.065523 |           0.069541 |           0.075259 |          1.164822% |          8.223043% |
+ |    |--> CDTI::setup         |               1000 |           0.021377 |           0.026568 |           0.031900 |          0.493731% |         20.067726% |
+ |       |--> NLEPIB::setup    |               1000 |           0.020881 |           0.026016 |           0.031249 |          0.483657% |         20.112341% |
+ |    |--> CDTI::integrate     |               1000 |           3.671314 |           3.672287 |           3.673469 |         56.856232% |          0.032185% |
+ |    |--> CDTI::residual      |               1000 |           2.026796 |           2.149003 |           2.244347 |         34.736958% |          4.436669% |
+ |    |--> CDTI::accelerations |               1000 |           0.035690 |           0.037786 |           0.039515 |          0.611598% |          4.575649% |
+ |    |--> CDTI::constraints   |               1000 |           0.059057 |           0.156496 |           0.280231 |          4.337278% |         79.065213% |
+ |    |--> CDTI::correct       |               1000 |           0.056000 |           0.061017 |           0.066453 |          1.028528% |          8.908277% |
+ | |--> NLEPIB::update         |               1000 |           0.028780 |           0.030241 |           0.032374 |          0.501064% |          7.052671% |
+ |-- end timetable -------------------------------------------------------------------------------------------------------------------------------------------|
+ copies of the arrays of the materials
+ host to device: 40 copies, 22011.7 MB, 0.212865 s
+ device to host: 0 copies, 0 MB, 0 s

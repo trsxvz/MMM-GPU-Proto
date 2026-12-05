@@ -513,6 +513,112 @@ step) the prototype's AoS by array on the same cores and steps. Slow
 allocations (SoA 1.4 to 1.6 times slower, AoS 4 to 7 % slower; nodes
 a1009, a1038, a1040, a1041): `runs/slow-allocations/`, used in no table.
 
+### The cells again on probed allocations (05/12): the GPUs on two allocations, SoA on the cores with padding
+
+Every job of this subsection started with the SoA probe of its cores
+(`cases/charpy/adastra/probe.sh`, limit 226 ms per step on 192 processes,
+351 ms on 128) and excluded the nodes already seen in slow allocations;
+an allocation which failed the probe measured nothing and was replaced
+(jobs 6166323 on a[1024,1035], 233.3 ms, and 6166401 on a[1022,1025], 291.1
+ms).
+
+**GPUs, A to E, two probed allocations per case** (4 rounds each, 1000
+steps, the protocol of jobs 6157621 and 6157622; traces in the first job
+of each case): Charpy jobs 6166260 (a[1018,1023], probe 174.8 ms) and
+6166400 (a[1017,1019], 171.6 ms); rolling jobs 6166261 (a[1030,1099], 180.3
+ms) and 6166408 (a[1058,1075], 170.2 ms). ms per step, 4 runs per job, and
+the ratio to A in each job:
+
+| | Charpy 6166260 | Charpy 6166400 | Charpy pooled (95 %) | rolling 6166261 | rolling 6166408 | rolling pooled (95 %) |
+|---|---|---|---|---|---|---|
+| A | 5.459 | 5.427 | **5.443** (5.395-5.522) | 5.777 | 5.857 | **5.817** (5.781-5.848) |
+| B | 5.383 (0.986) | 5.551 (1.023) | 5.467, 1.004 (0.988-1.019) | 5.830 (1.009) | 5.827 (0.995) | 5.829, 1.002 (0.991-1.015) |
+| C | 5.985 (1.096) | 6.056 (1.116) | 6.021, **1.106** (1.090-1.117) | 6.449 (1.116) | 6.448 (1.101) | 6.448, **1.109** (1.101-1.117) |
+| D | 7.521 (1.378) | 7.459 (1.374) | 7.490, **1.376** (1.347-1.403) | 8.154 (1.412) | 7.668 (1.309) | 7.911, **1.360** (1.334-1.387) |
+| E | 5.921 (1.085) | 5.991 (1.104) | 5.956, 1.094 (1.079-1.105) | 6.942 (1.202) | 6.329 (1.081) | 6.636, 1.141 (1.086-1.201) |
+
+The intervals are bootstraps over the runs, each job resampled apart.
+The first series (jobs 6157621 and 6157622, not probed; the second on
+a[1038,1091], a1038 being now known as slow) gave A 5.418 and 5.836 ms, D /
+A 1.366 and 1.306, C / A 1.140 and 1.141: kept above as a side line. D
+varies between the two probed allocations of rolling (1.41 and 1.31).
+
+**Charpy on the cores, probed** (job 6166259, a[1046,1111], probe 165.3 ms;
+the protocol of job 6162284, 3 rounds): A 188.4, B 189.2, C 119.2, D 129.9
+ms per step, within 2 % of job 6162284 (A 191.1, B 188.0, C 117.8, D
+127.7).
+
+#### SoA on the cores with padding
+
+On 128 processes (rolling), SoA ran 1.8 times AoS by array where 1.5
+times was expected from the 192-process runs, in healthy allocations too.
+A check on one allocation (job 6165514, a[1018,1023], probe 298.7 ms):
+SoA (A) 298.3 ms on 120 processes, 281.4 on 128, 278.9 on 136, and **201.1**
+on 128 with `MFEM_MGIS_QUADRATURE_DATA_PADDING=8` (8 unused values added to
+the leading dimension of each array of the materials, an existing option
+of mfem-mgis). The padding was then measured on both cases: the
+configurations A and B with a padding of 0, 8 and 16 values, C and D as
+controls, the CPU-only executable, 1000 steps, one round per job (order
+rotated over the jobs), a warm-up computation left out:
+
+| case, processes | job, nodes, probe | A0 | A8 | A16 | B0 | B8 | B16 | C | D |
+|---|---|---|---|---|---|---|---|---|---|
+| Charpy, 192 | 6171902, a[1007,1008], 170.7 | 187.2 | 149.2 | 149.7 | 187.8 | 148.3 | 149.3 | 114.8 | 131.8 |
+| Charpy, 192 | 6171904, a[1014,1057], 173.6 | 189.1 | 144.3 | 143.0 | 187.8 | 144.7 | 141.7 | 116.1 | 127.1 |
+| Charpy, 192 | 6171906, a[1002,1008], 168.1 | 190.8 | 142.6 | 143.4 | 188.3 | 145.4 | 150.8 | 119.2 | 129.2 |
+| Charpy, mean | | 189.0 | **145.4** | 145.4 | 188.0 | 146.1 | 147.3 | 116.7 | 129.4 |
+| rolling, 128 | 6171901, a[1003,1004], 275.7 | 274.5 | 196.5 | 191.7 | 278.1 | 187.7 | 191.0 | 151.5 | 171.4 |
+| rolling, 128 | 6171903, a[1003,1093], 275.8 | 275.3 | 185.5 | 186.3 | 273.5 | 186.4 | 192.8 | 151.9 | 173.0 |
+| rolling, 128 | 6171905, a[1004,1007], 279.8 | 277.4 | 188.8 | 186.5 | 273.5 | 184.2 | 188.2 | 150.5 | 168.9 |
+| rolling, mean | | 275.8 | 190.2 | **188.2** | 275.0 | 186.1 | 190.7 | 151.3 | 171.1 |
+
+Ratios within each allocation (the configurations on the same nodes):
+
+| job | A0/C | A8/C | A16/C | B0/C | B8/C | B16/C | D/C | A8/A0 | A16/A0 |
+|---|---|---|---|---|---|---|---|---|---|
+| 6171902 (Charpy) | 1.631 | 1.300 | 1.305 | 1.636 | 1.292 | 1.301 | 1.148 | 0.797 | 0.800 |
+| 6171904 (Charpy) | 1.629 | 1.244 | 1.232 | 1.618 | 1.246 | 1.221 | 1.095 | 0.763 | 0.757 |
+| 6171906 (Charpy) | 1.601 | 1.197 | 1.204 | 1.580 | 1.220 | 1.266 | 1.084 | 0.748 | 0.752 |
+| 6171901 (rolling) | 1.812 | 1.297 | 1.266 | 1.836 | 1.239 | 1.261 | 1.131 | 0.716 | 0.698 |
+| 6171903 (rolling) | 1.812 | 1.221 | 1.226 | 1.800 | 1.227 | 1.269 | 1.139 | 0.674 | 0.677 |
+| 6171905 (rolling) | 1.843 | 1.254 | 1.239 | 1.817 | 1.224 | 1.250 | 1.122 | 0.680 | 0.672 |
+
+- **The padding makes SoA 23 % (Charpy) and 32 % (rolling) faster on the
+  cores**, through the integration of the points; 8 and 16 values give the
+  same within the spread. Padded, SoA is 1.20 to 1.30 times AoS by array
+  in each allocation (1.58 to 1.84 unpadded).
+- **Likely cause, not measured further: cache aliasing.** On rolling, each
+  of the 128 processes holds exactly 2^16 elements (no load imbalance in
+  the profiles), so the arrays of the components have power-of-two
+  lengths; on Charpy, the 366,592 points of a process are a multiple of
+  256. The 41 values a point reads or writes then fall in few cache sets.
+- **Results to the bit:** the histories with a padding of 8 and 16 are the
+  same as without, for A and for B, in each of the 6 jobs (12 comparisons,
+  all the columns but the wall time).
+- **On the GPUs, the padding does not help** (jobs 6166322 on a[1017,1022]
+  and 6166358 on a[1019,1079], probes healthy, A with a padding of 0 and
+  8, 4 rounds): Charpy 5.410 against 5.723 ms (1.058, 1.007 to 1.111, two
+  of the four padded runs 8 to 13 % slower), rolling 5.956 against 6.082
+  (1.021, 0.936 to 1.116); same histories to the bit. The GPU cells keep
+  no padding.
+
+**The cells of the documents** (05/12; ratio to the pooled A of the GPUs):
+
+| | Charpy, ms (×) | rolling, ms (×) |
+|---|---|---|
+| GPUs, C | 6.021 (1.106) | 6.448 (1.109) |
+| GPUs, D | 7.490 (1.376) | 7.911 (1.360) |
+| GPUs, A | 5.443 (1) | 5.817 (1) |
+| cores, A with its best padding (8 for Charpy, 16 for rolling; 3 runs) | 145.4 (26.7) | 188.2 (32.4) |
+| cores, C (Charpy: job 6166259 and the 3 controls; rolling on 128 cores: jobs 6165062, 6165512, 6165513 and the 3 controls; 6 runs) | 117.9 (21.7) | 151.6 (26.1) |
+| cores, D (the same runs) | 129.6 (23.8) | 172.7 (29.7) |
+| Manta | 816.4 (150) | 980, without the constraints (168) |
+
+On the cores, D / C = 1.099 (1.080 to 1.119) and 1.140 (1.117 to 1.164),
+padded A / C = 1.233 (1.203 to 1.266) and 1.242 (1.221 to 1.266)
+(bootstraps over the runs). B padded by 8 is equivalent to the best A
+(146.1 and 186.1 ms).
+
 ### Cores over 300 steps (side line: CPU-only executable, 192 processes, 3 rounds)
 
 Two nodes, the computations on the cores only (`variants.slurm` with
@@ -922,11 +1028,21 @@ memory traffic of the product by the matrix, **not measured**.
 | 6161830 | 2 | 10 min | polycrystal on the cores, 400 grains, A, 20 steps: probe |
 | 6161932, 6161933, 6161934 | 2 | 42, 41, 42 min | polycrystal on the cores, 400 grains, rounds 1 to 3 of A to D (section 5) |
 | 6162266, 6162267 | 1, 2 | 2, 11 min | partition of 400 grains for 8 processes; polycrystal on the GPUs, 400 grains, 3 rounds of A to D (section 5) |
+| 6165514 | 2 | 24 min | cores, rolling, A on 120, 128 and 136 processes and on 128 with a padding of 8 (section 4, "SoA on the cores with padding") |
+| 6166259 | 2 | 39 min | cores, Charpy, A to D, 1000 steps, 3 rounds, probed (section 4, "The cells again on probed allocations") |
+| 6166260, 6166400 | 2 | 11, 9 min | GPUs, Charpy, A to E, 4 rounds each, probed (the same) |
+| 6166261, 6166408 | 2 | 12, 9 min | GPUs, rolling, A to E, 4 rounds each, probed (the same) |
+| 6166401 | 2 | 1 min | the same, failed the probe on a[1022,1025]: nothing measured |
+| 6166322, 6166358 | 2 | 4, 4 min | GPUs, A with a padding of 0 and 8, Charpy and rolling, 4 rounds, probed |
+| 6166323 | 2 | 1 min | the same for rolling, failed the probe on a[1024,1035]: nothing measured |
+| 6171901 to 6171906 | 2 | 26 to 34 min | cores, A and B with a padding of 0, 8, 16, C and D, one round per job, Charpy (192 processes) and rolling (128), probed |
 
 Node-hours: 1.0 (sections 1 to 3), 16.6 (sections 4 and 5: 5.5, then
 11.1 for the computations on the cores and the polycrystal at 400
 grains). The dump of
 Manta's records ran on the login node.
+On 05/12, the probed cells and the padding: 9.8 node-hours (jobs 6165514 to
+6171906 of the table).
 
 ## Files
 

@@ -1,0 +1,6 @@
+JobID|JobName|NNodes|NTasks|Elapsed|ConsumedEnergyRaw|State
+6166322|fm-padgpu-charpy|2||00:00:32||RUNNING
+6166322.batch|batch|1|1|00:00:32|0|RUNNING
+6166322.extern|extern|2|2|00:00:32|0|RUNNING
+6166322.0|bash|2|2|00:00:00|503|COMPLETED
+6166322.1|rolling|2|192|00:00:23|50804|COMPLETED

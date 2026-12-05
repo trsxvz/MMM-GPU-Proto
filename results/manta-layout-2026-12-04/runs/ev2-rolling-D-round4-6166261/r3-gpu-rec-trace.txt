@@ -1,0 +1,34 @@
+srun: Job step's --cpus-per-task value exceeds that of job (24 > 1). Job step may never run.
+elements 8388608 | dofs 25610499 | smallest edge 0.0001953125 m | critical time step 1.219726172e-06 s | time step 9.757809372e-07 s
+steps 1000 | time 0.0009757809372 s | ||u|| 14.24678948 | roll force -96418.75414 N along y and -38252.09692 N along x on 2598 nodes | push force 19353.20874 N
+kinetic energy 24336.25959 J | internal work 97.51774364 J | constraints work 58.52459429 J | balance 0 J
+momentum along x 9741.890908 kg.m/s | impulse of the constraints -8.109091762 N.s | balance 6.167510946e-12 kg.m/s
+norms of Manta | ||Ux||1 0.0048759871775402698 | ||Uy||1 3.4240643691302612e-06 | ||Uz||1 1.5050018605182012e-06 | ||Ux||inf 6.0270638139877563e-10 | ||Uy||inf 2.0863984333582373e-10 | ||Uz||inf 5.231847387567156e-11
+time 8.183 s | first step 0.514 s | outputs 0.003 s | per step 7.6724 ms | after the loop 0.000 s
+
+Glossary: 
+NS: Newton Solver Class
+NLEPIB: Non Linear Evolution Problem Implementation Base Class
+FED: Finite Element Discretization Class
+
+ |-- start timetable -----------------------------------------------------------------------------------------------------------------------------------------|
+ |    name                      |    number Of Calls |             min(s) |            mean(s) |             max(s) |            part(%) |             imb(%) |
+ |------------------------------------------------------------------------------------------------------------------------------------------------------------|
+ | > root                      |                  1 |           8.357332 |           8.432020 |           8.492766 |        100.000000% |          0.720429% |
+ | |--> FED::Constructor       |                  1 |           0.179494 |           0.243698 |           0.305809 |          3.600821% |         25.486942% |
+ | |--> CDTI::advance          |               1000 |           8.138298 |           8.145072 |           8.147448 |         95.933970% |          0.029168% |
+ |    |--> CDTI::predict       |               1000 |           0.067261 |           0.074212 |           0.083594 |          0.984301% |         12.642333% |
+ |    |--> CDTI::setup         |               1000 |           0.016057 |           0.036931 |           0.047593 |          0.560392% |         28.869740% |
+ |       |--> NLEPIB::setup    |               1000 |           0.015437 |           0.036327 |           0.046897 |          0.552196% |         29.095812% |
+ |    |--> CDTI::integrate     |               1000 |           5.339032 |           5.340724 |           5.342609 |         62.907753% |          0.035291% |
+ |    |--> CDTI::residual      |               1000 |           2.412426 |           2.446574 |           2.502530 |         29.466601% |          2.287083% |
+ |    |--> CDTI::accelerations |               1000 |           0.035137 |           0.040145 |           0.049774 |          0.586071% |         23.983190% |
+ |    |--> CDTI::constraints   |               1000 |           0.068545 |           0.137973 |           0.178231 |          2.098626% |         29.178171% |
+ |    |--> CDTI::correct       |               1000 |           0.060314 |           0.063228 |           0.067665 |          0.796734% |          7.017694% |
+ | |--> NLEPIB::update         |               1000 |           0.030285 |           0.032761 |           0.039509 |          0.465210% |         20.599480% |
+ |-- end timetable -------------------------------------------------------------------------------------------------------------------------------------------|
+ copies of the arrays of the materials
+ host to device: 8 copies, 42949.7 MB, 0.429617 s
+ device to host: 0 copies, 0 MB, 0 s
+E20261204 20:14:57.931194 22673170045568 output_stream.cpp:105] Opened result file: /var/tmp/charpy-trace-6166261-rec/rank00000-a1030/trace_kernel_trace.csv
+E20261204 20:14:57.995527 22673170045568 output_stream.cpp:105] Opened result file: /var/tmp/charpy-trace-6166261-rec/rank00000-a1030/trace_agent_info.csv

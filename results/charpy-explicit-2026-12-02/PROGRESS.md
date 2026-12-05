@@ -1852,3 +1852,22 @@ State at hand-back (04/12, 18:35):
   probe: jobs 6165515 to 6165517 (queued).
 - Not yet in `results/manta-layout-2026-12-04/README.md`: these runs and
   the probe (to be written with the remaining jobs).
+
+### Phase 20, continued (05/12): the explicit cells on probed allocations, SoA with padding
+
+- GPUs, A to E, two probed allocations per case (Charpy jobs 6166260 and
+  6166400, rolling 6166261 and 6166408; two jobs failed the probe and were
+  replaced): pooled A 5.443 and 5.817 ms; C / A 1.106 and 1.109; D / A 1.376
+  and 1.360 (1.41 and 1.31 in the two rolling allocations). The first,
+  unprobed series stays as a side line.
+- Charpy on the cores, probed (job 6166259): within 2 % of job 6162284.
+- SoA on the cores: 1.8 times AoS by array on 128 processes in healthy
+  allocations too; the padding of the arrays of the materials
+  (`MFEM_MGIS_QUADRATURE_DATA_PADDING`, 8 or 16 values) makes it 23 %
+  (Charpy) and 32 % (rolling) faster, the results identical to the bit;
+  padded SoA / AoS by array 1.23 and 1.24. On the GPUs the padding does not
+  help. Likely cause: cache aliasing (2^16 elements per process on
+  rolling). The SoA cells on the cores are now the padded ones.
+- README section "The cells again on probed allocations" of
+  results/manta-layout-2026-12-04; the documents, the figures (fr, en) and
+  the PDFs updated in one pass, with the beam figure of the seven cells.
