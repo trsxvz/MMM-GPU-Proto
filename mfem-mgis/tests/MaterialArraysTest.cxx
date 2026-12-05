@@ -1274,11 +1274,14 @@ static void testRecords(mfem_mgis::Context& ctx,
   const auto name = std::string{behaviour} + ", records";
   // records as Manta: the arrays of one value per point first, in the
   // reverse order (I1, I0, T1...), then the offset rounded up to a multiple
-  // of 8 values (64 bytes), then the other arrays in the order G0, G1, T0,
-  // T1, I0, I1, each value padded to a multiple of 8 values (at least one
-  // unused value: 6 -> 8, 7 -> 8, 8 -> 16, 9 -> 16)
+  // of z values (64 bytes: 8 values in double precision, 16 in single
+  // precision), then the other arrays in the order G0, G1, T0, T1, I0, I1,
+  // each value padded to a multiple of z values (at least one unused value;
+  // in double precision: 6 -> 8, 7 -> 8, 8 -> 16, 9 -> 16)
   {
-    const auto stride = [](const size_type nc) { return nc + 8 - nc % 8; };
+    constexpr auto z =
+        static_cast<size_type>(QuadratureDataRecords::alignment / sizeof(real));
+    const auto stride = [](const size_type nc) { return nc + z - nc % z; };
     auto o = size_type{};
     auto ok = true;
     for (std::size_t k = 6; k != 0; --k) {
@@ -1288,7 +1291,7 @@ static void testRecords(mfem_mgis::Context& ctx,
         ++o;
       }
     }
-    o = (o + 7) / 8 * 8;
+    o = (o + z - 1) / z * z;
     for (std::size_t i = 0; i != 3; ++i) {
       for (std::size_t st = 0; st != 2; ++st) {
         if (r.sizes[i] < 2) {
@@ -1304,14 +1307,16 @@ static void testRecords(mfem_mgis::Context& ctx,
                      std::to_string(r.offsets[i][0]) + "," +
                      std::to_string(r.offsets[i][1]);
     }
-    // the finite strain elasticity with one internal state variable
+    // the finite strain elasticity with one internal state variable: its
+    // gradients and thermodynamic forces (9 components) occupy 16 values in
+    // both precisions
     if (std::string_view{behaviour} == "SaintVenantKirchhoffElasticity") {
-      ok = ok && (r.size == 72) && (r.offsets[2][1] == 0) &&
-           (r.offsets[2][0] == 1) && (r.offsets[0][0] == 8) &&
-           (r.offsets[0][1] == 24) && (r.offsets[1][0] == 40) &&
-           (r.offsets[1][1] == 56);
+      ok = ok && (r.size == z + 64) && (r.offsets[2][1] == 0) &&
+           (r.offsets[2][0] == 1) && (r.offsets[0][0] == z) &&
+           (r.offsets[0][1] == z + 16) && (r.offsets[1][0] == z + 32) &&
+           (r.offsets[1][1] == z + 48);
     }
-    check(ok && (r.size == o) && (r.size % 8 == 0),
+    check(ok && (r.size == o) && (r.size % z == 0),
           name + ": records of the behaviour (size " + std::to_string(r.size) +
               "," + description + ")");
   }

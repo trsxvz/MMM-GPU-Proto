@@ -35,6 +35,7 @@
 #include "MFEMMGIS/Batch/StiffnessMatrices.hxx"
 #include "MFEMMGIS/Batch/GlobalStiffnessMatrix.hxx"
 #include "MFEMMGIS/LinearSystemNumbering.hxx"
+#include "Tolerance.hxx"
 #ifdef MFEM_MGIS_HAVE_PETSC
 #include "petscmat.h"
 #include "mfem/linalg/petsc.hpp"
@@ -295,8 +296,12 @@ static bool testCase(mfem::ParMesh& mesh,
     auto s2 = mfem::Vector(n);
     s2 = real{0};
     solver.Mult(x, s2);
+    // the two resolutions differ by their roundings: the tolerance is
+    // bounded below by ten times the machine epsilon (1.2e-6 in single
+    // precision)
     const auto d3 = difference(s2, s1, fes.GetComm());
-    check(d3 < 1e-8, name + ": resolution, difference " + std::to_string(d3));
+    check(d3 < mfem_mgis::unit_tests::tolerance(1e-8),
+          name + ": resolution, difference " + std::to_string(d3));
     check(solver.hasConverged(), name + ": resolution, convergence");
   }
 #ifdef MFEM_MGIS_HAVE_PETSC

@@ -1,0 +1,109 @@
+From bf13ea7027b8a64273d8b312c5f1ac22a12d1d34 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Sun, 6 Dec 2026 00:14:17 +0100
+Subject: [PATCH] Tests of the records and of the numbering of the linear
+ systems: float
+
+The tests added by the patches 0323 and 0325 were written for the double
+precision. They failed in single precision:
+
+- MaterialArraysTest: the test expected records aligned on 8 values. The
+  library aligns them on 64 bytes: 8 values in double, 16 in float (sizes
+  of the records of the three behaviours of the test: 96, 80 and 64). The
+  test now counts the alignment in values of the numerical type, as
+  getQuadratureDataRecords does.
+- LinearSystemNumberingTest: the resolutions by the conjugate gradient in
+  the two numberings were compared at 1e-8, under the machine epsilon of
+  float (1.2e-7); their differences were below 5e-7. The tolerance is now
+  bounded below by ten times the machine epsilon (1.2e-6 in float).
+
+Tests only, no change of the library.
+---
+ tests/LinearSystemNumberingTest.cxx |  7 ++++++-
+ tests/MaterialArraysTest.cxx        | 27 ++++++++++++++++-----------
+ 2 files changed, 22 insertions(+), 12 deletions(-)
+
+diff --git a/tests/LinearSystemNumberingTest.cxx b/tests/LinearSystemNumberingTest.cxx
+index a42dc5bfdb..1d8c0a6ab4 100644
+--- a/tests/LinearSystemNumberingTest.cxx
++++ b/tests/LinearSystemNumberingTest.cxx
+@@ -35,6 +35,7 @@
+ #include "MFEMMGIS/Batch/StiffnessMatrices.hxx"
+ #include "MFEMMGIS/Batch/GlobalStiffnessMatrix.hxx"
+ #include "MFEMMGIS/LinearSystemNumbering.hxx"
++#include "Tolerance.hxx"
+ #ifdef MFEM_MGIS_HAVE_PETSC
+ #include "petscmat.h"
+ #include "mfem/linalg/petsc.hpp"
+@@ -295,8 +296,12 @@ static bool testCase(mfem::ParMesh& mesh,
+     auto s2 = mfem::Vector(n);
+     s2 = real{0};
+     solver.Mult(x, s2);
++    // the two resolutions differ by their roundings: the tolerance is
++    // bounded below by ten times the machine epsilon (1.2e-6 in single
++    // precision)
+     const auto d3 = difference(s2, s1, fes.GetComm());
+-    check(d3 < 1e-8, name + ": resolution, difference " + std::to_string(d3));
++    check(d3 < mfem_mgis::unit_tests::tolerance(1e-8),
++          name + ": resolution, difference " + std::to_string(d3));
+     check(solver.hasConverged(), name + ": resolution, convergence");
+   }
+ #ifdef MFEM_MGIS_HAVE_PETSC
+diff --git a/tests/MaterialArraysTest.cxx b/tests/MaterialArraysTest.cxx
+index 5209e1e6b0..d4b05fe78b 100644
+--- a/tests/MaterialArraysTest.cxx
++++ b/tests/MaterialArraysTest.cxx
+@@ -1274,11 +1274,14 @@ static void testRecords(mfem_mgis::Context& ctx,
+   const auto name = std::string{behaviour} + ", records";
+   // records as Manta: the arrays of one value per point first, in the
+   // reverse order (I1, I0, T1...), then the offset rounded up to a multiple
+-  // of 8 values (64 bytes), then the other arrays in the order G0, G1, T0,
+-  // T1, I0, I1, each value padded to a multiple of 8 values (at least one
+-  // unused value: 6 -> 8, 7 -> 8, 8 -> 16, 9 -> 16)
++  // of z values (64 bytes: 8 values in double precision, 16 in single
++  // precision), then the other arrays in the order G0, G1, T0, T1, I0, I1,
++  // each value padded to a multiple of z values (at least one unused value;
++  // in double precision: 6 -> 8, 7 -> 8, 8 -> 16, 9 -> 16)
+   {
+-    const auto stride = [](const size_type nc) { return nc + 8 - nc % 8; };
++    constexpr auto z =
++        static_cast<size_type>(QuadratureDataRecords::alignment / sizeof(real));
++    const auto stride = [](const size_type nc) { return nc + z - nc % z; };
+     auto o = size_type{};
+     auto ok = true;
+     for (std::size_t k = 6; k != 0; --k) {
+@@ -1288,7 +1291,7 @@ static void testRecords(mfem_mgis::Context& ctx,
+         ++o;
+       }
+     }
+-    o = (o + 7) / 8 * 8;
++    o = (o + z - 1) / z * z;
+     for (std::size_t i = 0; i != 3; ++i) {
+       for (std::size_t st = 0; st != 2; ++st) {
+         if (r.sizes[i] < 2) {
+@@ -1304,14 +1307,16 @@ static void testRecords(mfem_mgis::Context& ctx,
+                      std::to_string(r.offsets[i][0]) + "," +
+                      std::to_string(r.offsets[i][1]);
+     }
+-    // the finite strain elasticity with one internal state variable
++    // the finite strain elasticity with one internal state variable: its
++    // gradients and thermodynamic forces (9 components) occupy 16 values in
++    // both precisions
+     if (std::string_view{behaviour} == "SaintVenantKirchhoffElasticity") {
+-      ok = ok && (r.size == 72) && (r.offsets[2][1] == 0) &&
+-           (r.offsets[2][0] == 1) && (r.offsets[0][0] == 8) &&
+-           (r.offsets[0][1] == 24) && (r.offsets[1][0] == 40) &&
+-           (r.offsets[1][1] == 56);
++      ok = ok && (r.size == z + 64) && (r.offsets[2][1] == 0) &&
++           (r.offsets[2][0] == 1) && (r.offsets[0][0] == z) &&
++           (r.offsets[0][1] == z + 16) && (r.offsets[1][0] == z + 32) &&
++           (r.offsets[1][1] == z + 48);
+     }
+-    check(ok && (r.size == o) && (r.size % 8 == 0),
++    check(ok && (r.size == o) && (r.size % z == 0),
+           name + ": records of the behaviour (size " + std::to_string(r.size) +
+               "," + description + ")");
+   }
+-- 
+2.43.0
+
