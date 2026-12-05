@@ -1,0 +1,11 @@
+8388608 elements, 25610499 unknowns, time step 9.757809372e-07 s
+
+| mode | layout | ordering | processes | runs | steps | ms per step: mean (min to max) | first step (s) | integrate (ms) | residual (ms) | update (ms) | predict (ms) | accelerations (ms) | constraints (ms) | correct (ms) | setup (ms) | deflection (m) or norm of the displacements |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| gpu | rec | byVDIM | 8 | 1 | 1000 | 7.896 (7.896 to 7.896) | 0.52 | 5.557 | 2.462 | 0.031 | 0.070 | 0.039 | 0.147 | 0.061 | 0.033 | 14.24678948 |
+| gpu-traced | rec | byVDIM | 8 | 1 | 1000 | 7.672 (7.672 to 7.672) | 0.51 | 5.341 | 2.447 | 0.033 | 0.074 | 0.040 | 0.138 | 0.063 | 0.037 | 14.24678948 |
+
+The sections are the times seen by the host (mean over the processes, per step, first step included): on a GPU, a section ends when its kernels are launched, and the next one waits for them.
+
+| ratio | value |
+|---|---|

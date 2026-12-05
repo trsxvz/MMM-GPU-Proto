@@ -11355,3 +11355,19 @@ includes) passed the material properties again in the three modes.
   fastest cell is now C. Intervals of Student and of a bootstrap in two
   stages (allocations, then runs; `beam-cells.py --bootstrap`). The GPUs
   are 9.1 to 9.8 times faster than the cores. Node-hours: 1.2.
+
+### 2026-12-05 (afternoon), the explicit cells on probed allocations; SoA on the cores with padding
+
+- The GPU cells of Charpy and rolling again on probed allocations, two per
+  case (jobs 6166260, 6166400, 6166261, 6166408): SoA 5.443 and 5.817 ms;
+  AoS by array / SoA 1.106 and 1.109; records / SoA 1.376 and 1.360. The
+  first series (jobs 6157621, 6157622) was not probed and is kept as a
+  side line.
+- SoA on the cores was slow because of its own layout, not only of slow
+  nodes: padding the arrays of the materials by 8 or 16 values makes it
+  23 % (Charpy, 192 processes) and 32 % (rolling, 128 processes, 2^16
+  elements per process) faster, results identical to the bit (jobs 6171901
+  to 6171906); 120 and 136 processes do not help (job 6165514). The
+  padding does not help on the GPUs (jobs 6166322, 6166358). The SoA cells
+  on the cores are the padded ones: 145.4 and 188.2 ms.
+- Results in results/manta-layout-2026-12-04, section 4.
