@@ -48,6 +48,8 @@
 #   settings of BoomerAMG of the GPUs (cases/beam/petsc-cg-amg-gpu.txt);
 # - cpu-B-rcm (C, D), gpu-petsc-B-rcm (C, D): the same lines with the
 #   reverse Cuthill-McKee numbering of the linear systems (-num rcm);
+# - cpu-B-pad<n> (C, D): the line cpu-B with the arrays of the data of the
+#   points padded by n values (MFEM_MGIS_QUADRATURE_DATA_PADDING=<n>);
 # a suffix -timed (manta, petsc, k0) loads the library which times the
 # behaviour instead of the library of the behaviour. FM_CPU: directory of
 # the prototype for the cores (cpu/ of the campaign by default), FM_GPU:
@@ -322,10 +324,17 @@ one() {
       prototype_run "$name" cpu "$lib" $newton -ls petsc \
         -petsco "$out/petsc-prototype" -ord byVDIM -tf $format \
         -num $numbering ;;
-    cpu-[BCD] | cpu-[BCD]-rcm)
-      local c=${run#cpu-} numbering=native
+    cpu-[BCD] | cpu-[BCD]-rcm | cpu-[BCD]-pad[0-9]*)
+      local c=${run#cpu-} numbering=native padding=
       [ "${c%-rcm}" != "$c" ] && numbering=rcm
-      configure "${c%-rcm}"
+      c=${c%-rcm}
+      case $c in *-pad*) padding=${c##*-pad} c=${c%-pad*} ;; esac
+      configure "$c"
+      # -pad<n>: the arrays of the data of the points padded by n values
+      # (MFEM_MGIS_QUADRATURE_DATA_PADDING, against the aliasing of the
+      # arrays of SoA in the caches of the cores)
+      [ -n "$padding" ] &&
+        extra_env+=" MFEM_MGIS_QUADRATURE_DATA_PADDING=$padding"
       prototype_run "$name" cpu "$lib" $newton -ls petsc \
         -petsco "$out/petsc-prototype" -ord "$ordering" -tf PETSc \
         -num $numbering
