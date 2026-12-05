@@ -14,3 +14,13 @@
 2026-12-04 20:12:44 job 6166356 (fm-beam-cells2-r3y): SoA probe of the allocation (nodes a[1018,1023]): status 0 (0: healthy, 3: slow, 4: failure), 179.6999 ms limit 226 ms: healthy
 2026-12-04 20:54:10 job 6166610 (fm-beam-gpucells4-g1): SoA probe of the allocation (nodes a[1018,1023]): status 0 (0: healthy, 3: slow, 4: failure), 178.6550 ms limit 226 ms: healthy
 2026-12-04 20:54:11 job 6166611 (fm-beam-gpucells4-g2): SoA probe of the allocation (nodes a[1030,1051]): status 0 (0: healthy, 3: slow, 4: failure), 168.7741 ms limit 226 ms: healthy
+2026-12-05 12:55:45 job 6171954 (fm-diag-ordered): SoA probe of the allocation (nodes a[1002,1057]): status 0 (0: healthy, 3: slow, 4: failure), 168.0517 ms limit 226 ms: healthy
+2026-12-05 13:05:58 job 6171955 (fm-diag-dump): SoA probe of the allocation (nodes a[1014,1093]): status 0 (0: healthy, 3: slow, 4: failure), 167.3541 ms limit 226 ms: healthy
+2026-12-05 14:14:01 job 6172029 (fm-diag-bc-r1): SoA probe of the allocation (nodes a[1014,1057]): status 0 (0: healthy, 3: slow, 4: failure), 166.6351 ms limit 226 ms: healthy
+2026-12-05 14:14:32 job 6172030 (fm-diag-bc-r2): SoA probe of the allocation (nodes a[1002,1008]): status 0 (0: healthy, 3: slow, 4: failure), 174.2179 ms limit 226 ms: healthy
+2026-12-05 14:22:12 job 6172036 (fm-diag-stats1): SoA probe of the allocation (nodes a[1003-1004]): status 0 (0: healthy, 3: slow, 4: failure), 166.5126 ms limit 226 ms: healthy
+2026-12-05 16:01:03 job 6172337 (fm-beam-pad-r3): SoA probe of the allocation (nodes a[1004,1007]): status 0 (0: healthy, 3: slow, 4: failure), 166.7284 ms limit 226 ms: healthy
+2026-12-05 16:01:04 job 6172335 (fm-beam-pad-r1): SoA probe of the allocation (nodes a[1014,1057]): status 0 (0: healthy, 3: slow, 4: failure), 166.9815 ms limit 226 ms: healthy
+2026-12-05 16:01:10 job 6172336 (fm-beam-pad-r2): SoA probe of the allocation (nodes a[1002-1003]): status 3 (0: healthy, 3: slow, 4: failure), 278.2248 ms limit 226 ms: slow
+2026-12-05 16:37:11 job 6173047 (fm-beam-pad-r2): SoA probe of the allocation (nodes a[1093,1096]): status 0 (0: healthy, 3: slow, 4: failure), 172.1392 ms limit 226 ms: healthy
+2026-12-05 16:45:19 job 6173336 (fm-beam-pad-r2): SoA probe of the allocation (nodes a[1014,1057]): status 0 (0: healthy, 3: slow, 4: failure), 167.1948 ms limit 226 ms: healthy

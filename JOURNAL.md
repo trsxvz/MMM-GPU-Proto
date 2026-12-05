@@ -11371,3 +11371,20 @@ includes) passed the material properties again in the three modes.
   padding does not help on the GPUs (jobs 6166322, 6166358). The SoA cells
   on the cores are the padded ones: 145.4 and 188.2 ms.
 - Results in results/manta-layout-2026-12-04, section 4.
+
+### 2026-12-05, the beam: SoA and AoS on the GPUs, the padding of SoA on the cores
+
+- Request: why the GPU cell B (SoA) was 4 % slower than C (AoS by array),
+  all of it in the linear solves; then the padding of SoA on the cores.
+- The three layouts give the solver the same matrices, bit for bit (the
+  stiffness matrices added in a fixed order; with the atomic additions of
+  the default, two computations of one layout differ at the round-off).
+  The setup of BoomerAMG on the GPU is not reproducible: from the same
+  matrix, the hierarchies differ from the fourth level on, and the
+  plasticity turns this into a different sequence of iterations in each
+  computation. With 16 more computations each, B / C = 1.00 (0.97-1.03).
+- The padding by 8 takes the assembly of B on the cores from 42.1 to 34.7
+  s (C 32.5): SoA on the cores is now B padded (834.2 s, 4 computations).
+- Results in results/manta-beam-2026-12-04 ("SoA and AoS on the GPUs: no
+  difference in the solver", "The padding of SoA on the cores").
+  Node-hours: 4.7 and 5.8.
