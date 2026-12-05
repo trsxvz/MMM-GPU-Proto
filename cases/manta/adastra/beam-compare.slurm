@@ -67,7 +67,13 @@
 # codes (FM_MEMORY_REPORT=1 of the program of Manta, --memory-report of the
 # prototype on the cores).
 # FM_PETSC_OPTIONS: global options of PETSc of all the computations (variable
-# PETSC_OPTIONS), for instance -log_view.
+# PETSC_OPTIONS), for instance -log_view; %r is replaced by the path of the
+# output of each computation without its extension (runs/<tag>-<job>/<name>),
+# for instance -mfem_mgis_ksp0_ksp_view_mat binary:%r.mat (the matrices of
+# the linear solver of the prototype, whose options have that prefix).
+# Lines gpu-petsc-B-ordered (C, D): the stiffness matrices assembled in a
+# fixed order (TangentOperatorAssembly Ordered) instead of by atomic
+# additions.
 # FM_PROBE="<campaign of the explicit cases> <processes> <limit in ms>":
 # before anything else, the SoA probe of the cores of the allocation
 # (cases/charpy/adastra/probe.sh, scripts/probe.sh of that campaign: the
@@ -183,6 +189,7 @@ sed -i "s/^-fieldsplit_u_ksp_rtol .*/-fieldsplit_u_ksp_rtol $lt/" "$out/petsc-ma
 # global options of PETSc of all the computations (for instance -log_view),
 # read by PetscInitialize in both codes
 export PETSC_OPTIONS=${FM_PETSC_OPTIONS:-}
+petsc_options=${FM_PETSC_OPTIONS:-}
 log "start, nodes ${SLURM_JOB_NODELIST:-}, runs ${runs[*]}, rounds $rounds," \
   "refinement $r, steps $steps, linear tolerance $lt," \
   "Manta $(sha256sum "$manta_beam" | cut -c1-12)," \
@@ -233,6 +240,7 @@ prototype_run() {
   local name=$1 mode=$2 lib=$3 t0 status processes
   shift 3
   t0=$(date +%s.%N)
+  export PETSC_OPTIONS=${petsc_options//%r/$out/$name}
   if [ "$mode" = gpu ]; then
     processes=$((nodes * 4))
     (
@@ -326,10 +334,18 @@ one() {
       configure "${run#gpu-}"
       prototype_run "$name" gpu "$gpu_lib" $newton -ls pcg-amg -vl 1
       extra_env= gpu_ordering= ;;
-    gpu-petsc-[BCD] | gpu-petsc-[BCD]-rcm)
-      local c=${run#gpu-petsc-} numbering=native
+    gpu-petsc-[BCD] | gpu-petsc-[BCD]-rcm | gpu-petsc-[BCD]-ordered)
+      local c=${run#gpu-petsc-} numbering=native assembly=
       [ "${c%-rcm}" != "$c" ] && numbering=rcm
-      configure "${c%-rcm}"
+      [ "${c%-ordered}" != "$c" ] && assembly=Ordered
+      c=${c%-rcm}
+      configure "${c%-ordered}"
+      # -ordered: the stiffness matrices of the elements added to the local
+      # matrix in a fixed order on the GPU (TangentOperatorAssembly Ordered,
+      # identical from one computation to the next) instead of by atomic
+      # additions (the default)
+      [ -n "$assembly" ] &&
+        extra_env+=" MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=$assembly"
       prototype_run "$name" gpu "$gpu_lib" $newton -ls petsc \
         -petsco "$out/petsc-prototype-gpu" -tf PETSc -num $numbering
       extra_env= gpu_ordering= ;;
