@@ -25,23 +25,26 @@ probed (no slow allocation); loop in s, mean ± 95 % (Student; the
 bootstrap interval in brackets), and its ratio to the fastest cell (95 %:
 Student; bootstrap):
 
-| | 8 GPUs, C (AoS by array) | 8 GPUs, D (records) | 8 GPUs, B (SoA) | 192 cores, prototype C | 192 cores, prototype D | 192 cores, Manta | 192 cores, prototype B |
+| | 8 GPUs, C (AoS by array) | 8 GPUs, B (SoA) | 8 GPUs, D (records) | 192 cores, prototype C | 192 cores, prototype D | 192 cores, Manta | 192 cores, prototype B |
 |---|---|---|---|---|---|---|---|
-| runs (allocations) | 6 (2) | 6 (2) | 6 (2) | 3 (3) | 3 (3) | 3 (3) | 3 (3) |
-| loop | **91.3** ± 3.5 (88.9-95.4) | **94.0** ± 4.2 (91.1-96.9) | **94.5** ± 3.1 (91.6-96.3) | **851.0** ± 30.9 (839.2-864.0) | **856.6** ± 41.5 (840.7-874.0) | **869.6** ± 22.8 (860.2-878.6) | **893.9** ± 76.7 (858.9-917.5) |
-| / fastest cell | 1.00 | 1.03 (0.97-1.09; 0.98-1.07) | 1.04 (0.98-1.09; 0.99-1.07) | 9.32 (8.83-9.82; 8.95-9.62) | 9.39 (8.81-9.97; 8.98-9.70) | 9.53 (9.08-9.97; 9.15-9.80) | 9.79 (8.87-10.71; 9.33-10.21) |
-| assembly with the behaviour | 12.9 | 13.0 | 12.8 | 32.2 | 33.3 | 61.4 | 43.2 |
-| solves | 77.8 | 80.5 | 81.2 | 818.5 | 822.8 | 806.8 | 850.3 |
+| runs (allocations) | 22 (4) | 22 (4) | 6 (2) | 3 (3) | 3 (3) | 3 (3) | 3 (3) |
+| loop | **92.5** ± 2.2 (89.6-95.9) | **92.8** ± 1.6 (91.1-95.1) | **94.0** ± 4.2 (91.1-96.9) | **851.0** ± 30.9 (839.2-864.0) | **856.6** ± 41.5 (840.7-874.0) | **869.6** ± 22.8 (860.2-878.6) | **893.9** ± 76.7 (858.9-917.5) |
+| / fastest cell | 1.00 | 1.00 (0.97-1.03; 0.96-1.05) | 1.02 (0.96-1.07; 0.97-1.06) | 9.20 (8.80-9.60; 8.85-9.53) | 9.26 (8.76-9.76; 8.90-9.61) | 9.40 (9.06-9.73; 9.06-9.72) | 9.66 (8.80-10.52; 9.19-10.11) |
+| assembly with the behaviour | 12.5 | 12.5 | 13.0 | 32.2 | 33.3 | 61.4 | 43.2 |
+| solves | 79.5 | 79.9 | 80.5 | 818.5 | 822.8 | 806.8 | 850.3 |
 
 The same norm (765.2638971) and the same 34 Newton iterations in every
 computation. Every computation ran on an allocation which passed the
 SoA probe of its cores (see "Slow allocations" in "The seven cells"). The
-GPUs are 9.1 to 9.8 times faster than the cores (each configuration
-against itself: B 9.46, C 9.32, D 9.11; Manta 9.53 times the fastest GPU
+GPUs are 9.1 to 9.7 times faster than the cores (each configuration
+against itself: B 9.63, C 9.20, D 9.11; Manta 9.40 times the fastest GPU
 cell); on the cores, Manta and the prototype are within their spread
-(Manta / prototype B in the same allocations: 0.95 to 1.00); the
-configurations B, C, D are within 4 % of each other on the GPUs, 5 % on
-the cores. On the GPUs, the CG of PETSc is about 1.2 times slower than the
+(Manta / prototype B in the same allocations: 0.95 to 1.00); on the GPUs,
+SoA (B) and AoS by array (C) are equal (1.00, 0.97-1.03, over 22
+computations each: the matrices given to the solver are the same, bit for
+bit, in the three layouts, the spread comes from BoomerAMG, whose setup
+on the GPU is not reproducible; see "SoA and AoS on the GPUs: no
+difference in the solver"), D 2 % slower, within the spread. On the GPUs, the CG of PETSc is about 1.2 times slower than the
 PCG of hypre with the same BoomerAMG (one-time setups of PETSc on the
 host, 5 % more iterations), and NewtonK0 takes 66.3 s (these two lines on
 allocations which were not probed).
@@ -478,18 +481,21 @@ iterations, 2 2 3 3 4 4 4 4 4 4):
 
 | cell | runs (jobs) | loop, mean ± 95 % (bootstrap) | min-max | / fastest cell (95 %: Student; bootstrap) | assembly with the behaviour | solves | Krylov iterations of the 34 corrections (of the 10 predictions) |
 |---|---|---|---|---|---|---|---|
-| prototype, 8 GPUs, C | 6 in 2 allocations (6166610, 6166611) | **91.3** ± 3.5 (88.9-95.4) | 88.3-97.8 | **1.00** | 12.9 | 77.8 | 2,687-2,892 (313-328) |
-| prototype, 8 GPUs, D | 6 (the same) | **94.0** ± 4.2 (91.1-96.9) | 88.9-98.4 | **1.03** (0.97-1.09; 0.98-1.07) | 13.0 | 80.5 | 2,700-2,820 (315-325) |
-| prototype, 8 GPUs, B | 6 (the same) | **94.5** ± 3.1 (91.6-96.3) | 89.2-96.6 | **1.04** (0.98-1.09; 0.99-1.07) | 12.8 | 81.2 | 2,660-2,808 (314-329) |
-| prototype, 192 cores, C | 3 (6166179, 6166355, 6166356) | **851.0** ± 30.9 (839.2-864.0) | 839.2-864.0 | **9.32** (8.83-9.82; 8.95-9.62) | 32.2 | 818.5 | 1,845-1,912 (216-227) |
-| prototype, 192 cores, D | 3 (the same) | **856.6** ± 41.5 (840.7-874.0) | 840.7-874.0 | **9.39** (8.81-9.97; 8.98-9.70) | 33.3 | 822.8 | 1,830-1,932 (227-236) |
-| Manta, 192 cores | 3 (6165783, 6165784, 6166178) | **869.6** ± 22.8 (860.2-878.6) | 860.2-878.6 | **9.53** (9.08-9.97; 9.15-9.80) | 61.4 | 806.8 | 1,899-1,948 (200 each) |
-| prototype, 192 cores, B | 3 (the same) | **893.9** ± 76.7 (858.9-917.5) | 858.9-917.5 | **9.79** (8.87-10.71; 9.33-10.21) | 43.2 | 850.3 | 1,865-1,968 (228-243) |
+| prototype, 8 GPUs, C | 22 in 4 allocations (6166610, 6166611, 6172029, 6172030) | **92.5** ± 2.2 (89.6-95.9) | 86.8-106.6 | **1.00** | 12.5 | 79.5 | 2,569-2,892 (311-330) |
+| prototype, 8 GPUs, B | 22 (the same) | **92.8** ± 1.6 (91.1-95.1) | 87.4-99.5 | **1.00** (0.97-1.03; 0.96-1.05) | 12.5 | 79.9 | 2,644-2,932 (309-355) |
+| prototype, 8 GPUs, D | 6 in 2 allocations (6166610, 6166611) | **94.0** ± 4.2 (91.1-96.9) | 88.9-98.4 | **1.02** (0.96-1.07; 0.97-1.06) | 13.0 | 80.5 | 2,700-2,820 (315-325) |
+| prototype, 192 cores, C | 3 (6166179, 6166355, 6166356) | **851.0** ± 30.9 (839.2-864.0) | 839.2-864.0 | **9.20** (8.80-9.60; 8.85-9.53) | 32.2 | 818.5 | 1,845-1,912 (216-227) |
+| prototype, 192 cores, D | 3 (the same) | **856.6** ± 41.5 (840.7-874.0) | 840.7-874.0 | **9.26** (8.76-9.76; 8.90-9.61) | 33.3 | 822.8 | 1,830-1,932 (227-236) |
+| Manta, 192 cores | 3 (6165783, 6165784, 6166178) | **869.6** ± 22.8 (860.2-878.6) | 860.2-878.6 | **9.40** (9.06-9.73; 9.06-9.72) | 61.4 | 806.8 | 1,899-1,948 (200 each) |
+| prototype, 192 cores, B | 3 (the same) | **893.9** ± 76.7 (858.9-917.5) | 858.9-917.5 | **9.66** (8.80-10.52; 9.19-10.11) | 43.2 | 850.3 | 1,865-1,968 (228-243) |
 
-The two allocations of the GPUs (each cell three times, the order turning
-from one round to the next): job 6166610 on a[1018,1023], C 93.0 s, D
-93.7, B 95.1 (D / C 1.008, B / C 1.022); job 6166611 on a[1030,1051], C
-89.5, D 94.4, B 93.9 (D / C 1.054, B / C 1.049).
+The allocations of the GPUs, B / C in each: job 6166610 on a[1018,1023]
+(each cell three times), C 93.0 s, B 95.1, D 93.7, B / C 1.022; job
+6166611 on a[1030,1051], C 89.5, B 93.9, D 94.4, B / C 1.049; job 6172029
+on a[1014,1057] (B and C eight times each, alternated), C 90.6, B 91.4,
+B / C 1.009; job 6172030 on a[1002,1008], C 95.5, B 93.0, B / C 0.975.
+With six computations each, B / C was 1.04 (0.98-1.09; 0.99-1.07); the 16
+more of each give 1.00.
 
 **Slow allocations.** On some allocations of Adastra, the cores run SoA
 1.4 to 1.7 times slower and AoS 4 to 7 % slower than on others, for a
@@ -543,15 +549,15 @@ same mesh and protocol unless stated, relative to the same fastest cell
 | prototype, 192 cores, B, RCM | 3 (the same) | 965.4 ± 236.8 (855.4-1,022.7) | 855.4-1,022.7 | 10.58 (7.95-13.20; 9.45-11.42) | 43.4 | 921.6 | 1,888 (180), the three; 33 Newton iterations (1 2 3 3 4 ...) |
 | prototype, 8 GPUs, B, C, D, first version (prediction in a second matrix, below) | 3 each (6162591, 6162592, 6162594) | 190.0, 190.9, 190.2 | 185.0-201.3 | 2.08 to 2.09 | 21.5 to 21.8 | 167.9 to 168.7 | 2,718-2,815 (310-328) |
 
-- **The 8 GPUs are 9.1 to 9.8 times faster than the 192 cores** with the
+- **The 8 GPUs are 9.1 to 9.7 times faster than the 192 cores** with the
   same Newton, the same Krylov solver and the same preconditioner (up to
-  the settings of BoomerAMG that hypre requires on a GPU, below): 91 to
-  95 s against 851 to 894 s. Each configuration against itself (Student;
-  bootstrap): B 9.46 (8.59-10.33; 9.08-9.84), C 9.32 (8.83-9.82;
-  8.95-9.62), D 9.11 (8.51-9.71; 8.80-9.46); Manta 9.53 (9.08-9.97;
-  9.15-9.80) times the fastest GPU cell, 9.20 (8.82-9.59; 9.00-9.47) times
-  the GPUs in B. The solves are 85 to 86 % of the loop on the GPUs, 95 to
-  96 % on the cores for the prototype, 93 % for Manta.
+  the settings of BoomerAMG that hypre requires on a GPU, below): 92 to
+  94 s against 851 to 894 s. Each configuration against itself (Student;
+  bootstrap): B 9.63 (8.79-10.47; 9.23-9.96), C 9.20 (8.80-9.60;
+  8.86-9.52), D 9.11 (8.51-9.71; 8.80-9.46); Manta 9.40 (9.06-9.73;
+  9.06-9.72) times the fastest GPU cell, 9.37 (9.07-9.66; 9.13-9.57) times
+  the GPUs in B. The solves are 86 % of the loop on the GPUs, 95 to 96 % on
+  the cores for the prototype, 93 % for Manta.
 - **On the cores, Manta and the prototype are within their spread**:
   869.6 s for Manta, 851.0 to 893.9 s for the configurations of the
   prototype. In the same allocations (jobs 6165783, 6165784, 6166178),
@@ -561,22 +567,23 @@ same mesh and protocol unless stated, relative to the same fastest cell
   (the layout `ComponentByComponent`, made for the GPUs: integration of
   the behaviour 6.3 s against 2.3 to 2.5 s, tangent operators 15.4 s
   against 11.1 to 11.2 s), Manta in 61.4 s.
-- **On the GPUs, the three configurations are within 4 %** (91.3 to
-  94.5 s, the intervals of the ratios including 1 or close to it): the
-  solves dominate and the assembly of the three takes the same 12.8 to
-  13.0 s. C is the fastest in both allocations, by 1 to 2 % in job 6166610
-  and 5 % in job 6166611.
+- **On the GPUs, the three configurations are equal**: B / C 1.00
+  (0.97-1.03; 0.96-1.05) over 22 computations each in four allocations
+  (0.975 to 1.049 within one allocation), D / C 1.02 (0.96-1.07;
+  0.97-1.06) over 6; the assembly of the three takes the same 12.5 to
+  13.0 s and the solves 79.5 to 80.5 s. The 4 % of B over C with six
+  computations each was the spread of the solver, below.
 - **The Krylov iterations**: on the cores, 1,830 to 1,968 for the 34
   corrections of the prototype, 1,899 to 1,948 for Manta (the gap studied
   above); they vary between identical computations (1,845 to 1,912 for C)
-  except with RCM (1,888 in the three computations). On the GPUs, 2,660 to
-  2,892 (2,753 on average, 46 % more than the prototype on the cores, 43 %
+  except with RCM (1,888 in the three computations). On the GPUs, 2,569 to
+  2,932 (2,752 on average, 46 % more than the prototype on the cores, 43 %
   more than Manta): the settings of BoomerAMG of
   the GPUs (PMIS, l1-Jacobi, no direct solve of the coarsest level) make a
   weaker preconditioner.
 - **The CG of PETSc against the PCG of hypre on the GPUs** (B, not
   probed: 93.9 s in jobs 6163210 to 6163215 against 76.6 s for the PCG of
-  hypre in jobs 6163210 to 6163212, 1.23 times; the probed cell B, 94.5
+  hypre in jobs 6163210 to 6163212, 1.23 times; the probed cell B, 92.8
   s): the same preconditioner,
   the differences being one-time setups on the host and 5 % more
   iterations. The
@@ -599,6 +606,71 @@ same mesh and protocol unless stated, relative to the same fastest cell
   either way, as at -r 6 and in results/rcm-gpu-2026-12-04.
 - **NewtonK0 on the GPUs** stays the fastest line (66.3 s, 0.73 of the
   fastest cell, allocations not probed): BoomerAMG is built once, on K0.
+
+### SoA and AoS on the GPUs: no difference in the solver
+
+With six computations each, the GPU cell B (SoA) was 4 % slower than C
+(AoS by array), the whole gap in the linear solves, although the solver
+never reads the data of the points. Measured (jobs probed, nodes known as
+slow excluded; `cases/manta/petsc-matrix-compare.py`,
+`cases/manta/adastra/amg-hierarchies.py`, `amg-cost.py`):
+
+- **The solver gets the same matrices in the three layouts.** The
+  matrices of the linear solver written by PETSc (`-ksp_view_mat`, mesh
+  refined once, 457,083 unknowns, one step, job 6171955): with the
+  stiffness matrices of the elements added in a fixed order
+  (`MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY=Ordered`), the operator of the
+  first resolution is the same, bit for bit (0 values out of 19,713,105
+  differ), in B, C and D and from one computation to the next. With the
+  default assembly of the GPU (atomic additions, in an order which changes
+  from one computation to the next), two computations of the same layout
+  differ in 7.5 % of the values, at the level of the round-off (relative
+  difference 1.2e-16 in the Frobenius norm).
+- **The setup of BoomerAMG on the GPU is not reproducible.** From that
+  same matrix, bit for bit, the hierarchies built by hypre (statistics of
+  hypre) have the same first three levels (457,083, 198,378 and 53,663
+  rows) and differ from the fourth one on (12,870 to 12,872 rows, then
+  more): operator complexities 2.501070 to 2.501303 in the six
+  computations with the fixed order, 25 or 26 iterations for the first
+  resolution. On the cell mesh (27.6 M unknowns, job 6171954): 27,551,475,
+  11,923,544 and 3,018,038 rows in every computation with the fixed order,
+  then 708,468 to 708,905; first resolution 29 to 33 iterations. The
+  random weights of the coarsening (PMIS) are not the cause: hypre draws
+  them on the GPU from a generator seeded once (rocRAND, seed 1234), the
+  same in every computation. Which kernel of the setup varies is not
+  measured.
+- **The plasticity amplifies it.** After the first resolution, the next
+  tangent operator differs between any two computations by 0.3 to 0.5 % in
+  the Frobenius norm (29 % of its values differ), whether the two
+  computations have the same layout or not: each computation follows its
+  own sequence of hierarchies and iterations (2,569 to 2,932 iterations of
+  the corrections over the 50 computations of the cells, 86.8 to 106.6 s
+  for the loop), the solution being the same (765.2638971).
+- **The hierarchies do not depend on the layout**: with the statistics of
+  each setup (job 6172036, 5 computations of each layout), the mean
+  operator complexity over the 44 setups is 2.62245 for B, 2.62244 for C
+  and 2.62245 for D, and the time per iteration does not follow it
+  (correlation 0.10 over the 15 computations; printing the statistics
+  makes these computations longer, about 150 s).
+- **More computations close the gap**: 16 more of B and of C, alternated
+  in two allocations (jobs 6172029, 6172030): B / C 1.009 and 0.975 there;
+  over the 22 computations of each, B 92.8 s, C 92.5 s, B / C 1.00
+  (0.97-1.03; 0.96-1.05).
+- **The fixed order of the assembly costs about 7 s per computation**
+  (job 6171954, where printing the statistics of hypre at every V-cycle
+  adds about 60 s to each computation: `PRED::assemble` 16.5 to 16.8 s
+  against 9.7 to 10.0 s with atomic additions, the order being set up at
+  the first assembly; the 34 tangent operators 1.41 s against 1.18 s) and
+  does not make the computations reproducible, the setup of BoomerAMG
+  staying as it is: the cells keep the default, atomic additions.
+
+On the slide: on the GPUs, SoA (B) and AoS by array (C) take the same time
+(B / C 1.00, 0.97-1.03, 22 computations each); the 1.04 of six
+computations was the spread of the solver: the three layouts give the
+solver the same matrix, bit for bit, but the setup of BoomerAMG on the GPU
+is not reproducible, and the plasticity turns its round-off differences
+into different sequences of iterations (2,569 to 2,932 iterations, 87 to
+107 s, from one computation to the next).
 
 ## PETSc on the GPUs
 
@@ -1190,7 +1262,18 @@ probed allocations:
 |---|---|---|---|
 | 6166610, 6166611 | a[1018,1023], a[1030,1051] | 18 min 11, 18 min 0 | SoA probe (healthy), then `gpu-petsc-B`, `-C`, `-D`, three rounds, orders turned |
 
-1.2 node-hours for these jobs.
+1.2 node-hours for these jobs. Then, for SoA against AoS on the GPUs
+("SoA and AoS on the GPUs: no difference in the solver"), all with the
+probe (healthy):
+
+| job | nodes | duration | content |
+|---|---|---|---|
+| 6171954 | a[1002,1057] | 30 min 55 | B, C, D with the fixed order of the assembly, B and C with atomic additions, two rounds, statistics of hypre at every V-cycle |
+| 6171955 | a[1014,1093] | 3 min 35 | mesh refined once, one step: the same lines, the matrices of the solver written (`-ksp_view_mat`, deleted after the comparison) |
+| 6172029, 6172030 | a[1014,1057], a[1002,1008] | 30 min 40, 31 min 49 | B and C alternated, eight rounds each, the protocol of the cells |
+| 6172036 | a[1003-1004] | 43 min 45 | B, C, D, five rounds, statistics of hypre at each setup |
+
+4.7 node-hours for these jobs.
 
 ## Files
 
@@ -1207,7 +1290,8 @@ probed allocations:
   cells and the extra lines), `gpu-petsc-smoke-*` and
   `gpu-petsc-profile*` (PETSc on the GPUs), `beam-cells2-*` and
   `beam-gpucells4-*` (the cells on the cores and on the GPUs on probed
-  allocations), `slow-allocations/probes.txt` (the
+  allocations), `diag-*` (SoA and AoS on the GPUs: series, outputs with the
+  statistics of hypre compressed by xz), `slow-allocations/probes.txt` (the
   verdicts of the SoA probe of the jobs); in the outputs of Manta read
   with gmsh, the lines `Info` of
   gmsh are removed;
