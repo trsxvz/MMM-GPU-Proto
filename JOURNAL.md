@@ -11388,3 +11388,28 @@ includes) passed the material properties again in the three modes.
 - Results in results/manta-beam-2026-12-04 ("SoA and AoS on the GPUs: no
   difference in the solver", "The padding of SoA on the cores").
   Node-hours: 4.7 and 5.8.
+
+### 2026-12-06, CI: tests of the records and of the numbering of the linear systems in float
+
+- Cause. Since the patch 0323 of mfem-mgis (push of 2026-12-04), the job
+  `cpu (float)` of the CI failed at the step of mfem-mgis (runs
+  47237412677 to 47542708828; the examples and mm-opera-hpc were then not
+  run in float). Two tests had been written for the double precision:
+  - `MaterialArraysTest` and `MaterialArraysTest-debug` (patch 0323)
+    expected records aligned on 8 values. The library aligns them on 64
+    bytes: 8 values in double, 16 in float (records of 96, 80 and 64
+    values for the three behaviours of the test).
+  - `LinearSystemNumberingTest` on 1, 2 and 4 processes (patch 0325)
+    compared the resolutions by the conjugate gradient in the two
+    numberings at 1e-8, under the machine epsilon of float (1.2e-7).
+    Their differences were below 5e-7.
+- mfem-mgis, patch 0326 (tests only, no change of the library): the test
+  of the records counts the alignment in values of the numerical type, as
+  `getQuadratureDataRecords` does; the tolerance of the resolutions is
+  bounded below by ten times the machine epsilon (`unit_tests::tolerance`:
+  1.2e-6 in float, 1e-8 in double).
+- Checks: the rule of the library and the lines of the corrected test,
+  compiled apart in both precisions, give the records printed by the CI in
+  float. Run 47581355598 of the CI, all jobs passing: in float, MGIS 61
+  tests, mfem-mgis 291, the examples 22, mm-opera-hpc 27; in double, 61,
+  289, 23 and 27.

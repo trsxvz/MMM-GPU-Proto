@@ -330,7 +330,8 @@ The overall plan is in [plan-mfem-mgis.md](plan-mfem-mgis.md).
     type given by MFEM, configuration (refusal of an MGIS of another type
     and of AmgX in float), parameters stored as `double`, MPI types,
     tolerances of the tests adapted to float (those of the patches 0315 to
-    0317 by the patch 0319), Anderson regularisation
+    0317 by the patch 0319, those of the patches 0323 and 0325 by the
+    patch 0326), Anderson regularisation
     raised to 10 ε, and, in float, stiffness kernels of the GPU compiled
     without contraction into fused multiply-adds. It follows the precision
     contributions of TFEL and MGIS.
