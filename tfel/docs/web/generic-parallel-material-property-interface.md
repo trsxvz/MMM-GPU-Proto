@@ -990,8 +990,8 @@ queue (`barrier`). The queue has a reference semantics: it must not be used
 by another thread during the call. With a `CUDA` or `HIP` queue, the device
 of the queue is made the current device of the calling thread during the
 call, and the stack size of its threads is increased if the kernel
-requires it. The source files (`.cu`
-files) are compiled by `clang++` as a `CUDA` compiler, by `hipcc` or by the
+requires it. The source files are `C++` files (`.cxx` files), which are
+compiled by `clang++` as a `CUDA` compiler, by `hipcc` or by the
 `SYCL` compiler of Arccore, depending on its accelerator mode, and linked with the
 shared libraries of Arccore (see the `config-arcane.json` configuration
 file and the section of the behaviours).

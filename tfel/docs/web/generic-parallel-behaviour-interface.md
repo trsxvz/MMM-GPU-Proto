@@ -1070,19 +1070,21 @@ creates the queue (`makeQueue`). On GPUs, the device of the queue
 during the call, and the stack size of its threads is increased if needed,
 as for the `CUDA` and `HIP` backends.
 
-The compiler of the generated sources depends on the accelerator mode of
-Arccore (`TFEL_ARCANE_CXX_COMPILER` and `TFEL_ARCANE_CXX_FLAGS`
-substitutions, see the [`TFEL/Config` page](tfel-config.html)):
+The generated sources are `C++` sources (`.cxx` files), as with the
+`kokkos` and `raja` backends. Their compiler depends on the accelerator
+mode of Arccore (`TFEL_ARCANE_CXX_COMPILER` and `TFEL_ARCANE_CXX_FLAGS`
+substitutions, see the [`TFEL/Config` page](tfel-config.html)). It
+compiles all the `C++` sources of the libraries, including the ones
+shared with the `generic` interface:
 
-- with `CUDA`, the generated source (`.cu` file) is compiled by `clang++`
-  as a `CUDA` compiler, the sources shared with the `generic` interface by
-  `clang++` as a `C++` compiler, and the libraries are linked with the
-  shared `CUDA` runtime, as Arccore;
+- with `CUDA`, the sources are compiled by `clang++` as a `CUDA` compiler
+  (`-x cuda`), and the libraries are linked with the shared `CUDA`
+  runtime, as Arccore;
 - with `HIP`, the sources are compiled by `hipcc` (`-x hip`) on the AMD
   platform, `hipcc` linking the `HIP` runtime. `HIP` on the NVIDIA platform
   is not supported: the kernels of Arccore are only compiled for `HIP` by
   the `HIP` language of clang (`__HIP__`), which only targets AMD GPUs;
-- with `SYCL`, the sources are compiled as `C++` sources (`-x c++`) by the
+- with `SYCL`, the sources are compiled by the
   `SYCL` compiler that built Arccore (`TFEL_ARCANE_SYCL_COMPILER`,
   AdaptiveCpp or the compiler of oneAPI, with `-fsycl`), the compiler
   linking the `SYCL` runtime. Arccore runs the `SYCL` queues on a GPU. The

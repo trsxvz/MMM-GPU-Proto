@@ -269,9 +269,10 @@ A few choices deserve an explanation:
   set on this device. The shared data, only read by the devices, are in
   the unified memory of Arccore. Arcane 4.2.4.0 or later is required: it
   is the first version with those two PRs. With HIP on an AMD GPU, the
-  PR #2871 of Arcane, not merged yet, is also required: without it,
-  `Atomic.h` uses the atomic functions of HIP before including their
-  declarations. `scripts/build-arccore.sh` applies it (`patches/arcane`).
+  PR #2871 of Arcane, merged in its main branch after this version, is
+  also required: without it, `Atomic.h` uses the atomic functions of HIP
+  before including their declarations. `scripts/build-arccore.sh` applies
+  it on the tag (`patches/arcane`).
   The loops and the kernels of
   Arccore use 32-bit indices: a batch is split in commands of at most 2^30
   points, so that the index of a thread never overflows. The main branch
@@ -281,8 +282,12 @@ A few choices deserve an explanation:
   floating point exceptions are masked during the launch: the PTX
   compiler of the NVIDIA driver, used by AdaptiveCpp at the first launch
   of a kernel, expects them masked, and Arcane unmasks them.
-  The generated source is a `.cu` file, compiled as CUDA by clang, as HIP
-  by hipcc or as C++ by the SYCL compiler (`-x c++`). With CUDA and HIP,
+  The generated source is a C++ file (`.cxx`), as with the `kokkos` and
+  `raja` backends: the extension says in what a source is written, the
+  configuration file gives the compiler and its flags. The `cxx` block of
+  `config-arcane.json` holds the compiler of the accelerator mode of
+  Arccore: clang (`-x cuda`), hipcc (`-x hip`) or the SYCL compiler. With
+  CUDA and HIP,
   the code of the behaviours is also emitted for the host, where an
   unqualified `max` (the generated code has `using namespace std`) would
   select the device function: the device functions are excluded from the

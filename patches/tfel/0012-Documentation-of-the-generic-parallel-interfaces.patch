@@ -1,4 +1,4 @@
-From 736e692fec31e55f032bcaf9de20056e4cfa9fe0 Mon Sep 17 00:00:00 2001
+From 674b848fe769ade0f9cd03acabc18e53862374a2 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:52 +0100
 Subject: [PATCH] Documentation of the generic-parallel interfaces
@@ -42,7 +42,7 @@ and options of the DSLs, release notes.
  docs/web/behaviour-variable.md                |   17 +
  docs/web/documentations.md                    |    1 +
  docs/web/generic-behaviours-interface.md      |  102 +-
- .../generic-parallel-behaviour-interface.md   | 1460 +++++++++++++++++
+ .../generic-parallel-behaviour-interface.md   | 1462 +++++++++++++++++
  ...ic-parallel-material-property-interface.md |  412 ++++-
  docs/web/initializers.md                      |   10 +-
  docs/web/install.md                           |   13 +
@@ -52,7 +52,7 @@ and options of the DSLs, release notes.
  docs/web/tensors.md                           |    9 +
  docs/web/tfel-config.md                       |   94 +-
  docs/web/tfel-math.md                         |   20 +
- 45 files changed, 4177 insertions(+), 112 deletions(-)
+ 45 files changed, 4179 insertions(+), 112 deletions(-)
  create mode 100644 docs/mfront/LocalVariable.md
  create mode 100644 docs/mfront/SharedData.md
  create mode 100644 docs/web/generic-parallel-behaviour-interface.md
@@ -2121,10 +2121,10 @@ index b135f5240..5b5bc2e88 100644
 +version 5.2 for the writing of behaviours usable with `float`.
 diff --git a/docs/web/generic-parallel-behaviour-interface.md b/docs/web/generic-parallel-behaviour-interface.md
 new file mode 100644
-index 000000000..a0f0e971d
+index 000000000..24b965717
 --- /dev/null
 +++ b/docs/web/generic-parallel-behaviour-interface.md
-@@ -0,0 +1,1460 @@
+@@ -0,0 +1,1462 @@
 +---
 +title: The `generic-parallel` interface for behaviours
 +lang: en-EN
@@ -3197,19 +3197,21 @@ index 000000000..a0f0e971d
 +during the call, and the stack size of its threads is increased if needed,
 +as for the `CUDA` and `HIP` backends.
 +
-+The compiler of the generated sources depends on the accelerator mode of
-+Arccore (`TFEL_ARCANE_CXX_COMPILER` and `TFEL_ARCANE_CXX_FLAGS`
-+substitutions, see the [`TFEL/Config` page](tfel-config.html)):
++The generated sources are `C++` sources (`.cxx` files), as with the
++`kokkos` and `raja` backends. Their compiler depends on the accelerator
++mode of Arccore (`TFEL_ARCANE_CXX_COMPILER` and `TFEL_ARCANE_CXX_FLAGS`
++substitutions, see the [`TFEL/Config` page](tfel-config.html)). It
++compiles all the `C++` sources of the libraries, including the ones
++shared with the `generic` interface:
 +
-+- with `CUDA`, the generated source (`.cu` file) is compiled by `clang++`
-+  as a `CUDA` compiler, the sources shared with the `generic` interface by
-+  `clang++` as a `C++` compiler, and the libraries are linked with the
-+  shared `CUDA` runtime, as Arccore;
++- with `CUDA`, the sources are compiled by `clang++` as a `CUDA` compiler
++  (`-x cuda`), and the libraries are linked with the shared `CUDA`
++  runtime, as Arccore;
 +- with `HIP`, the sources are compiled by `hipcc` (`-x hip`) on the AMD
 +  platform, `hipcc` linking the `HIP` runtime. `HIP` on the NVIDIA platform
 +  is not supported: the kernels of Arccore are only compiled for `HIP` by
 +  the `HIP` language of clang (`__HIP__`), which only targets AMD GPUs;
-+- with `SYCL`, the sources are compiled as `C++` sources (`-x c++`) by the
++- with `SYCL`, the sources are compiled by the
 +  `SYCL` compiler that built Arccore (`TFEL_ARCANE_SYCL_COMPILER`,
 +  AdaptiveCpp or the compiler of oneAPI, with `-fsycl`), the compiler
 +  linking the `SYCL` runtime. Arccore runs the `SYCL` queues on a GPU. The
@@ -3586,7 +3588,7 @@ index 000000000..a0f0e971d
 +policy being copied in the generated code
 +(`check-execution-policies.sh` script, generation of the sources only).
 diff --git a/docs/web/generic-parallel-material-property-interface.md b/docs/web/generic-parallel-material-property-interface.md
-index 96bea2db8..993b52b6f 100644
+index 96bea2db8..0999b9048 100644
 --- a/docs/web/generic-parallel-material-property-interface.md
 +++ b/docs/web/generic-parallel-material-property-interface.md
 @@ -18,7 +18,12 @@ This page describes the `generic-parallel` interface for material
@@ -4111,8 +4113,8 @@ index 96bea2db8..993b52b6f 100644
 +by another thread during the call. With a `CUDA` or `HIP` queue, the device
 +of the queue is made the current device of the calling thread during the
 +call, and the stack size of its threads is increased if the kernel
-+requires it. The source files (`.cu`
-+files) are compiled by `clang++` as a `CUDA` compiler, by `hipcc` or by the
++requires it. The source files are `C++` files (`.cxx` files), which are
++compiled by `clang++` as a `CUDA` compiler, by `hipcc` or by the
 +`SYCL` compiler of Arccore, depending on its accelerator mode, and linked with the
 +shared libraries of Arccore (see the `config-arcane.json` configuration
 +file and the section of the behaviours).

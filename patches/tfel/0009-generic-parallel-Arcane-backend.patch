@@ -1,4 +1,4 @@
-From b3fd0d7b3948b3e25d3dfcda87d1497066565c41 Mon Sep 17 00:00:00 2001
+From 5a465db7f6e7dcbd9873113780394b70108349f3 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:50 +0100
 Subject: [PATCH] generic-parallel: Arcane backend
@@ -9,7 +9,7 @@ statistics in the memory of the device of the queue, made the current
 device during the call (configuration arcane, main branch of Arcane from
 its commit 51b90b8).
 ---
- mfront/configuration-files/config-arcane.json |  21 ++
+ mfront/configuration-files/config-arcane.json |  17 +
  mfront/include/CMakeLists.txt                 |   6 +
  .../include/MFront/GenericParallel/Arcane.hxx | 273 +++++++++++++++
  .../MFront/GenericParallel/ArcaneBackend.hxx  |  62 ++++
@@ -17,8 +17,8 @@ its commit 51b90b8).
  .../GenericParallel/ArcaneUtilities.hxx       | 328 ++++++++++++++++++
  .../GenericParallelBehaviour/Arcane.hxx       |  64 ++++
  mfront/src/CMakeLists.txt                     |   1 +
- mfront/src/GenericParallel/ArcaneBackend.cxx  |  64 ++++
- 9 files changed, 896 insertions(+)
+ mfront/src/GenericParallel/ArcaneBackend.cxx  |  65 ++++
+ 9 files changed, 893 insertions(+)
  create mode 100644 mfront/configuration-files/config-arcane.json
  create mode 100644 mfront/include/MFront/GenericParallel/Arcane.hxx
  create mode 100644 mfront/include/MFront/GenericParallel/ArcaneBackend.hxx
@@ -29,10 +29,10 @@ its commit 51b90b8).
 
 diff --git a/mfront/configuration-files/config-arcane.json b/mfront/configuration-files/config-arcane.json
 new file mode 100644
-index 000000000..1738b1874
+index 000000000..f4e8c91e1
 --- /dev/null
 +++ b/mfront/configuration-files/config-arcane.json
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,17 @@
 +dsl_options: {
 +  disable_runtime_checks: false
 +},
@@ -43,10 +43,6 @@ index 000000000..1738b1874
 +},
 +compilation_options : {
 +  cxx : {
-+    compiler: "@TFEL_ARCANE_CXX_COMPILER@",
-+    compilation_flags: "-O2"
-+  },
-+  cuda : {
 +    compiler: "@TFEL_ARCANE_CXX_COMPILER@",
 +    compilation_flags: "-O2 @TFEL_ARCANE_CXX_FLAGS@"
 +  }
@@ -352,7 +348,7 @@ index 000000000..70743e18d
 +#endif /* LIB_MFRONT_GENERICPARALLEL_ARCANE_HXX */
 diff --git a/mfront/include/MFront/GenericParallel/ArcaneBackend.hxx b/mfront/include/MFront/GenericParallel/ArcaneBackend.hxx
 new file mode 100644
-index 000000000..9537e6f54
+index 000000000..88e89aea4
 --- /dev/null
 +++ b/mfront/include/MFront/GenericParallel/ArcaneBackend.hxx
 @@ -0,0 +1,62 @@
@@ -382,11 +378,11 @@ index 000000000..9537e6f54
 +   * \brief backend based on the accelerator API of Arccore, the core
 +   * component of the Arcane framework.
 +   *
-+   * The generated source (`.cu` file) must be compiled with the compiler of
-+   * the accelerator mode of Arccore (for instance `clang` with `-x cuda` if
-+   * Arccore is built with CUDA, see the `cuda` compilation options of the
-+   * `arcane` configuration) and the library linked with the libraries of
-+   * Arccore.
++   * The generated source is a C++ source (`.cxx` file), which must be
++   * compiled with the compiler of the accelerator mode of Arccore (for
++   * instance `clang` with `-x cuda` if Arccore is built with CUDA, see the
++   * `cxx` compilation options of the `arcane` configuration) and the
++   * library linked with the libraries of Arccore.
 +   *
 +   * The execution policy of the backend (`ArcaneBackendExecutionPolicy`)
 +   * holds a queue of Arccore, which is required. The execution policy of
@@ -919,10 +915,10 @@ index b2dae481a..3b69fe3a5 100644
      GenericParallel/KokkosBackend.cxx
 diff --git a/mfront/src/GenericParallel/ArcaneBackend.cxx b/mfront/src/GenericParallel/ArcaneBackend.cxx
 new file mode 100644
-index 000000000..05ef49cf2
+index 000000000..a16aa7fd7
 --- /dev/null
 +++ b/mfront/src/GenericParallel/ArcaneBackend.cxx
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,65 @@
 +/*!
 + * \file   mfront/src/GenericParallel/ArcaneBackend.cxx
 + * \brief  This file implements the arcane backend of the `generic-parallel`
@@ -950,10 +946,11 @@ index 000000000..05ef49cf2
 +  std::string ArcaneBackend::getName() const { return "arcane"; }
 +
 +  std::string ArcaneBackend::getSourceFileExtension() const {
-+    // same extension as with the `cuda` backend. The compilation flags
-+    // of the configuration set the language (CUDA, HIP or SYCL). The
-+    // sources of the `generic` interface are compiled by the C++ compiler
-+    return "cu";
++    // C++ source, written with the accelerator API of Arccore, as with the
++    // `kokkos` and `raja` backends: the compiler of the accelerator mode of
++    // Arccore (CUDA, HIP or SYCL) and its flags are given by the `cxx`
++    // compilation options (see the `arcane` configuration)
++    return "cxx";
 +  }  // end of getSourceFileExtension
 +
 +  void ArcaneBackend::writeSpecificIncludes(std::ostream& os,

@@ -800,12 +800,12 @@ if(TFEL_REQUIRES_CUDA)
 endif()
 
 if(_tfel-enable-generic-parallel-arcane-configuration)
-  # the generated sources are compiled by clang as a CUDA compiler, with
+  # the generated sources are C++ sources, as the ones of the `kokkos` and
+  # `raja` backends. They are compiled by clang as a CUDA compiler, with
   # the CUDA of the `cuda-clang` configuration, and the libraries linked
   # with the shared libraries of Arccore and with the shared CUDA runtime,
   # as Arccore; or by hipcc as HIP sources (`-x hip`), hipcc linking the HIP
-  # runtime; or by the SYCL compiler as C++ sources (`-x c++`, the generated
-  # source being a `.cu` file), the compiler linking the SYCL runtime. The
+  # runtime; or by the SYCL compiler, which links the SYCL runtime. The
   # code of the behaviours is also executed on the host by the `Thread` and
   # `Sequential` queues: with CUDA and HIP, the device functions are
   # excluded from the overloads in the compilation for the host, so that an
@@ -836,7 +836,7 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
     set(_arcane_runtime_flags)
   else()
     set(TFEL_ARCANE_CXX_COMPILER "${TFEL_ARCANE_SYCL_COMPILER}")
-    set(_arcane_flags "-x" "c++")
+    set(_arcane_flags)
     set(_arcane_runtime_flags)
     get_filename_component(_arcane_sycl_compiler_name
                            "${TFEL_ARCANE_SYCL_COMPILER}" NAME)

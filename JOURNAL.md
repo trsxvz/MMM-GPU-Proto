@@ -11413,3 +11413,33 @@ includes) passed the material properties again in the three modes.
   float. Run 47581355598 of the CI, all jobs passing: in float, MGIS 61
   tests, mfem-mgis 291, the examples 22, mm-opera-hpc 27; in double, 61,
   289, 23 and 27.
+
+### 2026-12-06, TFEL: C++ sources for the `arcane` backend
+
+- Rule shared by all the backends: the extension of a generated source
+  says in what it is written, the configuration file gives the compiler
+  and its flags. The `arcane` backend was the only exception: it generated
+  `.cu` sources, compiled by the `cuda` block whatever the accelerator
+  mode of Arccore (CUDA, HIP or SYCL).
+- TFEL, patches 0009, 0010 and 0012: the `arcane` backend generates `.cxx`
+  sources, as the `kokkos` and `raja` backends. `config-arcane.json` has a
+  single `cxx` block, with the compiler of the accelerator mode of Arccore
+  and its flags (`TFEL_ARCANE_CXX_COMPILER`, `TFEL_ARCANE_CXX_FLAGS`).
+  With SYCL, `-x c++` is no longer given. The tests do not depend on the
+  extension. The patch 0011 only changes by its commit identifier.
+- The PR #2871 of Arcane is merged in its main branch (`8b3cbc222b`),
+  after the tag 4.2.4.0: `patches/arcane/` is still applied on the tag.
+- Checks. The three builds of TFEL holding only the `arcane`
+  configuration were rebuilt, then the `arcane` tests run
+  (`tfel-check`):
+
+| Mode of Arccore | Behaviours | Material properties |
+|---|---|---|
+| CUDA (clang 20, CUDA 12.9, RTX 5080) | passing, 1023 s | passing, 38 s |
+| SYCL (AdaptiveCpp 25.10, RTX 5080) | passing, 1248 s | passing, 46 s |
+| HIP (ROCm 10.1, gfx1036, -O1) | as before the change | passing, 25 s |
+
+  With HIP, the comparison on the HIP queue fails as on 04/12: 815
+  comparisons pass and the same 6 runs end with a memory fault of the GPU
+  (first one: `HenckyImplicitNorton`, 3D). The outputs before and after
+  the change list the same runs.
