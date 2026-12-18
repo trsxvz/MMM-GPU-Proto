@@ -1,4 +1,4 @@
-From a3e80e641e6f277c791d93a7cf078b4d362c7fe3 Mon Sep 17 00:00:00 2001
+From 36ca4de1c6872c2775942b74cb1fe0e0329a8a61 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 03:57:11 +0200
 Subject: [PATCH] Tests: solvers of PETSc, Laplace system shared by the solver
@@ -23,10 +23,10 @@ and the refusal of invalid options.
  create mode 100644 tests/PETScSolversTest.cxx
 
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 86546d54b2..0fbb48f16a 100644
+index 643e85485d..65276769aa 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1604,6 +1604,15 @@ if(MFEM_USE_MPI)
+@@ -1692,6 +1692,15 @@ if(MFEM_USE_MPI)
    set_tests_properties(LinearSolverFactoriesTestP PROPERTIES
      FAIL_REGULAR_EXPRESSION "check failed")
  endif(MFEM_USE_MPI)

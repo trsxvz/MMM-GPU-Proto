@@ -1,4 +1,4 @@
-From 000167f0087b758d26b98a6334547acdc7df51e2 Mon Sep 17 00:00:00 2001
+From e9e91ee590b26f7115f0a5ec7c37e96badd45835 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 01:47:26 +0200
 Subject: [PATCH] AmgX: scaled right hand side, second review of the wrapper

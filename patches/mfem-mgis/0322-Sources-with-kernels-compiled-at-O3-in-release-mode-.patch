@@ -1,4 +1,4 @@
-From d493fa721f31e594919691120521f3e84d73224c Mon Sep 17 00:00:00 2001
+From d1d98c2c86d158efd36500a2c62461b3fff8b9c8 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 3 Dec 2026 23:22:24 +0100
 Subject: [PATCH] Sources with kernels compiled at -O3 in release mode without
@@ -26,10 +26,10 @@ sources keep the flags of mfem-mgis.
  2 files changed, 16 insertions(+), 1 deletion(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 132609b..6a8514a 100644
+index b8a72c61fe..bb45c03136 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -260,6 +260,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -315,6 +315,11 @@ for a detailed description of this version.
    the weights and the measures are the ones of
    `getIntegrationPointsWeights` up to round-off errors. Without device,
    nothing changes.
@@ -42,7 +42,7 @@ index 132609b..6a8514a 100644
  ### Fixed
  
 diff --git a/cmake/modules/MFEMMGISDeviceCode.cmake b/cmake/modules/MFEMMGISDeviceCode.cmake
-index 9afdc2a..52d34a0 100644
+index 9afdc2acc7..52d34a01f0 100644
 --- a/cmake/modules/MFEMMGISDeviceCode.cmake
 +++ b/cmake/modules/MFEMMGISDeviceCode.cmake
 @@ -22,7 +22,13 @@
@@ -72,5 +72,5 @@ index 9afdc2a..52d34a0 100644
    endif()
    # the language must be enabled in the directory of the call (or in one of
 -- 
-2.34.1
+2.43.0
 

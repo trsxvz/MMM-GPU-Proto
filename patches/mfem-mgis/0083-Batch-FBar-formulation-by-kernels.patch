@@ -1,4 +1,4 @@
-From 8ea4bf930e40f3a7a2625c11371c1bdd9da29574 Mon Sep 17 00:00:00 2001
+From a574c763c300b1e5a9da8060d5a0be3cbc4a2ed2 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 04:00:05 +0200
 Subject: [PATCH] Batch: FBar formulation by kernels
@@ -68,7 +68,7 @@ detected. GradientsKernelsTest no longer expects the refusal of FBar.
  create mode 100644 src/Batch/FBarKernels.hxx
 
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index ffa6c8aa59..f5d43d022a 100644
+index cb6d99cc3b..1879779921 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
 @@ -42,6 +42,7 @@ mfem_mgis_header(MFEMMGIS/Batch ElementsGeometry.hxx)
@@ -80,7 +80,7 @@ index ffa6c8aa59..f5d43d022a 100644
  mfem_mgis_header(MFEMMGIS MatrixFreeTangentOperator.hxx)
  mfem_mgis_header(MFEMMGIS MultiMaterialNonLinearIntegrator.hxx)
 diff --git a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-index 4e52b6397e..1afd00fd9b 100644
+index 202c5c714a..b7ce405acc 100644
 --- a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
 +++ b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
 @@ -11,6 +11,7 @@
@@ -88,10 +88,10 @@ index 4e52b6397e..1afd00fd9b 100644
  #include <array>
  #include <memory>
 +#include <vector>
+ #include <optional>
  #include "MFEMMGIS/Config.hxx"
  #include "MFEMMGIS/TimeStepStage.hxx"
- #include "MFEMMGIS/Batch/Gradients.hxx"
-@@ -160,6 +161,17 @@ namespace mfem_mgis {
+@@ -161,6 +162,17 @@ namespace mfem_mgis {
       */
      [[nodiscard]] virtual bool requiresUnknownsValuesForKernels()
          const noexcept;
@@ -362,10 +362,10 @@ index 0000000000..b8558244ed
 +
 +#endif /* LIB_MFEM_MGIS_BATCH_FBAR_HXX */
 diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-index 5cac1db457..43e295645f 100644
+index 79dac43766..4b9742c3eb 100644
 --- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
 +++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-@@ -133,6 +133,52 @@ namespace mfem_mgis {
+@@ -141,6 +141,52 @@ namespace mfem_mgis {
       */
      BehaviourIntegratorBase(const PartialQuadratureSpace& s,
                              std::unique_ptr<const Behaviour> b_ptr);
@@ -771,10 +771,10 @@ index f991821e85..7c38733309 100644
      [[nodiscard]] std::vector<const mfem::IntegrationRule*>
      getIntegrationRules() const;
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index f0b1e571df..a80e238462 100644
+index 689bf191f9..28e432c06a 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -85,8 +85,9 @@ namespace mfem_mgis {
+@@ -86,8 +86,9 @@ namespace mfem_mgis {
       * behaviour integrator computes its gradients by a kernel, on the device
       * if a device is enabled). `Kernels` requires `BehaviourIntegration` set
       * to `Batch`, and is supported, in 3D, plane strain and plane stress,
@@ -937,10 +937,10 @@ index 853f097ab7..900abaad80 100644
  
    template <typename Child>
 diff --git a/src/AbstractBehaviourIntegrator.cxx b/src/AbstractBehaviourIntegrator.cxx
-index c0d333162c..e79fad4519 100644
+index 0f7b55ece0..c729207a9d 100644
 --- a/src/AbstractBehaviourIntegrator.cxx
 +++ b/src/AbstractBehaviourIntegrator.cxx
-@@ -51,6 +51,11 @@ namespace mfem_mgis {
+@@ -52,6 +52,11 @@ namespace mfem_mgis {
      return false;
    }  // end of requiresUnknownsValuesForKernels
  
@@ -2227,10 +2227,10 @@ index 15ae871206..4e577423b1 100644
    struct SparseMatrixAssembly {
      //! \brief assembled matrix
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index 2088120356..c89ad9b634 100644
+index a942711714..752bd6d17c 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -23,6 +23,7 @@
+@@ -29,6 +29,7 @@
  #include "MFEMMGIS/IntegrationType.hxx"
  #include "MFEMMGIS/MeshDiscretization.hxx"
  #include "MFEMMGIS/FiniteElementDiscretization.hxx"
@@ -2238,7 +2238,7 @@ index 2088120356..c89ad9b634 100644
  #include "MFEMMGIS/QPEvaluator/AbstractQPEvaluator.hxx"
  #include "MFEMMGIS/BehaviourIntegratorBase.hxx"
  
-@@ -1267,6 +1268,94 @@ namespace mfem_mgis {
+@@ -1273,6 +1274,94 @@ namespace mfem_mgis {
      }
    }  // end of copyStatesOnDevice
  
@@ -2334,10 +2334,10 @@ index 2088120356..c89ad9b634 100644
      this->wks.has_rotated_thermodynamic_forces = false;
      if (this->integratesBatchesOnDevice()) {
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 2a891e1aa8..ea8917e06a 100644
+index 4fb3b4f42d..652452ae14 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -159,6 +159,7 @@ set(MFEMMGIS_DEVICE_SOURCES
+@@ -163,6 +163,7 @@ set(MFEMMGIS_DEVICE_SOURCES
    Batch/GradientsKernels.cxx
    Batch/InnerForcesKernels.cxx
    Batch/StiffnessMatricesKernels.cxx
@@ -2345,7 +2345,7 @@ index 2a891e1aa8..ea8917e06a 100644
    Batch/ElementsGeometryKernels.cxx)
  # conversions of the vectors exchanged with AmgX in single precision
  if(MFEM_MGIS_HAVE_AMGX)
-@@ -176,7 +177,8 @@ list(APPEND MFEMMGIS_SOURCES
+@@ -180,7 +181,8 @@ list(APPEND MFEMMGIS_SOURCES
    Batch/ElementsGeometry.cxx
    Batch/Gradients.cxx
    Batch/InnerForces.cxx

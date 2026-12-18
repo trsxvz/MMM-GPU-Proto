@@ -13,16 +13,19 @@
  * macro is defined, the data are allocated in shared USM memory (or in host
  * memory if the `MFRONT_GPMP_COMPARE_USE_HOST_MEMORY` macro is defined) and
  * the computations are performed on the device selected by the default SYCL
- * selector. If the `MFRONT_GPMP_COMPARE_USE_KOKKOS` macro is defined,
- * Kokkos is initialized and the data are allocated in its shared memory
- * space (if any). If the `MFRONT_GPMP_COMPARE_USE_ARCANE` macro is
- * defined, the accelerator runtime of Arccore is initialized, the
- * computations are launched on a queue whose execution policy is given by
- * the `MFRONT_GPMP_COMPARE_ARCANE_QUEUE` environment variable (see
+ * selector. If the `MFRONT_GPMP_COMPARE_USE_ARCANE` macro is defined, the
+ * runtime of Arccore is initialized, the computations are launched on a
+ * queue whose execution policy is given by the
+ * `MFRONT_GPMP_COMPARE_ARCANE_QUEUE` environment variable (see
  * `getArcaneExecutionPolicy`) and the data are allocated in the unified
- * memory of Arccore. The `MFRONT_GPMP_COMPARE_USE_RAJA` macro makes the
- * execution policies of the `raja` backend available (see
- * `makeExecutionPolicy`). Otherwise, the data are allocated in host memory.
+ * memory of Arccore (in host memory if its accelerator runtime is not
+ * initialized). If the `MFRONT_GPMP_COMPARE_USE_KOKKOS` macro is
+ * defined, Kokkos is initialized, the computations are launched on the
+ * default instance of the execution space of the tested library and the data
+ * are allocated in the shared memory space of Kokkos. The
+ * `MFRONT_GPMP_COMPARE_USE_RAJA` macro makes the execution policies of the
+ * `raja` backend available (see `makeExecutionPolicy`). Otherwise, the data
+ * are allocated in host memory.
  *
  * \date   20/10/2026
  */
@@ -36,11 +39,7 @@
 #include <memory>
 #include <string>
 #include <algorithm>
-#include <type_traits>
-#if defined(MFRONT_GPMP_COMPARE_USE_KOKKOS)
-#include <Kokkos_Core.hpp>
-#include "MFront/GenericParallel/KokkosBackendExecutionPolicy.hxx"
-#elif defined(MFRONT_GPMP_COMPARE_USE_SYCL)
+#if defined(MFRONT_GPMP_COMPARE_USE_SYCL)
 #include <sycl/sycl.hpp>
 #include "MFront/GenericParallel/SyclBackendExecutionPolicy.hxx"
 #elif defined(MFRONT_GPMP_COMPARE_USE_ARCANE)
@@ -52,6 +51,9 @@
 #include <arccore/common/AllocatedMemoryInfo.h>
 #include <arccore/common/MemoryAllocationArgs.h>
 #include "MFront/GenericParallel/ArcaneBackendExecutionPolicy.hxx"
+#elif defined(MFRONT_GPMP_COMPARE_USE_KOKKOS)
+#include <Kokkos_Core.hpp>
+#include "MFront/GenericParallel/KokkosBackendExecutionPolicy.hxx"
 #elif defined(__HIP__) || defined(MFRONT_GPMP_COMPARE_USE_HIP)
 #include <hip/hip_runtime.h>
 #include "MFront/GenericParallel/HIPBackendExecutionPolicy.hxx"
@@ -74,40 +76,7 @@
   std::exit(EXIT_FAILURE);
 }
 
-#if defined(MFRONT_GPMP_COMPARE_USE_KOKKOS)
-
-//! \brief initialization of Kokkos
-struct Runtime {
-  Kokkos::ScopeGuard guard;
-};
-
-//! \brief memory space of the data
-using MemorySpace = std::conditional_t<Kokkos::has_shared_space,
-                                       Kokkos::SharedSpace,
-                                       Kokkos::HostSpace>;
-
-template <typename T>
-static T* allocate(const std::size_t n) {
-  return static_cast<T*>(Kokkos::kokkos_malloc<MemorySpace>(
-      std::max<std::size_t>(n, 1) * sizeof(T)));
-}
-
-template <typename T>
-static void deallocate(T* const p, const std::size_t) {
-  Kokkos::kokkos_free<MemorySpace>(p);
-}
-
-static void synchronize() { Kokkos::fence(); }
-
-/*!
- * \return the execution policy of the synchronous computations: the default
- * policy (default instance of the execution space)
- */
-static const mfront_gp_AbstractBackendExecutionPolicy* executionPolicy() {
-  return nullptr;
-}
-
-#elif defined(MFRONT_GPMP_COMPARE_USE_SYCL)
+#if defined(MFRONT_GPMP_COMPARE_USE_SYCL)
 
 //! \brief nothing to initialize
 struct Runtime {};
@@ -218,14 +187,26 @@ static Arcane::Accelerator::eExecutionPolicy getArcaneExecutionPolicy() {
 }
 
 /*!
- * \brief initialization of the accelerator runtime of Arccore (4 threads
- * for the `Thread` queues), runner and queue of the tests, and execution
- * policy on this queue. The members are destroyed before the runtime is
- * finalized.
+ * \brief runtime of Arccore (accelerator runtime for the queue of the
+ * accelerator, 1 or 4 threads for a `Thread` queue), runner, queue of the
+ * tests, and execution policy on this queue. The members are destroyed
+ * before the runtime is finalized.
  */
 struct Runtime {
-  Runtime()
-      : runner(getArcaneExecutionPolicy()),
+  Runtime() : Runtime(getArcaneExecutionPolicy()) {}
+  /*!
+   * \brief initialize the runtime of Arccore for a queue of the given
+   * execution policy. The accelerator runtime, which requires a device, and
+   * the multi-threaded one, which requires TBB, are only initialized for the
+   * queues using them.
+   * \param[in] p: execution policy
+   */
+  explicit Runtime(const Arcane::Accelerator::eExecutionPolicy p)
+      : initializer(Arcane::Accelerator::isAcceleratorPolicy(p),
+                    p == Arcane::Accelerator::eExecutionPolicy::Thread
+                        ? MFRONT_GPMP_ARCANE_THREADS
+                        : 1),
+        runner(p),
         queue(Arcane::Accelerator::makeQueue(this->runner)),
         policy(this->queue) {
     Runtime::current = this;
@@ -235,7 +216,7 @@ struct Runtime {
   Runtime& operator=(Runtime&&) = delete;
   Runtime& operator=(const Runtime&) = delete;
   ~Runtime() { Runtime::current = nullptr; }
-  Arcane::Accelerator::AcceleratorInitializer initializer{true, 4};
+  Arcane::Accelerator::AcceleratorInitializer initializer;
   Arcane::Accelerator::Runner runner;
   Arcane::Accelerator::RunQueue queue;
   mfront::generic_parallel::ArcaneBackendExecutionPolicy policy;
@@ -251,7 +232,8 @@ static Arcane::Accelerator::RunQueue& getQueue() {
   return Runtime::current->queue;
 }
 
-//! \return the allocator of the unified memory of Arccore
+//! \return the allocator of the unified memory of Arccore (of host memory
+//! if its accelerator runtime is not initialized)
 static Arcane::IMemoryAllocator* getUnifiedMemoryAllocator() {
   return Arcane::MemoryUtils::getAllocator(
       Arcane::eMemoryResource::UnifiedMemory);
@@ -292,6 +274,40 @@ static void synchronize() { getQueue().barrier(); }
  */
 static const mfront_gp_AbstractBackendExecutionPolicy* executionPolicy() {
   return &(Runtime::current->policy);
+}
+
+#elif defined(MFRONT_GPMP_COMPARE_USE_KOKKOS)
+
+//! \brief initialization of Kokkos, finalized at destruction
+struct Runtime {
+  Kokkos::ScopeGuard guard;
+};
+
+//! \brief data in the shared memory space of Kokkos, accessible by the host
+//! and by all the execution spaces
+template <typename T>
+static T* allocate(const std::size_t n) {
+  auto* const p = static_cast<T*>(Kokkos::kokkos_malloc<Kokkos::SharedSpace>(
+      std::max<std::size_t>(n, 1) * sizeof(T)));
+  if (p == nullptr) {
+    fail("allocation failed");
+  }
+  return p;
+}
+
+template <typename T>
+static void deallocate(T* const p, const std::size_t) {
+  Kokkos::kokkos_free<Kokkos::SharedSpace>(p);
+}
+
+static void synchronize() { Kokkos::fence(); }
+
+/*!
+ * \return the execution policy of the synchronous computations: the default
+ * policy (default instance of the execution space of the library)
+ */
+static const mfront_gp_AbstractBackendExecutionPolicy* executionPolicy() {
+  return nullptr;
 }
 
 #elif defined(GPU_API)
@@ -362,9 +378,11 @@ static const mfront_gp_AbstractBackendExecutionPolicy* executionPolicy() {
 /*!
  * \return an execution policy whose identifier is the one expected by the
  * tested library (`<name>_generic_parallel_execution_policy` symbol), with
- * the given common options, on the queue of the tests with SYCL and Arcane
- * and on the default queue otherwise. The program fails if the identifier is
- * not the one of a policy available in this program.
+ * the given common options, on the queue of the tests with SYCL and Arcane,
+ * on the default instance of the execution space with Kokkos (default
+ * execution space or default execution space of the host) and on the default
+ * queue otherwise. The program fails if the identifier is not the one of a
+ * policy available in this program.
  * \param[in] identifier: identifier of the policy
  * \param[in] o: common options
  */
@@ -382,7 +400,15 @@ makeExecutionPolicy(
   if (identifier == mgp::OpenACCBackendExecutionPolicy::identifier()) {
     return std::make_unique<mgp::OpenACCBackendExecutionPolicy>(o);
   }
-#if defined(MFRONT_GPMP_COMPARE_USE_KOKKOS)
+#if defined(MFRONT_GPMP_COMPARE_USE_SYCL)
+  if (identifier == mgp::SyclBackendExecutionPolicy::identifier()) {
+    return std::make_unique<mgp::SyclBackendExecutionPolicy>(getQueue(), o);
+  }
+#elif defined(MFRONT_GPMP_COMPARE_USE_ARCANE)
+  if (identifier == mgp::ArcaneBackendExecutionPolicy::identifier()) {
+    return std::make_unique<mgp::ArcaneBackendExecutionPolicy>(getQueue(), o);
+  }
+#elif defined(MFRONT_GPMP_COMPARE_USE_KOKKOS)
   using Default = Kokkos::DefaultExecutionSpace;
   using Host = Kokkos::DefaultHostExecutionSpace;
   if (identifier == mgp::KokkosBackendExecutionPolicy<Default>::identifier()) {
@@ -392,14 +418,6 @@ makeExecutionPolicy(
   if (identifier == mgp::KokkosBackendExecutionPolicy<Host>::identifier()) {
     return std::make_unique<mgp::KokkosBackendExecutionPolicy<Host>>(
         mgp::KokkosBackendExecutionOptions<Host>{.common_options = o});
-  }
-#elif defined(MFRONT_GPMP_COMPARE_USE_SYCL)
-  if (identifier == mgp::SyclBackendExecutionPolicy::identifier()) {
-    return std::make_unique<mgp::SyclBackendExecutionPolicy>(getQueue(), o);
-  }
-#elif defined(MFRONT_GPMP_COMPARE_USE_ARCANE)
-  if (identifier == mgp::ArcaneBackendExecutionPolicy::identifier()) {
-    return std::make_unique<mgp::ArcaneBackendExecutionPolicy>(getQueue(), o);
   }
 #elif defined(__HIP__) || defined(MFRONT_GPMP_COMPARE_USE_HIP)
   if (identifier == mgp::HIPBackendExecutionPolicy::identifier()) {

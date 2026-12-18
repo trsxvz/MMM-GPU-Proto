@@ -1,4 +1,4 @@
-From b1c5a383cf193971c1046a07b1905afcb81e384d Mon Sep 17 00:00:00 2001
+From df3bb7d01e8a920ed1c18168dfef55a725fd51f7 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 18:47:59 +0200
 Subject: [PATCH] Tests: GPU variants of ExecutionSettingsTest share the GPU
@@ -14,10 +14,10 @@ allocation failed (out of memory).
  1 file changed, 10 insertions(+)
 
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index a0cbf1399e..7b51f403a6 100644
+index 7c30e12c7a..76ba51b154 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1333,8 +1333,12 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1421,8 +1421,12 @@ if(MFEM_MGIS_HAVE_TFEL)
        # the variants placing the behaviours on the GPU require their
        # library for the GPU
        set(_bh_locations cpu)
@@ -30,7 +30,7 @@ index a0cbf1399e..7b51f403a6 100644
          add_test(NAME ExecutionSettingsTest-gpu
                   COMMAND ExecutionSettingsTest --execution gpu
                           --expected-settings gpu,gpu,gpu,gpu,gpu
-@@ -1366,10 +1370,16 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1454,10 +1458,16 @@ if(MFEM_MGIS_HAVE_TFEL)
                                 --expected-settings
                                 mixed,${_fe},${_bh},${_lsd},${_ppd}
                                 ${execution_settings_test_gpu_arguments})

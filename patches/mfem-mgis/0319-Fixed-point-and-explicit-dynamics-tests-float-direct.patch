@@ -1,4 +1,4 @@
-From 0ea1ab4d43543a1b590cfc2b2a6a2d5dffdfaede Mon Sep 17 00:00:00 2001
+From aecc6c1dc1d59eacdf684c59293d54f361d093e3 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 2 Dec 2026 18:30:32 +0100
 Subject: [PATCH] Fixed point and explicit dynamics tests: float, direct
@@ -55,7 +55,7 @@ with UMFPACK and MUMPS:
  7 files changed, 102 insertions(+), 45 deletions(-)
 
 diff --git a/docs/source/user_guide/glossary.rst b/docs/source/user_guide/glossary.rst
-index 48d30a62..31019d2a 100644
+index 48d30a62ba..31019d2ad3 100644
 --- a/docs/source/user_guide/glossary.rst
 +++ b/docs/source/user_guide/glossary.rst
 @@ -1013,8 +1013,9 @@ the formulas of the algorithms).
@@ -71,10 +71,10 @@ index 48d30a62..31019d2a 100644
  | ``UAnderson``,       | Options of ``Anderson`` except ``Residuals``; the |
  | ``FAnderson``        | default ``Period`` is 2.                          |
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index d453e701..2d6673b6 100644
+index e1b5c73a7d..6382571bb9 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
-@@ -713,10 +713,11 @@ Anderson's method has the following options (see also :doc:`glossary`):
+@@ -719,10 +719,11 @@ Anderson's method has the following options (see also :doc:`glossary`):
    spanned by the more recent ones has a sine below this value are removed,
    the most recent one being kept (filtering of Pollock and Rebholz
    :cite:`pollock_filtering_2023`). With :cxx:`MaximumConditionNumber` (in
@@ -91,7 +91,7 @@ index d453e701..2d6673b6 100644
  
  .. code-block:: c++
 diff --git a/include/MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx b/include/MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx
-index 1baa8dcc..c05fd2f7 100644
+index 1baa8dcca7..c05fd2f7fb 100644
 --- a/include/MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx
 +++ b/include/MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx
 @@ -104,10 +104,11 @@ namespace mfem_mgis {
@@ -111,7 +111,7 @@ index 1baa8dcc..c05fd2f7 100644
     *   residuals and on the residuals of the problem, accelerating every two
     *   iterations by default, as MTest (same options as `Anderson`, except
 diff --git a/tests/AccelerationAlgorithmsTest.cxx b/tests/AccelerationAlgorithmsTest.cxx
-index 31c430c1..b4c73562 100644
+index 31c430c10b..b4c7356240 100644
 --- a/tests/AccelerationAlgorithmsTest.cxx
 +++ b/tests/AccelerationAlgorithmsTest.cxx
 @@ -761,7 +761,9 @@ static void testAndersonOptions() {
@@ -126,7 +126,7 @@ index 31c430c1..b4c73562 100644
      // trigger: no acceleration before, the history being built
      auto a = generate("Anderson", {{"Trigger", 5}});
 diff --git a/tests/CentralDifferenceTimeIntegratorTest.cxx b/tests/CentralDifferenceTimeIntegratorTest.cxx
-index f4e48c90..a294ba3b 100644
+index f4e48c90df..a294ba3b15 100644
 --- a/tests/CentralDifferenceTimeIntegratorTest.cxx
 +++ b/tests/CentralDifferenceTimeIntegratorTest.cxx
 @@ -192,9 +192,10 @@ static void test(mfem_mgis::Context& ctx,
@@ -143,7 +143,7 @@ index f4e48c90..a294ba3b 100644
    {
      auto refused = Context{};
 diff --git a/tests/FixedPointSolverTest.cxx b/tests/FixedPointSolverTest.cxx
-index 7f6c3928..9bfcc0ce 100644
+index 7f6c3928be..9bfcc0cef3 100644
 --- a/tests/FixedPointSolverTest.cxx
 +++ b/tests/FixedPointSolverTest.cxx
 @@ -27,8 +27,10 @@
@@ -349,7 +349,7 @@ index 7f6c3928..9bfcc0ce 100644
      // then acceleration of the fixed point on the elastic operator
      const auto changed = compute(
 diff --git a/tests/LimitedMemoryBFGSTest.cxx b/tests/LimitedMemoryBFGSTest.cxx
-index 09096687..cb83dfff 100644
+index 09096687f9..cb83dffffc 100644
 --- a/tests/LimitedMemoryBFGSTest.cxx
 +++ b/tests/LimitedMemoryBFGSTest.cxx
 @@ -15,7 +15,8 @@
@@ -410,5 +410,5 @@ index 09096687..cb83dfff 100644
              std::to_string(one) + " and " + std::to_string(ten) + ")");
  }  // end of testIterations
 -- 
-2.34.1
+2.43.0
 

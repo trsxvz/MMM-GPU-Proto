@@ -1,4 +1,4 @@
-From 840ea5faf71b23a4ba1c42964a3b72c4e61ec4ef Mon Sep 17 00:00:00 2001
+From 1783d9b9db677072eb1376ec3de6c75e069669e6 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 17 Oct 2026 12:28:29 +0200
 Subject: [PATCH] ex5: built with MUMPS without SuiteSparse, checks in single

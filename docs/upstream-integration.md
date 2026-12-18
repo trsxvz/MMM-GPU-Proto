@@ -41,22 +41,18 @@ previous ones. The technical details are in [tfel.md](tfel.md).
    synchronous or asynchronous computation, errors without cost in case of
    success, memory space symbol, shared data copied on each GPU, tests and
    documentation.
-5. **Additional backends and compilers**: Kokkos, RAJA, SYCL, OpenACC,
-   offload of `nvc++` (`stdpar` and OpenMP), clang CUDA and HIP. Most of the
-   compiler workarounds go into this contribution. The `arcane` backend
-   (accelerator API of Arccore) is a prototype, not proposed for TFEL 5.2.
-6. **Extensions of the interface of the material properties**: Kokkos, RAJA,
-   OpenMP and OpenACC backends, properties defined by data or calling other
-   laws on CUDA and HIP, version 3 of the functions (one function
-   `S_generic_parallel` taking the data of a batch, with the same execution
-   options for all the backends), evaluation at each point identical to the
-   one of the `generic` interface (statuses of the points, `NaN` where the
-   evaluation fails), output status and statistics modelled on the
-   behaviours, errors of the batch (`-5`, `-6`, `-7`), asynchronous
-   evaluation and report function, symbols of backend, version and memory
-   space, code of the kernels shared by the backends, statuses in reused
-   blocks, tests written once and comparison with the `generic` interface.
-7. **Float precision** (DSL option `real_type`, patches 0099 to 0107):
+5. **Additional backends and compilers** for the behaviours: Kokkos, RAJA,
+   SYCL, OpenACC, Arcane, offload of `nvc++` (`stdpar` and OpenMP), clang
+   CUDA and HIP. Most of the compiler workarounds go into this
+   contribution.
+6. **Interface of the material properties**: TFEL 5.2 contains its reviewed
+   version (pull requests #1088 and #1415: one function
+   `S_generic_parallel` taking the data of a batch, statuses and
+   statistics, asynchronous evaluation, report function) and its backends
+   `cuda`, `hip`, `sycl`, `stlpar`, `kokkos` (#1520) and `arcane` (#1518).
+   What remains: the RAJA, OpenMP and OpenACC backends and the laws called
+   in device code.
+7. **Float precision** (DSL option `real_type`, patch 0002):
    numerical type of the `generic` and `generic-parallel` interfaces,
    symbol `<f>_real_size` and shifted API versions, refusal of float by the
    other interfaces and by the models of the `Model` DSL, `IsAssignableTo`
@@ -67,17 +63,16 @@ previous ones. The technical details are in [tfel.md](tfel.md).
 The data contract of the behaviours
 (`MFront/GenericParallelBehaviour/BatchData.h`) is versioned from the
 fourth contribution on, so that MGIS can check it. It uses the conventions
-of version 3 of the functions of the material properties: names followed
+of the functions of the material properties of TFEL 5.2: names followed
 by `_generic_parallel`, report function exported by each library, errors
-of the batch `-5`, `-6` and `-7`. The header of the keys of the
-statistics (`MFront/GenericParallel/StatisticsKeys.hxx`), shared by both
-interfaces, comes with the first of the two contributions.
+of the batch `-5`, `-6` and `-7`, keys of the statistics
+(`MFront/GenericParallel/StatisticsKeys.hxx`).
 
 Later, without changing the published functions: the three
 `generic-parallel` interfaces built on their `generic` interface, with the
 code at one point written once. Then the `generic_functions` option, which
 adds the functions of the `generic` interface to a library of the
-`generic-parallel` interface (patches 0121 and 0123 to 0125). The name of
+`generic-parallel` interface (patches 0003 and 0004). The name of
 the option is to be agreed.
 
 ### Checks for each contribution
@@ -107,9 +102,11 @@ contract they read. The details are in [mgis.md](mgis.md).
 3. **Memory**: location of the arrays checked against the memory space of
    the libraries, refusal of host accesses to the arrays placed on a GPU,
    memory resources and their headers.
-4. **Material properties**: loading of the `generic-parallel` properties
-   (two independent tests for the functions of batches and of a point,
-   version 3 of the functions) and function `evaluate`.
+4. **Material properties**: the loading of the `generic-parallel`
+   properties is in MGIS 3.2 (pull requests #321 and #431). What remains:
+   the evaluation on a set of points (function `evaluate`, execution
+   policies, asynchronous evaluations, location of the arrays), patch
+   0090.
 5. **Layouts and copy operations**: layout of the arrays of a manager
    (`MaterialDataManagerInitializer::layout`), copy operations
    (`FieldOperations`), view without check of the values kept on the host
@@ -120,14 +117,14 @@ contract they read. The details are in [mgis.md](mgis.md).
 6. **Profiling**: synchronisation function called around the measured
    sections, to wait for the kernels launched on a GPU.
 7. **Documentation**: web page of the batches and release notes.
-8. **Float precision** (option `MGIS_REAL_TYPE`, patches 0062 to 0068):
+8. **Float precision** (option `MGIS_REAL_TYPE`, patches 0061 to 0067):
    type checked when loading each entry point, tests in float on the CPU
    and with CUDA, documentation. It follows contribution 7 of TFEL.
 
 Later, with the `generic_functions` option of TFEL: the functions of
 batches and of a point of the behaviours detected by two independent
 tests, a library without any of them refused, and the tests of the
-libraries containing both (patches 0081, 0082 and 0084 to 0086).
+libraries containing both (patches 0080, 0081 and 0083 to 0085).
 
 The GPU tests of MGIS need an NVIDIA GPU. They are disabled by default
 (options `enable-generic-parallel-cuda-tests` and
@@ -137,8 +134,7 @@ integration of MGIS stays on CPU.
 ## mfem-mgis
 
 The branch `gpu-proto` of mfem-mgis starts from the official master
-`a00ef65480` (18/11/2026, documentation of the copy constructor of
-`PartialQuadratureSpace`).
+`0db1852b8d` (16/12/2026, after the release 1.1.0).
 The order follows the dependencies:
 
 - contributions 1 and 2 need neither the TFEL nor the MGIS of the
@@ -263,7 +259,7 @@ The overall plan is in [plan-mfem-mgis.md](plan-mfem-mgis.md).
      The arrays of the states of a material can also be stored in
      records, one record of all the arrays of both states per point, as
      the `FieldDataStore` of Manta stores the fields of an element
-     (patch 0323: layout `Records`, MGIS patch 0106: point stride of the
+     (patch 0323: layout `Records`, MGIS patch 0105: point stride of the
      layouts; results/manta-layout-2026-12-04);
    - tangent operator and operator of the prediction assembled in the AIJ
      format of PETSc when the linear solver is a Krylov solver of PETSc,
@@ -275,7 +271,12 @@ The overall plan is in [plan-mfem-mgis.md](plan-mfem-mgis.md).
      `PETScProduct`), filled on the device when the solvers of PETSc
      compute there (format of the GPU, essential degrees of freedom
      eliminated by the values, operator of the prediction assembled in the
-     local and global matrices of the tangent operator);
+     local and global matrices of the tangent operator). To propose with
+     their corrections: no GPU initialized when PETSc computes on the host
+     (patch 0331), products on the GPU which MFEM 4.10 loses with Umpire,
+     copy of the elastic operator, format chosen from all the linear solvers,
+     prediction with the product of hypre without a kept pattern (patch
+     0332);
    - optional reverse Cuthill-McKee numbering of the unknowns of the linear
      systems (patch 0325: parameter `LinearSystemNumbering`, variable
      `MFEM_MGIS_LINEAR_SYSTEM_NUMBERING`; the nodes owned by each process,
@@ -386,8 +387,8 @@ be rebuilt from the final state, by pieces of files.
 
 ## mfem-mgis-examples and mm-opera-hpc
 
-The changes of the examples (40 patches since `9300394`) and of
-mm-opera-hpc (59 patches since `4a4f87c`) follow the contributions of
+The changes of the examples (40 patches since `61fdc40`) and of
+mm-opera-hpc (59 patches since `cf2476f`) follow the contributions of
 mfem-mgis that they use. They will be proposed after them, by topic:
 
 - options of mfem-mgis and of the behaviour in each example and each case

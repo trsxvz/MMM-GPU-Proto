@@ -1,4 +1,4 @@
-From 6f76c7ea054d81650b57211cc6f1a251fb1013a1 Mon Sep 17 00:00:00 2001
+From 9fa7bfa74df47515a565c113d6ee63f1ab835465 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 14:02:27 +0200
 Subject: [PATCH] Execution settings: review fixes, copies of the material
@@ -77,10 +77,10 @@ failures), device tests 94/94.
  create mode 100644 cmake/modules/MFEMMGISBehaviours.cmake
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 3b5a360204..8d4a20770e 100644
+index 3a994ee8bd..822d80628e 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -30,6 +30,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -83,6 +83,13 @@ for a detailed description of this version.
    `--post-processings` placing each phase on the CPU or on the GPU
    (`getExecutionSettings`); behaviour libraries and linear solvers checked
    against them.
@@ -520,10 +520,10 @@ index f412f99039..772547b866 100644
            m.getArrays().array_layout == mgis::FieldLayout::POINT_BY_POINT;
        a.number_of_points = qs.getNumberOfIntegrationPoints();
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index f23df82a61..28d5ad8bdf 100644
+index 86cf7c2d48..bab682d57c 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -1108,8 +1108,8 @@ namespace mfem_mgis {
+@@ -1114,8 +1114,8 @@ namespace mfem_mgis {
              std::pair{&(st->dissipated_energies),
                        StateArrayKind::DISSIPATED_ENERGIES}}) {
          const auto& array = arrays.getArray(a, stage);
@@ -534,7 +534,7 @@ index f23df82a61..28d5ad8bdf 100644
          *view = relocate(*view, p, array.Size());
        }
        std::fill(st->material_properties.begin(), st->material_properties.end(),
-@@ -1217,7 +1217,8 @@ namespace mfem_mgis {
+@@ -1223,7 +1223,8 @@ namespace mfem_mgis {
    BehaviourIntegratorBase::readTangentOperatorBlocks(const bool d) const {
      const auto& v = this->getArrays().getTangentOperatorBlocks();
      const auto s =
@@ -544,7 +544,7 @@ index f23df82a61..28d5ad8bdf 100644
      return mgis::makeFieldView(s, this->getArrays().array_layout,
                                 static_cast<size_type>(this->n), this->K_stride);
    }  // end of readTangentOperatorBlocks
-@@ -1250,10 +1251,12 @@ namespace mfem_mgis {
+@@ -1256,10 +1257,12 @@ namespace mfem_mgis {
              mgis::makePointByPointFieldView(s, np, nc, nc), *(data.geometry),
              data.kind);
        }
@@ -908,10 +908,10 @@ index d7f1339a46..2542ed8f6f 100644
    [[nodiscard]] std::string_view getDefaultBehaviourIntegration() noexcept;
    /*!
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index e0d72f77a5..d63b055725 100644
+index fa08d759e0..3f27df4890 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -650,6 +650,53 @@ namespace mfem_mgis {
+@@ -652,6 +652,53 @@ namespace mfem_mgis {
  
    }  // end of namespace
  
@@ -965,7 +965,7 @@ index e0d72f77a5..d63b055725 100644
    template <bool parallel>
    std::unique_ptr<LinearSolverPreconditioner> getLinearSolverPreconditioner(
        Context& ctx,
-@@ -663,7 +710,7 @@ namespace mfem_mgis {
+@@ -665,7 +712,7 @@ namespace mfem_mgis {
      if (isInvalid(oname)) {
        return {};
      }
@@ -974,7 +974,7 @@ index e0d72f77a5..d63b055725 100644
          (!internals::checkLinearSolverExecutionLocation(ctx, *oname))) {
        return {};
      }
-@@ -899,6 +946,13 @@ namespace mfem_mgis {
+@@ -901,6 +948,13 @@ namespace mfem_mgis {
        if (isInvalid(opr)) {
          return {};
        }
@@ -988,7 +988,7 @@ index e0d72f77a5..d63b055725 100644
        auto prec = getLinearSolverPreconditioner<parallel>(ctx, fespace, *opr);
        if (isInvalid(prec)) {
          return {};
-@@ -983,6 +1037,13 @@ namespace mfem_mgis {
+@@ -985,6 +1039,13 @@ namespace mfem_mgis {
          if (isInvalid(oparams)) {
            return {};
          }
@@ -1002,7 +1002,7 @@ index e0d72f77a5..d63b055725 100644
          prec = getLinearSolverPreconditioner<true>(ctx, fespace, *oparams);
          if (isInvalid(prec)) {
            return {};
-@@ -1067,6 +1128,13 @@ namespace mfem_mgis {
+@@ -1069,6 +1130,13 @@ namespace mfem_mgis {
          if (isInvalid(opr)) {
            return {};
          }
@@ -1016,7 +1016,7 @@ index e0d72f77a5..d63b055725 100644
          prec = getLinearSolverPreconditioner<true>(ctx, fespace, *opr);
          if (isInvalid(prec)) {
            return {};
-@@ -1148,6 +1216,13 @@ namespace mfem_mgis {
+@@ -1150,6 +1218,13 @@ namespace mfem_mgis {
          if (isInvalid(opr)) {
            return {};
          }
@@ -1210,7 +1210,7 @@ index 728ef68f50..35b3cbca10 100644
  
    real* MaterialArrays::writeTangentOperatorBlocks(const bool d) {
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index d38fc7d129..88789f1136 100644
+index 9e3e754646..8d2998a4be 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -84,7 +84,8 @@ namespace mfem_mgis {
@@ -1315,10 +1315,10 @@ index c653a43dd2..9689e83be9 100644
  
        static void writeNode(const mgis::ProfilingData& node,
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 7bd501c98d..387376a773 100644
+index bdae00598d..7348a8dbc8 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1235,9 +1235,26 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1323,9 +1323,26 @@ if(MFEM_MGIS_HAVE_TFEL)
      # refusal of the contradictory options by initialize
      if(MFEM_USE_MPI)
        add_test_executable(ExecutionSettingsTest)
@@ -1346,7 +1346,7 @@ index 7bd501c98d..387376a773 100644
        add_test(NAME ExecutionSettingsTest
                 COMMAND ExecutionSettingsTest
                         ${execution_settings_test_arguments})
-@@ -1245,6 +1262,19 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1333,6 +1350,19 @@ if(MFEM_MGIS_HAVE_TFEL)
                 COMMAND ExecutionSettingsTest --execution cpu
                         --expected-settings cpu,cpu,cpu,cpu,cpu
                         ${execution_settings_test_arguments})
@@ -1366,7 +1366,7 @@ index 7bd501c98d..387376a773 100644
        function(add_execution_settings_refusal_test name message)
          add_test(NAME ExecutionSettingsTest-refused-${name}
                   COMMAND ExecutionSettingsTest ${ARGN})
-@@ -1271,33 +1301,41 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1359,33 +1389,41 @@ if(MFEM_MGIS_HAVE_TFEL)
            --execution gpu --device debug)
          add_execution_settings_refusal_test(
            hypre-on-host

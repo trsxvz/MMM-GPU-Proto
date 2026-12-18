@@ -1,11 +1,12 @@
 # Patches
 
 Series of patches giving the MGIS of the prototype from MGIS master, commit
-`53947f1` (19/11/2026):
+`b7bc2da8` (18/12/2026, start of the development of Version 4.0, after the
+release of Version 3.2):
 
 ```bash
 git clone <official MGIS repository> mgis && cd mgis
-git checkout 53947f1
+git checkout b7bc2da8
 git am /path/to/patches/*.patch
 ```
 
@@ -21,12 +22,11 @@ Patches, by subject (independently of their numbers; the details are in
 - execution policies, memory spaces and memory resources, location of the
   arrays of a material data manager checked against the backend,
   asynchronous computations;
-- material properties of the `generic-parallel` interface: loading,
-  `evaluate`, execution policies, asynchronous evaluations, statistics and
-  statuses. Patch 0079 follows version 3 of the functions of TFEL: copies
-  `mgis_mp_Batch<X>` of the data structures, checked member by member,
-  loading by two independent tests (functions of batches if their version
-  is exported, function of one point for the `generic` interface);
+- material properties of the `generic-parallel` interface: their loading
+  is the one of Version 3.2 of MGIS (version 1 of the functions). The
+  patches add the evaluation on a set of points (patch 0090: `evaluate`,
+  execution policies, asynchronous evaluations, statistics and statuses,
+  location of the arrays, numerical type);
 - views and layouts: `FieldView` and `MaterialDataView`, layout of the
   arrays of the material data managers (point by point or component by
   component), views on the variables of a state, rotations and
@@ -47,29 +47,29 @@ Patches, by subject (independently of their numbers; the details are in
   the failing points;
 - no allocation on the heap in the usual calls, tests (CPU and CUDA) and
   documentation (headers and web pages);
-- single precision (patches 0062 to 0068): option `MGIS_REAL_TYPE`,
-  numerical type checked at the loading of each entry point, tests in
-  float on the CPU and with CUDA, documentation;
-- displacement gradient (patches 0069 to 0075): initialize functions and
+- single precision (patches 0061 to 0067 and 0107): option
+  `MGIS_REAL_TYPE`, numerical type checked at the loading of each entry
+  point, tests in float on the CPU (C bindings included) and with CUDA,
+  documentation;
+- displacement gradient (patches 0068 to 0074): initialize functions and
   post-processings given the options of the behaviour, option to give the
   displacement gradient to the finite strain behaviours, bindings, axial
   deformation gradient of plane stress initialized to one, tests against
   analytical solutions;
-- version 3 of the functions of batches (patches 0079 to 0086): material
-  properties and behaviours, copies of the structures of TFEL checked
-  member by member, report functions of the libraries, functions of
+- version 3 of the functions of batches (patches 0078 to 0085):
+  behaviours, copies of the structures of TFEL checked member by member, report functions of the libraries, functions of
   batches and of a point detected independently, libraries also
   containing the functions of the `generic` interface, documentation;
-- execution policies of the backends (patches 0087 and 0088): the
+- execution policies of the backends (patches 0086 and 0087): the
   execution policies of MGIS hold a pointer to the policy of the backend
   defined by TFEL (declared only, MGIS still builds without TFEL), copies
   of the version 4 of the data structures, identifier of the expected
   policy in the descriptions, tests of the rules.
-- Arcane (patch 0089): field operations launched on a queue of Arccore,
+- Arcane (patch 0088): field operations launched on a queue of Arccore,
   the core component of the Arcane framework, and memory resource of the
   unified memory of Arccore, counterparts of the `arcane` backend of
   MFront;
-- name of the execution policy whose report is deferred (patch 0090):
+- name of the execution policy whose report is deferred (patch 0089):
   `DeferredReportBatchExecutionPolicy`, formerly
   `AsynchronousBatchExecutionPolicy` (the computations are asynchronous if
   the policy of the backend requests it).
@@ -87,7 +87,11 @@ Patches, by subject (independently of their numbers; the details are in
   are quiet NaNs; bindings (C, Fortran, Python); tests and documentation;
   `StridedSpan`, values of a point with a stride, read by the functions of
   `mgis::function` without copy.
-- records (patch 0106): point stride of the arrays of the states laid out
+- records (patch 0105): point stride of the arrays of the states laid out
   point by point (`point_stride` member of the layouts), describing
   arrays stored in records holding the values of several arrays at each
   point (the records of mfem-mgis reproducing the storage of Manta).
+- release notes of Version 4.0 (patch 0106).
+- corrections of the review of 18/12/2026 (patch 0108): message of a
+  failure of the field operations, restoration (HDF5) over uniform values,
+  mass density given by an array of one value.

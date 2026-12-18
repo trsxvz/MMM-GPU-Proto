@@ -9,6 +9,8 @@
 #define LIB_MFEM_MGIS_BEHAVIOURINTEGRATORBASE_HXX
 
 #include <memory>
+#include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -73,6 +75,12 @@ namespace mfem_mgis {
         std::string_view name,
         std::shared_ptr<const AbstractQPEvaluator> e,
         const TimeStepStage ts) noexcept override;
+    [[nodiscard]] bool canComputeReferenceElementaryResidualNorm()
+        const noexcept override;
+    [[nodiscard]] std::optional<real> computeReferenceElementaryResidualNorm(
+        Context& ctx,
+        const mfem::FiniteElement& e,
+        mfem::ElementTransformation& tr) noexcept override;
     /*!
      * \brief integrate the behaviour at all the integration points with a
      * single call to MGIS (`mgis::behaviour::integrate` on the material data
@@ -439,6 +447,56 @@ namespace mfem_mgis {
     real time_increment;
 
    private:
+    /*!
+     * \brief set the reference thermodynamic force amplitudes
+     *
+     * Once these values are set, the behaviour integrator is able to compute
+     * the reference elementary residual norm, see
+     * `canComputeReferenceElementaryResidualNorm`. The given amplitudes must
+     * match thermodynamic forces declared by the behaviour: no unknown
+     * thermodynamic force is accepted and at least one amplitude must be
+     * provided. The thermodynamic forces that are not provided do not
+     * contribute to the reference elementary residual norm.
+     *
+     * \param[in, out] ctx: execution context
+     * \param[in] amplitudes: map stating, for some thermodynamic forces
+     * declared by the behaviour, their reference amplitude, which must be
+     * positive
+     * \return true on success
+     */
+    [[nodiscard]] bool setReferenceThermodynamicForceAmplitudes(
+        Context& ctx, const std::map<std::string, real>& amplitudes) noexcept;
+    /*!
+     * \brief set the reference thermodynamic force amplitudes of the given
+     * behaviour integrator if they are set
+     *
+     * This function is a friend of `BehaviourIntegratorBase` because it is
+     * the only client of `setReferenceThermodynamicForceAmplitudes`, which is
+     * not part of the public interface defined by
+     * `AbstractBehaviourIntegrator`.
+     *
+     * \param[in, out] ctx: execution context
+     * \param[in] amplitudes: reference thermodynamic force amplitudes
+     * \param[in] bi: behaviour integrator
+     * \return true on success
+     */
+    [[nodiscard]] friend bool setReferenceThermodynamicForceAmplitudes(
+        Context& ctx,
+        const std::optional<std::map<std::string, real>>& amplitudes,
+        const std::unique_ptr<AbstractBehaviourIntegrator>& bi) noexcept;
+    /*!
+     * \brief reference thermodynamic force amplitudes
+     *
+     * Maps the name of some thermodynamic forces declared by the behaviour to
+     * their reference amplitude. The thermodynamic forces that are not
+     * provided do not contribute to the reference elementary residual norm.
+     *
+     * \note if this map is set, the behaviour integrator is able to compute
+     * the reference elementary residual norm, see
+     * `canComputeReferenceElementaryResidualNorm`.
+     */
+    std::optional<std::map<std::string, real>>
+        reference_thermodynamic_force_amplitudes;
     /*!
      * \brief integration of the behaviour on the device (see
      * `integrateBatch`)

@@ -1,4 +1,4 @@
-From ef7fc2e42d48cda19714c0e401d6dd58f4aaa8b6 Mon Sep 17 00:00:00 2001
+From 9fa375b0918787fa991243d2c9b26819d76a275f Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 14 Oct 2026 13:57:00 +0200
 Subject: [PATCH] Lateral stresses: tolerance of 3e4 Pa in single precision

@@ -28,6 +28,11 @@ namespace mfem_mgis {
     return nullptr;
   }  // end of getElasticPredictionLinearSolver
 
+  const LinearSolver* AbstractNonLinearSolver::getTangentOperatorLinearSolver()
+      const noexcept {
+    return nullptr;
+  }  // end of getTangentOperatorLinearSolver
+
   AbstractNonLinearSolver::~AbstractNonLinearSolver() = default;
 
 }  // end of namespace mfem_mgis

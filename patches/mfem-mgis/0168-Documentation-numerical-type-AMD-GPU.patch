@@ -1,4 +1,4 @@
-From d7a9fd8f3b6f913c88acfaf66425e3bf4d0beb75 Mon Sep 17 00:00:00 2001
+From 5b606d58e7a5e9d41da9ef51c662b88933c793cb Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 22:56:22 +0200
 Subject: [PATCH] Documentation: numerical type, AMD GPU
@@ -14,7 +14,7 @@ integrated AMD GPU, and how to avoid the kernels lost by its runtime.
  1 file changed, 49 insertions(+), 6 deletions(-)
 
 diff --git a/docs/source/installation_guide/installation_guide.rst b/docs/source/installation_guide/installation_guide.rst
-index 93da9a2b46..d82e0e4588 100644
+index 32ad9de0c8..103479d59f 100644
 --- a/docs/source/installation_guide/installation_guide.rst
 +++ b/docs/source/installation_guide/installation_guide.rst
 @@ -61,10 +61,11 @@ Versions
@@ -25,11 +25,11 @@ index 93da9a2b46..d82e0e4588 100644
 +and by kernels, the execution settings (option ``--execution``), the
  computations and the solvers on a GPU (see
 -:ref:`mfem_mgis_batch_computations`) are not available in the ``@master``
--version nor in the releases. Some of the other features it describes are
+-version nor in the releases. Some of the other features it describes may
 +:ref:`mfem_mgis_batch_computations`) and the ``float`` numerical type
 +(see below) are not available in the ``@master`` version nor in the
-+releases. Some of the other features it describes are
- not available in the last release (1.0.4). They are marked as such.
++releases. Some of the other features it describes may
+ not be available in the last release (1.1.0).
  
  Variants
 @@ -218,9 +219,14 @@ required. The tests which require a GPU are disabled by

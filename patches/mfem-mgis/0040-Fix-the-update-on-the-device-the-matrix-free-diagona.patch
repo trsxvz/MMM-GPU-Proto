@@ -1,4 +1,4 @@
-From f8748a1aca5bf6139a2b9686ae09550b1059d91d Mon Sep 17 00:00:00 2001
+From 19270536aa5fa0bb13ac9d1d8ce24a9358f1c79e Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 01:21:34 +0200
 Subject: [PATCH] Fix the update on the device, the matrix-free diagonal and
@@ -54,10 +54,10 @@ Subject: [PATCH] Fix the update on the device, the matrix-free diagonal and
  create mode 100644 tests/IsotropicLinearHardeningThermoPlasticity.mfront
 
 diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-index 58cdd2b1d4..5550fad3df 100644
+index a563215ec8..caefb38547 100644
 --- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
 +++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-@@ -35,12 +35,16 @@ namespace mfem_mgis {
+@@ -37,12 +37,16 @@ namespace mfem_mgis {
      [[nodiscard]] bool cleanup(Context& ctx) noexcept override;
      /*!
       * \brief revert the state of the material; for a behaviour integrated on
@@ -76,7 +76,7 @@ index 58cdd2b1d4..5550fad3df 100644
       */
      void update() override;
      [[nodiscard]] bool hasMaterial() const noexcept override;
-@@ -375,7 +379,15 @@ namespace mfem_mgis {
+@@ -433,7 +437,15 @@ namespace mfem_mgis {
       * \brief copies, on the device, the state at the end of the time step
       * in the state at the beginning of the time step (update), or
       * conversely (revert), and sets the tangent operator blocks to zero,
@@ -222,7 +222,7 @@ index 54c5f650c4..3686ac1d3c 100644
     * The essential degrees of freedom are not taken into account: see
     * `mfem::ConstrainedOperator`. The tangent operator blocks are the ones
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index 6def9da321..4e53e7bfee 100644
+index 08b50c3619..36c2777225 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 @@ -12,6 +12,7 @@
@@ -233,7 +233,7 @@ index 6def9da321..4e53e7bfee 100644
  #include "mfem/linalg/vector.hpp"
  #include "mfem/linalg/sparsemat.hpp"
  #ifdef MFEM_USE_PETSC
-@@ -106,19 +107,30 @@ namespace mfem_mgis {
+@@ -107,19 +108,30 @@ namespace mfem_mgis {
       * stiffness matrices of the elements of the behaviour integrators of
       * mfem-mgis in the tangent operator: `ElementByElement` (default) or
       * `Kernels` (computed for all the elements by kernels from the tangent
@@ -272,7 +272,7 @@ index 6def9da321..4e53e7bfee 100644
      //! \return the list of valid parameters
      static std::vector<std::string> getParametersList();
      /*!
-@@ -340,20 +352,24 @@ namespace mfem_mgis {
+@@ -361,20 +373,24 @@ namespace mfem_mgis {
      const bool gradients_kernels;
      //! \brief if true, the inner forces are computed by kernels
      const bool inner_forces_kernels;
@@ -303,7 +303,7 @@ index 6def9da321..4e53e7bfee 100644
       * its assembled version (see `AssembledOperatorProvider`)
       * \param[in] essential_dofs: essential true degrees of freedom
       * \param[in] f: function assembling the tangent operator, the essential
-@@ -379,8 +395,11 @@ namespace mfem_mgis {
+@@ -400,8 +416,11 @@ namespace mfem_mgis {
      //! \brief tangent operator with constrained essential degrees of freedom
      mutable std::unique_ptr<ConstrainedMatrixFreeTangentOperator>
          constrained_tangent_operator;
@@ -415,18 +415,18 @@ index 7dda821727..f3912126cb 100644
        }
        auto missing = mfem::Array<int>(1);
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index bffcfde7fa..b01a151908 100644
+index 80775cd334..099ee07069 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -16,6 +16,7 @@
- #include "MGIS/Behaviour/Integrate.hxx"
- #include "MGIS/Behaviour/BehaviourDataView.hxx"
+@@ -22,6 +22,7 @@
+ #include "MGIS/Behaviour/Variable.hxx"
+ #include "mfem/linalg/operator.hpp"
  #include "MGIS/Behaviour/MaterialDataView.hxx"
 +#include "MGIS/Behaviour/MaterialStateManager.hxx"
  #include "MFEMMGIS/Batch/MFEMFieldOperations.hxx"
  #include "MFEMMGIS/MPI.hxx"
  #include "MFEMMGIS/IntegrationType.hxx"
-@@ -1231,6 +1232,23 @@ namespace mfem_mgis {
+@@ -1237,6 +1238,23 @@ namespace mfem_mgis {
      } else {
        mgis::behaviour::revert(v, ops);
      }
@@ -474,10 +474,10 @@ index 223aaf6db5..cdf58dede3 100644
    bool getInformation<FiniteElementDiscretization>(
        Context& ctx,
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index 527df1b730..aad535287a 100644
+index 8e8ff6c8e5..1f7c49a219 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -286,7 +286,9 @@ namespace mfem_mgis {
+@@ -288,7 +288,9 @@ namespace mfem_mgis {
       * diagonal is computed by the operator (`AssembleDiagonal`), or by
       * `GetDiag` for a sparse matrix of MFEM, which does not implement
       * `AssembleDiagonal`. The diagonal entries of the essential degrees of
@@ -488,7 +488,7 @@ index 527df1b730..aad535287a 100644
       */
      struct JacobiSmoother final : mfem::Solver {
        //! \param[in] d: damping factor
-@@ -302,8 +304,13 @@ namespace mfem_mgis {
+@@ -304,8 +306,13 @@ namespace mfem_mgis {
            this->diagonal.SetSize(op.Height());
            op.AssembleDiagonal(this->diagonal);
          }
@@ -504,7 +504,7 @@ index 527df1b730..aad535287a 100644
        }
        void Mult(const mfem::Vector& x, mfem::Vector& y) const override {
          if (this->smoother == nullptr) {
-@@ -317,6 +324,11 @@ namespace mfem_mgis {
+@@ -319,6 +326,11 @@ namespace mfem_mgis {
        const real damping;
        //! \brief diagonal of the operator
        mfem::Vector diagonal;
@@ -652,13 +652,13 @@ index 601a483371..2bf1f87bc0 100644
        if (mesh.GetNumGeometries(mesh.Dimension()) > 1) {
          return ctx.registerErrorMessage(
 diff --git a/src/NewtonSolver.cxx b/src/NewtonSolver.cxx
-index 9b384512a0..b561ba948e 100644
+index 2da835a2d8..a1b6a7737e 100644
 --- a/src/NewtonSolver.cxx
 +++ b/src/NewtonSolver.cxx
-@@ -7,9 +7,11 @@
- 
+@@ -8,9 +8,11 @@
  #include <array>
  #include <iomanip>
+ #include <memory>
 +#include <tuple>
  #include <utility>
  #include "MFEMMGIS/Parameters.hxx"
@@ -667,7 +667,7 @@ index 9b384512a0..b561ba948e 100644
  #include "MGIS/Profiling.hxx"
  #include "MFEMMGIS/Profiler.hxx"
  #include "MFEMMGIS/IntegrationType.hxx"
-@@ -243,24 +245,36 @@ namespace mfem_mgis {
+@@ -280,24 +282,36 @@ namespace mfem_mgis {
      MFEM_ASSERT(this->prec != nullptr,
                  "the Solver is not set (use setLinearSolver).");
      // the assembly of the tangent operator and the setup of the linear solver
@@ -723,7 +723,7 @@ index 9b384512a0..b561ba948e 100644
      clearHypreErrors();
      if (this->discardLinearSolverFailure) {
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index ee3cab42e3..32052e1455 100644
+index efbbfffe07..b70a32f6cd 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -97,29 +97,6 @@ namespace mfem_mgis {
@@ -756,7 +756,7 @@ index ee3cab42e3..32052e1455 100644
    /*!
     * \brief adds the inner forces computed by kernels to the residual (true
     * degrees of freedom), and cancels the residual at the essential degrees
-@@ -707,7 +684,7 @@ namespace mfem_mgis {
+@@ -715,7 +692,7 @@ namespace mfem_mgis {
      }();
      auto kernels = PredictionKernels{};
      if ((this->batch_integration) && (this->inner_forces_kernels) &&
@@ -765,7 +765,7 @@ index ee3cab42e3..32052e1455 100644
          (this->mgis_integrator != nullptr)) {
        kernels =
            PredictionKernels{.integrator = this->mgis_integrator,
-@@ -780,14 +757,14 @@ namespace mfem_mgis {
+@@ -791,14 +768,14 @@ namespace mfem_mgis {
  
    mfem::Operator& NonLinearEvolutionProblemImplementation<true>::GetGradient(
        const mfem::Vector& u) const {
@@ -782,7 +782,7 @@ index ee3cab42e3..32052e1455 100644
          (this->mgis_integrator == nullptr)) {
        return mfem_mgis::NonlinearForm<true>::GetGradient(u);
      }
-@@ -1057,7 +1034,7 @@ namespace mfem_mgis {
+@@ -1076,7 +1053,7 @@ namespace mfem_mgis {
      }();
      auto kernels = PredictionKernels{};
      if ((this->batch_integration) && (this->inner_forces_kernels) &&
@@ -791,7 +791,7 @@ index ee3cab42e3..32052e1455 100644
          (this->mgis_integrator != nullptr)) {
        kernels =
            PredictionKernels{.integrator = this->mgis_integrator,
-@@ -1124,14 +1101,14 @@ namespace mfem_mgis {
+@@ -1146,14 +1123,14 @@ namespace mfem_mgis {
  
    mfem::Operator& NonLinearEvolutionProblemImplementation<false>::GetGradient(
        const mfem::Vector& u) const {
@@ -809,7 +809,7 @@ index ee3cab42e3..32052e1455 100644
        return mfem_mgis::NonlinearForm<false>::GetGradient(u);
      }
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 30eb575f66..3ca56a0026 100644
+index aa57cabf5e..c62bdcb4a5 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -6,6 +6,7 @@
@@ -908,7 +908,7 @@ index 30eb575f66..3ca56a0026 100644
            (usePETSc())) {
          std::ignore = ctx.registerErrorMessage(
              "the computation of the inner forces or of the stiffness matrices "
-@@ -688,20 +697,45 @@ namespace mfem_mgis {
+@@ -717,20 +726,45 @@ namespace mfem_mgis {
      if (this->mgis_integrator == nullptr) {
        raise("no multiple material integrator defined");
      }
@@ -1322,7 +1322,7 @@ index c9855fcd28..f6f320183e 100644
      std::cout << (failures == 0 ? "success" : "failure") << '\n';
      return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 1f96654f62..98810b7131 100644
+index 26dd0d9594..114d774dbf 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -64,6 +64,7 @@ if(MFEM_MGIS_HAVE_TFEL)
@@ -1333,7 +1333,7 @@ index 1f96654f62..98810b7131 100644
      Mazars
      SaintVenantKirchhoffElasticity
      SaintVenantKirchhoffElasticityV2
-@@ -781,6 +782,7 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -869,6 +870,7 @@ if(MFEM_MGIS_HAVE_TFEL)
    set(batch_integration_test_libraries)
    set(batch_integration_test_behaviours)
    foreach(_behaviour IsotropicLinearHardeningPlasticity

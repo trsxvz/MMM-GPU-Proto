@@ -1,7 +1,7 @@
 /*!
  * \file   mfront/include/MFront/GenericParallel/ArcaneBackend.hxx
- * \brief  This file declares the arcane backend of the `generic-parallel`
- * interfaces
+ * \brief  This file declares the `arcane` backend of the
+ * `generic-parallel` interfaces
  * \date   23/10/2026
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
  * reserved.
@@ -25,15 +25,18 @@ namespace mfront::generic_parallel {
    * component of the Arcane framework.
    *
    * The generated source is a C++ source (`.cxx` file), which must be
-   * compiled with the compiler of the accelerator mode of Arccore (for
-   * instance `clang` with `-x cuda` if Arccore is built with CUDA, see the
-   * `cxx` compilation options of the `arcane` configuration) and the
+   * compiled with the compiler of the accelerator mode of Arccore (the
+   * CUDA compiler that built Arccore if it is built with CUDA, `clang`
+   * with `-x cuda` or `nvcc` with `-x cu`, `hipcc` if it is built
+   * with HIP, with `-x hip` on the AMD platform and `-x cu` on the NVIDIA
+   * platform, the SYCL compiler of Arccore if it is built with SYCL, see
+   * the `cxx` compilation options of the `arcane` configuration) and the
    * library linked with the libraries of Arccore.
    *
    * The execution policy of the backend (`ArcaneBackendExecutionPolicy`)
    * holds a queue of Arccore, which is required. The execution policy of
-   * the queue (`CUDA`, `HIP`, `Thread` or `Sequential`) is selected at
-   * runtime: a library compiled for CUDA computes on the GPU or on the
+   * the queue (`CUDA`, `HIP`, `SYCL`, `Thread` or `Sequential`) is selected
+   * at runtime: a library compiled for CUDA computes on the GPU or on the
    * cores of the host, depending on the queue.
    *
    * This backend has no option.

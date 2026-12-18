@@ -1,4 +1,4 @@
-From 06b81f42c4d92a82613ad1df7a302ca9a7349e95 Mon Sep 17 00:00:00 2001
+From 1d8d46f86a151755a9e141f3cb3e6f60bdea5797 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 20 Oct 2026 18:05:53 +0200
 Subject: [PATCH] BoomerAMG and hybrid solver: StrongThreshold option, as in
@@ -20,10 +20,10 @@ of the official repository.
  6 files changed, 16 insertions(+), 11 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 7ccb35c90f..2dbe7cce66 100644
+index 386b4157dc..523899e0b9 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -63,7 +63,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -116,7 +116,7 @@ for a detailed description of this version.
  - solvers of AmgX (`AmgX`, `AmgXPCG`, CMake option `enable-amgx`) and of
    cuDSS (`CuDSSSolver`); parameter `ReuseAnalysis` of `MUMPSSolver`;
    `AbsoluteTolerance` of the Krylov solvers of hypre; options of
@@ -80,10 +80,10 @@ index 43b458e78e..e8047bda34 100644
         :cxx:`RelaxationType`, :cxx:`RelaxationSweeps`, :cxx:`CycleType`,
         :cxx:`NumberOfCycles`, :cxx:`MaximumNumberOfLevels`,
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index 17402eee42..d6b2a75fa4 100644
+index 4ddc4fdfb3..4d3431dea1 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -235,7 +235,7 @@ smoothers) are available. The BoomerAMG preconditioner has new
+@@ -280,7 +280,7 @@ smoothers) are available. The BoomerAMG preconditioner has new
  options: truncation of the interpolation, aggressive coarsening, size of
  the coarsest level, relaxation weight, order of the Chebyshev smoothers
  and transposed interpolations kept. The values of the

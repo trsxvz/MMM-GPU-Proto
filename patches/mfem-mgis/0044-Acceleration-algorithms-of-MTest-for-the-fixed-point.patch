@@ -1,4 +1,4 @@
-From 01ade69be85a743b2ecbf338e99daadd11a897a2 Mon Sep 17 00:00:00 2001
+From c544e05dafd6b43f99177b97133f7d52c88be359 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 02:35:34 +0200
 Subject: [PATCH] Acceleration algorithms of MTest for the fixed point solver
@@ -365,10 +365,10 @@ index 4060ac3533..b6e1ce0302 100644
 +
  }  // end of namespace mfem_mgis::internals
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 25d58b4b81..10df01ba41 100644
+index f5a52e615c..38cfbad68b 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -57,6 +57,7 @@ list(APPEND MFEMMGIS_SOURCES
+@@ -61,6 +61,7 @@ list(APPEND MFEMMGIS_SOURCES
    AccelerationAlgorithm.cxx
    AndersonAccelerationAlgorithm.cxx
    Cast3MAccelerationAlgorithm.cxx
@@ -389,10 +389,10 @@ index 298f384498..2ba994f4d7 100644
        const auto eps = 100 * r_eps * std::numeric_limits<real>::epsilon();
        std::swap(this->u0, this->u1);
 diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
-index 3bf93a00fb..552b32a450 100644
+index 47f34e35ce..914b98a8f3 100644
 --- a/src/FixedPointSolver.cxx
 +++ b/src/FixedPointSolver.cxx
-@@ -342,6 +342,9 @@ namespace mfem_mgis {
+@@ -345,6 +345,9 @@ namespace mfem_mgis {
              return this->Dot(a, b);
            });
      }
@@ -402,7 +402,7 @@ index 3bf93a00fb..552b32a450 100644
      auto it = size_type{};
      while (true) {
        if (shall_print) {
-@@ -372,6 +375,9 @@ namespace mfem_mgis {
+@@ -374,6 +377,9 @@ namespace mfem_mgis {
        if ((!this->discardLinearSolverFailure) && (!hasConverged(solver))) {
          break;
        }
@@ -412,7 +412,7 @@ index 3bf93a00fb..552b32a450 100644
        subtract(x, c, xn);
        if (this->acceleration != nullptr) {
          auto profiler_acceleration =
-@@ -380,7 +386,7 @@ namespace mfem_mgis {
+@@ -382,7 +388,7 @@ namespace mfem_mgis {
                        "FPS::accelerate", this->ctx_ptr->isProfilingEnabled())
                  : mgis::ProfilingSection{};
          subtract(xn, x, dx);

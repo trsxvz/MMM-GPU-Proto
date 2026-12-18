@@ -1,4 +1,4 @@
-From 29ead78fc50a332a52bfefed475285f06de30ab2 Mon Sep 17 00:00:00 2001
+From 11f82893a8323397518346e9d6e62e27b2c4c07d Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 14:19:38 +0200
 Subject: [PATCH] CMake: one line of env.sh per library directory of TFEL

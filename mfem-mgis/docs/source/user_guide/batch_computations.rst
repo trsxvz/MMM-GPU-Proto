@@ -1010,8 +1010,13 @@ The behaviours generated with the configuration files :code:`config-cuda-nvcc.js
 :code:`config-hip-clang-nvidia-platform.json` run on a NVIDIA GPU in
 :code:`mfem-mgis`. When :code:`MFEM` is compiled with :code:`HIP` for an
 AMD GPU, :code:`mfem_mgis_add_behaviours_library` compiles the behaviours
-with the :code:`hipcc` of :code:`MFEM`, for its GPU architectures. The
-ones generated with :code:`config-kokkos.json`
+with the :code:`hipcc` of :code:`MFEM`, for its GPU architectures: it
+writes, in the directory of the behaviours, the configuration file
+:code:`config-hip-hipcc.json` given to :code:`mfront` instead of the one
+of :code:`TFEL`. The environment variables :code:`MFRONT_HIP_COMPILER` and
+:code:`MFRONT_HIP_FLAGS` of :code:`mfront`, if defined, replace its compiler
+and its optimisation flags (:code:`-O2`). The behaviours
+generated with :code:`config-kokkos.json`
 require :code:`Kokkos` to be initialized: :code:`mfem-mgis` built with the
 option :code:`enable-kokkos` initializes it with the option
 :code:`--kokkos` (see :doc:`../installation_guide/installation_guide`).

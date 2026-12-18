@@ -1,4 +1,4 @@
-From 41f334830595dfd7936f2715fa91662787419c43 Mon Sep 17 00:00:00 2001
+From d5ccf49b20f7526374a9f86a2b73a76e75ed8296 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 2 Dec 2026 03:10:05 +0100
 Subject: [PATCH] Polycrystal: fixed point on the elastic operator,
@@ -332,5 +332,5 @@ index 27e1baa..24a5019 100644
                   "--hypre-boomeramg-parameters",
                   "options of the BoomerAMG preconditioner of hypre of the "
 -- 
-2.34.1
+2.43.0
 

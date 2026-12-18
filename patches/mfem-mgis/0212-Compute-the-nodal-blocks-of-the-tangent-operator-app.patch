@@ -1,4 +1,4 @@
-From 2282bb3f5ad06af5a0206e0109b4132cd9609f78 Mon Sep 17 00:00:00 2001
+From ee4423c355e84380635746bbaabb8b3810e233b7 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 11:12:03 +0200
 Subject: [PATCH] Compute the nodal blocks of the tangent operator applied
@@ -46,10 +46,10 @@ operator applied without assembly, the blocks being gathered by a kernel.
  27 files changed, 784 insertions(+), 37 deletions(-)
 
 diff --git a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-index b894e0b575..12a36d8818 100644
+index 56f3ab72b7..2f5a182fdf 100644
 --- a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
 +++ b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-@@ -283,6 +283,24 @@ namespace mfem_mgis {
+@@ -284,6 +284,24 @@ namespace mfem_mgis {
          Context& ctx,
          mfem::Vector& d,
          const batch::ElementsGeometrySet& g) noexcept;
@@ -486,10 +486,10 @@ index 755ffe26a0..ecd6afb067 100644
    bool
    StandardBehaviourIntegratorCRTPBase<Child>::addStiffnessMatricesByKernels(
 diff --git a/src/AbstractBehaviourIntegrator.cxx b/src/AbstractBehaviourIntegrator.cxx
-index 2c31860801..4a3a73915d 100644
+index bf5ac2a9c0..e4015db7e3 100644
 --- a/src/AbstractBehaviourIntegrator.cxx
 +++ b/src/AbstractBehaviourIntegrator.cxx
-@@ -104,6 +104,14 @@ namespace mfem_mgis {
+@@ -105,6 +105,14 @@ namespace mfem_mgis {
          "be computed by kernels");
    }  // end of addTangentOperatorDiagonalByKernels
  

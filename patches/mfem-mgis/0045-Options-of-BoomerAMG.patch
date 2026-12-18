@@ -1,4 +1,4 @@
-From e0713b37e2ea4a050403aab1c20f27a816daf344 Mon Sep 17 00:00:00 2001
+From 2501f1e8f247c4f533ac6f1808a6e1c95b7995b8 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 02:49:29 +0200
 Subject: [PATCH] Options of BoomerAMG
@@ -24,7 +24,7 @@ of the elastic operator).
  3 files changed, 166 insertions(+), 65 deletions(-)
 
 diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
-index 552b32a450..af6206e77c 100644
+index 914b98a8f3..f2bdc7ce7e 100644
 --- a/src/FixedPointSolver.cxx
 +++ b/src/FixedPointSolver.cxx
 @@ -235,6 +235,9 @@ namespace mfem_mgis {
@@ -50,7 +50,7 @@ index 552b32a450..af6206e77c 100644
        return this->Norm(r);
      };
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index 5f084b919f..89d2bacda8 100644
+index c6b36f9a16..cb01348b5e 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
 @@ -6,6 +6,9 @@
@@ -63,7 +63,7 @@ index 5f084b919f..89d2bacda8 100644
  #include <optional>
  #include <utility>
  #include<optional>
-@@ -33,34 +36,35 @@
+@@ -35,34 +38,35 @@
  namespace mfem_mgis::internals {
  
    /*!
@@ -120,7 +120,7 @@ index 5f084b919f..89d2bacda8 100644
  
    #if MFEM_HYPRE_VERSION >= 21900
    /*!
-@@ -112,64 +116,127 @@ namespace mfem_mgis {
+@@ -114,64 +118,127 @@ namespace mfem_mgis {
  
  #ifdef MFEM_USE_MPI
  
@@ -158,13 +158,51 @@ index 5f084b919f..89d2bacda8 100644
 +    allowed.insert(allowed.end(), {"Strategy", "StrengthThreshold",
 +                                   Problem::SolverVerbosityLevel});
 +    if (!checkParameters(ctx, opts, allowed)) {
++      return {};
++    }
++    auto settings = std::vector<Setting>{};
++    // strategy
++    const auto ostrategy = get_if<std::string>(
++        ctx, opts, "Strategy",
++        std::string{fespace.GetVDim() > 1 ? "System" : "None"});
++    if (isInvalid(ostrategy)) {
        return {};
      }
 -    if (contains(opts, "Strategy")) {
 -      const auto ostrategy = get<std::string>(ctx, opts, "Strategy");
 -      if (isInvalid(ostrategy)) {
--        return {};
--      }
++    auto elasticity = false;
++    if (*ostrategy == "Elasticity") {
++      if (fespace.GetOrdering() == mfem::Ordering::byVDIM) {
++        elasticity = true;
++      } else if (fespace.GetMyRank() == 0) {
++        // the elasticity version of BoomerAMG requires Ordering::byVDIM
++        warning(ctx.log(),
++                "setLinearSolverParameters: strategy 'Elasticity' of "
++                "preconditioner HypreBoomerAMG requires unknowns ordered "
++                "by vector dimension (i.e. the parameter "
++                "'FiniteElementSpaceOrdering' must be set to 'byVDIM'), "
++                "using strategy 'System' instead");
++      }
++    } else if ((*ostrategy != "System") && (*ostrategy != "None")) {
++      return ctx.registerErrorMessage(
++          "setLinearSolverParameters: "
++          "invalid strategy '" +
++          *ostrategy + "' for preconditioner HypreBoomerAMG");
++    }
++    if ((!elasticity) && (*ostrategy != "None")) {
++      const auto n = fespace.GetVDim();
++      const auto by_nodes = fespace.GetOrdering() == mfem::Ordering::byNODES;
++      settings.push_back([n, by_nodes](mfem::HypreBoomerAMG& amg) {
++        amg.SetSystemsOptions(n, by_nodes);
++      });
++    }
++    // options of hypre
++    if (contains(opts, "StrengthThreshold")) {
++      const auto ov = get<double>(ctx, opts, "StrengthThreshold");
++      if (isInvalid(ov)) {
+         return {};
+       }
 -      if (*ostrategy == "Elasticity") {
 -        if (fespace.GetOrdering() == mfem::Ordering::byVDIM) {
 -          amg->SetElasticityOptions(&fespace);
@@ -187,51 +225,13 @@ index 5f084b919f..89d2bacda8 100644
 -            "setLinearSolverParameters: "
 -            "invalid strategy '" +
 -            *ostrategy + "' for preconditioner HypreBoomerAMG");
-+    auto settings = std::vector<Setting>{};
-+    // strategy
-+    const auto ostrategy = get_if<std::string>(
-+        ctx, opts, "Strategy",
-+        std::string{fespace.GetVDim() > 1 ? "System" : "None"});
-+    if (isInvalid(ostrategy)) {
-+      return {};
-+    }
-+    auto elasticity = false;
-+    if (*ostrategy == "Elasticity") {
-+      if (fespace.GetOrdering() == mfem::Ordering::byVDIM) {
-+        elasticity = true;
-+      } else if (fespace.GetMyRank() == 0) {
-+        // the elasticity version of BoomerAMG requires Ordering::byVDIM
-+        warning(ctx.log(),
-+                "setLinearSolverParameters: strategy 'Elasticity' of "
-+                "preconditioner HypreBoomerAMG requires unknowns ordered "
-+                "by vector dimension (i.e. the parameter "
-+                "'FiniteElementSpaceOrdering' must be set to 'byVDIM'), "
-+                "using strategy 'System' instead");
-       }
+-      }
 -    } else {
 -      // without the `Strategy` option, a system AMG is used for vector
 -      // unknowns
 -      if (fespace.GetVDim() > 1) {
 -        amg = std::make_unique<internals::SystemHypreBoomerAMG>(fespace);
-+    } else if ((*ostrategy != "System") && (*ostrategy != "None")) {
-+      return ctx.registerErrorMessage(
-+          "setLinearSolverParameters: "
-+          "invalid strategy '" +
-+          *ostrategy + "' for preconditioner HypreBoomerAMG");
-+    }
-+    if ((!elasticity) && (*ostrategy != "None")) {
-+      const auto n = fespace.GetVDim();
-+      const auto by_nodes = fespace.GetOrdering() == mfem::Ordering::byNODES;
-+      settings.push_back([n, by_nodes](mfem::HypreBoomerAMG& amg) {
-+        amg.SetSystemsOptions(n, by_nodes);
-+      });
-+    }
-+    // options of hypre
-+    if (contains(opts, "StrengthThreshold")) {
-+      const auto ov = get<double>(ctx, opts, "StrengthThreshold");
-+      if (isInvalid(ov)) {
-+        return {};
-       }
+-      }
 +      settings.push_back(
 +          [v = *ov](mfem::HypreBoomerAMG& amg) { amg.SetStrengthThresh(v); });
      }
@@ -258,8 +258,7 @@ index 5f084b919f..89d2bacda8 100644
 +            "setLinearSolverParameters: invalid "
 +            "value for option '" +
 +            o + "' of HypreBoomerAMG");
-       }
--      amg->SetStrengthThresh(*osth);
++      }
 +      if (o == "CoarseningType") {
 +        settings.push_back(
 +            [v](mfem::HypreBoomerAMG& amg) { amg.SetCoarsening(v); });
@@ -284,7 +283,8 @@ index 5f084b919f..89d2bacda8 100644
 +      } else {
 +        settings.push_back(
 +            [v](mfem::HypreBoomerAMG& amg) { amg.SetMaxLevels(v); });
-+      }
+       }
+-      amg->SetStrengthThresh(*osth);
 +    }
 +    auto amg = std::make_unique<internals::ConfiguredHypreBoomerAMG>(settings);
 +    if (elasticity) {

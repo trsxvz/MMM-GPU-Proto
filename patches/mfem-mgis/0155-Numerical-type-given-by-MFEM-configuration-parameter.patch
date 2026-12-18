@@ -1,4 +1,4 @@
-From 601b94aa7f3f9d4909818cbea8936b47226848dd Mon Sep 17 00:00:00 2001
+From cc63cc4077189d5bcc6ac7c9db09f856c23894dc Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 20:54:09 +0200
 Subject: [PATCH] Numerical type given by MFEM: configuration, parameters, MPI

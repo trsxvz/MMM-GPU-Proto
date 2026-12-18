@@ -1,4 +1,4 @@
-From 446f70c9e6308753f21d4c5ec15ee69a3dc5eeb2 Mon Sep 17 00:00:00 2001
+From b4718a30f874eea313e9d41091cb61f21fed0708 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 19:41:23 +0200
 Subject: [PATCH] Memory types: documentation, stricter test
@@ -85,10 +85,10 @@ index 9570462b11..f034217a5d 100644
     * (Umpire if MFEM is compiled with it). MFEM compiled with Umpire
     * otherwise allocates the memory of the host with Umpire too, which
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 3834246735..0c7dd25a99 100644
+index 88caab7dee..c82436c2c7 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1307,7 +1307,8 @@ add_test(NAME DeviceOptionTest-debug-short
+@@ -1395,7 +1395,8 @@ add_test(NAME DeviceOptionTest-debug-short
           COMMAND DeviceOptionTest -dev debug --expected debug)
  # a device on the host or on a GPU, with the standard memory of the host
  # (MFEM compiled with Umpire allocates it with Umpire by default), unless

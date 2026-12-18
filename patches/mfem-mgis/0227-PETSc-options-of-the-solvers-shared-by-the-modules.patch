@@ -1,4 +1,4 @@
-From 260aca508283b1f40d60b8f1e4f2063f62ddd807 Mon Sep 17 00:00:00 2001
+From f05228e9fe7328c1efcfd0162e0389c3bf38488a Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 13:27:21 +0200
 Subject: [PATCH] PETSc: options of the solvers shared by the modules
@@ -17,7 +17,7 @@ PETScSupport, for the non linear solver of PETSc.
  create mode 100644 src/PETScSupport.cxx
 
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 56b3f1574d..cd947d6413 100644
+index 8993d072bc..541550fdb8 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -57,6 +57,7 @@ list(APPEND MFEMMGIS_SOURCES

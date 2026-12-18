@@ -1,4 +1,4 @@
-From 5ef30edf8dffc8de2fb17e14e536ccd17ab44c49 Mon Sep 17 00:00:00 2001
+From e2417f5e3d5c7f01cce5a5e8f6e882dd984cb5a7 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 12 Oct 2026 11:16:41 +0200
 Subject: [PATCH] Ordered assembly of the stiffness matrices computed by
@@ -173,10 +173,10 @@ index bfcd145f27..fa635167cc 100644
       * \brief degrees of freedom of all the elements (see
       * `batch::computeElementsDegreesOfFreedom`), computed once by
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index aceab47fff..959751f8c5 100644
+index 0eef6d9ad0..f1255b1d66 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -135,6 +135,22 @@ namespace mfem_mgis {
+@@ -136,6 +136,22 @@ namespace mfem_mgis {
       * variable `MFEM_MGIS_TANGENT_OPERATOR_COMPUTATION`, if defined.
       */
      static const char* const TangentOperatorComputation;
@@ -199,7 +199,7 @@ index aceab47fff..959751f8c5 100644
      //! \brief computations of the tangent operator
      enum struct TangentOperatorComputationMode {
        //! \brief stiffness matrices computed element by element, assembled
-@@ -390,6 +406,11 @@ namespace mfem_mgis {
+@@ -411,6 +427,11 @@ namespace mfem_mgis {
      const bool inner_forces_kernels;
      //! \brief computation of the tangent operator
      const TangentOperatorComputationMode tangent_operator_computation;
@@ -436,7 +436,7 @@ index d10cb9678f..2dc80b3c1c 100644
      // layout of the rows (columns sorted, for example by a direct solver, or
      // diagonal first, see `batch::makeAssembledStiffnessMatrix`): computed
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 7a560998e1..6c01eec993 100644
+index 77321ac507..29b8331eda 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -45,17 +45,21 @@ namespace mfem_mgis {
@@ -730,10 +730,10 @@ index 6bb14d9d77..f718fc0db7 100644
    testRefusal(ctx, mesh_2d, library);
    for (const auto* const mode : {"PointByPoint", "Batch"}) {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 1b50ab0474..7c0003b7ed 100644
+index 7acd7d560e..63137e24e0 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1066,6 +1066,28 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1154,6 +1154,28 @@ if(MFEM_MGIS_HAVE_TFEL)
                           PROPERTIES ENVIRONMENT
                           "${fixed_point_solver_test_kernels}")
    endforeach()

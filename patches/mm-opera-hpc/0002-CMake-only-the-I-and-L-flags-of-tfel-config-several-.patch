@@ -1,4 +1,4 @@
-From 1a6e1d9004f2bb4ee7811b805d310b6c807198e1 Mon Sep 17 00:00:00 2001
+From c11b3093ee75e2f010704958e07cd013c3d792f8 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 13:58:08 +0200
 Subject: [PATCH] CMake: only the -I and -L flags of tfel-config, several

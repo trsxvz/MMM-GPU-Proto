@@ -1,4 +1,4 @@
-From 0eac1531d801f9356b0111a8a78c1cf64913cf9b Mon Sep 17 00:00:00 2001
+From 4678c00b437f12b86c06986e5fde3dd3f1b76d54 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 03:08:10 +0200
 Subject: [PATCH] Fix the findings of the review of the kernels and of the
@@ -36,11 +36,11 @@ Subject: [PATCH] Fix the findings of the review of the kernels and of the
  src/LinearSolverFactory.cxx                   |   2 +-
  src/NewtonSolver.cxx                          |  62 ++-----
  ...onLinearEvolutionProblemImplementation.cxx |   5 +-
- src/NonLinearSolverBase.cxx                   |  44 ++++-
+ src/NonLinearSolverBase.cxx                   |  46 +++--
  src/SecantAccelerationAlgorithms.cxx          |  76 ++++----
  tests/CMakeLists.txt                          |  16 ++
  tests/FixedPointSolverTest.cxx                |  26 +++
- 13 files changed, 298 insertions(+), 143 deletions(-)
+ 13 files changed, 299 insertions(+), 144 deletions(-)
 
 diff --git a/include/MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx b/include/MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx
 index 352de7c175..949e0e330d 100644
@@ -97,7 +97,7 @@ index 567400bcae..f4b25f14c6 100644
     * by the middle of this estimate and of the previous one, ten times at
     * most.
 diff --git a/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx b/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
-index 2ec1a95f31..1a9d8cfef7 100644
+index 6d296c9796..f139ec8d1f 100644
 --- a/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
 +++ b/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
 @@ -9,6 +9,7 @@
@@ -108,7 +108,7 @@ index 2ec1a95f31..1a9d8cfef7 100644
  #include "mfem/linalg/solvers.hpp"
  #include "MFEMMGIS/Config.hxx"
  #include "MFEMMGIS/NonLinearSolvers/AbstractNonLinearSolver.hxx"
-@@ -90,11 +91,19 @@ namespace mfem_mgis {
+@@ -136,11 +137,19 @@ namespace mfem_mgis {
       */
      [[nodiscard]] bool shallPrint() const noexcept;
      /*!
@@ -150,10 +150,10 @@ index b6e1ce0302..be979f8930 100644
      if ((*oresiduals != "Unknowns") && (*oresiduals != "Forces")) {
        return ctx.registerErrorMessage(name + ": invalid residuals '" +
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index 7d6bbe5462..6944179102 100644
+index 8d4829b813..c1bfbbfcb0 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -1262,8 +1262,8 @@ namespace mfem_mgis {
+@@ -1268,8 +1268,8 @@ namespace mfem_mgis {
      const auto nK = static_cast<std::size_t>(
          this->getArrays().getTangentOperatorBlocks().Size());
      if (nK != 0) {
@@ -165,7 +165,7 @@ index 7d6bbe5462..6944179102 100644
    }  // end of copyStatesOnDevice
  
 diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
-index 3961d92a3f..eee47ca0e2 100644
+index 61635c56a4..965fb3f77a 100644
 --- a/src/FixedPointSolver.cxx
 +++ b/src/FixedPointSolver.cxx
 @@ -4,7 +4,9 @@
@@ -396,7 +396,7 @@ index 3961d92a3f..eee47ca0e2 100644
      }
      auto& solver = this->getCorrectionSolver();
      const auto n = x.Size();
-@@ -443,8 +512,29 @@ namespace mfem_mgis {
+@@ -446,8 +515,29 @@ namespace mfem_mgis {
      // scale of the variations of the unknowns at convergence, estimated
      // from the first correction (see `AccelerationAlgorithm::execute`)
      auto unknowns_scale = real{};
@@ -425,8 +425,8 @@ index 3961d92a3f..eee47ca0e2 100644
 +      }
        if (shall_print) {
          log << "Fixed point iteration " << std::setw(2) << it
-             << " : ||r|| = " << norm
-@@ -460,7 +550,7 @@ namespace mfem_mgis {
+             << " : ||r|| = " << norm << ", ||r||/||r_0|| = "
+@@ -462,7 +552,7 @@ namespace mfem_mgis {
          break;
        }
        // correction
@@ -435,7 +435,7 @@ index 3961d92a3f..eee47ca0e2 100644
          auto profiler_solve =
              this->ctx_ptr != nullptr
                  ? this->ctx_ptr->startNewProfiling(
-@@ -469,8 +559,13 @@ namespace mfem_mgis {
+@@ -471,8 +561,13 @@ namespace mfem_mgis {
          c = real{0};
          solver.Mult(r, c);
          clearHypreErrors();
@@ -449,7 +449,7 @@ index 3961d92a3f..eee47ca0e2 100644
          break;
        }
        if (it == 0) {
-@@ -506,9 +601,7 @@ namespace mfem_mgis {
+@@ -508,9 +603,7 @@ namespace mfem_mgis {
        }
        x = xn;
        norm = update_residual(x);
@@ -461,10 +461,10 @@ index 3961d92a3f..eee47ca0e2 100644
      }
      this->final_iter = static_cast<int>(it);
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index 89d2bacda8..1eebd57703 100644
+index cb01348b5e..fbe651a5cc 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -697,7 +697,7 @@ namespace mfem_mgis {
+@@ -699,7 +699,7 @@ namespace mfem_mgis {
    [[nodiscard]] static LinearSolverFactory<true>::Generator
    buildHypreBoomerAMGSolverGenerator() {
      return [](Context& ctx, FiniteElementSpace<true>& fespace,
@@ -474,10 +474,10 @@ index 89d2bacda8..1eebd57703 100644
        if (amg == nullptr) {
          return {};
 diff --git a/src/NewtonSolver.cxx b/src/NewtonSolver.cxx
-index b91da35766..4a5bb4f3e8 100644
+index f7de2a64bb..f7760fa6b3 100644
 --- a/src/NewtonSolver.cxx
 +++ b/src/NewtonSolver.cxx
-@@ -218,60 +218,30 @@ namespace mfem_mgis {
+@@ -213,60 +213,30 @@ namespace mfem_mgis {
                  "the Operator is not set (use SetOperator).");
      MFEM_ASSERT(this->prec != nullptr,
                  "the Solver is not set (use setLinearSolver).");
@@ -555,7 +555,7 @@ index b91da35766..4a5bb4f3e8 100644
      }
      clearHypreErrors();
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index f69946afbe..d0c6f16858 100644
+index 55e8706138..42d4002bd7 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -89,11 +89,12 @@ namespace mfem_mgis {
@@ -574,28 +574,38 @@ index f69946afbe..d0c6f16858 100644
    }  // end of checkMatrixFreeTangentOperatorSupport
  
 diff --git a/src/NonLinearSolverBase.cxx b/src/NonLinearSolverBase.cxx
-index 927879b1a3..0eaadc03fe 100644
+index 3b7aa5c6d2..aafddfb2f8 100644
 --- a/src/NonLinearSolverBase.cxx
 +++ b/src/NonLinearSolverBase.cxx
-@@ -6,10 +6,15 @@
-  */
+@@ -7,11 +7,16 @@
  
  #include <array>
+ #include <memory>
 +#include <functional>
 +#include <exception>
 +#include <tuple>
  #include <iomanip>
+ #include <algorithm>
  #include <utility>
  #include "MGIS/Raise.hxx"
 +#include "MGIS/ErrorBacktrace.hxx"
  #include "MGIS/Profiling.hxx"
 +#include "MFEMMGIS/MPI.hxx"
  #include "MFEMMGIS/Profiler.hxx"
+ #include "MFEMMGIS/MPI.hxx"
  #include "MFEMMGIS/IntegrationType.hxx"
- #include "MFEMMGIS/Utilities/SolverUtilities.hxx"
-@@ -178,17 +183,38 @@ namespace mfem_mgis {
-     return true;
-   }  // end of processNewUnknownsEstimate
+@@ -345,7 +350,7 @@ namespace mfem_mgis {
+       // `AbstractNonLinearSolverConvergenceCriterion::isSatisfied`). The
+       // results are therefore synchronized: convergence requires that all
+       // processes agree
+-      cv = ::mfem_mgis::isTrueOnAllProcesses(this->comm, cv);
++      cv = isTrueOnAllProcesses(this->comm, cv);
+     }
+ #endif /* MFEM_USE_MPI */
+     return cv;
+@@ -418,17 +423,38 @@ namespace mfem_mgis {
+     return *(this->fallback_context);
+   }  // end of getExecutionContext
  
 -  bool NonLinearSolverBase::isTrueOnAllProcesses(const bool b) const noexcept {
 +  bool NonLinearSolverBase::callAndHandleFailures(
@@ -735,10 +745,10 @@ index b50dcd4700..e281682b0a 100644
  
  }  // end of namespace mfem_mgis::internals
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 2281f2cca4..4cdab8b522 100644
+index a235e695e3..6fad686350 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -887,6 +887,22 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -975,6 +975,22 @@ if(MFEM_MGIS_HAVE_TFEL)
      set_tests_properties(FixedPointSolverTestP
                           PROPERTIES ENVIRONMENT OMP_NUM_THREADS=1)
    endif()

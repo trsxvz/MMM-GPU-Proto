@@ -1,4 +1,4 @@
-From 7773e05b4081be1bda977469084a2dad52a61014 Mon Sep 17 00:00:00 2001
+From dc415b04ee0797dc800392a8f9f5cb32bb3fbc21 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 04:55:11 +0200
 Subject: [PATCH] AdaptiveLinearSolverTolerance: review (safeguard of the first
@@ -186,7 +186,7 @@ index abfd1b47c3..f5e515edfe 100644
          eta = std::max(eta, safeguard);
        }
 diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
-index 05e2bffed3..425ac617f2 100644
+index a30a91c3b6..0b75b8da90 100644
 --- a/src/FixedPointSolver.cxx
 +++ b/src/FixedPointSolver.cxx
 @@ -306,7 +306,7 @@ namespace mfem_mgis {
@@ -199,10 +199,10 @@ index 05e2bffed3..425ac617f2 100644
      const auto has_linear_solver =
          (!remove_linear_solver) &&
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index c9b856de41..c2467c3520 100644
+index 52a7de1812..0fe71c299a 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -646,11 +646,17 @@ namespace mfem_mgis {
+@@ -648,11 +648,17 @@ namespace mfem_mgis {
        if (isInvalid(oorder) || isInvalid(oiterations)) {
          return {};
        }

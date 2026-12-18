@@ -1,4 +1,4 @@
-From d67463d870837ce107031fbe4782fde2eba651d3 Mon Sep 17 00:00:00 2001
+From a04528ffa288980a5f3789746bcec54a60fb861a Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 12 Oct 2026 11:41:13 +0200
 Subject: [PATCH] Ordered assembly: fixes of an independent review
@@ -161,10 +161,10 @@ index fa635167cc..9848ccc51c 100644
       * \brief rows of the stiffness matrices of the elements contributing to
       * each row of the assembled matrices, computed by
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index 959751f8c5..b20ea0d4ef 100644
+index f1255b1d66..4d83277107 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -147,8 +147,9 @@ namespace mfem_mgis {
+@@ -148,8 +148,9 @@ namespace mfem_mgis {
       * same at each assembly, at the cost of the storage of the stiffness
       * matrices of all the elements, see
       * `MultiMaterialNonLinearIntegrator::setOrderedStiffnessMatricesAssembly`).
@@ -176,7 +176,7 @@ index 959751f8c5..b20ea0d4ef 100644
       */
      static const char* const TangentOperatorAssembly;
      //! \brief computations of the tangent operator
-@@ -313,6 +314,14 @@ namespace mfem_mgis {
+@@ -334,6 +335,14 @@ namespace mfem_mgis {
       */
      [[nodiscard]] size_type getNumberOfTangentOperatorAssembliesByKernels()
          const noexcept;
@@ -315,10 +315,10 @@ index 2dc80b3c1c..f61d128d55 100644
      // positions of the entries in the rows of the matrix, kept for each
      // layout of the rows (columns sorted, for example by a direct solver, or
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 6c01eec993..af9a7638f8 100644
+index 29b8331eda..ec22f232ca 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
-@@ -789,6 +789,15 @@ namespace mfem_mgis {
+@@ -818,6 +818,15 @@ namespace mfem_mgis {
      return *(this->assembled_tangent_operator_revision);
    }  // end of getNumberOfTangentOperatorAssembliesByKernels
  

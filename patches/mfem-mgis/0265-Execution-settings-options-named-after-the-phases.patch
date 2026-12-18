@@ -1,4 +1,4 @@
-From f4c238e50feca58499a67d79e5f1389c18722872 Mon Sep 17 00:00:00 2001
+From 51396318c0020e8aa2ae83913fe61205ec972b05 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 16 Oct 2026 20:37:08 +0200
 Subject: [PATCH] Execution settings: options named after the phases
@@ -28,10 +28,10 @@ kept (the options only exist in this branch).
  14 files changed, 96 insertions(+), 78 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index f312800434..7ccb35c90f 100644
+index a4578a3c24..386b4157dc 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -26,8 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -79,8 +79,9 @@ for a detailed description of this version.
    choose the order of the integration rules of the behaviour integrators (8
    points instead of 27 on the hexahedra of order 1 with the order 3).
  - execution settings: option `--execution cpu|gpu|mixed` and, in the mixed
@@ -396,10 +396,10 @@ index 81d989bf9b..77577b570e 100644
    /*!
     * \brief reads the execution settings given by the options of the command
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index fce837fc96..0c2f50fa69 100644
+index 5895ae5830..45d139b47d 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1540,8 +1540,8 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1628,8 +1628,8 @@ if(MFEM_MGIS_HAVE_TFEL)
                             PROPERTIES PASS_REGULAR_EXPRESSION "${message}")
      endfunction()
      add_execution_settings_refusal_test(
@@ -410,7 +410,7 @@ index fce837fc96..0c2f50fa69 100644
      # an invalid linear solver override (or, without the utilities of TFEL,
      # any linear solver override) is refused by mfem_mgis::initialize
      add_execution_settings_refusal_test(
-@@ -1568,15 +1568,15 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1656,15 +1656,15 @@ if(MFEM_MGIS_HAVE_TFEL)
        --execution cpu --device cuda)
      add_execution_settings_refusal_test(
        missing-value "no value given to '--execution'"
@@ -429,7 +429,7 @@ index fce837fc96..0c2f50fa69 100644
        add_execution_settings_refusal_test(
          host-device "the device 'debug' does not use a GPU"
          --execution gpu --device debug)
-@@ -1587,7 +1587,7 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1675,7 +1675,7 @@ if(MFEM_MGIS_HAVE_TFEL)
        add_execution_settings_refusal_test(
          no-hypre-on-host
          "contradicts the location of the linear solvers"
@@ -438,7 +438,7 @@ index fce837fc96..0c2f50fa69 100644
      endif()
      if(((MFEM_USE_CUDA STREQUAL "YES") OR (MFEM_USE_HIP STREQUAL "YES"))
         AND enable-gpu-tests)
-@@ -1622,10 +1622,10 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1710,10 +1710,10 @@ if(MFEM_MGIS_HAVE_TFEL)
                set(_name "${_fe}-${_bh}-${_lsd}-${_ppd}")
                add_test(NAME ExecutionSettingsTest-mixed-${_name}-gpu
                         COMMAND ExecutionSettingsTest --execution mixed

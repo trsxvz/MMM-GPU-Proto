@@ -57,14 +57,13 @@ namespace mfem_mgis::internals {
    * linear solver of the problem stops the resolution, unless the option
    * `DiscardLinearSolverFailure` is true.
    *
-   * SNES stops when the euclidean norm of the residual is lower than
-   * `max(RelativeTolerance * r_ref, AbsoluteTolerance)`, `r_ref` being the
-   * reference norm of the residual (the norm of the residual of the
-   * prediction, if any, or of the initial residual), as the Newton solver.
-   * The resolution is stopped and accepted when the residual stagnates
-   * (three iterations without a decrease of more than 10 %) below
-   * `StagnationRelativeTolerance` times the reference norm. The other
-   * criteria of SNES (length of the step, divergence) are not used.
+   * SNES stops when the convergence criteria, shared by all the non linear
+   * solvers (see `NonLinearSolverBase::checkConvergence`), are satisfied at
+   * the iterate it accepted. The resolution is stopped and accepted when the
+   * residual stagnates (three iterations without a decrease of more than
+   * 10 %) below `StagnationRelativeTolerance` times the reference norm (see
+   * `NonLinearSolverBase::isStagnationAllowed`). The other criteria of SNES
+   * (length of the step, divergence) are not used.
    *
    * The behaviours are integrated again at the solution returned by SNES if
    * their last integration was made elsewhere (a trial point of the line

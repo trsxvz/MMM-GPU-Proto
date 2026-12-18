@@ -12,11 +12,13 @@
 
 #include <array>
 #include <utility>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <vector>
 #include <algorithm>
 #include "mfem/fem/pfespace.hpp"
+#include "MFEMMGIS/MPI.hxx"
 #include "MFEMMGIS/Parameters.hxx"
 #include "MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx"
 #include "LinearSolverModules.hxx"
@@ -51,6 +53,33 @@ namespace mfem_mgis::internals {
   size_type MUMPSSolverReusingAnalysis::getNumberOfAnalyses() const noexcept {
     return this->number_of_analyses;
   }  // end of getNumberOfAnalyses
+
+  /*!
+   * \brief warn, on the main process, if MUMPS is used with several processes
+   * and several OpenMP threads
+   * \param[in, out] ctx: execution context
+   * \param[in] comm: communicator
+   */
+  static void warnAboutMUMPSOversubscription(Context& ctx,
+                                             const MPI_Comm comm) {
+    const auto nb_mpi_processes = getMPISize(comm);
+    const auto is_main_process = isMPIMainProcess(comm);
+    const char* const omp_num_threads = std::getenv("OMP_NUM_THREADS");
+    if ((omp_num_threads == nullptr) || (nb_mpi_processes <= 1) ||
+        (!is_main_process)) {
+      return;
+    }
+    char* end = nullptr;
+    const long nb_omp_threads = std::strtol(omp_num_threads, &end, 10);
+    if ((end != omp_num_threads) && (nb_omp_threads > 1)) {
+      ctx.warning("The MUMPS solver is used with ", nb_mpi_processes,
+                  " MPI processes and OMP_NUM_THREADS=", nb_omp_threads,
+                  ". Using the MUMPS solver with more than one MPI "
+                  "process and OMP_NUM_THREADS greater than 1 may lead "
+                  "to an oversubscription of the computational "
+                  "resources. Consider setting OMP_NUM_THREADS to 1.");
+    }
+  }  // end of warnAboutMUMPSOversubscription
 
   //! \return the options of the MUMPS solver
   [[nodiscard]] static std::vector<std::string> getMUMPSSolverOptions() {
@@ -105,6 +134,7 @@ namespace mfem_mgis::internals {
     if (isInvalid(opositive_definite)) {
       return {};
     }
+    warnAboutMUMPSOversubscription(ctx, fespace.GetComm());
     // errors only, by default
     const auto olvl =
         get_if<int>(ctx, params, Problem::SolverVerbosityLevel, 1);

@@ -1,4 +1,4 @@
-From e047e8c1373a65f0de8b704a38c2ad2dd6857482 Mon Sep 17 00:00:00 2001
+From 1517b9fc447abf309730198f9544ce6533d51dec Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 07:11:15 +0200
 Subject: [PATCH] Add the non linear solver of KINSOL
@@ -34,18 +34,18 @@ setup at each iteration of Picard's method whatever its maximum number of
 setup calls: the period of the updates is handled by the setup function.
 ---
  src/CMakeLists.txt             |   1 +
- src/KINSOLSolver.cxx           | 743 +++++++++++++++++++++++++++++++++
- src/KINSOLSolver.hxx           | 138 ++++++
+ src/KINSOLSolver.cxx           | 764 +++++++++++++++++++++++++++++++++
+ src/KINSOLSolver.hxx           | 137 ++++++
  src/NonLinearSolverFactory.cxx |   8 +
- 4 files changed, 890 insertions(+)
+ 4 files changed, 910 insertions(+)
  create mode 100644 src/KINSOLSolver.cxx
  create mode 100644 src/KINSOLSolver.hxx
 
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 925af17e01..4af9fa683a 100644
+index c1c3d6fac9..056fe86d70 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -74,6 +74,7 @@ list(APPEND MFEMMGIS_SOURCES
+@@ -78,6 +78,7 @@ list(APPEND MFEMMGIS_SOURCES
    Cast3MAccelerationAlgorithm.cxx
    SecantAccelerationAlgorithms.cxx
    FixedPointSolver.cxx
@@ -55,10 +55,10 @@ index 925af17e01..4af9fa683a 100644
    IsotropicTridimensionalStandardFiniteStrainMechanicsBehaviourIntegrator.cxx
 diff --git a/src/KINSOLSolver.cxx b/src/KINSOLSolver.cxx
 new file mode 100644
-index 0000000000..0c7d8c6cee
+index 0000000000..beb3707b8f
 --- /dev/null
 +++ b/src/KINSOLSolver.cxx
-@@ -0,0 +1,743 @@
+@@ -0,0 +1,764 @@
 +/*!
 + * \file   src/KINSOLSolver.cxx
 + * \brief  This file implements the `KINSOLSolver` class
@@ -205,6 +205,11 @@ index 0000000000..0c7d8c6cee
 +      // value avoids a product by the tangent operator after each linear
 +      // solve
 +      check(KINSetEtaForm(m, KIN_ETACONSTANT), "KINSetEtaForm");
++      // the resolution stops when the convergence criteria are satisfied,
++      // not when the maximum norm of the residual is low enough (see
++      // `checkConvergence`). A null tolerance would be replaced by the
++      // default one of KINSOL
++      check(KINSetFuncNormTol(m, unreachable_tolerance), "KINSetFuncNormTol");
 +      this->SetMaxIter(s.max_iter);
 +      this->iterative_mode = true;
 +    }  // end of initialize
@@ -266,10 +271,19 @@ index 0000000000..0c7d8c6cee
 +    real window_norm = std::numeric_limits<real>::max();
 +    //! \brief number of evaluations of the current window
 +    int evaluations_without_decrease = 0;
-+    //! \brief if true, a stagnation of the residual stopped KINSOL
-+    bool stagnated = false;
++    /*!
++     * \brief if true, the resolution has converged at the last evaluation of
++     * the residual (convergence criteria satisfied, or stagnation)
++     */
++    bool converged = false;
 +    //! \brief value of the maximum Newton step meaning no limit
 +    static constexpr double no_maximum_newton_step = 1e300;
++    //! \brief tolerance of KINSOL on the residual which is never reached
++    static constexpr auto unreachable_tolerance =
++        std::numeric_limits<sunrealtype>::min();
++    //! \brief tolerance of KINSOL on the residual which is always satisfied
++    static constexpr auto satisfied_tolerance =
++        std::numeric_limits<sunrealtype>::max();
 +
 +   private:
 +    //! \return the implementation given as the user data of KINSOL
@@ -291,7 +305,7 @@ index 0000000000..0c7d8c6cee
 +     * (KINSOL may then reduce the step of Newton's method), -1 on another
 +     * failure, on a failure of the integration with Picard's method (KINSOL
 +     * ignores the recoverable failures of Picard's method) and on a
-+     * stagnation of the residual
++     * stagnation of the residual accepted as convergence
 +     */
 +    static int computeResidual(N_Vector nu,
 +                               N_Vector nr,
@@ -302,6 +316,7 @@ index 0000000000..0c7d8c6cee
 +        auto r = mfem::SundialsNVector(nr);
 +        i.last_unknowns = u;
 +        i.last_evaluation_succeeded = false;
++        i.converged = false;
 +        if (i.initial_residual_available) {
 +          i.initial_residual_available = false;
 +          r = i.initial_residual;
@@ -345,7 +360,7 @@ index 0000000000..0c7d8c6cee
 +        }
 +        // stagnation of the residual at the floor of the rounding errors:
 +        // three evaluations without a decrease of more than 10 %, below the
-+        // stagnation tolerance (KINSOL is stopped, see `Mult`)
++        // stagnation tolerance
 +        constexpr auto window_decrease = real{9} / 10;
 +        if (norm < window_decrease * i.window_norm) {
 +          i.window_norm = norm;
@@ -353,15 +368,31 @@ index 0000000000..0c7d8c6cee
 +        } else {
 +          ++(i.evaluations_without_decrease);
 +        }
-+        if ((i.evaluations_without_decrease >= 3) &&
-+            (norm <= s.stagnation_relative_tolerance *
-+                         (*(s.reference_residual_norm)))) {
++        const auto stagnation =
++            (i.evaluations_without_decrease >= 3) &&
++            s.isStagnationAllowed(norm, s.stagnation_relative_tolerance);
++        auto iterations = long{};
++        auto* const m = i.GetMem();
++        if (KINGetNumNonlinSolvIters(m, &iterations) != KIN_SUCCESS) {
++          return -1;
++        }
++        i.converged = s.checkConvergence(
++            r, norm, u, static_cast<size_type>(iterations), stagnation);
++        if (i.converged && stagnation) {
++          // KINSOL is stopped at once, its line search finding no decrease
++          // of the residual (see `Mult`)
 +          if (s.shallPrint()) {
 +            s.getLogStream() << "KINSOL : stagnation of the residual below "
 +                                "the relative tolerance "
 +                             << s.stagnation_relative_tolerance << '\n';
 +          }
-+          i.stagnated = true;
++          return -1;
++        }
++        // KINSOL tests its tolerance when it accepts the new estimate of the
++        // unknowns, after this evaluation
++        if (KINSetFuncNormTol(m, i.converged ? satisfied_tolerance
++                                             : unreachable_tolerance) !=
++            KIN_SUCCESS) {
 +          return -1;
 +        }
 +        return 0;
@@ -518,16 +549,21 @@ index 0000000000..0c7d8c6cee
 +      return;
 +    }
 +    const auto norm = this->Norm(r);
-+    if (!this->reference_residual_norm.has_value()) {
-+      this->reference_residual_norm = norm;
++    if (!isValid(this->global_residual_reference_norm)) {
++      this->global_residual_reference_norm = norm;
 +    }
-+    this->initial_norm = *(this->reference_residual_norm);
++    this->initial_norm = *(this->global_residual_reference_norm);
 +    if (shall_print) {
 +      log << "KINSOL, initial residual : ||r|| = " << norm
-+          << ", ||r||/||r_0|| = " << norm / (*(this->reference_residual_norm))
-+          << '\n';
++          << ", ||r||/||r_0|| = "
++          << norm / (*(this->global_residual_reference_norm)) << '\n';
 +    }
-+    // maximum norm of the residual
++    if (this->checkConvergence(r, norm, x, 0)) {
++      this->converged = 1;
++      this->final_norm = norm;
++      return;
++    }
++    // maximum norm of a vector
 +    auto maximum_norm = [this](const mfem::Vector& v) {
 +      auto n = static_cast<real>(v.Normlinf());
 +#ifdef MFEM_USE_MPI
@@ -539,24 +575,6 @@ index 0000000000..0c7d8c6cee
 +#endif /* MFEM_USE_MPI */
 +      return n;
 +    };
-+    // the criterion of KINSOL, on the maximum norm of the residual. A null
-+    // tolerance (a fixed number of iterations) is kept: KINSOL replaces a
-+    // null tolerance by its default one
-+    const auto initial_maximum_norm = maximum_norm(r);
-+    const auto reference_maximum_norm =
-+        norm > 0
-+            ? initial_maximum_norm * (*(this->reference_residual_norm)) / norm
-+            : real{0};
-+    const auto tolerance =
-+        std::max(this->rel_tol * reference_maximum_norm, this->abs_tol);
-+    if (initial_maximum_norm <= tolerance) {
-+      this->converged = 1;
-+      this->final_norm = norm;
-+      return;
-+    }
-+    const auto kinsol_tolerance = tolerance > 0
-+                                      ? static_cast<double>(tolerance)
-+                                      : std::numeric_limits<double>::min();
 +    // resolution
 +    auto status = int{};
 +    auto iterations = long{};
@@ -579,9 +597,6 @@ index 0000000000..0c7d8c6cee
 +      i = std::make_unique<KINSOLSolverImplementation>(*this);
 +#endif /* MFEM_USE_MPI */
 +      i->initialize(*(this->prec));
-+      if (KINSetFuncNormTol(i->GetMem(), kinsol_tolerance) != KIN_SUCCESS) {
-+        throw CollectiveFailure("KINSOLSolver: KINSetFuncNormTol failed");
-+      }
 +      i->initial_residual = r;
 +      i->initial_residual_available = true;
 +      i->window_norm = norm;
@@ -594,6 +609,11 @@ index 0000000000..0c7d8c6cee
 +      return;
 +    }
 +    this->final_iter = static_cast<int>(iterations);
++    if (i->converged) {
++      // KINSOL keeps the previous estimate when it is stopped by the
++      // evaluation of the residual (stagnation)
++      x = i->last_unknowns;
++    }
 +    // the behaviours are integrated again if the last evaluation of the
 +    // residual failed or was not made at the solution (a trial step of the
 +    // line search, when KINSOL stops), or if KINSOL stopped before any
@@ -620,28 +640,26 @@ index 0000000000..0c7d8c6cee
 +      i->last_residual = r;
 +    }
 +    this->final_norm = this->Norm(i->last_residual);
-+    // KINSOL stops when the residual is low enough, but also on a step
-+    // lower than its scaled step tolerance, or when its line search finds
-+    // no decrease of the residual, and it is stopped when the residual
-+    // stagnates (see `computeResidual`), which happens when the residual
++    // KINSOL stops when the convergence criteria are satisfied, but also on
++    // a step lower than its scaled step tolerance, or when its line search
++    // finds no decrease of the residual, which happens when the residual
 +    // reaches the floor of the rounding errors: the resolution is then
-+    // accepted if the residual is lower than the tolerance or than the
-+    // floor (see the option `StagnationRelativeTolerance` of the Newton
-+    // solver)
-+    const auto final_maximum_norm = maximum_norm(i->last_residual);
-+    const auto stagnation =
-+        this->final_norm <= this->stagnation_relative_tolerance *
-+                                (*(this->reference_residual_norm));
-+    this->converged = (status == KIN_SUCCESS) ||
-+                      (status == KIN_INITIAL_GUESS_OK) ||
-+                      (final_maximum_norm <= tolerance) || stagnation;
++    // accepted if the residual is lower than this floor (see the option
++    // `StagnationRelativeTolerance` of the Newton solver)
++    const auto stagnation = this->isStagnationAllowed(
++        this->final_norm, this->stagnation_relative_tolerance);
++    this->converged = i->converged;
++    if ((!i->converged) && (stagnation || (!evaluated_at_solution))) {
++      this->converged =
++          this->checkConvergence(i->last_residual, this->final_norm, x,
++                                 this->final_iter, stagnation);
++    }
 +    if (shall_print) {
 +      auto* const n = KINGetReturnFlagName(status);
 +      log << "KINSOL : " << n << " after " << iterations << " iterations ("
 +          << setups
 +          << " updates of the tangent operator), ||r|| = " << this->final_norm
-+          << ", max |r| = " << final_maximum_norm << " (tolerance " << tolerance
-+          << ")" << (this->converged ? "" : ", not converged") << "\n\n";
++          << (this->converged ? "" : ", not converged") << "\n\n";
 +      free(n);
 +    }
 +  }  // end of Mult
@@ -701,6 +719,9 @@ index 0000000000..0c7d8c6cee
 +    const auto oanderson_damping =
 +        get_if<double>(ctx, params, "AndersonAccelerationDamping",
 +                       static_cast<double>(this->anderson_damping));
++    if (!this->checkStagnationOption(ctx, params)) {
++      return false;
++    }
 +    const auto ostagnation = get_if<double>(
 +        ctx, params, "StagnationRelativeTolerance",
 +        static_cast<double>(this->stagnation_relative_tolerance));
@@ -804,10 +825,10 @@ index 0000000000..0c7d8c6cee
 +#endif /* MFEM_USE_SUNDIALS */
 diff --git a/src/KINSOLSolver.hxx b/src/KINSOLSolver.hxx
 new file mode 100644
-index 0000000000..71f37824bd
+index 0000000000..a0fb2bcbc1
 --- /dev/null
 +++ b/src/KINSOLSolver.hxx
-@@ -0,0 +1,138 @@
+@@ -0,0 +1,137 @@
 +/*!
 + * \file   src/KINSOLSolver.hxx
 + * \brief  This file declares the `KINSOLSolver` class, the non linear
@@ -848,17 +869,16 @@ index 0000000000..71f37824bd
 +   * `DiscardLinearSolverFailure` is true: KINSOL then computes the tangent
 +   * operator again if it is not current (Newton's method), or stops.
 +   *
-+   * KINSOL stops when the maximum norm of the residual is lower than
-+   * `max(RelativeTolerance * r_ref, AbsoluteTolerance)`, where `r_ref` is
-+   * the maximum norm of the initial residual, multiplied by the ratio of
-+   * the reference norm of the residual, if given (prediction), to the norm
-+   * of the initial residual: unlike the other non linear solvers, the
-+   * absolute tolerance applies to the maximum norm. A null tolerance gives
-+   * a fixed number of iterations. The resolution is stopped when the
-+   * residual stagnates (three evaluations without a decrease of more than
-+   * 10 %) below `StagnationRelativeTolerance` times the reference norm, and
-+   * accepted, as a resolution which KINSOL stops without reaching the
-+   * tolerance with a residual below this value.
++   * The resolution stops when the convergence criteria, shared by all the
++   * non linear solvers (see `NonLinearSolverBase::checkConvergence`), are
++   * satisfied. They are checked at each evaluation of the residual, the
++   * criterion of KINSOL, on the maximum norm of the residual, being not
++   * used. Null tolerances give a fixed number of iterations. The resolution
++   * is stopped when the residual stagnates (three evaluations without a
++   * decrease of more than 10 %) below `StagnationRelativeTolerance` times the
++   * reference norm, and accepted, as a resolution which KINSOL stops without
++   * satisfying the criteria with a residual below this value (see
++   * `NonLinearSolverBase::isStagnationAllowed`).
 +   *
 +   * The behaviours are integrated again at the solution returned by KINSOL
 +   * if their last integration was made elsewhere (a trial point of the line

@@ -1,0 +1,63 @@
+From a2e4f8d3abc3684d46ed360ed8e1d2a598a15ecf Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Fri, 18 Dec 2026 19:58:37 +0100
+Subject: [PATCH] PETSc: no GPU initialized by the conversion of the tangent
+ operator
+
+With the `Automatic` value of `TangentOperatorFormat` and a Krylov solver of
+PETSc, the tangent operator was asked to MFEM in the format of PETSc. When
+its pattern is not kept (stiffness matrices computed element by element, or
+space not supported), MFEM converts matrices of hypre through the `MATHYPRE`
+format of PETSc, whose creation initializes the GPU even if all the
+computations are made on the host. The format of PETSc is now only chosen if
+the pattern of the matrix is kept or if PETSc computes on the device. The
+linear solver copies the matrix of hypre otherwise.
+---
+ .../NonLinearEvolutionProblemImplementationBase.hxx  |  4 +++-
+ src/NonLinearEvolutionProblemImplementation.cxx      | 12 ++++++++++--
+ 2 files changed, 13 insertions(+), 3 deletions(-)
+
+diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
+index 0337670c42..19e65d5a7e 100644
+--- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
++++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
+@@ -208,7 +208,9 @@ namespace mfem_mgis {
+      * prediction: `Automatic` (default: the AIJ format of PETSc if the
+      * linear solver of the problem is a Krylov solver of PETSc, the
+      * `PETScLinearSolver` of the factory, which then uses the matrices
+-     * without copy, the parallel matrices of hypre otherwise), `Hypre` or
++     * without copy, if their pattern is kept (see below) or if PETSc
++     * computes on the device; the parallel matrices of hypre otherwise,
++     * which the solvers of PETSc copy), `Hypre` or
+      * `PETSc`, or `HypreProduct` and `PETScProduct`. The format of PETSc
+      * requires mfem-mgis built with PETSc and a linear solver which accepts
+      * the matrices of PETSc (a solver of PETSc). With the stiffness matrices
+diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
+index 506a096f67..33636ef430 100644
+--- a/src/NonLinearEvolutionProblemImplementation.cxx
++++ b/src/NonLinearEvolutionProblemImplementation.cxx
+@@ -1646,11 +1646,19 @@ namespace mfem_mgis {
+ #ifdef MFEM_MGIS_HAVE_PETSC
+     if (this->tangent_operator_format == Mode::AUTOMATIC) {
+       // the Krylov solvers of PETSc of the factory (`PETScLinearSolver`)
+-      // use a matrix of PETSc without copy
++      // use a matrix of PETSc without copy. When PETSc computes on the host,
++      // this matrix is only used if its pattern is kept: otherwise, MFEM
++      // converts matrices of hypre through the `MATHYPRE` format of PETSc,
++      // whose creation initializes the GPU. The linear solver then copies
++      // the matrix of hypre (see `makeHostMatrix`)
+       petsc = (this->linear_solver != nullptr) &&
+               (dynamic_cast<const mfem::PetscLinearSolver*>(
+                    &getUnnumberedLinearSolver(*(this->linear_solver))) !=
+-               nullptr);
++               nullptr) &&
++              (internals::usePETScOnDevice() ||
++               (this->computesStiffnessMatricesByKernels() &&
++                batch::PETScGlobalStiffnessMatrix::isSupported(
++                    *(this->ParFESpace()))));
+     }
+ #endif /* MFEM_MGIS_HAVE_PETSC */
+ #ifdef MFEM_MGIS_HAVE_PETSC
+-- 
+2.43.0
+

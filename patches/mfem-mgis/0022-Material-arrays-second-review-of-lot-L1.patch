@@ -1,4 +1,4 @@
-From d89cc90a3d0589b3b8e09ff32e2905cccbb9de35 Mon Sep 17 00:00:00 2001
+From fe1511515b68d7c52afeebd1830e2500844cca88 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 17:07:14 +0200
 Subject: [PATCH] Material arrays: second review of lot L1
@@ -108,7 +108,7 @@ index 104f2c82f1..c9bb4fa9da 100644
  if(MGIS_HAVE_TFEL)
    if(TARGET tfel::TFELTests)
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index 43b081f172..fb2a325d9e 100644
+index e0fc43cbca..45127214d2 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
 @@ -32,7 +32,10 @@ mfem_mgis_header(MFEMMGIS Behaviour.hxx)
@@ -124,10 +124,10 @@ index 43b081f172..fb2a325d9e 100644
  mfem_mgis_header(MFEMMGIS MultiMaterialNonLinearIntegrator.hxx)
  mfem_mgis_header(MFEMMGIS AbstractBehaviourIntegrator.hxx)
 diff --git a/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx b/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx
-index 2e8f74b008..60b0f0e89f 100644
+index 1003d80d9a..8ae1236189 100644
 --- a/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx
 +++ b/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx
-@@ -321,6 +321,9 @@ namespace mfem_mgis {
+@@ -342,6 +342,9 @@ namespace mfem_mgis {
       * \return the linearised operators
       * \note the integrate method shall be called appropriately before calling
       * those operators
@@ -605,10 +605,10 @@ index 540bab3418..1a7e9e9479 100644
    MaterialArrays::~MaterialArrays() = default;
  
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index a6b23a2486..014bd882d5 100644
+index 74faf3bddc..c4a2b17146 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
-@@ -508,7 +508,15 @@ namespace mfem_mgis {
+@@ -519,7 +519,15 @@ namespace mfem_mgis {
        return true;
      }
      // the behaviours are integrated on the host
@@ -625,7 +625,7 @@ index a6b23a2486..014bd882d5 100644
      const auto dt = this->mgis_integrator->getTimeIncrement();
      if (odt.has_value()) {
        this->mgis_integrator->setTimeIncrement(*odt);
-@@ -755,7 +763,15 @@ namespace mfem_mgis {
+@@ -777,7 +785,15 @@ namespace mfem_mgis {
        return true;
      }
      // the behaviours are integrated on the host
@@ -643,10 +643,10 @@ index a6b23a2486..014bd882d5 100644
      if (odt.has_value()) {
        this->mgis_integrator->setTimeIncrement(*odt);
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index f42ccbb1fa..fd7ace6c5d 100644
+index ddaa8e478f..d32fa0d2d3 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
-@@ -425,6 +425,13 @@ namespace mfem_mgis {
+@@ -430,6 +430,13 @@ namespace mfem_mgis {
        return ctx.registerErrorMessage(
            "no multiple material integrator defined");
      }
@@ -694,10 +694,10 @@ index 6eca13cb45..72408fa44d 100644
  #ifdef MFEM_USE_MPI
      const auto& fed =
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index b73c428e9c..3aa14f2ffb 100644
+index 2f274b301a..2ed3f62ae7 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -780,12 +780,14 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -868,12 +868,14 @@ if(MFEM_MGIS_HAVE_TFEL)
                       --mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh
                       --multi-material-mesh
                       ${CMAKE_CURRENT_SOURCE_DIR}/cube_2mat_per.mesh
@@ -712,7 +712,7 @@ index b73c428e9c..3aa14f2ffb 100644
                       --library $<TARGET_FILE:BehaviourTest>)
      if((MFEM_USE_CUDA STREQUAL "YES") AND enable-gpu-tests)
        add_test(NAME MaterialArraysTest-cuda
-@@ -793,6 +795,7 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -881,6 +883,7 @@ if(MFEM_MGIS_HAVE_TFEL)
                         --mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh
                         --multi-material-mesh
                         ${CMAKE_CURRENT_SOURCE_DIR}/cube_2mat_per.mesh

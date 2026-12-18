@@ -1,4 +1,4 @@
-From 75cf0457445db5cf8404e2cff0d3ed74f5654173 Mon Sep 17 00:00:00 2001
+From 0d29573ddbfbb66bba7b69a0cd2e249a6e2fa552 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 21:17:45 +0200
 Subject: [PATCH] Tests in float: time steps, selection of integrators,

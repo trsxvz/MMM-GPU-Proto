@@ -1,4 +1,4 @@
-From 1ee5a02c8a08c5da61bfab8054d24571c056af82 Mon Sep 17 00:00:00 2001
+From a12ed0c8dc7a059c0793d1232f5ffe9fc7f175ac Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 03:23:46 +0200
 Subject: [PATCH] Config: review of the size of the pool of memory of hypre
@@ -146,10 +146,10 @@ index a4d53b3ca9..8b2a43cddb 100644
                       Finalizer::hypre_device_pool_size_short_option,
                       Finalizer::hypre_device_pool_size_option,
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 7b912bbfb5..0d3a231a04 100644
+index 98faca780a..9a5c2fbcf1 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1152,6 +1152,19 @@ if(MFEM_USE_MPI)
+@@ -1240,6 +1240,19 @@ if(MFEM_USE_MPI)
             COMMAND HypreDevicePoolSizeTest -hdps 1x --expected error)
    add_test(NAME HypreDevicePoolSizeTest-missing
             COMMAND HypreDevicePoolSizeTest --expected error -hdps)

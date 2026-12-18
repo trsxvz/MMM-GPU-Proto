@@ -1,4 +1,4 @@
-From 1204c30024d9ddd5da42ca5d92ed62a8feeade81 Mon Sep 17 00:00:00 2001
+From 2f8a70a0d0236542e1d91a40657ecdaba746d12c Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 11:11:44 +0200
 Subject: [PATCH] Add the Jacobi preconditioner by nodal blocks
@@ -31,7 +31,7 @@ still being computed, and diverged.
  create mode 100644 src/NodalBlockJacobiPreconditioner.cxx
 
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 4b87704cbd..56b3f1574d 100644
+index 130d2cda1c..8993d072bc 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -62,6 +62,7 @@ list(APPEND MFEMMGIS_SOURCES
@@ -42,7 +42,7 @@ index 4b87704cbd..56b3f1574d 100644
    GinkgoLinearSolvers.cxx
    AmgXSolvers.cxx
    HypreMatrixPattern.cxx
-@@ -178,7 +179,8 @@ set(MFEMMGIS_DEVICE_SOURCES
+@@ -182,7 +183,8 @@ set(MFEMMGIS_DEVICE_SOURCES
    Batch/StiffnessMatricesKernels.cxx
    Batch/FBarKernels.cxx
    Batch/FaltusKernels.cxx

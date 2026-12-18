@@ -1,4 +1,4 @@
-From 66130257b14502f383c21fe1bf99032915d4d492 Mon Sep 17 00:00:00 2001
+From 13a015172aa77857c915a952d08b21c4b507f32d Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 11:07:32 +0200
 Subject: [PATCH] GPU fixes: review (ILUT, test margins, documentation)
@@ -155,10 +155,10 @@ index 72b000b159..bfa0a25cf6 100644
              "computeUnknownsDerivatives: the values of the shape functions "
              "cached by the finite element do not match the integration rule");
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index 7267c0a881..6320fc7b10 100644
+index 7e9d30a490..e82cefa952 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -5,12 +5,14 @@
+@@ -5,6 +5,7 @@
   * \date   24/03/2021
   */
  
@@ -166,14 +166,15 @@ index 7267c0a881..6320fc7b10 100644
  #include <memory>
  #include <string>
  #include <vector>
- #include <functional>
+@@ -12,6 +13,7 @@
  #include <optional>
  #include <utility>
+ #include <cstdlib>
 +#include <algorithm>
  #include "mfem/linalg/solvers.hpp"
  #include "mfem/linalg/sparsemat.hpp"
  #include "mfem/linalg/petsc.hpp"
-@@ -262,9 +264,10 @@ namespace mfem_mgis {
+@@ -264,9 +266,10 @@ namespace mfem_mgis {
                              const Parameters& opts) {
  #if MFEM_HYPRE_VERSION >= 21900
      using Problem = AbstractNonLinearEvolutionProblem;
@@ -187,7 +188,7 @@ index 7267c0a881..6320fc7b10 100644
        return {};
      }
      using Setting = internals::ConfiguredHypreILU::Setting;
-@@ -277,24 +280,50 @@ namespace mfem_mgis {
+@@ -279,24 +282,50 @@ namespace mfem_mgis {
        settings.push_back(
            [v = *olvl](mfem::HypreILU& ilu) { ilu.SetPrintLevel(v); });
      }
@@ -245,10 +246,10 @@ index 7267c0a881..6320fc7b10 100644
      }
      if (level_of_fill.has_value()) {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 18a18a9c38..f935f3a778 100644
+index 1f50fd39f2..f64300410b 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -852,7 +852,9 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -940,7 +940,9 @@ if(MFEM_MGIS_HAVE_TFEL)
    # Debug and Coverage builds. Without device, the stiffness matrices and
    # their diagonals are computed by the version of the kernel for the host
    # (one iteration per element): in these builds, the kernel itself (one
@@ -259,7 +260,7 @@ index 18a18a9c38..f935f3a778 100644
    set(long_debug_device_tests ON)
    if((CMAKE_BUILD_TYPE STREQUAL "Debug") OR
       (CMAKE_BUILD_TYPE STREQUAL "Coverage"))
-@@ -1059,9 +1061,12 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1147,9 +1149,12 @@ if(MFEM_MGIS_HAVE_TFEL)
    if(MFEM_USE_MPI)
      add_test_executable(HypreBoomerAMGTest)
      add_test(NAME HypreBoomerAMGTestP COMMAND mpirun -n 2 ./HypreBoomerAMGTest)

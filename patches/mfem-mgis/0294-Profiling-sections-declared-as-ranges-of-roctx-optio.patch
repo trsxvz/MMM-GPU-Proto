@@ -1,4 +1,4 @@
-From 70181e8f3e833cecc24cfb37cf49f0343ee0f32e Mon Sep 17 00:00:00 2001
+From ad301e9afd70fd1d24cf2e7724e9512c1ef995d3 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 14 Nov 2026 11:27:10 +0100
 Subject: [PATCH] Profiling sections declared as ranges of roctx (option
@@ -41,10 +41,10 @@ trace of rocprofv3 when it is found next to roctx. Documentation.
  create mode 100644 tests/ProfilingMarkersTest.cxx
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index c40b927c22..897b6bc37b 100644
+index 6ad7ec9f08..d753578ea6 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -99,6 +99,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -152,6 +152,12 @@ for a detailed description of this version.
  - CMake module `MFEMMGISDeviceCode.cmake`, compiling the sources containing
    kernels of MFEM as CUDA or HIP code; MFEM compiled with HIP is supported
    (compiled and linked, not run on an AMD GPU yet)
@@ -189,7 +189,7 @@ index 1220c9e5e6..2eb5b66130 100644
  ^^^^^^^^^^^^^^^^^^
  
 diff --git a/docs/source/installation_guide/installation_guide.rst b/docs/source/installation_guide/installation_guide.rst
-index e134d6db3d..9ab54c28f2 100644
+index 8cb690a143..c7524a7b82 100644
 --- a/docs/source/installation_guide/installation_guide.rst
 +++ b/docs/source/installation_guide/installation_guide.rst
 @@ -176,6 +176,11 @@ CMake options
@@ -238,10 +238,10 @@ index 27e3f0c0a7..97dc2a8bb8 100644
     * The option `--hypre-device-pool-size <size>` (or `-hdps`), or else the
     * environment variable `MFEM_MGIS_HYPRE_DEVICE_POOL_SIZE`, gives the size
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index d47c03d4f7..e42dcd8833 100644
+index fddd9ee8f3..79712f9920 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -272,6 +272,12 @@ if(MFEM_MGIS_HAVE_AMGX)
+@@ -276,6 +276,12 @@ if(MFEM_MGIS_HAVE_AMGX)
                   AMGX::amgxsh ${_libraries})
    endforeach(_property)
  endif()
@@ -324,10 +324,10 @@ index 2dde87676f..12a6d9663b 100644
  # and of the behaviours (given to mfront by mfem_mgis_add_behaviours_library)
  set(MFEMMGIS_REAL_TYPE @MFEM_MGIS_REAL_TYPE@)
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index ce7333c599..c8baeb231a 100644
+index 9825c5eaa9..30dae0a31a 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -2420,6 +2420,40 @@ if((MFEM_USE_CUDA STREQUAL "YES") AND enable-gpu-tests)
+@@ -2508,6 +2508,40 @@ if((MFEM_USE_CUDA STREQUAL "YES") AND enable-gpu-tests)
    endif(MFEM_USE_MPI)
  endif()
  

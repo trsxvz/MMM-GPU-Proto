@@ -1,4 +1,4 @@
-From 3b6cfd1d0ed350b207896b1bacb7a2a56b686ac0 Mon Sep 17 00:00:00 2001
+From 62d4ab009e7740ba953cb7c4f4e4b32e80c6b8d6 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 18 Nov 2026 17:36:50 +0100
 Subject: [PATCH] Post-processings: each one copies to the host the arrays it
@@ -73,10 +73,10 @@ index aa6e5083c3..0b454f2508 100644
    for a read-only access. The accessors of :code:`mfem-mgis`, such as
    :code:`getInternalStateVariable`, make this call.
 diff --git a/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx b/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx
-index 7c6a271651..ad883249dc 100644
+index 6cff534ae1..c8b891ee6e 100644
 --- a/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx
 +++ b/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx
-@@ -566,6 +566,14 @@ namespace mfem_mgis {
+@@ -587,6 +587,14 @@ namespace mfem_mgis {
       * \param[in, out] ctx: execution context
       * \param[in] p: post-processing
       * \return true on success
@@ -91,7 +91,7 @@ index 7c6a271651..ad883249dc 100644
       */
      [[nodiscard]] virtual bool addPostProcessing(
          Context &ctx,
-@@ -594,6 +602,9 @@ namespace mfem_mgis {
+@@ -615,6 +623,9 @@ namespace mfem_mgis {
       * \param[in] t: time at the beginning of the time step
       * \param[in] dt: time increment
       * \return true on success
@@ -161,10 +161,10 @@ index 24631ca304..55dbdd8a58 100644
    struct MFEM_MGIS_EXPORT StateManager {
      /*!
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 1cce3f50bf..44508a728d 100644
+index 2fbbd15636..61a1eaf84a 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
-@@ -1439,14 +1439,8 @@ namespace mfem_mgis {
+@@ -1450,14 +1450,8 @@ namespace mfem_mgis {
    bool
    NonLinearEvolutionProblemImplementation<true>::executeInitialPostProcessings(
        Context& ctx, const real t) noexcept {
@@ -181,7 +181,7 @@ index 1cce3f50bf..44508a728d 100644
      for (auto& p : this->postprocessings) {
        if (!p->hasExecuteInitialPostProcessingAlreadyBeenCalled()) {
          if (!p->executeInitialPostProcessing(ctx, *this, t)) {
-@@ -1460,15 +1454,9 @@ namespace mfem_mgis {
+@@ -1471,15 +1465,9 @@ namespace mfem_mgis {
    bool NonLinearEvolutionProblemImplementation<true>::executePostProcessings(
        Context& ctx, const real t, const real dt) noexcept {
      CatchTimeSection(ctx, "NLEP::executePostProcessings");
@@ -200,7 +200,7 @@ index 1cce3f50bf..44508a728d 100644
      auto success = true;
      for (auto& p : this->postprocessings) {
        CatchTimeSection(ctx, "NLEP::PP::execute");
-@@ -1829,14 +1817,8 @@ namespace mfem_mgis {
+@@ -1851,14 +1839,8 @@ namespace mfem_mgis {
    bool
    NonLinearEvolutionProblemImplementation<false>::executeInitialPostProcessings(
        Context& ctx, const real t) noexcept {
@@ -217,7 +217,7 @@ index 1cce3f50bf..44508a728d 100644
      for (auto& p : this->postprocessings) {
        if (!p->hasExecuteInitialPostProcessingAlreadyBeenCalled()) {
          if (!p->executeInitialPostProcessing(ctx, *this, t)) {
-@@ -1850,15 +1832,9 @@ namespace mfem_mgis {
+@@ -1872,15 +1854,9 @@ namespace mfem_mgis {
    bool NonLinearEvolutionProblemImplementation<false>::executePostProcessings(
        Context& ctx, const real t, const real dt) noexcept {
      CatchTimeSection(ctx, "NLEP::executePostProcessings");

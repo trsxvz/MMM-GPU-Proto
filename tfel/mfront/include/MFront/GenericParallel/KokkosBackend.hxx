@@ -1,7 +1,7 @@
 /*!
  * \file   mfront/include/MFront/GenericParallel/KokkosBackend.hxx
- * \brief  This file declares the Kokkos backend of the `generic-parallel`
- * interfaces
+ * \brief  This file declares the `kokkos` backend of the
+ * `generic-parallel` interfaces
  * \date   05/10/2026
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
  * reserved.
@@ -23,9 +23,16 @@ namespace mfront::generic_parallel {
   /*!
    * \brief backend based on Kokkos.
    *
-   * The generated library must be compiled with the compiler used to build
-   * Kokkos (for instance `nvcc_wrapper`) and linked with a shared build of
-   * Kokkos, which is shared with the calling code.
+   * The generated source is a C++ source (`.cxx` file), which must be
+   * compiled with the compiler used to build Kokkos (for instance
+   * `nvcc_wrapper` if Kokkos is built with CUDA, see the `cxx` compilation
+   * options of the `kokkos` configuration) and the library linked with a
+   * shared build of Kokkos, which is shared with the calling code.
+   *
+   * The execution space is selected when the library is generated. The
+   * execution policy of the backend
+   * (`KokkosBackendExecutionPolicy<ExecutionSpace>`) holds an instance of
+   * this execution space. The default policy uses its default instance.
    *
    * Options:
    *

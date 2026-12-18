@@ -106,6 +106,8 @@ struct Settings {
    * body modes are then given to the solvers of PETSc)
    */
   bool by_vdim = false;
+  //! \brief displacement imposed at the end of the computation
+  mfem_mgis::real displacement = 1e-2;
 };
 
 /*!
@@ -159,10 +161,10 @@ static Results compute(const char* const mesh,
         or_die;
   }
   problem.addUniformDirichletBoundaryCondition(
-      ctx,
-      {{"Boundary", "Xmax"},
-       {"Component", 0},
-       {"LoadingEvolution", [](const real t) noexcept { return 1e-2 * t; }}}) |
+      ctx, {{"Boundary", "Xmax"},
+            {"Component", 0},
+            {"LoadingEvolution",
+             [d = s.displacement](const real t) noexcept { return d * t; }}}) |
       or_die;
   problem.setLinearSolver(ctx, s.linear_solver, s.linear_solver_options) |
       or_die;
@@ -366,6 +368,22 @@ int main(int argc, char** argv) {
   check((trust_region.iterations + 2 >= reference.iterations) &&
             (trust_region.iterations <= reference.iterations + 2),
         "SNES, trust region: not the iterations of the Newton solver");
+  // line search `cp` with very small displacements: the product of the
+  // residual by the correction is below the default absolute tolerance of this
+  // line search, which must not stop the resolution
+  {
+    auto small_displacements = [](Settings s) {
+      s.displacement = unit_tests::tolerance(1e-14, 1e-13);
+      s.relative_tolerance = unit_tests::tolerance(1e-10, 1e-3);
+      return s;
+    };
+    const auto r = compute(mesh, library, small_displacements(Settings{}));
+    check(r.status, "Newton, small displacements: resolution failed");
+    std::ignore = run(
+        "SNES, line search cp, small displacements", r,
+        small_displacements(
+            snes({{"Options", Parameters{{"snes_linesearch_type", "cp"}}}})));
+  }
   // the linear solver of the problem preconditioning a Krylov solver of
   // PETSc
   std::ignore = run("SNES, GMRES of PETSc preconditioned by MUMPS", reference,
@@ -399,6 +417,28 @@ int main(int argc, char** argv) {
     std::ignore =
         run("SNES, GMRES and GAMG of PETSc, linear solver of the problem",
             reference, s);
+    // products by the tangent operator, in the format of PETSc with this
+    // linear solver (on the GPU if PETSc uses it), and by its transpose
+    auto s2 = snes(
+        {{"Options", Parameters{{"ksp_type", "gmres"}, {"ksp_rtol", 1e-12}}}});
+    s2.linear_solver = s.linear_solver;
+    s2.linear_solver_options = s.linear_solver_options;
+    const auto r2 =
+        run("SNES, GMRES of PETSc preconditioned by the solver of PETSc of the "
+            "problem",
+            reference, s2);
+    check(r2.iterations <= reference.iterations + 2,
+          "SNES, GMRES of PETSc preconditioned by the solver of PETSc of the "
+          "problem: more iterations than the Newton solver");
+    auto s3 = snes({{"Options", Parameters{{"snes_type", "newtontr"}}}});
+    s3.linear_solver = s.linear_solver;
+    s3.linear_solver_options = s.linear_solver_options;
+    const auto r3 =
+        run("SNES, trust region, linear solver of PETSc of the problem",
+            reference, s3);
+    check(r3.iterations <= reference.iterations + 2,
+          "SNES, trust region, linear solver of PETSc of the problem: more "
+          "iterations than the Newton solver");
   }
   // tangent operator applied without assembly, compared to the Newton
   // solver with the same operator (conjugate gradient and Jacobi smoother)

@@ -1,4 +1,4 @@
-From e56ad7dddcd0f80fcc71267555950ad2e4d2fff6 Mon Sep 17 00:00:00 2001
+From 0e1c6b78959568b9b95cb768eee4bcafb9fe42a4 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 14 Nov 2026 11:26:12 +0100
 Subject: [PATCH] Profiling: sections reported to the tracing profilers
@@ -29,12 +29,11 @@ Tests (calls in order, nesting, inactive and forced sections, markers
 changed while sections are open, unchanged profiling tree) and
 documentation.
 ---
- docs/web/profiling.md         |  46 ++++++++++
- docs/web/release-notes-3.2.md |  11 +++
- include/MGIS/Profiling.hxx    |  97 ++++++++++++++++++++-
- src/Profiling.cxx             |  74 +++++++++++++++-
- tests/ProfilingTest.cxx       | 156 ++++++++++++++++++++++++++++++++++
- 5 files changed, 379 insertions(+), 5 deletions(-)
+ docs/web/profiling.md      |  46 +++++++++++
+ include/MGIS/Profiling.hxx |  97 ++++++++++++++++++++++-
+ src/Profiling.cxx          |  74 +++++++++++++++++-
+ tests/ProfilingTest.cxx    | 156 +++++++++++++++++++++++++++++++++++++
+ 4 files changed, 368 insertions(+), 5 deletions(-)
 
 diff --git a/docs/web/profiling.md b/docs/web/profiling.md
 index 44932b8d..01f30a6c 100644
@@ -93,28 +92,6 @@ index 44932b8d..01f30a6c 100644
  # Aggregation and Loops
  
  To prevent the profiling tree from growing indefinitely and consuming too much memory, the system automatically aggregates repeated calls to the same section within the same parent scope. 
-diff --git a/docs/web/release-notes-3.2.md b/docs/web/release-notes-3.2.md
-index 849ea62c..028bfef8 100644
---- a/docs/web/release-notes-3.2.md
-+++ b/docs/web/release-notes-3.2.md
-@@ -490,6 +490,17 @@ the end of the kernels launched on a GPU, so that their duration is
- counted in the section which launched them. `getProfilingSynchronization`
- returns this function.
- 
-+# Profiling sections in tracing profilers
-+
-+`setProfilingMarkers` sets two functions called at the beginning, with
-+its name, and at the end of each active profiling section, for instance
-+to declare the sections as ranges of an annotation library (`NVTX`,
-+`roctx`, ...), which a tracing profiler shows on a time line.
-+`getProfilingMarkers` returns these functions. A `ProfilingRange` object
-+declares a range only reported by these functions, which is neither
-+timed nor added to the profiling tree (a time step, an iteration). See
-+the [profiling](profiling.html) page.
-+
- # New features of the `MGIS/Behaviour` library
- 
- ## Save/restore operations in `MaterialStateManager` and `MaterialDataManager`
 diff --git a/include/MGIS/Profiling.hxx b/include/MGIS/Profiling.hxx
 index 93ec96ec..00342989 100644
 --- a/include/MGIS/Profiling.hxx

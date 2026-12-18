@@ -1,4 +1,4 @@
-From 65a0edbb73e30f44e6e58a3e5b1623a9c26d03c4 Mon Sep 17 00:00:00 2001
+From ddd17852d2157cc26c3fa4375f9363ccf0cadb2b Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 1 Dec 2026 21:24:43 +0100
 Subject: [PATCH] Polycrystal: averages per grain computed on the GPUs,
@@ -226,5 +226,5 @@ index b826c75..b768568 100644
      const auto F = getDeformationGradient(H);
      const auto det = F[0] * F[1] * F[2];
 -- 
-2.34.1
+2.43.0
 

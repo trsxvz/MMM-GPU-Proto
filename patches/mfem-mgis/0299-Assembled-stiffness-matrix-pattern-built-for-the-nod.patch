@@ -1,4 +1,4 @@
-From 5520b388356b34ab81afff0a9ec4f34843c743a5 Mon Sep 17 00:00:00 2001
+From d3edafd48f761e8275b3acd4baa2c6c3f6f30624 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 15 Nov 2026 18:43:48 +0100
 Subject: [PATCH] Assembled stiffness matrix: pattern built for the nodes, then

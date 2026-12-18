@@ -1,4 +1,4 @@
-From 7b7d0491b0f9ff9b1eeb1f2a87138d9251bdf1eb Mon Sep 17 00:00:00 2001
+From b1aa153e0118679278c97c1f76c6b3ddeb45b755 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 20:12:38 +0200
 Subject: [PATCH] Bubble: average hydrostatic stress by computeMeasure and

@@ -1,4 +1,4 @@
-From 8ee04c17c031e8b127dd74426ce4c7b757c40123 Mon Sep 17 00:00:00 2001
+From 1961bd1ea7351ad7d56edbb4eb55e1702231b203 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 05:34:07 +0200
 Subject: [PATCH] Add the direct solvers of SuperLU_DIST and STRUMPACK
@@ -32,7 +32,7 @@ iterations: such a resolution is reported as not converged.
  create mode 100644 src/SuperLUSolvers.cxx
 
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index f8fbe79639..925af17e01 100644
+index 1c0c1808ad..c1c3d6fac9 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -58,6 +58,8 @@ list(APPEND MFEMMGIS_SOURCES

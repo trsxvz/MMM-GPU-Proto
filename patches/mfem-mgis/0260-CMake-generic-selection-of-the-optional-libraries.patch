@@ -1,4 +1,4 @@
-From 236e1e9148a1d03ed15f29e547de158571f9b7b0 Mon Sep 17 00:00:00 2001
+From 46f4ce825abd621c1984d8e319a9486b0d2160b6 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 16 Oct 2026 17:09:28 +0200
 Subject: [PATCH] CMake: generic selection of the optional libraries

@@ -66,8 +66,7 @@ of the computation, without copying the data of the points.
   initialize functions and post-processings: `nvc++` silently ignores
   these pointers in device code.
 - **Errors at no cost on success.** Kernels write nothing as long as no
-  point fails; on CUDA and HIP a warp vote avoids any atomic operation in
-  warps without event. The detailed message of a failing point is not
+  point fails. The detailed message of a failing point is not
   transmitted, since device code has neither exceptions nor a per-thread
   message buffer: the point is replayed with the `generic` library of the
   same law.

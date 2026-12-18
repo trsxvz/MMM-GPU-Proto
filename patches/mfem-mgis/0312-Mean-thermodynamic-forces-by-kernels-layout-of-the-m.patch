@@ -1,4 +1,4 @@
-From 1c87542e9a1f0dcec06f015a9d681ae05f48e784 Mon Sep 17 00:00:00 2001
+From 2956c3cdd28333dffb67add8ef5fa2a14f1b117a Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 1 Dec 2026 21:24:15 +0100
 Subject: [PATCH] Mean thermodynamic forces by kernels: layout of the material,
@@ -64,10 +64,10 @@ of points of each material, which are only computed by kernels on a GPU.
  create mode 100644 tests/WeightedSumsTest.cxx
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index c4a2ee06dd..fff538e9af 100644
+index 248e5505bb..bb754cff72 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -111,6 +111,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -164,6 +164,12 @@ for a detailed description of this version.
    or post-processings placed on the GPU by `--execution`): on a GPU, the
    thermodynamic forces are no longer copied to the host
    (`addThermodynamicForcesIntegralsByKernels`, `batch::addWeightedSums`)
@@ -80,7 +80,7 @@ index c4a2ee06dd..fff538e9af 100644
  
  ### Changed
  
-@@ -166,6 +172,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -221,6 +227,13 @@ for a detailed description of this version.
    (component by component for a material integrated by batches on a GPU),
    with the padding of its arrays. They must be read through the returned
    view, which holds their strides.
@@ -284,7 +284,7 @@ index 55631c8ec4..beeb8f3ff4 100644
    /*!
     * \brief adds the right-hand side of the L2 projection of a component of a
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index 79d7f6b94f..815e8c44af 100644
+index d63758ee56..7a0f80fa78 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 @@ -23,7 +23,9 @@
@@ -296,8 +296,8 @@ index 79d7f6b94f..815e8c44af 100644
 +#include "MFEMMGIS/Batch/IntegrationPointsFunctions.hxx"
  #include "MFEMMGIS/FiniteElementDiscretization.hxx"
  #include "MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx"
- 
-@@ -361,6 +363,15 @@ namespace mfem_mgis {
+ #include "MFEMMGIS/NonLinearSolvers/AbstractNonLinearSolver.hxx"
+@@ -362,6 +364,15 @@ namespace mfem_mgis {
       * the points up to round-off errors. The measure is the sum of the
       * weights, computed once on the host in the order of the points.
       *
@@ -313,7 +313,7 @@ index 79d7f6b94f..815e8c44af 100644
       * \return true if the integrals were added, false if the
       * post-processings are not computed by kernels, an invalid value on
       * error
-@@ -378,6 +389,41 @@ namespace mfem_mgis {
+@@ -379,6 +390,41 @@ namespace mfem_mgis {
          real& measure,
          const size_type m,
          const size_type b) const noexcept;
@@ -355,7 +355,7 @@ index 79d7f6b94f..815e8c44af 100644
      std::optional<std::map<size_type, size_type>> addBehaviourIntegrator(
          Context& ctx,
          const std::string& n,
-@@ -704,12 +750,48 @@ namespace mfem_mgis {
+@@ -725,12 +771,48 @@ namespace mfem_mgis {
        real measure = real{};
        /*!
         * \brief thermodynamic forces in the global frame (orthotropic
@@ -850,7 +850,7 @@ index 948ac2f698..053dcf5fe0 100644
    /*!
     * \brief launches the kernel adding the right-hand side of the L2
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 84cf963258..ecb7d3e161 100644
+index ff9051a0d5..d724b0df71 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -580,6 +580,81 @@ namespace mfem_mgis {
@@ -1083,10 +1083,10 @@ index 84cf963258..ecb7d3e161 100644
        const real dt) {
      if (this->mgis_integrator != nullptr) {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 0eeecf5b0e..34e8cfc7a5 100644
+index 122758855a..ae1ef98658 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -718,6 +718,19 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -806,6 +806,19 @@ if(MFEM_MGIS_HAVE_TFEL)
                                        --behaviour OrthotropicElasticity
                                        --device debug)
  
@@ -1775,5 +1775,5 @@ index 0000000000..72197ab4a2
 +  return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 +}  // end of main
 -- 
-2.34.1
+2.43.0
 

@@ -1,0 +1,542 @@
+From 59ffef6052178a1821540f4411299fb3507f169c Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Tue, 24 Nov 2026 15:44:50 +0100
+Subject: [PATCH] CMake: configurations raja, openmp and openacc of the
+ generic-parallel interfaces
+
+Detection of RAJA and flags of the raja configuration, openmp-host-gcc,
+openmp-offload-nvhpc-gpu, openacc-nvhpc-gpu and openacc-nvhpc-multicore
+configurations, flags required by the behaviours in the existing
+configurations, components of tfel-check for the tests of the behaviours.
+
+The OFF, FALSE and NO values of the enable-sanitize-options option, given
+by former build directories, mean no sanitizer.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/modules/sanitizers.cmake                |   9 +
+ cmake/modules/tfel.cmake                      | 165 ++++++++++++++++--
+ mfront/configuration-files/CMakeLists.txt     |  21 +++
+ .../configuration-files/config-cuda-nvcc.json |   2 +-
+ .../configuration-files/config-hip-hipcc.json |   3 +-
+ .../config-openacc-nvhpc-gpu.json             |   5 +-
+ .../config-openacc-nvhpc-multicore.json       |   3 +-
+ .../config-openmp-host-gcc.json               |   3 +-
+ .../config-openmp-offload-nvhpc-gpu.json      |   5 +-
+ .../configuration-files/config-raja-host.json |   3 +-
+ mfront/configuration-files/config-raja.json   |   3 +-
+ .../config-stlpar-parunseq-gcc.json           |   2 +-
+ .../config-stlpar-parunseq-icpx.json          |   2 +-
+ .../config-stlpar-parunseq-nvhpc-gpu.json     |   7 +-
+ .../config-sycl-default-acpp.json             |   3 +-
+ .../config-sycl-default-icpx.json             |   2 +-
+ 17 files changed, 211 insertions(+), 29 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 1010a7e9a..bdd1b6bd4 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -429,6 +429,8 @@ if(enable-tdls)
+   find_package(tdls REQUIRED)
+   option(enable-tdls-as-default-linear-system-solver-in-mfront
+          "use TDLS as the default linear system solver in MFront" OFF)
++  # tests of the test-suite requiring the TDLS linear system solver
++  list(APPEND tfel-check-components "mfront::linear_system_solver::tdls")
+ endif(enable-tdls)
+ 
+ # cadna
+diff --git a/cmake/modules/sanitizers.cmake b/cmake/modules/sanitizers.cmake
+index 82d38a646..b33681989 100644
+--- a/cmake/modules/sanitizers.cmake
++++ b/cmake/modules/sanitizers.cmake
+@@ -43,6 +43,15 @@ if((enable-sanitize-options STREQUAL "ON") OR
+     "'enable-<name>-sanitizer' option.")
+ endif()
+ 
++# legacy support: a false boolean value, kept in the cache of a build
++# directory configured with the former option, means no sanitizer
++if((enable-sanitize-options STREQUAL "OFF") OR
++   (enable-sanitize-options STREQUAL "FALSE") OR
++   (enable-sanitize-options STREQUAL "NO"))
++  set(enable-sanitize-options "" CACHE STRING
++      "list of the sanitizers to enable (e.g. address;undefined). Available sanitizers depend on the compiler"
++      FORCE)
++endif()
+ set(enable-sanitize-options "" CACHE STRING
+     "list of the sanitizers to enable (e.g. address;undefined). Available sanitizers depend on the compiler")
+ 
+diff --git a/cmake/modules/tfel.cmake b/cmake/modules/tfel.cmake
+index d9f0f097c..61e6769a3 100644
+--- a/cmake/modules/tfel.cmake
++++ b/cmake/modules/tfel.cmake
+@@ -561,7 +561,12 @@ set(_tfel-generic-parallel_supported_configurations
+     "sycl-default-acpp"
+     "sycl-gpu-acpp"
+     "arcane"
+-    "kokkos")
++    "kokkos"
++    "raja"
++    "openmp-host-gcc"
++    "openmp-offload-nvhpc-gpu"
++    "openacc-nvhpc-gpu"
++    "openacc-nvhpc-multicore")
+ 
+ foreach(conf ${generic-parallel-configurations})
+   if(NOT "${conf}" IN_LIST _tfel-generic-parallel_supported_configurations)
+@@ -572,6 +577,8 @@ foreach(conf ${generic-parallel-configurations})
+   if(NOT ${conf} STREQUAL "hip-clang")
+     list(APPEND tfel-check-components
+          "mfront::material_property::generic-parallel_interface::supported_configuration::${conf}")
++    list(APPEND tfel-check-components
++         "mfront::behaviour::generic-parallel_interface::supported_configuration::${conf}")
+   endif()
+ endforeach()
+ 
+@@ -876,15 +883,23 @@ if(TFEL_REQUIRES_HIP)
+  if(HIP_PLATFORM STREQUAL "nvidia")
+    set(TFEL_REQUIRES_CUDA ON)
+    # hipcc calls nvcc
+-   set(TFEL_HIPCC_FLAGS
+-       "-x cu --compiler-options=-fPIC --expt-relaxed-constexpr -diag-suppress 20012")
++   set(TFEL_HIPCC_FLAGS "-x cu --compiler-options=-fPIC --expt-relaxed-constexpr -diag-suppress 20012,20208,2810,3189 -diag-error 20011,20014")
+    if("hip-clang" IN_LIST generic-parallel-configurations)
+     list(APPEND tfel-check-components
+-         "mfront::material_property::generic-parallel_interface::supported_configuration::hip-clang-nvidia-platform")
++         "mfront::material_property::generic-parallel_interface::supported_configuration::hip-clang-nvidia-platform"
++         "mfront::behaviour::generic-parallel_interface::supported_configuration::hip-clang-nvidia-platform")
+    endif("hip-clang" IN_LIST generic-parallel-configurations)
+  elseif(HIP_PLATFORM STREQUAL "amd")
+-   # hipcc calls clang
+-   set(TFEL_HIPCC_FLAGS "-fPIC")
++   # hipcc calls clang. The kernels of the generic-parallel interface are
++   # launched by blocks of 64 threads (number_of_threads_per_block of
++   # config-hip-hipcc.json). Without launch bounds, clang compiles them for
++   # blocks of up to 1024 threads, which limits the registers of each
++   # thread: the integrators of the behaviours with large states then spill
++   # most of them into the scratch memory (about 10 kB per thread for a
++   # single crystal behaviour with 24 slip systems, integrated 8.7 times
++   # slower on a MI300A). This bound must not be lower than the number of
++   # threads per block of the configuration.
++   set(TFEL_HIPCC_FLAGS "-fPIC --gpu-max-threads-per-block=64")
+    if("hip-clang" IN_LIST generic-parallel-configurations)
+      message(WARNING "the 'hip-clang' configuration only targets the NVIDIA "
+              "platform: on the AMD platform, it installs no configuration "
+@@ -895,6 +910,34 @@ if(TFEL_REQUIRES_HIP)
+  endif()
+ endif(TFEL_REQUIRES_HIP)
+ 
++# features of RAJA for the `raja` configuration, read in its configuration
++# header (`RAJA_ENABLE_CUDA`, `RAJA_ENABLE_HIP`, `RAJA_ENABLE_OPENMP`): the
++# generated libraries are compiled by nvcc if RAJA is built with CUDA
++if(_tfel-enable-generic-parallel-raja-configuration)
++  find_package(RAJA REQUIRED)
++  get_target_property(_raja_include_directories RAJA
++                      INTERFACE_INCLUDE_DIRECTORIES)
++  set(_raja_features)
++  foreach(_directory IN LISTS _raja_include_directories)
++    if(EXISTS "${_directory}/RAJA/config.hpp")
++      file(STRINGS "${_directory}/RAJA/config.hpp" _raja_directory_features
++           REGEX "^#define RAJA_ENABLE_(CUDA|CLANG_CUDA|HIP|OPENMP) *$")
++      list(APPEND _raja_features ${_raja_directory_features})
++    endif()
++  endforeach()
++  string(REGEX REPLACE "#define RAJA_ENABLE_([A-Z_]+) *" "\\1"
++         _raja_features "${_raja_features}")
++  list(REMOVE_DUPLICATES _raja_features)
++  if(("HIP" IN_LIST _raja_features) OR ("CLANG_CUDA" IN_LIST _raja_features))
++    message(FATAL_ERROR "the 'raja' configuration does not support a RAJA "
++            "built with HIP or with clang as CUDA compiler")
++  endif()
++  if("CUDA" IN_LIST _raja_features)
++    set(TFEL_REQUIRES_CUDA ON)
++  endif()
++  message(STATUS "RAJA features: ${_raja_features}")
++endif()
++
+ # host compiler of nvcc for the language `language` (`CUDA` or `HIP`),
+ # stored in `variable`. It is given by `CMAKE_<language>_HOST_COMPILER`
+ # or, by default, by the `<language>HOSTCXX` environment variable, as for
+@@ -1028,7 +1071,9 @@ endfunction()
+ # `CMAKE_CUDA_ARCHITECTURES` are by default the ones of the `CUDAARCHS`
+ # environment variable
+ if((TFEL_REQUIRES_CUDA OR
+-    _tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration) AND
++    _tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration OR
++    _tfel-enable-generic-parallel-openmp-offload-nvhpc-gpu-configuration OR
++    _tfel-enable-generic-parallel-openacc-nvhpc-gpu-configuration) AND
+    (NOT "$ENV{CUDAARCHS}" STREQUAL ""))
+   set(CMAKE_CUDA_ARCHITECTURES "$ENV{CUDAARCHS}" CACHE STRING
+       "CUDA architectures")
+@@ -1387,11 +1432,15 @@ if((_tfel-enable-generic-parallel-cuda-clang-configuration) OR
+   define_tfel_cxx_compiler("clang++")
+ endif()
+ 
+-if(_tfel-enable-generic-parallel-stlpar-parunseq-gcc-configuration)
++if((_tfel-enable-generic-parallel-stlpar-parunseq-gcc-configuration) OR
++   (_tfel-enable-generic-parallel-openmp-host-gcc-configuration))
+   define_tfel_cxx_compiler("g++")
+-endif(_tfel-enable-generic-parallel-stlpar-parunseq-gcc-configuration)
++endif()
+ 
+-if(_tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration)
++if((_tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration) OR
++   (_tfel-enable-generic-parallel-openmp-offload-nvhpc-gpu-configuration) OR
++   (_tfel-enable-generic-parallel-openacc-nvhpc-gpu-configuration) OR
++   (_tfel-enable-generic-parallel-openacc-nvhpc-multicore-configuration))
+   define_tfel_cxx_compiler("nvhpc")
+   # GPU architectures, given to the compiler and to the linker, which
+   # links the code of the devices. Without architectures, nvc++ uses its
+@@ -1402,7 +1451,7 @@ if(_tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration)
+                                       CMAKE_CUDA_ARCHITECTURES)
+   endif()
+   add_tfel_substitution(TFEL_NVHPC_FLAGS "${TFEL_NVHPC_FLAGS}")
+-endif(_tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration)
++endif()
+ 
+ if((_tfel-enable-generic-parallel-stlpar-parunseq-icpx-configuration) OR
+    (_tfel-enable-generic-parallel-sycl-default-icpx-configuration))
+@@ -1466,7 +1515,7 @@ if(_tfel-enable-generic-parallel-arcane-configuration)
+     endif()
+     # the kernels of Arccore take lambdas as template arguments
+     set(_arcane_flags "-x" "cu" "-Xcompiler" "-fPIC"
+-        "--expt-relaxed-constexpr" "-diag-suppress" "20012"
++        "--expt-relaxed-constexpr" "-diag-suppress" "20012,20208,2810,3189"
+         "--extended-lambda")
+     if(TFEL_ARCANE_GPU_ARCHITECTURES)
+       tfel_get_nvcc_architecture_flags(_arcane_architecture_flags
+@@ -1884,6 +1933,98 @@ if(_tfel-enable-generic-parallel-kokkos-configuration)
+   message(STATUS "Kokkos linker flags: ${TFEL_KOKKOS_LINKER_FLAGS}")
+ endif()
+ 
++if(_tfel-enable-generic-parallel-raja-configuration)
++  # the generated libraries are compiled by nvcc if RAJA is built with CUDA
++  # (extended lambdas, same host compiler as TFEL, shared CUDA runtime, as
++  # the calling code), by the C++ compiler of TFEL otherwise, with the
++  # include directories of RAJA and camp. They are linked with the shared
++  # library of RAJA, and with the one of camp if camp is a shared library
++  # (a static camp, the default, is included in the library of RAJA). The
++  # run paths are given with `-Xlinker`, which all those compilers
++  # understand, whereas nvcc does not understand `-Wl`.
++  get_target_property(_camp_include_directories camp
++                      INTERFACE_INCLUDE_DIRECTORIES)
++  # the generated libraries and the calling code share the same instance of
++  # RAJA, as for Kokkos
++  get_target_property(_raja_type RAJA TYPE)
++  if(NOT _raja_type STREQUAL "SHARED_LIBRARY")
++    message(FATAL_ERROR "the 'raja' configuration requires RAJA built as a "
++            "shared library")
++  endif()
++  get_target_property(_raja_library RAJA LOCATION)
++  set(_raja_libraries "${_raja_library}")
++  get_target_property(_camp_type camp TYPE)
++  if(_camp_type STREQUAL "SHARED_LIBRARY")
++    get_target_property(_camp_library camp LOCATION)
++    list(APPEND _raja_libraries "${_camp_library}")
++  endif()
++  set(_raja_flags)
++  set(_raja_linker_flags)
++  if("CUDA" IN_LIST _raja_features)
++    # nvcc forwards the options it does not know to the host compiler, as
++    # with CMake (MFront gives it `-Xcompiler -fPIC`). The sources shared
++    # with the `generic` interface are also compiled by nvcc: the calls to
++    # host functions from host and device functions are not errors
++    # (`-diag-error 20011,20014` of the `cuda-nvcc` configuration), as with
++    # Kokkos. The GPU architectures are the ones of the `cuda-nvcc`
++    # configuration: by default, the ones chosen by nvcc.
++    set(TFEL_RAJA_CXX_COMPILER "${TFEL_NVCC_COMPILER}")
++    list(APPEND _raja_flags "-forward-unknown-to-host-compiler"
++         "-x" "cu" "--extended-lambda" "--expt-relaxed-constexpr"
++         "-diag-suppress" "20012,20208,2810,3189"
++         "-ccbin" "${TFEL_CXX_COMPILER}")
++    if(CMAKE_CUDA_ARCHITECTURES)
++      tfel_get_nvcc_architecture_flags(_raja_architecture_flags
++                                       CMAKE_CUDA_ARCHITECTURES)
++      list(APPEND _raja_flags ${_raja_architecture_flags})
++    endif()
++    list(APPEND _raja_linker_flags "-ccbin" "${TFEL_CXX_COMPILER}"
++         "-cudart" "shared" "-L${CUDAToolkit_LIBRARY_DIR}"
++         "-Xlinker" "-rpath" "-Xlinker" "${CUDAToolkit_LIBRARY_DIR}")
++  else()
++    set(TFEL_RAJA_CXX_COMPILER "${TFEL_CXX_COMPILER}")
++    list(APPEND _raja_flags "-fPIC")
++  endif()
++  # implicit directories and OpenMP flags of the compiler of the host code
++  set(_raja_openmp OFF)
++  if("OPENMP" IN_LIST _raja_features)
++    set(_raja_openmp ON)
++  endif()
++  tfel_get_compiler_variables(_raja "${TFEL_CXX_COMPILER}" ${_raja_openmp})
++  if(_raja_openmp)
++    separate_arguments(_raja_openmp_flags UNIX_COMMAND
++                       "${_raja_OpenMP_CXX_FLAGS}")
++    foreach(_flag IN LISTS _raja_openmp_flags)
++      if("CUDA" IN_LIST _raja_features)
++        set(_flag "-Xcompiler=${_flag}")
++      endif()
++      list(APPEND _raja_flags "${_flag}")
++      list(APPEND _raja_linker_flags "${_flag}")
++    endforeach()
++  endif()
++  tfel_append_include_directories_flags(_raja_flags
++    "${_raja_CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES}"
++    ${_raja_include_directories} ${_camp_include_directories})
++  foreach(_library IN LISTS _raja_libraries)
++    get_filename_component(_library_directory "${_library}" DIRECTORY)
++    list(APPEND _raja_linker_flags "-L${_library_directory}"
++         "-Xlinker" "-rpath" "-Xlinker" "${_library_directory}")
++  endforeach()
++  list(APPEND _raja_linker_flags "-lRAJA")
++  if(_camp_type STREQUAL "SHARED_LIBRARY")
++    list(APPEND _raja_linker_flags "-lcamp")
++  endif()
++  tfel_join_command_line_arguments(TFEL_RAJA_CXX_FLAGS ${_raja_flags})
++  tfel_join_command_line_arguments(TFEL_RAJA_LINKER_FLAGS
++                                   ${_raja_linker_flags})
++  add_tfel_substitution(TFEL_RAJA_CXX_COMPILER "${TFEL_RAJA_CXX_COMPILER}")
++  add_tfel_substitution(TFEL_RAJA_CXX_FLAGS "${TFEL_RAJA_CXX_FLAGS}")
++  add_tfel_substitution(TFEL_RAJA_LINKER_FLAGS "${TFEL_RAJA_LINKER_FLAGS}")
++  message(STATUS "RAJA compiler: ${TFEL_RAJA_CXX_COMPILER}")
++  message(STATUS "RAJA flags: ${TFEL_RAJA_CXX_FLAGS}")
++  message(STATUS "RAJA linker flags: ${TFEL_RAJA_LINKER_FLAGS}")
++endif()
++
+ # TBB, used by the parallel algorithms of `libstdc++`, which silently runs
+ # them sequentially if the headers of TBB are not found. The flags are
+ # computed for each compiler (`GXX`, `CLANGXX` and `ICPX`), which may not be
+diff --git a/mfront/configuration-files/CMakeLists.txt b/mfront/configuration-files/CMakeLists.txt
+index ff048414e..46bbff3ac 100644
+--- a/mfront/configuration-files/CMakeLists.txt
++++ b/mfront/configuration-files/CMakeLists.txt
+@@ -36,6 +36,22 @@ if(_tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration)
+   install_configuration_file(config-stlpar-parunseq-nvhpc-gpu.json)
+ endif(_tfel-enable-generic-parallel-stlpar-parunseq-nvhpc-gpu-configuration)
+ 
++if(_tfel-enable-generic-parallel-openmp-host-gcc-configuration)
++  install_configuration_file(config-openmp-host-gcc.json)
++endif(_tfel-enable-generic-parallel-openmp-host-gcc-configuration)
++
++if(_tfel-enable-generic-parallel-openmp-offload-nvhpc-gpu-configuration)
++  install_configuration_file(config-openmp-offload-nvhpc-gpu.json)
++endif(_tfel-enable-generic-parallel-openmp-offload-nvhpc-gpu-configuration)
++
++if(_tfel-enable-generic-parallel-openacc-nvhpc-gpu-configuration)
++  install_configuration_file(config-openacc-nvhpc-gpu.json)
++endif(_tfel-enable-generic-parallel-openacc-nvhpc-gpu-configuration)
++
++if(_tfel-enable-generic-parallel-openacc-nvhpc-multicore-configuration)
++  install_configuration_file(config-openacc-nvhpc-multicore.json)
++endif(_tfel-enable-generic-parallel-openacc-nvhpc-multicore-configuration)
++
+ if(_tfel-enable-generic-parallel-stlpar-parunseq-icpx-configuration)
+   install_configuration_file(config-stlpar-parunseq-icpx.json)
+ endif(_tfel-enable-generic-parallel-stlpar-parunseq-icpx-configuration)
+@@ -64,3 +80,8 @@ endif(_tfel-enable-generic-parallel-kokkos-configuration)
+ # if(_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration)
+ #   install_configuration_file(config-stlpar-parunseq-acpp-generic.json)
+ # endif(_tfel-enable-generic-parallel-stlpar-parunseq-acpp-generic-configuration)
++
++if(_tfel-enable-generic-parallel-raja-configuration)
++  install_configuration_file(config-raja.json)
++  install_configuration_file(config-raja-host.json)
++endif(_tfel-enable-generic-parallel-raja-configuration)
+diff --git a/mfront/configuration-files/config-cuda-nvcc.json b/mfront/configuration-files/config-cuda-nvcc.json
+index 6b008d6f4..ef9133ee2 100644
+--- a/mfront/configuration-files/config-cuda-nvcc.json
++++ b/mfront/configuration-files/config-cuda-nvcc.json
+@@ -12,7 +12,7 @@ interfaces_options: {
+ compilation_options : {
+   cuda : {
+     compiler: "@TFEL_NVCC_COMPILER@ @TFEL_NVCC_FLAGS@",
+-    compilation_flags: "-std=c++@TFEL_CXX_STANDARD@ -diag-suppress 20012 -Xcompiler -fPIC --expt-relaxed-constexpr",
++    compilation_flags: "-std=c++@TFEL_CXX_STANDARD@ -diag-suppress 20012,20208,2810,3189 -diag-error 20011,20014 -Xcompiler -fPIC --expt-relaxed-constexpr",
+     optimisation_flags: "-O2"
+   }
+ }
+\ No newline at end of file
+diff --git a/mfront/configuration-files/config-hip-hipcc.json b/mfront/configuration-files/config-hip-hipcc.json
+index e4a2deb9f..150af578f 100644
+--- a/mfront/configuration-files/config-hip-hipcc.json
++++ b/mfront/configuration-files/config-hip-hipcc.json
+@@ -12,7 +12,8 @@ interfaces_options: {
+ compilation_options : {
+   hip: {
+     compiler: "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_NVCC_FLAGS@",
+-    compilation_flags: "@TFEL_HIPCC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@"
++    compilation_flags: "@TFEL_HIPCC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@",
++    optimisation_flags: "-O2"
+   }
+ },
+ linking_options: {
+diff --git a/mfront/configuration-files/config-openacc-nvhpc-gpu.json b/mfront/configuration-files/config-openacc-nvhpc-gpu.json
+index 20bc0c68e..ca058d1a6 100644
+--- a/mfront/configuration-files/config-openacc-nvhpc-gpu.json
++++ b/mfront/configuration-files/config-openacc-nvhpc-gpu.json
+@@ -12,9 +12,10 @@ interfaces_options: {
+ compilation_options : {
+   cxx : {
+     compiler: "@TFEL_NVHPC_COMPILER@",
+-    compilation_flags: "-O2 -acc=gpu -gpu=mem:unified -std=c++@TFEL_CXX_STANDARD@ -march=native"
++    compilation_flags: "-acc=gpu -gpu=mem:unified @TFEL_NVHPC_FLAGS@ -std=c++@TFEL_CXX_STANDARD@",
++    optimisation_flags: "-O2 -march=native"
+   }
+ },
+ linking_options : {
+-  linker_flags: "-acc=gpu -gpu=mem:unified"
++  linker_flags: "-acc=gpu -gpu=mem:unified @TFEL_NVHPC_FLAGS@"
+ }
+diff --git a/mfront/configuration-files/config-openacc-nvhpc-multicore.json b/mfront/configuration-files/config-openacc-nvhpc-multicore.json
+index 995c221ca..21d85a621 100644
+--- a/mfront/configuration-files/config-openacc-nvhpc-multicore.json
++++ b/mfront/configuration-files/config-openacc-nvhpc-multicore.json
+@@ -6,7 +6,8 @@ interfaces_options: {
+ compilation_options : {
+   cxx : {
+     compiler: "@TFEL_NVHPC_COMPILER@",
+-    compilation_flags: "-O2 -acc=multicore -std=c++@TFEL_CXX_STANDARD@ -march=native"
++    compilation_flags: "-acc=multicore -std=c++@TFEL_CXX_STANDARD@",
++    optimisation_flags: "-O2 -march=native"
+   }
+ },
+ linking_options : {
+diff --git a/mfront/configuration-files/config-openmp-host-gcc.json b/mfront/configuration-files/config-openmp-host-gcc.json
+index 8d2e0f110..9c8118bd6 100644
+--- a/mfront/configuration-files/config-openmp-host-gcc.json
++++ b/mfront/configuration-files/config-openmp-host-gcc.json
+@@ -9,7 +9,8 @@ interfaces_options: {
+ compilation_options : {
+   cxx : {
+     compiler: "@TFEL_GXX_COMPILER@",
+-    compilation_flags: "-O2 -ftree-vectorize -DNDEBUG -DTFEL_NO_RUNTIME_CHECK_BOUNDS -fopenmp -std=c++@TFEL_CXX_STANDARD@ -march=native"
++    compilation_flags: "-fopenmp -std=c++@TFEL_CXX_STANDARD@",
++    optimisation_flags: "-O2 -ftree-vectorize -DNDEBUG -DTFEL_NO_RUNTIME_CHECK_BOUNDS -march=native"
+   }
+ },
+ linking_options : {
+diff --git a/mfront/configuration-files/config-openmp-offload-nvhpc-gpu.json b/mfront/configuration-files/config-openmp-offload-nvhpc-gpu.json
+index a38b7fa66..c9f53857a 100644
+--- a/mfront/configuration-files/config-openmp-offload-nvhpc-gpu.json
++++ b/mfront/configuration-files/config-openmp-offload-nvhpc-gpu.json
+@@ -13,9 +13,10 @@ interfaces_options: {
+ compilation_options : {
+   cxx : {
+     compiler: "@TFEL_NVHPC_COMPILER@",
+-    compilation_flags: "-O2 -mp=gpu -gpu=mem:managed -std=c++@TFEL_CXX_STANDARD@ -march=native"
++    compilation_flags: "-mp=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ -std=c++@TFEL_CXX_STANDARD@",
++    optimisation_flags: "-O2 -march=native"
+   }
+ },
+ linking_options : {
+-  linker_flags: "-mp=gpu -gpu=mem:managed"
++  linker_flags: "-mp=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@"
+ }
+diff --git a/mfront/configuration-files/config-raja-host.json b/mfront/configuration-files/config-raja-host.json
+index 01b8892e6..25c27277a 100644
+--- a/mfront/configuration-files/config-raja-host.json
++++ b/mfront/configuration-files/config-raja-host.json
+@@ -12,7 +12,8 @@ interfaces_options: {
+ compilation_options : {
+   cxx : {
+     compiler: "@TFEL_RAJA_CXX_COMPILER@",
+-    compilation_flags: "-O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@"
++    compilation_flags: "-std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@",
++    optimisation_flags: "-O2"
+   }
+ },
+ linking_options : {
+diff --git a/mfront/configuration-files/config-raja.json b/mfront/configuration-files/config-raja.json
+index d59e1ceab..44f1e262e 100644
+--- a/mfront/configuration-files/config-raja.json
++++ b/mfront/configuration-files/config-raja.json
+@@ -12,7 +12,8 @@ interfaces_options: {
+ compilation_options : {
+   cxx : {
+     compiler: "@TFEL_RAJA_CXX_COMPILER@",
+-    compilation_flags: "-O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@"
++    compilation_flags: "-std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@",
++    optimisation_flags: "-O2"
+   }
+ },
+ linking_options : {
+diff --git a/mfront/configuration-files/config-stlpar-parunseq-gcc.json b/mfront/configuration-files/config-stlpar-parunseq-gcc.json
+index 077da1df5..1b964f0ca 100644
+--- a/mfront/configuration-files/config-stlpar-parunseq-gcc.json
++++ b/mfront/configuration-files/config-stlpar-parunseq-gcc.json
+@@ -10,7 +10,7 @@ compilation_options : {
+   cxx : {
+     compiler: "@TFEL_GXX_COMPILER@",
+     compilation_flags: "-std=c++@TFEL_CXX_STANDARD@ @TFEL_TBB_GXX_CXX_FLAGS@",
+-    optimisation_flags: "-O2 -march=native"
++    optimisation_flags: "-O2 -ftree-vectorize -DNDEBUG -DTFEL_NO_RUNTIME_CHECK_BOUNDS -march=native"
+   }
+ },
+ linking_options : {
+diff --git a/mfront/configuration-files/config-stlpar-parunseq-icpx.json b/mfront/configuration-files/config-stlpar-parunseq-icpx.json
+index 0f6272801..f37c88e08 100644
+--- a/mfront/configuration-files/config-stlpar-parunseq-icpx.json
++++ b/mfront/configuration-files/config-stlpar-parunseq-icpx.json
+@@ -9,7 +9,7 @@ interfaces_options: {
+ compilation_options : {
+   cxx : {
+     compiler: "@TFEL_ICPX_COMPILER@",
+-    compilation_flags: "-std=c++@TFEL_CXX_STANDARD@ @TFEL_TBB_ICPX_CXX_FLAGS@",
++    compilation_flags: "-std=c++@TFEL_CXX_STANDARD@ -fp-model=precise @TFEL_TBB_ICPX_CXX_FLAGS@",
+     optimisation_flags: "-O2 -march=native"
+   }
+ },
+diff --git a/mfront/configuration-files/config-stlpar-parunseq-nvhpc-gpu.json b/mfront/configuration-files/config-stlpar-parunseq-nvhpc-gpu.json
+index f91242154..9b7759f82 100644
+--- a/mfront/configuration-files/config-stlpar-parunseq-nvhpc-gpu.json
++++ b/mfront/configuration-files/config-stlpar-parunseq-nvhpc-gpu.json
+@@ -4,7 +4,8 @@ dsl_options: {
+ interfaces_options: {
+   generic-parallel: {
+     backend: {stlpar: {
+-        execution_policy: "parallel_unsequenced_policy"
++        execution_policy: "parallel_unsequenced_policy",
++        device_stack_size: 16384
+       }
+     }
+   }
+@@ -12,10 +13,10 @@ interfaces_options: {
+ compilation_options : {
+   cxx : {
+     compiler: "@TFEL_NVHPC_COMPILER@",
+-    compilation_flags: "-stdpar=gpu @TFEL_NVHPC_FLAGS@ -std=c++@TFEL_CXX_STANDARD@",
++    compilation_flags: "-stdpar=gpu -gpu=mem:managed,nordc @TFEL_NVHPC_FLAGS@ -std=c++@TFEL_CXX_STANDARD@",
+     optimisation_flags: "-O2 -march=native"
+   }
+ },
+ linking_options : {
+-  linker_flags: "-stdpar=gpu @TFEL_NVHPC_FLAGS@"
++  linker_flags: "-stdpar=gpu -gpu=mem:managed,nordc @TFEL_NVHPC_FLAGS@"
+ }
+\ No newline at end of file
+diff --git a/mfront/configuration-files/config-sycl-default-acpp.json b/mfront/configuration-files/config-sycl-default-acpp.json
+index 5ba51ca2b..102707284 100644
+--- a/mfront/configuration-files/config-sycl-default-acpp.json
++++ b/mfront/configuration-files/config-sycl-default-acpp.json
+@@ -1,7 +1,8 @@
+ interfaces_options: {
+   generic-parallel: {
+     backend: sycl {
+-     data_transfer_policy: "auto"
++     data_transfer_policy: "auto",
++     device_stack_size: 8192
+     }
+   }
+ },
+diff --git a/mfront/configuration-files/config-sycl-default-icpx.json b/mfront/configuration-files/config-sycl-default-icpx.json
+index 3f6c1ef53..f397f4b77 100644
+--- a/mfront/configuration-files/config-sycl-default-icpx.json
++++ b/mfront/configuration-files/config-sycl-default-icpx.json
+@@ -8,7 +8,7 @@ interfaces_options: {
+ compilation_options : {
+   cxx : {
+     compiler: "@TFEL_ICPX_COMPILER@",
+-    compilation_flags: "-std=c++@TFEL_CXX_STANDARD@ -fsycl",
++    compilation_flags: "-std=c++@TFEL_CXX_STANDARD@ -fp-model=precise -fsycl",
+     optimisation_flags: "-O2 -march=native"
+   }
+ },
+-- 
+2.43.0
+

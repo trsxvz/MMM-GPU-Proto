@@ -96,6 +96,7 @@
 #include <cstdlib>
 #include <optional>
 #include <random>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -797,6 +798,23 @@ static double relativeDifference(const std::vector<double>& a,
   return r == 0 ? m : m / r;
 }
 
+/*!
+ * \return the relative difference of two arrays of the same size, infinity if
+ * one of them contains a value which is not finite
+ */
+static double relativeDifference(const std::vector<double>& a,
+                                 const std::vector<double>& b) {
+  auto m = 0., r = 0.;
+  for (std::size_t i = 0; i != a.size(); ++i) {
+    if ((!std::isfinite(a[i])) || (!std::isfinite(b[i]))) {
+      return std::numeric_limits<double>::infinity();
+    }
+    m = std::max(m, std::abs(a[i] - b[i]));
+    r = std::max(r, std::abs(a[i]));
+  }
+  return r == 0 ? m : m / r;
+}
+
 //! \return the values of a comma separated list, `-` denoting an empty list
 static std::vector<double> parseList(const std::string& l) {
   auto r = std::vector<double>{};
@@ -1398,8 +1416,11 @@ struct PolicyCall {
  * a synchronous computation with statistics returns once the computations are
  * completed (checked with CUDA and HIP, see `isQueueIdle`; the test does not
  * synchronise the device before reading the results), its output status
- * reporting no error of the batch, its report and its values being the ones
- * of the default execution policy of the tests.
+ * reporting no error of the batch, its report being the one of the default
+ * execution policy of the tests, and its values the same up to round-off
+ * errors: a backend vectorizing the loop on the points may compute the last
+ * bit of the values of a point differently according to the block of points
+ * which contains it, and the blocks depend on the threads.
  * \param[in] t: test
  * \param[in] what: name of the function in the output
  * \param[in] call: function calling the function of the library on a new
@@ -1426,6 +1447,9 @@ static bool checkExecutionPolicies(const Test& t,
   auto has = [](const mfront_gpb_OutputStatus& o, const char* const m) {
     return std::string_view{o.msg}.find(m) != std::string_view::npos;
   };
+  const auto difference = (r3.values.size() == r0.values.size())
+                              ? relativeDifference(r0.values, r3.values)
+                              : std::numeric_limits<double>::infinity();
   const auto pass =
       (r1.status.status == -5) &&
       has(r1.status, "the execution policy is not the one of the backend") &&
@@ -1436,13 +1460,12 @@ static bool checkExecutionPolicies(const Test& t,
       (o3.first_failure_index == r0.status.first_failure_index) &&
       (o3.number_of_unreliable_results ==
        r0.status.number_of_unreliable_results) &&
-      (r3.values == r0.values);
+      (difference < tolerance);
   std::printf(
-      "%-12s %-12s status=%2d/%2d/%2d, report %2d | idle %d, same values %d "
-      "| %s\n",
+      "%-12s %-12s status=%2d/%2d/%2d, report %2d | idle %d, relative "
+      "difference %.1e | %s\n",
       what, "policies", r1.status.status, r2.status.status, r3.status.status,
-      o3.status, static_cast<int>(r3.idle),
-      static_cast<int>(r3.values == r0.values), pass ? "OK" : "FAILED");
+      o3.status, static_cast<int>(r3.idle), difference, pass ? "OK" : "FAILED");
   return pass;
 }  // end of checkExecutionPolicies
 

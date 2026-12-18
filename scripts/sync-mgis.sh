@@ -6,7 +6,7 @@
 # usage: scripts/sync-mgis.sh
 set -eu
 PROTO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-BASE=53947f1
+BASE=b7bc2da8
 cd "$PROTO"
 if [ -n "$(git -C mgis status --porcelain --untracked-files=no)" ]; then
   echo "mgis/ has uncommitted changes" >&2

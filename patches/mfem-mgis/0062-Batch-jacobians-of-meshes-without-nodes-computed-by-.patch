@@ -1,4 +1,4 @@
-From f1e8e113b16bd676870c2c13761bd2a302df75e5 Mon Sep 17 00:00:00 2001
+From 8a13d2e4357a767ce79d48e628e420b56aa86f34 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 06:15:50 +0200
 Subject: [PATCH] Batch: jacobians of meshes without nodes computed by a kernel
@@ -476,10 +476,10 @@ index 5173494554..94c5caa41f 100644
      error = false;
      return true;
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 4358faba84..a092f6790e 100644
+index 057a0b10ac..d3e1e9ce0d 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -157,7 +157,8 @@ set(MFEMMGIS_DEVICE_SOURCES
+@@ -161,7 +161,8 @@ set(MFEMMGIS_DEVICE_SOURCES
    Batch/MFEMFieldOperations.cxx
    Batch/GradientsKernels.cxx
    Batch/InnerForcesKernels.cxx
@@ -490,10 +490,10 @@ index 4358faba84..a092f6790e 100644
    message(STATUS "mfem-mgis: MFEM compiled with HIP, the sources containing "
            "kernels of MFEM are not compiled (${MFEMMGIS_DEVICE_SOURCES})")
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index f58f453f73..0400686baf 100644
+index 97d60baed9..4c204700f2 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1050,6 +1050,23 @@ if(NOT MFEM_USE_HIP STREQUAL "YES")
+@@ -1138,6 +1138,23 @@ if(NOT MFEM_USE_HIP STREQUAL "YES")
    endif()
  endif()
  

@@ -53,10 +53,10 @@ strain frameworks is zero. The behaviours written with the deformation
 gradient receive F as given by the caller (I + H with the displacement
 gradient) and store the axial component in the `AxialDeformationGradient`
 internal state variable, whose initial value shall be one (patches
-`patches/tfel/0002` and `patches/mgis/0074`). MGIS (`BehaviourData`,
+`patches/tfel/0002` and `patches/mgis/0071`). MGIS (`BehaviourData`,
 `MaterialDataManager`) and mfem-mgis (`MaterialArrays`) set it to one,
 the offset being given by `getAxialDeformationGradientOffset`, also
-bound in C, Fortran and Python (patches `patches/mgis/0075` to `0077`
+bound in C, Fortran and Python (patches `patches/mgis/0072` to `0074`
 and `patches/mfem-mgis/0185`). With zero, the deformation gradient at
 the beginning of the first step was singular: the conversion of the
 Piola-Kirchhoff stresses to the Cauchy stress gave NaN, and a behaviour
@@ -82,9 +82,9 @@ axial strain, in relative value, with F as with H).
 ## Implementation
 
 Patches `patches/tfel/0001` (TFEL/Math, TFEL/Material) and `0002`
-(MFront), `patches/mgis/0070` to `0072`,
+(MFront), `patches/mgis/0068` to `0070`,
 `patches/mfem-mgis/0182` and `patches/mm-opera-hpc/0034`. The plane stress
-corrections are in `patches/tfel/0002` and `patches/mgis/0073` to `0075`.
+corrections are in `patches/tfel/0002` and `patches/mgis/0071` to `0074`.
 
 TFEL:
 

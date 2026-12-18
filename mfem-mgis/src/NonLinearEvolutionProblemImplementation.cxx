@@ -715,7 +715,7 @@ namespace mfem_mgis {
     ResidualWorkVectors* work_vectors = nullptr;
     /*!
      * \brief type of the parallel matrix of the operator of the prediction
-     * (see `TangentOperatorFormat`)
+     * assembled with a kept pattern (see `TangentOperatorFormat`)
      */
     mfem::Operator::Type matrix_type = mfem::Operator::Hypre_ParCSR;
     /*!
@@ -877,9 +877,8 @@ namespace mfem_mgis {
       return mfem::SparseMatrix{};
 #endif /* MFEM_USE_MPI */
     }();
-    // operator built by kernels (parallel matrix of hypre or of PETSc, see
-    // `TangentOperatorFormat`)
-    auto pK = mfem::OperatorHandle(kernels.matrix_type);
+    // operator built by kernels, without a kept pattern
+    auto pK = mfem::OperatorHandle(mfem::Operator::Hypre_ParCSR);
     const mfem::Operator* op = &A;
     mfem::Vector B, X;
     //
@@ -963,32 +962,21 @@ namespace mfem_mgis {
             op = &(kernels.kept_pattern_assembly(*m, kernels.matrix_type, X,
                                                  B, edofs_list));
           } else {
-            mfem::OperatorHandle dA(kernels.matrix_type);
-            mfem::OperatorHandle Ph(kernels.matrix_type);
             // the operator of the prediction, assembled once per time
-            // step, is the product of hypre (or of PETSc), unless the
-            // assembly with a kept pattern is asked for (in the matrix of
-            // the tangent operator, see
-            // `assemblePredictionOperatorWithKeptPattern`)
+            // step, is the product of hypre, unless the assembly with a
+            // kept pattern is asked for (in the matrix of the tangent
+            // operator, see `assemblePredictionOperatorWithKeptPattern`).
+            // The solvers of PETSc copy it
+            mfem::OperatorHandle dA(mfem::Operator::Hypre_ParCSR);
+            mfem::OperatorHandle Ph(mfem::Operator::Hypre_ParCSR);
             dA.MakeSquareBlockDiag(fespace.GetComm(), fespace.GlobalVSize(),
                                    fespace.GetDofOffsets(), m);
             Ph.ConvertFrom(fespace.Dof_TrueDof_Matrix());
             pK.MakePtAP(dA, Ph);
-#ifdef MFEM_MGIS_HAVE_PETSC
-            if (kernels.matrix_type == mfem::Operator::PETSC_MATAIJ) {
-              auto& K = *(pK.As<mfem::PetscParMatrix>());
-              K.Mult(real{-1}, X, real{1}, B);
-              eliminateEssentialDegreesOfFreedom(K, edofs_list);
-              op = &K;
-            } else {
-#endif /* MFEM_MGIS_HAVE_PETSC */
-              auto& K = *(pK.As<mfem::HypreParMatrix>());
-              K.Mult(real{-1}, X, real{1}, B);
-              K.EliminateBC(edofs_list, mfem::Operator::DIAG_ONE);
-              op = &K;
-#ifdef MFEM_MGIS_HAVE_PETSC
-            }
-#endif /* MFEM_MGIS_HAVE_PETSC */
+            auto& K = *(pK.As<mfem::HypreParMatrix>());
+            K.Mult(real{-1}, X, real{1}, B);
+            K.EliminateBC(edofs_list, mfem::Operator::DIAG_ONE);
+            op = &K;
           }
         } else {
           eliminateInLocalMatrix();
@@ -1235,6 +1223,14 @@ namespace mfem_mgis {
   std::optional<real>
   NonLinearEvolutionProblemImplementation<true>::computePrediction(
       Context& ctx, const real t, const real dt) noexcept {
+#ifdef MFEM_USE_PETSC
+    // the prediction requires a linear solver, which cannot be set when PETSc
+    // is used, so the prediction is not supported in that mode
+    if (usePETSc()) {
+      return ctx.registerErrorMessage(
+          "prediction is not supported when PETSc is used");
+    }
+#endif /* MFEM_USE_PETSC */
     if (this->getPredictionPolicy().strategy ==
         PredictionStrategy::LINEAR_EXTRAPOLATION_PREDICTION) {
       // no linear system is solved
@@ -1270,9 +1266,15 @@ namespace mfem_mgis {
     auto* const ls = ((this->solver.get() != nullptr) && elastic_prediction)
                          ? this->solver->getElasticPredictionLinearSolver()
                          : nullptr;
-    // the operator of the prediction has the format of the tangent operator
-    // when it is given to the linear solver of the problem
+    // with a kept pattern, the operator of the prediction has the format of
+    // the tangent operator when it is given to the linear solver of the
+    // problem
     if (ls == nullptr) {
+      try {
+        this->selectTangentOperatorType();
+      } catch (...) {
+        return registerExceptionInErrorBacktrace(ctx);
+      }
       kernels.matrix_type = this->getTangentOperatorType();
     }
     if ((this->reverse_cuthill_mckee_numbering) &&
@@ -1287,9 +1289,9 @@ namespace mfem_mgis {
     // operator being assembled again at each iteration when it is
     // assembled, unlike the tangent operator applied without assembly,
     // whose preconditioner may be kept): in the new numbering of the
-    // unknowns, or on the device for the matrices of PETSc, whose product
-    // PtAP is made on the host and whose preconditioners build the pattern
-    // of their copy again, on the host, at each change of matrix (PCHYPRE)
+    // unknowns, or on the device for the matrices of PETSc, whose
+    // preconditioners build the pattern of their copy again, on the host, at
+    // each change of matrix (PCHYPRE)
     auto kept_pattern = this->reverse_cuthill_mckee_numbering;
 #ifdef MFEM_MGIS_HAVE_PETSC
     kept_pattern = kept_pattern ||
@@ -1315,8 +1317,11 @@ namespace mfem_mgis {
     const auto oresult = ::mfem_mgis::computePrediction<true>(
         ctx, *this, (ls != nullptr) ? *ls : *(this->linear_solver), t, dt,
         discardLinearSolverFailure, kernels);
-#pragma message("required ?")
-    this->solver->setLinearSolver(*(this->linear_solver));
+    // defensive test: `this->solver` is null when PETSc is used (see the
+    // constructor), although the prediction is rejected earlier in that case
+    if (this->solver.get() != nullptr) {
+      this->solver->setLinearSolver(*(this->linear_solver));
+    }
     if (isInvalid(oresult)) {
       return {};
     }
@@ -1506,6 +1511,7 @@ namespace mfem_mgis {
       // in place, without computing the eliminated part
       eliminateEssentialDegreesOfFreedom(
           *(this->pGrad.As<mfem::PetscParMatrix>()), this->ess_tdof_list);
+      internals::usePETScMatrix(this->pGrad);
 #endif /* MFEM_MGIS_HAVE_PETSC */
     } else {
       mfem::OperatorHandle pGrad_e;
@@ -1627,26 +1633,37 @@ namespace mfem_mgis {
     return *(this->numbered_tangent_operator);
   }  // end of assemblePredictionOperatorWithKeptPattern
 
-  void NonLinearEvolutionProblemImplementation<true>::
-      selectTangentOperatorType() {
+  void NonLinearEvolutionProblemImplementation<
+      true>::selectTangentOperatorType() const {
     using Mode = TangentOperatorFormatMode;
     auto petsc = (this->tangent_operator_format == Mode::PETSC) ||
                  (this->tangent_operator_format == Mode::PETSC_PRODUCT);
 #ifdef MFEM_MGIS_HAVE_PETSC
     if (this->tangent_operator_format == Mode::AUTOMATIC) {
       // the Krylov solvers of PETSc of the factory (`PETScLinearSolver`)
-      // use a matrix of PETSc without copy
+      // use a matrix of PETSc without copy, unlike the other solvers and
+      // preconditioners, which may refuse it: the linear solver of the
+      // problem and the one of the non linear solver, if any, are checked.
+      // When PETSc computes on the host, this matrix is only used if its
+      // pattern is kept: otherwise, MFEM converts matrices of hypre through
+      // the `MATHYPRE` format of PETSc, whose creation initializes the GPU.
+      // The linear solver then copies the matrix of hypre (see
+      // `makeHostMatrix`)
+      const auto* const s = (this->solver != nullptr)
+                                ? this->solver->getTangentOperatorLinearSolver()
+                                : nullptr;
       petsc = (this->linear_solver != nullptr) &&
-              (dynamic_cast<const mfem::PetscLinearSolver*>(
-                   &getUnnumberedLinearSolver(*(this->linear_solver))) !=
-               nullptr);
+              (internals::usesPETScMatrices(*(this->linear_solver))) &&
+              ((s == nullptr) || (internals::usesPETScMatrices(*s))) &&
+              (internals::usePETScOnDevice() ||
+               (this->computesStiffnessMatricesByKernels() &&
+                batch::PETScGlobalStiffnessMatrix::isSupported(
+                    *(this->ParFESpace()))));
     }
-#endif /* MFEM_MGIS_HAVE_PETSC */
-#ifdef MFEM_MGIS_HAVE_PETSC
     if (petsc) {
       // the matrices of PETSc require PETSc, initialized by the solvers of
       // PETSc of mfem-mgis (an explicit format of PETSc may be given with
-      // another linear solver, which then refuses the matrices)
+      // another linear solver, which may refuse the matrices)
       internals::initializePETSc();
     }
 #endif /* MFEM_MGIS_HAVE_PETSC */
@@ -1655,9 +1672,21 @@ namespace mfem_mgis {
     if (this->pGrad.Type() != type) {
       // the matrix of the other format, if any, is released (the matrix
       // owned by `global_tangent_operator` is not owned by `pGrad`)
-      this->SetGradientType(type);
+      this->pGrad.SetType(type);
     }
   }  // end of selectTangentOperatorType
+
+  mfem::Operator& NonLinearEvolutionProblemImplementation<
+      true>::assembleTangentOperatorByElements(const mfem::Vector& u) const {
+    auto& K = mfem_mgis::NonlinearForm<true>::GetGradient(u);
+#ifdef MFEM_MGIS_HAVE_PETSC
+    if (&K == this->pGrad.Ptr()) {
+      internals::usePETScMatrix(this->pGrad);
+      return *(this->pGrad.Ptr());
+    }
+#endif /* MFEM_MGIS_HAVE_PETSC */
+    return K;
+  }  // end of assembleTangentOperatorByElements
 
   mfem::Operator& NonLinearEvolutionProblemImplementation<true>::GetGradient(
       const mfem::Vector& u) const {
@@ -1666,6 +1695,8 @@ namespace mfem_mgis {
     if (this->mgis_integrator != nullptr) {
       this->mgis_integrator->restoreStatesAtEndOfTimeStep();
     }
+    // the linear solver of the non linear solver may have changed
+    this->selectTangentOperatorType();
     const auto rcm_refused = [this](const char* const what) {
       if (this->reverse_cuthill_mckee_numbering) {
         raise(std::string{"GetGradient: the numbering 'RCM' of the unknowns "
@@ -1684,7 +1715,7 @@ namespace mfem_mgis {
     if ((!this->computesStiffnessMatricesByKernels()) ||
         (this->mgis_integrator == nullptr)) {
       rcm_refused("with the stiffness matrices computed element by element");
-      return mfem_mgis::NonlinearForm<true>::GetGradient(u);
+      return this->assembleTangentOperatorByElements(u);
     }
     if (isTheOnlyIntegrator(*this, this->mgis_integrator)) {
       return this->assembleTangentOperatorByKernels();
@@ -1699,7 +1730,7 @@ namespace mfem_mgis {
     computeStiffnessMatricesByKernels(this->getFiniteElementDiscretization(),
                                       *(this->mgis_integrator),
                                       this->getFiniteElementSpace());
-    return mfem_mgis::NonlinearForm<true>::GetGradient(u);
+    return this->assembleTangentOperatorByElements(u);
   }  // end of GetGradient
 
   bool NonLinearEvolutionProblemImplementation<true>::addBoundaryCondition(
@@ -1765,7 +1796,11 @@ namespace mfem_mgis {
       return ctx.registerErrorMessage("invalid linear solver");
     }
     this->updateLinearSolver(ctx, std::move(s));
-    this->selectTangentOperatorType();
+    try {
+      this->selectTangentOperatorType();
+    } catch (...) {
+      return registerExceptionInErrorBacktrace(ctx);
+    }
     return true;
   }
 
@@ -1797,7 +1832,11 @@ namespace mfem_mgis {
       return false;
     }
     this->updateLinearSolver(ctx, std::move(s));
-    this->selectTangentOperatorType();
+    try {
+      this->selectTangentOperatorType();
+    } catch (...) {
+      return registerExceptionInErrorBacktrace(ctx);
+    }
     return true;
   }  // end of setLinearSolver
 
@@ -1991,6 +2030,14 @@ namespace mfem_mgis {
   std::optional<real>
   NonLinearEvolutionProblemImplementation<false>::computePrediction(
       Context& ctx, const real t, const real dt) noexcept {
+#ifdef MFEM_USE_PETSC
+    // the prediction requires a linear solver, which cannot be set when PETSc
+    // is used, so the prediction is not supported in that mode
+    if (usePETSc()) {
+      return ctx.registerErrorMessage(
+          "prediction is not supported when PETSc is used");
+    }
+#endif /* MFEM_USE_PETSC */
     if (this->getPredictionPolicy().strategy ==
         PredictionStrategy::LINEAR_EXTRAPOLATION_PREDICTION) {
       // no linear system is solved
@@ -2029,7 +2076,10 @@ namespace mfem_mgis {
     const auto oresult = ::mfem_mgis::computePrediction<false>(
         ctx, *this, (ls != nullptr) ? *ls : *(this->linear_solver), t, dt,
         discardLinearSolverFailure, kernels);
-    this->solver->setLinearSolver(*(this->linear_solver));
+    // defensive test: `this->solver` is always set by the constructor
+    if (this->solver.get() != nullptr) {
+      this->solver->setLinearSolver(*(this->linear_solver));
+    }
     if (isInvalid(oresult)) {
       return {};
     }

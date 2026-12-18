@@ -1,4 +1,4 @@
-From 778f360ddbdc68381f5f9d13838fc9ecca5484d0 Mon Sep 17 00:00:00 2001
+From 57c59831c2f9769141378699ae6401387c7b1631 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 10 Nov 2026 02:12:37 +0100
 Subject: [PATCH] Layouts of the data at the integration points array by array,
@@ -81,8 +81,8 @@ give the default values.
  .../StandardBehaviourIntegratorCRTPBase.ixx   |  60 ++--
  ...ansientHeatTransferBehaviourIntegrator.hxx |   5 +-
  ...lMicromorphicDamageBehaviourIntegrator.hxx |   5 +-
- src/BehaviourIntegratorBase.cxx               | 117 +++---
- src/BehaviourIntegratorFactory.cxx            |  73 ++--
+ src/BehaviourIntegratorBase.cxx               | 122 ++++---
+ src/BehaviourIntegratorFactory.cxx            |  90 +++--
  ...lMicromorphicDamageBehaviourIntegrator.cxx |   4 +-
  src/FBarBehaviourIntegrators.cxx              |  16 +-
  ...sotropicPlaneStrainBehaviourIntegrator.cxx |   8 +-
@@ -124,7 +124,7 @@ give the default values.
  tests/MaterialArraysTest.cxx                  | 145 +++++---
  tests/MicromorphicKernelsTest.cxx             |   4 +
  tests/PartialQuadratureFunctionTest.cxx       |  33 ++
- 88 files changed, 1641 insertions(+), 863 deletions(-)
+ 88 files changed, 1651 insertions(+), 875 deletions(-)
 
 diff --git a/code-generation/behaviour-integrator.cxx b/code-generation/behaviour-integrator.cxx
 index 4d483de5ad..a1040a3a53 100644
@@ -339,10 +339,10 @@ index e977928ba2..8802066517 100644
         :code:`AmgX` does not support blocks: the option requires the
         aggregation multigrid or a configuration given. On the beam, the
 diff --git a/docs/source/user_guide/behaviour_integrators.rst b/docs/source/user_guide/behaviour_integrators.rst
-index 0b99711b53..7d16adef14 100644
+index 6c46c95beb..9132522cd2 100644
 --- a/docs/source/user_guide/behaviour_integrators.rst
 +++ b/docs/source/user_guide/behaviour_integrators.rst
-@@ -42,11 +42,11 @@ material. Behaviour integrators are associated with:
+@@ -47,11 +47,11 @@ material. Behaviour integrators are associated with:
       location where the behaviour of this material is expected to be
       integrated, checked against its library (see
       :ref:`mfem_mgis_batch_computations_execution`);
@@ -374,10 +374,10 @@ index 662645a888..2d7795625b 100644
  
  The last six parameters and their default values are described in
 diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-index 62fdba929b..d33e65fb77 100644
+index 1b4e4b923e..342b06504f 100644
 --- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
 +++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-@@ -13,6 +13,7 @@
+@@ -15,6 +15,7 @@
  #include <string_view>
  #include <utility>
  #include <vector>
@@ -385,7 +385,7 @@ index 62fdba929b..d33e65fb77 100644
  #include "MFEMMGIS/Config.hxx"
  #include "MFEMMGIS/AbstractBehaviourIntegrator.hxx"
  #include "MFEMMGIS/QPEvaluator/AbstractQPEvaluator.hxx"
-@@ -138,10 +139,10 @@ namespace mfem_mgis {
+@@ -146,10 +147,10 @@ namespace mfem_mgis {
       * \param[in] l: layout of the data at the integration points (see
       * `quadrature_data_layout_parameter`)
       */
@@ -400,7 +400,7 @@ index 62fdba929b..d33e65fb77 100644
      //! \brief data of the computations by kernels on the material
      struct KernelsData {
        //! \brief kind of the gradients
-@@ -254,13 +255,13 @@ namespace mfem_mgis {
+@@ -262,13 +263,13 @@ namespace mfem_mgis {
                           const Hypothesis h) const;
      /*!
       * \brief check that the arrays of the material are stored point by
@@ -418,7 +418,7 @@ index 62fdba929b..d33e65fb77 100644
          attributes::Throwing throwing) const;
      /*!
       * \brief throw an exception stating that the behaviour type is not the
-@@ -303,9 +304,10 @@ namespace mfem_mgis {
+@@ -311,9 +312,10 @@ namespace mfem_mgis {
                                                     const IntegrationType it);
      /*!
       * \return the thermodynamic forces at the end of the time step in the
@@ -432,7 +432,7 @@ index 62fdba929b..d33e65fb77 100644
       * behaviours, whose thermodynamic forces are rotated point by point by
       * the computation of the inner forces.
       *
-@@ -314,7 +316,7 @@ namespace mfem_mgis {
+@@ -322,7 +324,7 @@ namespace mfem_mgis {
       * `revert`). A direct modification of the thermodynamic forces of the
       * material is not detected.
       */
@@ -2175,10 +2175,10 @@ index ef37475523..bb48f73652 100644
       * \return the rotation matrix associated with the given integration
       * point
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index 40564513d3..5944edd144 100644
+index ee1512b55a..a189a469af 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -25,6 +25,7 @@
+@@ -31,6 +31,7 @@
  #include "MFEMMGIS/FiniteElementDiscretization.hxx"
  #include "MFEMMGIS/PartialQuadratureSpace.hxx"
  #include "MFEMMGIS/QPEvaluator/AbstractQPEvaluator.hxx"
@@ -2186,7 +2186,7 @@ index 40564513d3..5944edd144 100644
  #include "MFEMMGIS/BehaviourIntegratorBase.hxx"
  
  namespace mfem_mgis {
-@@ -61,7 +62,7 @@ namespace mfem_mgis {
+@@ -67,7 +68,7 @@ namespace mfem_mgis {
    BehaviourIntegratorBase::BehaviourIntegratorBase(
        const PartialQuadratureSpace& s,
        std::unique_ptr<const Behaviour> b_ptr,
@@ -2195,7 +2195,7 @@ index 40564513d3..5944edd144 100644
        : Material(s, std::move(b_ptr), l) {
      // The following arrays are storing material properties and external
      // state variables. They can be allocated a single time
-@@ -82,17 +83,17 @@ namespace mfem_mgis {
+@@ -88,17 +89,17 @@ namespace mfem_mgis {
      }
    }  // end of BehaviourIntegratorBase::checkHypothesis
  
@@ -2221,7 +2221,7 @@ index 40564513d3..5944edd144 100644
  
    void BehaviourIntegratorBase::checkIfAFiniteStrainBehaviourIsDeclared(
        attributes::Throwing) const {
-@@ -433,32 +434,6 @@ namespace mfem_mgis {
+@@ -439,32 +440,6 @@ namespace mfem_mgis {
      return OptionalReference<const Material>{this};
    }  // end of getMaterial
  
@@ -2254,7 +2254,7 @@ index 40564513d3..5944edd144 100644
    bool BehaviourIntegratorBase::setup(Context& ctx,
                                        const real t,
                                        const real dt) noexcept {
-@@ -552,7 +527,11 @@ namespace mfem_mgis {
+@@ -558,7 +533,11 @@ namespace mfem_mgis {
            }
          }
        } else {
@@ -2267,7 +2267,7 @@ index 40564513d3..5944edd144 100644
          if (isInvalid(of)) {
            return false;
          }
-@@ -584,7 +563,11 @@ namespace mfem_mgis {
+@@ -590,7 +569,11 @@ namespace mfem_mgis {
            }
          }
        } else {
@@ -2280,7 +2280,7 @@ index 40564513d3..5944edd144 100644
          if (isInvalid(of)) {
            return false;
          }
-@@ -612,9 +595,6 @@ namespace mfem_mgis {
+@@ -618,9 +601,6 @@ namespace mfem_mgis {
        }
      }
      for (auto& [name, e] : this->wks.pqfcts_esvs_bts) {
@@ -2290,7 +2290,7 @@ index 40564513d3..5944edd144 100644
        if (!mgis::behaviour::setExternalStateVariable(
                ctx, this->s0, name, e.getValues(),
                mgis::behaviour::MaterialStateManager::EXTERNAL_STORAGE,
-@@ -623,9 +603,6 @@ namespace mfem_mgis {
+@@ -629,9 +609,6 @@ namespace mfem_mgis {
        }
      }
      for (auto& [name, e] : this->wks.pqfcts_esvs_ets) {
@@ -2300,7 +2300,7 @@ index 40564513d3..5944edd144 100644
        if (!mgis::behaviour::setExternalStateVariable(
                ctx, this->s1, name, e.getValues(),
                mgis::behaviour::MaterialStateManager::EXTERNAL_STORAGE,
-@@ -782,9 +759,17 @@ namespace mfem_mgis {
+@@ -788,9 +765,17 @@ namespace mfem_mgis {
      this->wks.has_rotated_thermodynamic_forces = false;
      char error_msg[512];
      error_msg[0] = '\0';
@@ -2321,7 +2321,7 @@ index 40564513d3..5944edd144 100644
      // Fill vector `v` with material properties or external state variables.
      // Evaluators are used to deal with both uniform or spatially
      // variable quantities.
-@@ -812,7 +797,7 @@ namespace mfem_mgis {
+@@ -818,7 +803,7 @@ namespace mfem_mgis {
      v.error_message = error_msg;
      v.rdt = &rdt;
      v.dt = this->time_increment;
@@ -2330,7 +2330,7 @@ index 40564513d3..5944edd144 100644
      v.speed_of_sound = nullptr;
      v.s0.gradients = this->s0.gradients.data() + g_offset;
      v.s1.gradients = this->s1.gradients.data() + g_offset;
-@@ -988,8 +973,10 @@ namespace mfem_mgis {
+@@ -994,8 +979,10 @@ namespace mfem_mgis {
          auto& rf = this->wks.rotated_thermodynamic_forces;
          rf.UseDevice(true);
          rf.SetSize(static_cast<int>(size));
@@ -2343,7 +2343,7 @@ index 40564513d3..5944edd144 100644
          mgis::behaviour::rotateThermodynamicForces(
              d, this->b, v.s1.thermodynamic_forces, matrices, l);
          this->wks.has_rotated_thermodynamic_forces = true;
-@@ -1068,8 +1055,10 @@ namespace mfem_mgis {
+@@ -1074,8 +1061,10 @@ namespace mfem_mgis {
      auto& v = this->wks.rotated_thermodynamic_forces;
      v.SetSize(static_cast<int>(size));
      if (size != 0) {
@@ -2356,7 +2356,7 @@ index 40564513d3..5944edd144 100644
        mgis::behaviour::rotateThermodynamicForces(
            d, this->b, mgis::behaviour::getThermodynamicForcesView(this->s1),
            matrices);
-@@ -1085,13 +1074,14 @@ namespace mfem_mgis {
+@@ -1091,13 +1080,14 @@ namespace mfem_mgis {
        // on the host, or on the device if the computations of the behaviour
        // can't access the memory of the host
        this->computeThermodynamicForcesInGlobalFrame(
@@ -2373,7 +2373,7 @@ index 40564513d3..5944edd144 100644
    BehaviourIntegratorBase::getRotatedThermodynamicForces() {
      if (!this->updateRotatedThermodynamicForces()) {
        return {};
-@@ -1100,7 +1090,10 @@ namespace mfem_mgis {
+@@ -1106,7 +1096,10 @@ namespace mfem_mgis {
      if (v.Size() == 0) {
        return {};
      }
@@ -2385,7 +2385,7 @@ index 40564513d3..5944edd144 100644
    }  // end of getRotatedThermodynamicForces
  
    bool BehaviourIntegratorBase::cleanup(Context& ctx) noexcept {
-@@ -1271,8 +1264,10 @@ namespace mfem_mgis {
+@@ -1277,8 +1270,10 @@ namespace mfem_mgis {
      const auto s =
          std::span<const real>(this->getArrays().readTangentOperatorBlocks(d),
                                static_cast<std::size_t>(v.Size()));
@@ -2398,7 +2398,7 @@ index 40564513d3..5944edd144 100644
    }  // end of readTangentOperatorBlocks
  
    bool BehaviourIntegratorBase::addInnerForcesFromThermodynamicForcesByKernels(
-@@ -1294,14 +1289,15 @@ namespace mfem_mgis {
+@@ -1300,14 +1295,15 @@ namespace mfem_mgis {
          // thermodynamic forces in the global frame at all the points
          auto& v = this->wks.rotated_thermodynamic_forces;
          if (!this->updateRotatedThermodynamicForces()) {
@@ -2417,7 +2417,7 @@ index 40564513d3..5944edd144 100644
        }
        const auto a =
            mfem_mgis::MaterialArrays::StateArray::THERMODYNAMIC_FORCES;
-@@ -1309,9 +1305,10 @@ namespace mfem_mgis {
+@@ -1315,9 +1311,10 @@ namespace mfem_mgis {
        const auto s =
            std::span<const real>(this->getArrays().read(a, ets, use_device),
                                  static_cast<std::size_t>(v.Size()));
@@ -2429,11 +2429,25 @@ index 40564513d3..5944edd144 100644
            *(data.geometry), data.kind);
      } catch (std::exception& e) {
        return ctx.registerErrorMessage(std::string{"addInnerForcesByKernels: "} +
+@@ -1494,10 +1491,11 @@ namespace mfem_mgis {
+       if (rotated) {
+         auto& v = this->wks.rotated_thermodynamic_forces;
+         global_thforces = mgis::getPoints(
+-            mgis::makePointByPointFieldView(
++            mgis::makeFieldView(
+                 std::span<real>(v.HostReadWrite(),
+                                 static_cast<std::size_t>(v.Size())),
+-                static_cast<size_type>(this->n), stride, stride),
++                this->layout.thermodynamic_forces,
++                static_cast<size_type>(this->n), stride),
+             eoffset, nq);
+         matrices.SetSize(static_cast<int>(9 * nq));
+         auto* const m = matrices.HostWrite();
 diff --git a/src/BehaviourIntegratorFactory.cxx b/src/BehaviourIntegratorFactory.cxx
-index 595293f13e..2578c6cd32 100644
+index f28a2d78f5..3183c9189d 100644
 --- a/src/BehaviourIntegratorFactory.cxx
 +++ b/src/BehaviourIntegratorFactory.cxx
-@@ -44,22 +44,24 @@ namespace mfem_mgis {
+@@ -47,22 +47,24 @@ namespace mfem_mgis {
        "layout of the data at the integration points (optional)";
  
    /*!
@@ -2464,7 +2478,39 @@ index 595293f13e..2578c6cd32 100644
    }  // end of getQuadratureDataLayoutAsSoleParameter
  
    /*!
-@@ -74,12 +76,11 @@ namespace mfem_mgis {
+@@ -73,15 +75,16 @@ namespace mfem_mgis {
+       "ReferenceThermodynamicForceAmplitude";
+ 
+   /*!
+-   * \return the layout of the data at the integration points given to a
+-   * generator which only accepts it and the reference thermodynamic force
+-   * amplitudes
++   * \return the layouts of the data at the integration points given to a
++   * generator which only accepts them and the reference thermodynamic force
++   * amplitudes (see `getQuadratureDataLayout`)
+    * \param[in, out] ctx: execution context
+    * \param[in] params: parameters
++   * \param[in] b: behaviour
+    */
+-  [[nodiscard]] static std::optional<mgis::FieldLayout>
++  [[nodiscard]] static std::optional<mgis::behaviour::MaterialDataManagerLayout>
+   getQuadratureDataLayoutBesidesReferenceAmplitudes(
+-      Context& ctx, const Parameters& params) noexcept {
++      Context& ctx, const Parameters& params, const Behaviour& b) noexcept {
+     if (!checkParameters(
+             ctx, params,
+             std::map<std::string, std::string>{
+@@ -91,8 +94,7 @@ namespace mfem_mgis {
+                  quadrature_data_layout_description}})) {
+       return {};
+     }
+-    return getQuadratureDataLayout(ctx, params,
+-                                   mgis::FieldLayout::POINT_BY_POINT);
++    return getQuadratureDataLayout(ctx, params, b);
+   }  // end of getQuadratureDataLayoutBesidesReferenceAmplitudes
+ 
+   /*!
+@@ -286,12 +288,11 @@ namespace mfem_mgis {
    template <Hypothesis H>
    static void fillWithDefaultBehaviourIntegrators(
        BehaviourIntegratorFactory& f) {
@@ -2481,7 +2527,7 @@ index 595293f13e..2578c6cd32 100644
        if (isInvalid(ol)) {
          return {};
        }
-@@ -91,7 +92,7 @@ namespace mfem_mgis {
+@@ -303,7 +304,7 @@ namespace mfem_mgis {
      };
      auto ctx = Context{};
      auto or_die = ctx.getFatalFailureHandler();
@@ -2490,7 +2536,7 @@ index 595293f13e..2578c6cd32 100644
    }  // end of fillWithDefaultBehaviourIntegrators
  
    /*!
-@@ -148,8 +149,7 @@ namespace mfem_mgis {
+@@ -362,8 +363,7 @@ namespace mfem_mgis {
                   quadrature_data_layout_description}})) {
        return {};
      }
@@ -2500,7 +2546,7 @@ index 595293f13e..2578c6cd32 100644
      if (isInvalid(ol)) {
        return {};
      }
-@@ -227,7 +227,8 @@ namespace mfem_mgis {
+@@ -477,7 +477,8 @@ namespace mfem_mgis {
             const size_type m, std::unique_ptr<const Behaviour> b,
             const Parameters& params) noexcept
              -> std::unique_ptr<AbstractBehaviourIntegrator> {
@@ -2510,17 +2556,18 @@ index 595293f13e..2578c6cd32 100644
            if (isInvalid(ol)) {
              return {};
            }
-@@ -249,7 +250,8 @@ namespace mfem_mgis {
+@@ -499,8 +500,8 @@ namespace mfem_mgis {
             const size_type m, std::unique_ptr<const Behaviour> b,
             const Parameters& params) noexcept
              -> std::unique_ptr<AbstractBehaviourIntegrator> {
--          const auto ol = getQuadratureDataLayoutAsSoleParameter(ctx, params);
-+          const auto ol =
-+              getQuadratureDataLayoutAsSoleParameter(ctx, params, *b);
+-          const auto ol =
+-              getQuadratureDataLayoutBesidesReferenceAmplitudes(ctx, params);
++          const auto ol = getQuadratureDataLayoutBesidesReferenceAmplitudes(
++              ctx, params, *b);
            if (isInvalid(ol)) {
              return {};
            }
-@@ -273,8 +275,7 @@ namespace mfem_mgis {
+@@ -534,8 +535,7 @@ namespace mfem_mgis {
                   quadrature_data_layout_description}})) {
        return {};
      }
@@ -2530,7 +2577,7 @@ index 595293f13e..2578c6cd32 100644
      if (isInvalid(ol)) {
        return {};
      }
-@@ -352,7 +353,8 @@ namespace mfem_mgis {
+@@ -649,7 +649,8 @@ namespace mfem_mgis {
             const size_type m, std::unique_ptr<const Behaviour> b,
             const Parameters& params) noexcept
              -> std::unique_ptr<AbstractBehaviourIntegrator> {
@@ -2540,17 +2587,18 @@ index 595293f13e..2578c6cd32 100644
            if (isInvalid(ol)) {
              return {};
            }
-@@ -375,7 +377,8 @@ namespace mfem_mgis {
+@@ -672,8 +673,8 @@ namespace mfem_mgis {
             const size_type m, std::unique_ptr<const Behaviour> b,
             const Parameters& params) noexcept
              -> std::unique_ptr<AbstractBehaviourIntegrator> {
--          const auto ol = getQuadratureDataLayoutAsSoleParameter(ctx, params);
-+          const auto ol =
-+              getQuadratureDataLayoutAsSoleParameter(ctx, params, *b);
+-          const auto ol =
+-              getQuadratureDataLayoutBesidesReferenceAmplitudes(ctx, params);
++          const auto ol = getQuadratureDataLayoutBesidesReferenceAmplitudes(
++              ctx, params, *b);
            if (isInvalid(ol)) {
              return {};
            }
-@@ -405,8 +408,7 @@ namespace mfem_mgis {
+@@ -712,8 +713,7 @@ namespace mfem_mgis {
                   quadrature_data_layout_description}})) {
        return {};
      }
@@ -2560,7 +2608,7 @@ index 595293f13e..2578c6cd32 100644
      if (isInvalid(ol)) {
        return {};
      }
-@@ -474,7 +476,8 @@ namespace mfem_mgis {
+@@ -817,7 +817,8 @@ namespace mfem_mgis {
             const size_type m, std::unique_ptr<const Behaviour> b,
             const Parameters& params) noexcept
              -> std::unique_ptr<AbstractBehaviourIntegrator> {
@@ -2570,17 +2618,18 @@ index 595293f13e..2578c6cd32 100644
            if (isInvalid(ol)) {
              return {};
            }
-@@ -497,7 +500,8 @@ namespace mfem_mgis {
+@@ -840,8 +841,8 @@ namespace mfem_mgis {
             const size_type m, std::unique_ptr<const Behaviour> b,
             const Parameters& params) noexcept
              -> std::unique_ptr<AbstractBehaviourIntegrator> {
--          const auto ol = getQuadratureDataLayoutAsSoleParameter(ctx, params);
-+          const auto ol =
-+              getQuadratureDataLayoutAsSoleParameter(ctx, params, *b);
+-          const auto ol =
+-              getQuadratureDataLayoutBesidesReferenceAmplitudes(ctx, params);
++          const auto ol = getQuadratureDataLayoutBesidesReferenceAmplitudes(
++              ctx, params, *b);
            if (isInvalid(ol)) {
              return {};
            }
-@@ -558,7 +562,8 @@ namespace mfem_mgis {
+@@ -909,7 +910,8 @@ namespace mfem_mgis {
  
    bool BehaviourIntegratorFactory::addGenerator(Context& ctx,
                                                  const std::string& n,
@@ -2590,7 +2639,7 @@ index 595293f13e..2578c6cd32 100644
      if (this->generators.count(n) != 0) {
        return ctx.registerErrorMessage(
            "BehaviourIntegratorFactory::addGenerator: "
-@@ -571,16 +576,30 @@ namespace mfem_mgis {
+@@ -922,16 +924,30 @@ namespace mfem_mgis {
            "invalid generator provided for behaviour integrator '" +
            n + "'");
      }
@@ -3681,7 +3730,7 @@ index cd553e27d8..e33b928e78 100644
      auto bi = of->generate(ctx, n, this->fe_discretization, m, std::move(bptr),
                             bparams);
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 3e6eda62f2..dfe8f279b9 100644
+index f7b90905d4..471aa37fa9 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -265,7 +265,7 @@ namespace mfem_mgis {
@@ -3706,7 +3755,7 @@ index 3e6eda62f2..dfe8f279b9 100644
          if ((this->gradients_kernels) && (!this->batch_integration)) {
            std::ignore = ctx.registerErrorMessage(
                "the computation of the gradients by kernels requires the "
-@@ -757,13 +751,8 @@ namespace mfem_mgis {
+@@ -762,13 +756,8 @@ namespace mfem_mgis {
            "no multiple material integrator defined");
      }
      // the operators compute the stiffness matrices and the inner forces

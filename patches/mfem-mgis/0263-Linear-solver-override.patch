@@ -1,4 +1,4 @@
-From 24874fc8d28222c9e4a84b16165c64d747cbe4ce Mon Sep 17 00:00:00 2001
+From 3ad168518c38b222f837c97f70716832317fe181 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 16 Oct 2026 18:49:16 +0200
 Subject: [PATCH] Linear solver override
@@ -110,10 +110,10 @@ index 28736577f9..23af0183c5 100644
  ==============
  
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index e415ed523d..3483173493 100644
+index 953f70bafd..2669050f9f 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -135,6 +135,16 @@ message. The available linear solvers and preconditioners are listed in
+@@ -180,6 +180,16 @@ message. The available linear solvers and preconditioners are listed in
  :ref:`linear_solvers`; the solvers of each library are registered by a
  module (see :ref:`linear_solver_modules`).
  
@@ -175,7 +175,7 @@ index 459ef5cece..f8ad2cf8e3 100644
     */
    MFEM_MGIS_EXPORT void declareDefaultOptions(mfem::OptionsParser& parser);
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index a9312acfc3..d179eab0c8 100644
+index 1655a58acb..964828e298 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -27,6 +27,7 @@ list(APPEND MFEMMGIS_SOURCES
@@ -186,7 +186,7 @@ index a9312acfc3..d179eab0c8 100644
    BehaviourIntegratorBase.cxx
    BehaviourIntegratorFactory.cxx
    MatrixFreeTangentOperator.cxx
-@@ -204,6 +205,24 @@ list(APPEND MFEMMGIS_SOURCES
+@@ -208,6 +209,24 @@ list(APPEND MFEMMGIS_SOURCES
    Batch/Faltus.cxx
    Batch/GlobalStiffnessMatrix.cxx)
  
@@ -211,7 +211,7 @@ index a9312acfc3..d179eab0c8 100644
  mfem_mgis_library(MFEMMGIS ${MFEMMGIS_SOURCES})
  mfem_mgis_compile_as_device_code(MFEMMGIS ${MFEMMGIS_DEVICE_SOURCES})
  # in single precision, the stiffness matrices are computed on the device
-@@ -330,6 +349,10 @@ if(MFEM_MGIS_HAVE_TRILINOS)
+@@ -334,6 +353,10 @@ if(MFEM_MGIS_HAVE_TRILINOS)
      endif()
    endforeach()
  endif()
@@ -630,7 +630,7 @@ index 3c40cf093f..2dde87676f 100644
  include("${CMAKE_CURRENT_LIST_DIR}/MFEMMGISTargets.cmake")
 \ No newline at end of file
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index ff230e325a..4a00da7662 100644
+index 2809c12ff3..857a47f89c 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -41,6 +41,7 @@
@@ -641,7 +641,7 @@ index ff230e325a..4a00da7662 100644
  
  namespace mfem_mgis {
  
-@@ -1206,6 +1207,13 @@ namespace mfem_mgis {
+@@ -1217,6 +1218,13 @@ namespace mfem_mgis {
  
    bool NonLinearEvolutionProblemImplementation<true>::setLinearSolver(
        Context& ctx, LinearSolverHandler s) noexcept {
@@ -655,7 +655,7 @@ index ff230e325a..4a00da7662 100644
      if (isInvalid(s)) {
        return ctx.registerErrorMessage("invalid linear solver");
      }
-@@ -1214,11 +1222,17 @@ namespace mfem_mgis {
+@@ -1225,11 +1233,17 @@ namespace mfem_mgis {
    }
  
    bool NonLinearEvolutionProblemImplementation<true>::setLinearSolver(
@@ -674,7 +674,7 @@ index ff230e325a..4a00da7662 100644
        return false;
      }
      this->updateLinearSolver(ctx, std::move(s));
-@@ -1681,6 +1695,13 @@ namespace mfem_mgis {
+@@ -1703,6 +1717,13 @@ namespace mfem_mgis {
  
    bool NonLinearEvolutionProblemImplementation<false>::setLinearSolver(
        Context& ctx, LinearSolverHandler s) noexcept {
@@ -688,7 +688,7 @@ index ff230e325a..4a00da7662 100644
      if (isInvalid(s)) {
        return ctx.registerErrorMessage("invalid linear solver");
      }
-@@ -1689,11 +1710,17 @@ namespace mfem_mgis {
+@@ -1711,11 +1732,17 @@ namespace mfem_mgis {
    }
  
    bool NonLinearEvolutionProblemImplementation<false>::setLinearSolver(
@@ -708,7 +708,7 @@ index ff230e325a..4a00da7662 100644
      }
      this->updateLinearSolver(ctx, std::move(s));
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 7b71a200dc..c4acd71431 100644
+index 24d46142c9..b9cda4e9a4 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -121,6 +121,41 @@ if(MFEM_MGIS_HAVE_TFEL)
@@ -753,7 +753,7 @@ index 7b71a200dc..c4acd71431 100644
    # UniaxialTensileTest executable
    add_test_executable(UniaxialTensileTest)
  
-@@ -1456,6 +1491,14 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1544,6 +1579,14 @@ if(MFEM_MGIS_HAVE_TFEL)
      add_execution_settings_refusal_test(
        location "option '--finite-elements' requires '--execution mixed'"
        --execution cpu --finite-elements gpu)

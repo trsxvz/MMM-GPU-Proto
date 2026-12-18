@@ -1,4 +1,4 @@
-From b32b09b0a4edde92de6291929b1a02abb9fc9e03 Mon Sep 17 00:00:00 2001
+From cdb90b28523e20c636aaf14aabdb3eb211dd578b Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 02:26:46 +0200
 Subject: [PATCH] Fix the findings of the review of the update on the device
@@ -41,15 +41,15 @@ Subject: [PATCH] Fix the findings of the review of the update on the device
  src/NewtonSolver.cxx                          | 73 +++++++++++++------
  ...onLinearEvolutionProblemImplementation.cxx |  2 +
  ...nearEvolutionProblemImplementationBase.cxx |  3 +-
- src/NonLinearSolverBase.cxx                   | 12 +++
+ src/NonLinearSolverBase.cxx                   | 14 +++-
  tests/BatchIntegrationTest.cxx                | 40 +++++++++-
- 17 files changed, 250 insertions(+), 57 deletions(-)
+ 17 files changed, 251 insertions(+), 58 deletions(-)
 
 diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-index 3368aa5158..5cac1db457 100644
+index c8dac40dc4..79dac43766 100644
 --- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
 +++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-@@ -36,14 +36,14 @@ namespace mfem_mgis {
+@@ -38,14 +38,14 @@ namespace mfem_mgis {
      /*!
       * \brief revert the state of the material; for a behaviour integrated on
       * the device (see `integratesBatchesOnDevice`), the arrays are copied
@@ -66,7 +66,7 @@ index 3368aa5158..5cac1db457 100644
       * `copyStatesOnDevice`)
       */
      void update() override;
-@@ -374,9 +374,12 @@ namespace mfem_mgis {
+@@ -432,9 +432,12 @@ namespace mfem_mgis {
       * density, stored on the host, are updated on the host as by
       * `Material::updateMaterialStates` (see
       * `mgis::behaviour::updateInputValues`). The arrays are then
@@ -206,10 +206,10 @@ index 3686ac1d3c..e9ee97fda0 100644
  
  }  // end of namespace mfem_mgis
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index 4e53e7bfee..c696f5f88c 100644
+index 36c2777225..10a36e325d 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -108,7 +108,9 @@ namespace mfem_mgis {
+@@ -109,7 +109,9 @@ namespace mfem_mgis {
       * mfem-mgis in the tangent operator: `ElementByElement` (default) or
       * `Kernels` (computed for all the elements by kernels from the tangent
       * operator blocks, on the device if a device is enabled, and assembled
@@ -220,7 +220,7 @@ index 4e53e7bfee..c696f5f88c 100644
       * `MatrixFree` (the tangent operator is applied without assembly by
       * kernels, see `MatrixFreeTangentOperator`, the essential degrees of
       * freedom being constrained by `mfem::ConstrainedOperator`: the linear
-@@ -382,6 +384,14 @@ namespace mfem_mgis {
+@@ -403,6 +405,14 @@ namespace mfem_mgis {
       * element space), kept between the evaluations of the residual
       */
      mutable mfem::Vector inner_forces_by_kernels;
@@ -236,10 +236,10 @@ index 4e53e7bfee..c696f5f88c 100644
       * \brief local matrix of the operator of the prediction, assembled by
       * kernels (see `TangentOperatorComputation`), created at the first
 diff --git a/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx b/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
-index ea4d188b1f..2ec1a95f31 100644
+index 0678f4e16e..6d296c9796 100644
 --- a/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
 +++ b/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
-@@ -89,6 +89,12 @@ namespace mfem_mgis {
+@@ -135,6 +135,12 @@ namespace mfem_mgis {
       * context is high enough (`verboseLevel3`)
       */
      [[nodiscard]] bool shallPrint() const noexcept;
@@ -253,18 +253,18 @@ index ea4d188b1f..2ec1a95f31 100644
      [[nodiscard]] std::ostream &getLogStream() const noexcept;
      /*!
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index b01a151908..7d6bbe5462 100644
+index 099ee07069..8d4829b813 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -7,6 +7,7 @@
- 
+@@ -10,6 +10,7 @@
+ #include <tuple>
  #include <span>
  #include <algorithm>
 +#include <cstddef>
  #include <limits>
  #include <utility>
- #include <variant>
-@@ -1246,9 +1247,24 @@ namespace mfem_mgis {
+ #include <vector>
+@@ -1252,9 +1253,24 @@ namespace mfem_mgis {
                            : "BehaviourIntegratorBase::revert: "} +
              ctx.getErrorMessage());
      }
@@ -293,7 +293,7 @@ index b01a151908..7d6bbe5462 100644
  
    void BehaviourIntegratorBase::revert() {
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index c2cc35a84f..5f084b919f 100644
+index abfafd557c..c6b36f9a16 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
 @@ -5,6 +5,8 @@
@@ -304,8 +304,8 @@ index c2cc35a84f..5f084b919f 100644
 +#include <optional>
  #include <utility>
  #include<optional>
- #include "mfem/linalg/solvers.hpp"
-@@ -336,9 +338,19 @@ namespace mfem_mgis {
+ #include <cstdlib>
+@@ -338,9 +340,19 @@ namespace mfem_mgis {
      /*!
       * \brief preconditioner built on the assembled version of an operator
       * applied without assembly (see `AssembledOperatorProvider`), set up
@@ -328,7 +328,7 @@ index c2cc35a84f..5f084b919f 100644
       */
      struct AssembledOperatorPreconditioner final : mfem::Solver {
        /*!
-@@ -354,14 +366,22 @@ namespace mfem_mgis {
+@@ -356,14 +368,22 @@ namespace mfem_mgis {
          const auto* const provider =
              dynamic_cast<const AssembledOperatorProvider*>(&op);
          if (provider == nullptr) {
@@ -355,7 +355,7 @@ index c2cc35a84f..5f084b919f 100644
          }
          ++(this->count);
        }
-@@ -370,12 +390,28 @@ namespace mfem_mgis {
+@@ -372,12 +392,28 @@ namespace mfem_mgis {
        }
  
       private:
@@ -469,7 +469,7 @@ index d98b3d8c81..40670d4e52 100644
        for (auto& bi : bis) {
          bi->update();
 diff --git a/src/NewtonSolver.cxx b/src/NewtonSolver.cxx
-index 061f98c6d9..b91da35766 100644
+index dad875044b..f7de2a64bb 100644
 --- a/src/NewtonSolver.cxx
 +++ b/src/NewtonSolver.cxx
 @@ -13,6 +13,7 @@
@@ -480,7 +480,7 @@ index 061f98c6d9..b91da35766 100644
  #include "MFEMMGIS/Profiler.hxx"
  #include "MFEMMGIS/IntegrationType.hxx"
  #include "MFEMMGIS/Utilities/SolverUtilities.hxx"
-@@ -217,36 +218,60 @@ namespace mfem_mgis {
+@@ -212,36 +213,60 @@ namespace mfem_mgis {
                  "the Operator is not set (use SetOperator).");
      MFEM_ASSERT(this->prec != nullptr,
                  "the Solver is not set (use setLinearSolver).");
@@ -566,10 +566,10 @@ index 061f98c6d9..b91da35766 100644
      }
      clearHypreErrors();
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 32052e1455..ffbf218396 100644
+index b70a32f6cd..3a6f18ea1f 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
-@@ -731,6 +731,7 @@ namespace mfem_mgis {
+@@ -742,6 +742,7 @@ namespace mfem_mgis {
      // the stiffness matrices are assembled by kernels in the local matrix,
      // then the global matrix is built as by
      // `mfem::ParNonlinearForm::GetGradient`
@@ -577,7 +577,7 @@ index 32052e1455..ffbf218396 100644
      assembleStiffnessMatrixByKernels(this->getFiniteElementDiscretization(),
                                       *(this->mgis_integrator),
                                       this->getFiniteElementSpace(), this->Grad);
-@@ -1074,6 +1075,7 @@ namespace mfem_mgis {
+@@ -1096,6 +1097,7 @@ namespace mfem_mgis {
  
    mfem::Operator& NonLinearEvolutionProblemImplementation<
        false>::assembleTangentOperatorByKernels() const {
@@ -586,10 +586,10 @@ index 32052e1455..ffbf218396 100644
                                       *(this->mgis_integrator),
                                       this->getFiniteElementSpace(), this->Grad);
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 3ca56a0026..1ec984a688 100644
+index c62bdcb4a5..94be2169a8 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
-@@ -719,7 +719,8 @@ namespace mfem_mgis {
+@@ -748,7 +748,8 @@ namespace mfem_mgis {
        dofs = essential_dofs;
        this->constrained_tangent_operator =
            std::make_unique<ConstrainedMatrixFreeTangentOperator>(
@@ -600,12 +600,21 @@ index 3ca56a0026..1ec984a688 100644
      return *(this->constrained_tangent_operator);
    }  // end of getMatrixFreeTangentOperator
 diff --git a/src/NonLinearSolverBase.cxx b/src/NonLinearSolverBase.cxx
-index 24fbbcd29a..927879b1a3 100644
+index 00d769386d..3b7aa5c6d2 100644
 --- a/src/NonLinearSolverBase.cxx
 +++ b/src/NonLinearSolverBase.cxx
-@@ -178,6 +178,18 @@ namespace mfem_mgis {
-     return true;
-   }  // end of processNewUnknownsEstimate
+@@ -345,7 +345,7 @@ namespace mfem_mgis {
+       // `AbstractNonLinearSolverConvergenceCriterion::isSatisfied`). The
+       // results are therefore synchronized: convergence requires that all
+       // processes agree
+-      cv = isTrueOnAllProcesses(this->comm, cv);
++      cv = ::mfem_mgis::isTrueOnAllProcesses(this->comm, cv);
+     }
+ #endif /* MFEM_USE_MPI */
+     return cv;
+@@ -418,6 +418,18 @@ namespace mfem_mgis {
+     return *(this->fallback_context);
+   }  // end of getExecutionContext
  
 +  bool NonLinearSolverBase::isTrueOnAllProcesses(const bool b) const noexcept {
 +#ifdef MFEM_USE_MPI

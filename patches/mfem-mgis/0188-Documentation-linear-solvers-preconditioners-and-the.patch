@@ -1,4 +1,4 @@
-From 56b11cc12138974fccbfe9ed72bcb41cd9cdb746 Mon Sep 17 00:00:00 2001
+From 33018c473c2925dc692fa22d2a02ec960fba58cf Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 03:15:26 +0200
 Subject: [PATCH] Documentation: linear solvers, preconditioners and their
@@ -266,13 +266,13 @@ index 0000000000..0beeb04469
 +The libraries which are not available (MFEM built without them, or
 +mfem-mgis built without AmgX) register nothing.
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index fe794dbd22..ca30a27853 100644
+index a52ef78de4..d429c8f769 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -108,10 +108,33 @@ Known incompatibilities
-   been removed. :cxx:`getMPIRankForDefaultCommunicator` and
-   :cxx:`getMPISizeForDefaultCommunicator` shall be used instead (see
-   Issue 474).
+@@ -153,10 +153,33 @@ Known incompatibilities
+   :cxx:`AbstractNonLinearEvolutionProblem::getFiniteElementDiscretization`
+   now returns the finite element discretization by value (see Issue
+   490).
 +- The location where a linear solver computes is given by its
 +  description (see :ref:`linear_solvers`), and no longer deduced from its
 +  name: a linear solver registered by the

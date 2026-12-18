@@ -1,4 +1,4 @@
-From 532449c242540e541dd47b6225c6141547fa3b61 Mon Sep 17 00:00:00 2001
+From be5bf79d3c8e3b3b67e7fc15677a565eff5176f2 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 15 Nov 2026 06:46:53 +0100
 Subject: [PATCH] Non linear solvers, residual: work vectors kept between the
@@ -38,10 +38,10 @@ bit for bit.
  9 files changed, 136 insertions(+), 35 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 897b6bc37b..0a1f69eda3 100644
+index d753578ea6..4513e6856a 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -108,6 +108,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -161,6 +161,11 @@ for a detailed description of this version.
  
  ### Changed
  
@@ -54,10 +54,10 @@ index 897b6bc37b..0a1f69eda3 100644
  - the arrays of the materials are stored in the memory of MFEM: after a
    computation on a GPU, a direct access to `s0`, `s1` or `K` on the host
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index f40421cfc1..31635cfe64 100644
+index 7c743863f3..30ee3cfdcb 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -47,6 +47,30 @@ namespace mfem_mgis {
+@@ -48,6 +48,30 @@ namespace mfem_mgis {
    struct LinearSolverHandler;
    struct AbstractNonLinearSolver;
  
@@ -88,7 +88,7 @@ index f40421cfc1..31635cfe64 100644
    /*!
     * \brief class for solving non linear evolution problems.
     *
-@@ -605,11 +629,8 @@ namespace mfem_mgis {
+@@ -626,11 +650,8 @@ namespace mfem_mgis {
      [[nodiscard]] mfem::Operator& getMatrixFreeTangentOperator(
          const mfem::Array<int>& essential_dofs,
          std::function<mfem::Operator&()> f) const;
@@ -103,7 +103,7 @@ index f40421cfc1..31635cfe64 100644
       * \brief number of assemblies of the tangent operator by kernels
       * (`assembleTangentOperatorByKernels`), shared with the operators which
 diff --git a/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx b/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
-index 794e4a4aab..a38bd9db98 100644
+index 91da254675..76f93dbee4 100644
 --- a/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
 +++ b/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
 @@ -8,6 +8,7 @@
@@ -114,7 +114,7 @@ index 794e4a4aab..a38bd9db98 100644
  #include <ostream>
  #include <functional>
  #include "mfem/linalg/solvers.hpp"
-@@ -84,6 +85,40 @@ namespace mfem_mgis {
+@@ -130,6 +131,40 @@ namespace mfem_mgis {
       * \return true on success
       */
      virtual bool processNewUnknownsEstimate(const mfem::Vector& u) const;
@@ -155,10 +155,10 @@ index 794e4a4aab..a38bd9db98 100644
      /*!
       * \return if messages shall be displayed: if the print level is
       * non-negative, on the first process only (on all processes in a
-@@ -128,6 +163,11 @@ namespace mfem_mgis {
-      * the residual at the first iteration.
-      */
-     mutable std::optional<real> reference_residual_norm;
+@@ -315,6 +350,11 @@ namespace mfem_mgis {
+     std::function<std::unique_ptr<AbstractNonLinearSolverConvergenceCriterion>(
+         Context &, std::string_view, const Parameters &)>
+         convergence_criterion_generator;
 +    //! \brief work vectors of the resolutions (see `getWorkVector`)
 +    mutable std::array<mfem::Vector,
 +                       static_cast<std::size_t>(
@@ -166,9 +166,9 @@ index 794e4a4aab..a38bd9db98 100644
 +        work_vectors;
      //! \brief pointer to an execution context
      Context *ctx_ptr = nullptr;
-     /*!
+     //! \brief context used if none was given (see `getExecutionContext`)
 diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
-index 5d7425dc80..bae80d2a2e 100644
+index 68159cc47a..2e27e8cdf7 100644
 --- a/src/FixedPointSolver.cxx
 +++ b/src/FixedPointSolver.cxx
 @@ -598,11 +598,12 @@ namespace mfem_mgis {
@@ -199,10 +199,10 @@ index 5d7425dc80..bae80d2a2e 100644
                J->Mult(c, lr);
                lr -= r;
 diff --git a/src/KINSOLSolver.cxx b/src/KINSOLSolver.cxx
-index 33061a6003..a56e225cc4 100644
+index 1def617631..db8f9b91f9 100644
 --- a/src/KINSOLSolver.cxx
 +++ b/src/KINSOLSolver.cxx
-@@ -444,7 +444,7 @@ namespace mfem_mgis::internals {
+@@ -475,7 +475,7 @@ namespace mfem_mgis::internals {
      auto& log = this->getLogStream();
      const auto shall_print = this->shallPrint();
      // initial residual
@@ -212,7 +212,7 @@ index 33061a6003..a56e225cc4 100644
      const auto initialized = this->callAndHandleFailures([this, &x, &r] {
        if (!this->processNewUnknownsEstimate(x)) {
 diff --git a/src/NewtonSolver.cxx b/src/NewtonSolver.cxx
-index ffa61511ad..6bca09e572 100644
+index 95920e8b7e..af4f2dab09 100644
 --- a/src/NewtonSolver.cxx
 +++ b/src/NewtonSolver.cxx
 @@ -84,14 +84,14 @@ namespace mfem_mgis {
@@ -236,7 +236,7 @@ index ffa61511ad..6bca09e572 100644
        xn.UseDevice(true);
      }
  
-@@ -166,7 +166,8 @@ namespace mfem_mgis {
+@@ -164,7 +164,8 @@ namespace mfem_mgis {
      auto window_norm = norm;
      auto iterations_without_decrease = size_type{};
      auto smallest_norm = norm;
@@ -246,7 +246,7 @@ index ffa61511ad..6bca09e572 100644
      best_x.UseDevice(true);
      best_x = x;
      auto converged_by_stagnation = false;
-@@ -483,7 +484,7 @@ namespace mfem_mgis {
+@@ -484,7 +485,7 @@ namespace mfem_mgis {
        this->prec->Mult(r, c);  // c = [DF(x_i)]^{-1} [F(x_i)-b]
        if ((t != nullptr) && (t->requiresLinearResidualNorm())) {
          // norm of the residual of the linear solve, J c - r
@@ -256,7 +256,7 @@ index ffa61511ad..6bca09e572 100644
          J.Mult(c, lr);
          lr -= r;
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 18bdb6930a..4797d8b3ed 100644
+index 4cbb1449ed..a54753cdbb 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -447,9 +447,10 @@ namespace mfem_mgis {
@@ -355,7 +355,7 @@ index 18bdb6930a..4797d8b3ed 100644
          r.UseDevice(true);
          p.Mult(u1, r);
          // as `mfem::IterativeSolver::Norm`: the residual is null for the
-@@ -1115,7 +1136,8 @@ namespace mfem_mgis {
+@@ -1123,7 +1144,8 @@ namespace mfem_mgis {
          PredictionStrategy::LINEAR_EXTRAPOLATION_PREDICTION) {
        // no linear system is solved
        return computeLinearExtrapolationPrediction<true>(
@@ -365,7 +365,7 @@ index 18bdb6930a..4797d8b3ed 100644
      }
      if (this->linear_solver.get() == nullptr) {
        return ctx.registerErrorMessage("linear solver not initialized");
-@@ -1133,7 +1155,7 @@ namespace mfem_mgis {
+@@ -1141,7 +1163,7 @@ namespace mfem_mgis {
        kernels =
            PredictionKernels{.integrator = this->mgis_integrator,
                              .matrix = &(this->prediction_matrix),
@@ -374,7 +374,7 @@ index 18bdb6930a..4797d8b3ed 100644
      }
      // the non linear solver may provide the linear solver of an elastic
      // prediction at the beginning of the time step
-@@ -1199,7 +1221,7 @@ namespace mfem_mgis {
+@@ -1210,7 +1232,7 @@ namespace mfem_mgis {
          this->getFiniteElementDiscretization(),
          kernels ? this->mgis_integrator : nullptr,
          this->residual_boundary_conditions, this->getFiniteElementSpace(),
@@ -383,7 +383,7 @@ index 18bdb6930a..4797d8b3ed 100644
          addOtherContributions);
    }  // end of Mult
  
-@@ -1592,7 +1614,8 @@ namespace mfem_mgis {
+@@ -1611,7 +1633,8 @@ namespace mfem_mgis {
          PredictionStrategy::LINEAR_EXTRAPOLATION_PREDICTION) {
        // no linear system is solved
        return computeLinearExtrapolationPrediction<false>(
@@ -393,7 +393,7 @@ index 18bdb6930a..4797d8b3ed 100644
      }
      if (this->linear_solver.get() == nullptr) {
        return ctx.registerErrorMessage("linear solver not initialized");
-@@ -1610,7 +1633,7 @@ namespace mfem_mgis {
+@@ -1629,7 +1652,7 @@ namespace mfem_mgis {
        kernels =
            PredictionKernels{.integrator = this->mgis_integrator,
                              .matrix = &(this->prediction_matrix),
@@ -402,7 +402,7 @@ index 18bdb6930a..4797d8b3ed 100644
      }
      // the non linear solver may provide the linear solver of an elastic
      // prediction at the beginning of the time step
-@@ -1671,7 +1694,7 @@ namespace mfem_mgis {
+@@ -1693,7 +1716,7 @@ namespace mfem_mgis {
          this->getFiniteElementDiscretization(),
          kernels ? this->mgis_integrator : nullptr,
          this->residual_boundary_conditions, this->getFiniteElementSpace(),
@@ -412,10 +412,10 @@ index 18bdb6930a..4797d8b3ed 100644
    }  // end of Mult
  
 diff --git a/src/NonLinearSolverBase.cxx b/src/NonLinearSolverBase.cxx
-index c07ea44e3a..5d6c54338b 100644
+index 958f9af486..76b44657a8 100644
 --- a/src/NonLinearSolverBase.cxx
 +++ b/src/NonLinearSolverBase.cxx
-@@ -148,6 +148,15 @@ namespace mfem_mgis {
+@@ -276,6 +276,15 @@ namespace mfem_mgis {
      this->oper->Mult(u, r);
    }  // end of computeResidual
  
@@ -432,10 +432,10 @@ index c07ea44e3a..5d6c54338b 100644
        const mfem::Vector &u) const {
      auto profiler =
 diff --git a/src/PETScSNESSolver.cxx b/src/PETScSNESSolver.cxx
-index 588dc6fc62..6ea5a15505 100644
+index ec58d5e0a1..7224180b2d 100644
 --- a/src/PETScSNESSolver.cxx
 +++ b/src/PETScSNESSolver.cxx
-@@ -691,7 +691,7 @@ namespace mfem_mgis::internals {
+@@ -735,7 +735,7 @@ namespace mfem_mgis::internals {
      auto& log = this->getLogStream();
      const auto shall_print = this->shallPrint();
      // initial residual

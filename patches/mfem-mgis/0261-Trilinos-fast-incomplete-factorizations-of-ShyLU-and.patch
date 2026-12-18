@@ -1,4 +1,4 @@
-From 3720cb0068cc4f98ca70f85b1ac359f30b646f2c Mon Sep 17 00:00:00 2001
+From ed890a946bfa8af573c7d324622dfa56a52c8c84 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 16 Oct 2026 18:06:25 +0200
 Subject: [PATCH] Trilinos: fast incomplete factorizations of ShyLU and block
@@ -114,7 +114,7 @@ index 28ca7f6c2b..c13c0f85a2 100644
  # searched next to the library of MAGMA which MFEM uses for its batched
  # dense algebra (given by its full path, or by a -L flag followed by
 diff --git a/docs/source/installation_guide/installation_guide.rst b/docs/source/installation_guide/installation_guide.rst
-index fea9a6efb5..e134d6db3d 100644
+index dca222251b..8cb690a143 100644
 --- a/docs/source/installation_guide/installation_guide.rst
 +++ b/docs/source/installation_guide/installation_guide.rst
 @@ -179,6 +179,8 @@ CMake options
@@ -346,10 +346,10 @@ index 6f8993154d..28736577f9 100644
  host in this case (the distance Laplacian with weights of MueLu 17.2.1
  allocates its weights in the default memory space, on the GPU). The
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index 6bf6fb693f..e415ed523d 100644
+index 5b588f2be9..953f70bafd 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -182,7 +182,12 @@ FROSch (:cxx:`FROSch`) are available in parallel when mfem-mgis is
+@@ -227,7 +227,12 @@ FROSch (:cxx:`FROSch`) are available in parallel when mfem-mgis is
  built with Trilinos (CMake option :code:`enable-trilinos`), in the
  numerical type of mfem-mgis (:code:`float` requiring Tpetra instantiated
  for it, a combination which is not tested). They compute on the GPU when
@@ -364,10 +364,10 @@ index 6bf6fb693f..e415ed523d 100644
  
  Linear solvers and preconditioners of Ginkgo
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 1cd4ae3a79..a9312acfc3 100644
+index 7c13016cc5..1655a58acb 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -294,6 +294,10 @@ if(MFEM_MGIS_HAVE_TRILINOS)
+@@ -298,6 +298,10 @@ if(MFEM_MGIS_HAVE_TRILINOS)
    add_library(MFEMMGISTrilinos SHARED TrilinosBackend.cxx
                TrilinosTpetraBackendDefaultNode.cxx
                TrilinosTpetraBackendHostNode.cxx)
@@ -378,7 +378,7 @@ index 1cd4ae3a79..a9312acfc3 100644
    target_link_libraries(MFEMMGISTrilinos PRIVATE
                          Trilinos::all_selected_libs MPI::MPI_CXX)
    kokkos_compilation(TARGET MFEMMGISTrilinos)
-@@ -321,6 +325,9 @@ if(MFEM_MGIS_HAVE_TRILINOS)
+@@ -325,6 +329,9 @@ if(MFEM_MGIS_HAVE_TRILINOS)
    foreach(_target MFEMMGIS MFEMMGISTrilinos)
      target_compile_definitions(${_target} PRIVATE
        MFEM_MGIS_TRILINOS_REAL_TYPE=${MFEM_MGIS_REAL_TYPE})
@@ -1140,10 +1140,10 @@ index e12047cc97..6f89788ec2 100644
    }  // end of makeIfpack2Preconditioner
  
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index c599087a8b..7b71a200dc 100644
+index 8050ce0ef4..24d46142c9 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1949,6 +1949,9 @@ endif()
+@@ -2037,6 +2037,9 @@ endif()
  # unknown
  if(MFEM_MGIS_HAVE_TRILINOS)
    add_test_executable(TrilinosSolversTest)

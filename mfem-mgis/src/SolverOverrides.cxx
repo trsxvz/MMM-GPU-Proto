@@ -351,15 +351,45 @@ namespace mfem_mgis::internals {
     }
   }  // end of reportNonLinearSolverOverride
 
+  /*!
+   * \return true if a parameter of the program configures the convergence
+   * criteria in a way which is mutually exclusive with the one chosen by the
+   * options of the non linear solver override (tolerances of the default
+   * criterion, `ConvergenceCriterion` or `ConvergenceCriteria`)
+   * \param[in] n: name of the parameter
+   * \param[in] options: options of the non linear solver override
+   */
+  static bool isExcludedByConvergenceOptions(const std::string_view n,
+                                             const Parameters& options) {
+    if ((n == "RelativeTolerance") || (n == "AbsoluteTolerance")) {
+      return contains(options, "ConvergenceCriterion") ||
+             contains(options, "ConvergenceCriteria");
+    }
+    if ((n == "ConvergenceCriterion") || (n == "ConvergenceCriteria")) {
+      return contains(options, "RelativeTolerance") ||
+             contains(options, "AbsoluteTolerance") ||
+             contains(options, n == "ConvergenceCriterion"
+                                   ? "ConvergenceCriteria"
+                                   : "ConvergenceCriterion");
+    }
+    return false;
+  }  // end of isExcludedByConvergenceOptions
+
   Parameters mergeNonLinearSolverOverrideOptions(const Parameters& p) {
-    auto merged = p;
     const auto& o = getNonLinearSolverOverride();
-    if (o.has_value()) {
-      // the other options of the override were applied when it was built
-      for (const auto& [n, v] : o->options) {
-        if (contains(p, n)) {
-          merged.replaceOrInsert(n, v);
-        }
+    if (!o.has_value()) {
+      return p;
+    }
+    auto merged = Parameters{};
+    for (const auto& [n, v] : p) {
+      if (!isExcludedByConvergenceOptions(n, o->options)) {
+        merged.insert(may_throw, n, v);
+      }
+    }
+    // the other options of the override were applied when it was built
+    for (const auto& [n, v] : o->options) {
+      if (contains(p, n)) {
+        merged.replaceOrInsert(n, v);
       }
     }
     return merged;
@@ -369,6 +399,8 @@ namespace mfem_mgis::internals {
   splitNonLinearSolverParameters(const Parameters& p) {
     auto common = getIterativeSolverParametersList();
     common.push_back("DiscardLinearSolverFailure");
+    common.push_back("ConvergenceCriterion");
+    common.push_back("ConvergenceCriteria");
     const auto& o = getNonLinearSolverOverride();
     auto r = std::pair<Parameters, std::vector<std::string>>{};
     for (const auto& [n, v] : p) {

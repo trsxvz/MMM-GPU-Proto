@@ -1,4 +1,4 @@
-From e30072f2d7355e553e9d10bc10e4b8ab6f7eafe0 Mon Sep 17 00:00:00 2001
+From a3eb8877428e5cf9f211dfd5b947f3966a258c54 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 16 Oct 2026 04:07:21 +0200
 Subject: [PATCH] Solvers and preconditioners of Trilinos
@@ -113,7 +113,7 @@ index 3e84fb98d7..3329db852a 100644
  (:file:`src/SuperLUSolvers.cxx`), STRUMPACK
  (:file:`src/STRUMPACKSolvers.cxx`), oneMKL
 diff --git a/docs/source/installation_guide/installation_guide.rst b/docs/source/installation_guide/installation_guide.rst
-index 136df13f28..84319ca391 100644
+index 074f7b5175..c3f72d0367 100644
 --- a/docs/source/installation_guide/installation_guide.rst
 +++ b/docs/source/installation_guide/installation_guide.rst
 @@ -177,6 +177,8 @@ CMake options
@@ -389,10 +389,10 @@ index 243185f96e..96d85b0e4c 100644
  
  Direct solvers of SuperLU_DIST and STRUMPACK
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index 0b8da1be3c..bb33cc9824 100644
+index 4e476c8323..1c7d4faa0e 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -151,6 +151,19 @@ the rigid body modes are given to the preconditioners of PETSc (GAMG).
+@@ -196,6 +196,19 @@ the rigid body modes are given to the preconditioners of PETSc (GAMG).
  They compute on the host, the matrices of hypre being copied without
  initializing the GPU. See :ref:`petsc_linear_solvers`.
  
@@ -413,7 +413,7 @@ index 0b8da1be3c..bb33cc9824 100644
  --------------------------------------------
  
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 3b4417add5..8a269bf11b 100644
+index 3246e81000..dd0dea35b1 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -67,6 +67,7 @@ list(APPEND MFEMMGIS_SOURCES
@@ -424,7 +424,7 @@ index 3b4417add5..8a269bf11b 100644
    HypreMatrixPattern.cxx
    MUMPSSolvers.cxx
    CuDSSSolvers.cxx
-@@ -275,6 +276,35 @@ if(MFEM_MGIS_HAVE_KOKKOS)
+@@ -279,6 +280,35 @@ if(MFEM_MGIS_HAVE_KOKKOS)
    target_link_libraries(MFEMMGIS PRIVATE MFEMMGISKokkos)
    target_compile_definitions(MFEMMGIS PRIVATE MFEM_MGIS_HAVE_KOKKOS)
  endif()

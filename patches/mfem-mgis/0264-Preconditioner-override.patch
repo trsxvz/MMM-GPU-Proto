@@ -1,4 +1,4 @@
-From 96d995384db1ddd8ed6c9f456f9766e89ba722b4 Mon Sep 17 00:00:00 2001
+From b0a0eb3fa74eefe71e1d271ec641d1c83322e4c0 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 16 Oct 2026 20:03:55 +0200
 Subject: [PATCH] Preconditioner override
@@ -153,10 +153,10 @@ index 23af0183c5..67d3a5605e 100644
  Linear solvers
  ==============
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index 3483173493..17792a749d 100644
+index 2669050f9f..a3799bde06 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -135,15 +135,17 @@ message. The available linear solvers and preconditioners are listed in
+@@ -180,15 +180,17 @@ message. The available linear solvers and preconditioners are listed in
  :ref:`linear_solvers`; the solvers of each library are registered by a
  module (see :ref:`linear_solver_modules`).
  
@@ -762,10 +762,10 @@ index 44a6e271e7..0e6a3d5e29 100644
  }  // end of namespace mfem_mgis::internals
  
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 4a00da7662..d9ee9e808f 100644
+index 857a47f89c..091b48ba43 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
-@@ -1214,6 +1214,11 @@ namespace mfem_mgis {
+@@ -1225,6 +1225,11 @@ namespace mfem_mgis {
            "the linear solver built by the program");
        return this->setLinearSolver(ctx, "", Parameters{});
      }
@@ -777,7 +777,7 @@ index 4a00da7662..d9ee9e808f 100644
      if (isInvalid(s)) {
        return ctx.registerErrorMessage("invalid linear solver");
      }
-@@ -1223,15 +1228,28 @@ namespace mfem_mgis {
+@@ -1234,15 +1239,28 @@ namespace mfem_mgis {
  
    bool NonLinearEvolutionProblemImplementation<true>::setLinearSolver(
        Context& ctx, std::string_view n0, const Parameters& p0) noexcept {
@@ -810,7 +810,7 @@ index 4a00da7662..d9ee9e808f 100644
        }
        return false;
      }
-@@ -1702,6 +1720,11 @@ namespace mfem_mgis {
+@@ -1724,6 +1742,11 @@ namespace mfem_mgis {
            "the linear solver built by the program");
        return this->setLinearSolver(ctx, "", Parameters{});
      }
@@ -822,7 +822,7 @@ index 4a00da7662..d9ee9e808f 100644
      if (isInvalid(s)) {
        return ctx.registerErrorMessage("invalid linear solver");
      }
-@@ -1711,15 +1734,28 @@ namespace mfem_mgis {
+@@ -1733,15 +1756,28 @@ namespace mfem_mgis {
  
    bool NonLinearEvolutionProblemImplementation<false>::setLinearSolver(
        Context& ctx, std::string_view n0, const Parameters& p0) noexcept {
@@ -856,7 +856,7 @@ index 4a00da7662..d9ee9e808f 100644
        return false;
      }
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index c4acd71431..fce837fc96 100644
+index b9cda4e9a4..5895ae5830 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -153,7 +153,58 @@ if(MFEM_MGIS_HAVE_TFEL)
@@ -918,7 +918,7 @@ index c4acd71431..fce837fc96 100644
    endif(MFEM_MGIS_HAVE_TFEL_UTILITIES)
  
    # UniaxialTensileTest executable
-@@ -1499,6 +1550,15 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1587,6 +1638,15 @@ if(MFEM_MGIS_HAVE_TFEL)
      add_execution_settings_refusal_test(
        linear-solver-override-twice "--linear-solver-override is given twice"
        --linear-solver-override CGSolver --linear-solver-override CGSolver)

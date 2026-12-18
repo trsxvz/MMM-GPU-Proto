@@ -1,4 +1,4 @@
-From 329fd7e3dff7c45615a6f240f4ba5f927e327d3f Mon Sep 17 00:00:00 2001
+From 2a93606cfd0a03d80be96bde15cfbfb352a0c1b5 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 18 Nov 2026 17:47:56 +0100
 Subject: [PATCH] Polycrystal: displacement and stresses exported to ParaView

@@ -70,8 +70,8 @@ esac
 # CUDA 12.9 of the SDK (AdaptiveCpp of install/, clang CUDA)
 export PROTO_CUDA129=$PROTO_NVHPC/cuda/12.9
 # HIP on NVIDIA GPUs
-# hipcc uses nvcc on the NVIDIA platform. HIP_COMPILER must not be set:
-# MFront uses this variable to select the HIP compiler (instead of hipcc).
+# hipcc uses nvcc on the NVIDIA platform. HIP_COMPILER, which hipcc reads,
+# must not be set.
 export HIP_PLATFORM=nvidia CUDA_PATH=$PROTO_HIP_CUDA
 unset HIP_COMPILER
 unset LD_LIBRARY_PATH

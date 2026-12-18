@@ -1,4 +1,4 @@
-From 85cc1339976f2b60b99d19d4eaf95b9867bd0f0c Mon Sep 17 00:00:00 2001
+From e58083fd396ae7db11e7a3ff627f4fa10f2b9b80 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 20:55:35 +0200
 Subject: [PATCH] PETSc copy and BoomerAMG elasticity: second review
@@ -19,10 +19,10 @@ Subject: [PATCH] PETSc copy and BoomerAMG elasticity: second review
  4 files changed, 26 insertions(+), 11 deletions(-)
 
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index 2ccbebabbc..0b8da1be3c 100644
+index 847dc93335..4e476c8323 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -184,9 +184,9 @@ and transposed interpolations kept. The values of the
+@@ -229,9 +229,9 @@ and transposed interpolations kept. The values of the
  Krylov dimensions of :cxx:`HypreFGMRES` lower than one are now refused, as
  well as the :cxx:`Elasticity` strategy of BoomerAMG for unknowns whose
  number of components is not the dimension of the mesh, or a mesh whose

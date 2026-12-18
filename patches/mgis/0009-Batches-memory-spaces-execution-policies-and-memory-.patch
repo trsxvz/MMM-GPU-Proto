@@ -1,4 +1,4 @@
-From 20403f258282f1ba884a7ceed4981a6a96a32dac Mon Sep 17 00:00:00 2001
+From a4b7787f6cb8bfc4141d9e45e52a3de0bb535961 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 8 Oct 2026 13:55:03 +0200
 Subject: [PATCH] Batches: memory spaces, execution policies and memory
@@ -46,7 +46,7 @@ Subject: [PATCH] Batches: memory spaces, execution policies and memory
  .../MGIS/Behaviour/MaterialDataManager.hxx    |  28 +-
  .../MGIS/Behaviour/MaterialStateManager.hxx   |  36 +-
  include/MGIS/Behaviour/MemoryLocation.hxx     |  24 +-
- include/MGIS/LibrariesManager.hxx             |  89 ++++-
+ include/MGIS/LibrariesManager.hxx             |  80 +++-
  .../CUDAManagedMemoryResource.hxx             |  53 +++
  .../HIPManagedMemoryResource.hxx              |  53 +++
  .../KokkosSharedSpaceMemoryResource.hxx       |  56 +++
@@ -54,10 +54,10 @@ Subject: [PATCH] Batches: memory spaces, execution policies and memory
  src/Behaviour.cxx                             | 214 ++++++----
  src/BehaviourDescription.cxx                  |  16 +
  src/Integrate.cxx                             | 373 ++++++++++++------
- src/LibrariesManager.cxx                      | 202 +++++++---
+ src/LibrariesManager.cxx                      | 196 ++++++---
  src/MaterialDataManager.cxx                   |  82 ++--
- src/MaterialStateManager.cxx                  |  75 +++-
- 24 files changed, 1319 insertions(+), 372 deletions(-)
+ src/MaterialStateManager.cxx                  |  77 +++-
+ 24 files changed, 1305 insertions(+), 373 deletions(-)
  create mode 100644 include/MGIS/MemoryResources/CUDAManagedMemoryResource.hxx
  create mode 100644 include/MGIS/MemoryResources/HIPManagedMemoryResource.hxx
  create mode 100644 include/MGIS/MemoryResources/KokkosSharedSpaceMemoryResource.hxx
@@ -123,10 +123,10 @@ index c9546042..2ee41df0 100644
    endif(backend STREQUAL "stlpar")
  endfunction(mfront_generic_parallel_behaviours_check_library)
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index 49a93b36..448a362c 100644
+index bc925505..005b5052 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
-@@ -44,6 +44,10 @@ mgis_header(MGIS/Behaviour BatchDataView.hxx)
+@@ -46,6 +46,10 @@ mgis_header(MGIS/Behaviour BatchDataView.hxx)
  mgis_header(MGIS/Behaviour BatchBehaviourFctPtr.hxx)
  mgis_header(MGIS/Behaviour BatchExecutionPolicy.hxx)
  mgis_header(MGIS/Behaviour MemoryLocation.hxx)
@@ -385,7 +385,7 @@ index 7c545a20..ada9d024 100644
     * \brief set the value of a parameter
     * \param[in] b: behaviour description
 diff --git a/include/MGIS/Behaviour/BehaviourDescription.hxx b/include/MGIS/Behaviour/BehaviourDescription.hxx
-index f96a2c9d..34b8b750 100644
+index fd0b2e71..8631e095 100644
 --- a/include/MGIS/Behaviour/BehaviourDescription.hxx
 +++ b/include/MGIS/Behaviour/BehaviourDescription.hxx
 @@ -20,6 +20,7 @@
@@ -585,7 +585,7 @@ index e613a3e7..6f6a2d32 100644
      return b.b(&d);
    }  // end of integrate
 diff --git a/include/MGIS/Behaviour/MaterialDataManager.hxx b/include/MGIS/Behaviour/MaterialDataManager.hxx
-index f6946468..ead5c86d 100644
+index e2334029..2073112b 100644
 --- a/include/MGIS/Behaviour/MaterialDataManager.hxx
 +++ b/include/MGIS/Behaviour/MaterialDataManager.hxx
 @@ -19,6 +19,7 @@
@@ -596,9 +596,9 @@ index f6946468..ead5c86d 100644
  #ifdef MGIS_HAVE_HDF5
  #include "MGIS/Utilities/HDF5Forward.hxx"
  #endif /* MGIS_HAVE_HDF5 */
-@@ -99,13 +100,21 @@ namespace mgis::behaviour {
+@@ -115,13 +116,21 @@ namespace mgis::behaviour {
       */
-     MaterialStateManagerInitializer s1;
+     std::shared_ptr<void> speed_of_sound_owner = {};
      /*!
 -     * \brief location of the arrays given by this initializer. If it is not
 -     * the memory of the host, all the arrays of the states and the arrays of
@@ -623,7 +623,7 @@ index f6946468..ead5c86d 100644
    };  // end of MaterialDataManagerInitializer
  
    /*!
-@@ -268,9 +277,14 @@ namespace mgis::behaviour {
+@@ -301,9 +310,14 @@ namespace mgis::behaviour {
  
     private:
      //! \brief values of the stiffness matrices, if hold internally.
@@ -641,7 +641,7 @@ index f6946468..ead5c86d 100644
      std::map<std::thread::id, std::unique_ptr<BehaviourIntegrationWorkSpace>>
          iwks;
 diff --git a/include/MGIS/Behaviour/MaterialStateManager.hxx b/include/MGIS/Behaviour/MaterialStateManager.hxx
-index 22336547..feabdaf3 100644
+index 4a543764..71874572 100644
 --- a/include/MGIS/Behaviour/MaterialStateManager.hxx
 +++ b/include/MGIS/Behaviour/MaterialStateManager.hxx
 @@ -27,6 +27,7 @@
@@ -660,7 +660,7 @@ index 22336547..feabdaf3 100644
  #endif /* MGIS_FUNCTION_SUPPORT */
  
  namespace mgis::behaviour {
-@@ -204,6 +206,23 @@ namespace mgis::behaviour {
+@@ -235,6 +237,23 @@ namespace mgis::behaviour {
      MaterialStateManager(const Behaviour&,
                           const size_type,
                           const MaterialStateManagerInitializer&);
@@ -684,7 +684,7 @@ index 22336547..feabdaf3 100644
      //
      MaterialStateManager(MaterialStateManager&&) = delete;
      MaterialStateManager(const MaterialStateManager&) = delete;
-@@ -267,18 +286,23 @@ namespace mgis::behaviour {
+@@ -298,18 +317,23 @@ namespace mgis::behaviour {
      const size_type n;
      //! underlying behaviour
      const Behaviour& b;
@@ -710,10 +710,10 @@ index 22336547..feabdaf3 100644
      //! \brief value of the dissipated energies, if hold internally
 -    std::vector<mgis::real> dissipated_energies_values;
 +    std::pmr::vector<mgis::real> dissipated_energies_values;
-   };  // end of struct MaterialStateManager
- 
-   /*!
-@@ -423,7 +447,7 @@ namespace mgis::behaviour {
+     /*!
+      * \brief objects owning the externally allocated memory given by the
+      * initializer, if any
+@@ -459,7 +483,7 @@ namespace mgis::behaviour {
    /*!
     * \brief set the mass density
     * \param[in] m: material state manager
@@ -772,26 +772,10 @@ index 27401d53..5376fbf6 100644
  
  #endif /* LIB_MGIS_BEHAVIOUR_MEMORYLOCATION_HXX */
 diff --git a/include/MGIS/LibrariesManager.hxx b/include/MGIS/LibrariesManager.hxx
-index a103f117..ad5270c8 100644
+index 907adb21..bd55b6b6 100644
 --- a/include/MGIS/LibrariesManager.hxx
 +++ b/include/MGIS/LibrariesManager.hxx
-@@ -109,6 +109,15 @@ namespace mgis {
-      */
-     unsigned short getGenericParallelAPIVersion(const std::string &,
-                                                 const std::string &);
-+    /*!
-+     * \return the memory space in which the fields given to the functions
-+     * of an entry point generated by the `generic-parallel` interface must be
-+     * located (`host`, `device` or `any`)
-+     * \param[in] l: library name
-+     * \param[in] n: entry point name
-+     */
-+    std::string getGenericParallelMemorySpace(const std::string &,
-+                                              const std::string &);
-     /*!
-      * \return the author of the `MFront` file
-      * \param[in] l: library name
-@@ -207,21 +216,71 @@ namespace mgis {
+@@ -258,21 +258,71 @@ namespace mgis {
                                      const std::string &,
                                      const Hypothesis);
      /*!
@@ -870,7 +854,7 @@ index a103f117..ad5270c8 100644
      /*!
       * \return the initialize functions associated with a the behaviour
       * \param[in] l: library
-@@ -867,6 +926,22 @@ namespace mgis {
+@@ -918,6 +968,22 @@ namespace mgis {
                               const std::string &,
                               const std::string &,
                               const bool);
@@ -1146,7 +1130,7 @@ index 00000000..bfa71153
 +
 +#endif /* LIB_MGIS_MEMORYRESOURCES_SYCLSHAREDMEMORYRESOURCE_HXX */
 diff --git a/src/Behaviour.cxx b/src/Behaviour.cxx
-index 3b79b4ef..133a3dfd 100644
+index 11fd8d8b..be6c853c 100644
 --- a/src/Behaviour.cxx
 +++ b/src/Behaviour.cxx
 @@ -109,30 +109,6 @@ namespace mgis::behaviour {
@@ -1261,7 +1245,7 @@ index 3b79b4ef..133a3dfd 100644
 +                  "orthotropic or has not been generated by the "
 +                  "generic-parallel interface)");
      }
-     const auto nipts = checkRotateFunctionInputs(m, dest, src, vsize);
+     const auto nipts = checkRotateFunctionInputs(m, "values", dest, src, vsize);
      if ((r.size() != 9) && (r.size() != 9 * nipts)) {
 @@ -480,7 +454,9 @@ namespace mgis::behaviour {
      d.number_of_points = nipts;
@@ -1532,11 +1516,11 @@ index 3b79b4ef..133a3dfd 100644
      auto &lm = mgis::LibrariesManager::get();
      lm.setParameter(b.library, b.behaviour, b.hypothesis, n, v);
 diff --git a/src/BehaviourDescription.cxx b/src/BehaviourDescription.cxx
-index e2f695f1..c99458b5 100644
+index 5f1b3bdb..d5120f74 100644
 --- a/src/BehaviourDescription.cxx
 +++ b/src/BehaviourDescription.cxx
 @@ -127,6 +127,18 @@ namespace mgis::behaviour {
-     return d.interface == "GenericParallel";
+     return d.mfront_interface == "GenericParallel";
    }  // end of isGenericParallelBehaviour
  
 +  bool isMemoryLocationAccessible(const BehaviourDescription &d,
@@ -2216,7 +2200,7 @@ index 96401994..96f9f02a 100644
      // get number of threads
      const auto nth = p.getNumberOfThreads();
 diff --git a/src/LibrariesManager.cxx b/src/LibrariesManager.cxx
-index 7601b49a..8c5f5112 100644
+index 1d9f32f3..4c654da7 100644
 --- a/src/LibrariesManager.cxx
 +++ b/src/LibrariesManager.cxx
 @@ -60,6 +60,52 @@ namespace mgis {
@@ -2272,7 +2256,7 @@ index 7601b49a..8c5f5112 100644
    static LibrariesManager::libhandler load_library(const std::string &l) {
      // never unloaded, nor their dependencies: unloading them at the exit of
      // the program may unload a runtime whose threads are still running (for
-@@ -355,25 +401,75 @@ namespace mgis {
+@@ -413,25 +459,75 @@ namespace mgis {
    }  // end of getBatchBehaviourPostProcessing
  
    mgis::behaviour::BatchRotationFctPtr
@@ -2356,7 +2340,7 @@ index 7601b49a..8c5f5112 100644
    std::vector<std::string> LibrariesManager::getBehaviourPostProcessings(
        const std::string &l, const std::string &b, const Hypothesis h) {
      return this->getNames(l, b, h, "PostProcessings");
-@@ -448,6 +544,9 @@ namespace mgis {
+@@ -506,6 +602,9 @@ namespace mgis {
    mgis::behaviour::RotateArrayOfBehaviourGradientsFctPtr
    LibrariesManager::getRotateArrayOfBehaviourGradientsFunction(
        const std::string &l, const std::string &b, const Hypothesis h) {
@@ -2366,7 +2350,7 @@ index 7601b49a..8c5f5112 100644
      const auto hn = toString(h);
  
      const auto f = b + "_" + hn + "_rotateArrayOfGradients";
-@@ -488,6 +587,10 @@ namespace mgis {
+@@ -546,6 +645,10 @@ namespace mgis {
    mgis::behaviour::RotateArrayOfBehaviourThermodynamicForcesFctPtr
    LibrariesManager::getRotateArrayOfBehaviourThermodynamicForcesFunction(
        const std::string &l, const std::string &b, const Hypothesis h) {
@@ -2377,7 +2361,7 @@ index 7601b49a..8c5f5112 100644
      const auto hn = toString(h);
      const auto f = b + "_" + hn + "_rotateArrayOfThermodynamicForces";
      const auto p = this->getSymbolAddress(l, f);
-@@ -513,18 +616,8 @@ namespace mgis {
+@@ -571,18 +674,8 @@ namespace mgis {
          "LibrariesManager::getRotateBehaviourThermodynamicForcesFunction", l, b,
          false);
      const auto hn = toString(h);
@@ -2398,7 +2382,7 @@ index 7601b49a..8c5f5112 100644
      const auto f = b + "_" + hn + "_rotateThermodynamicForces_" + suffix;
      const auto p = this->getSymbolAddress(l, f);
      if (p == nullptr) {
-@@ -544,19 +637,15 @@ namespace mgis {
+@@ -602,19 +695,15 @@ namespace mgis {
        const std::string &b,
        const Hypothesis h,
        const mgis::behaviour::FiniteStrainBehaviourOptions::StressMeasure s) {
@@ -2426,7 +2410,7 @@ index 7601b49a..8c5f5112 100644
      const auto f = b + "_" + hn + "_rotateArrayOfThermodynamicForces_" + suffix;
      const auto p = this->getSymbolAddress(l, f);
      if (p == nullptr) {
-@@ -594,6 +683,10 @@ namespace mgis {
+@@ -652,6 +741,10 @@ namespace mgis {
    mgis::behaviour::RotateArrayOfBehaviourTangentOperatorBlocksFctPtr
    LibrariesManager::getRotateArrayOfBehaviourTangentOperatorBlocksFunction(
        const std::string &l, const std::string &b, const Hypothesis h) {
@@ -2437,7 +2421,7 @@ index 7601b49a..8c5f5112 100644
      const auto hn = toString(h);
      const auto f = b + "_" + hn + "_rotateArrayOfTangentOperatorBlocks";
      const auto p = this->getSymbolAddress(l, f);
-@@ -619,20 +712,8 @@ namespace mgis {
+@@ -677,20 +770,8 @@ namespace mgis {
          "LibrariesManager::getRotateBehaviourTangentOperatorBlocksFunction", l,
          b, false);
      const auto hn = toString(h);
@@ -2460,7 +2444,7 @@ index 7601b49a..8c5f5112 100644
      const auto f = b + "_" + hn + "_rotateTangentOperatorBlocks_" + suffix;
      const auto p = this->getSymbolAddress(l, f);
      if (p == nullptr) {
-@@ -652,22 +733,15 @@ namespace mgis {
+@@ -710,22 +791,15 @@ namespace mgis {
        const std::string &b,
        const Hypothesis h,
        const mgis::behaviour::FiniteStrainBehaviourOptions::TangentOperator t) {
@@ -2491,24 +2475,11 @@ index 7601b49a..8c5f5112 100644
      const auto f =
          b + "_" + hn + "_rotateArrayOfTangentOperatorBlocks_" + suffix;
      const auto p = this->getSymbolAddress(l, f);
-@@ -781,6 +855,12 @@ namespace mgis {
-         this->extract<unsigned short>(l, n + "_generic_parallel_api_version"));
-   }  // end of getGenericParallelAPIVersion
- 
-+  std::string LibrariesManager::getGenericParallelMemorySpace(
-+      const std::string &l, const std::string &n) {
-+    return *(
-+        this->extract<const char *>(l, n + "_generic_parallel_memory_space"));
-+  }  // end of getGenericParallelMemorySpace
-+
-   void LibrariesManager::checkBatchInterface(const char *const m,
-                                              const std::string &l,
-                                              const std::string &n,
 diff --git a/src/MaterialDataManager.cxx b/src/MaterialDataManager.cxx
-index 699b1647..3a53cc84 100644
+index 7651b16a..78ead4f2 100644
 --- a/src/MaterialDataManager.cxx
 +++ b/src/MaterialDataManager.cxx
-@@ -54,36 +54,16 @@ namespace mgis::behaviour {
+@@ -55,36 +55,16 @@ namespace mgis::behaviour {
        const Behaviour& behaviour,
        const size_type s,
        const MaterialDataManagerInitializer& i)
@@ -2550,9 +2521,9 @@ index 699b1647..3a53cc84 100644
 +        speed_of_sound_values(K_values.get_allocator()),
 +        allocates_in_memory_location(canAllocateIn(i.location, i.resource)) {
      if (!i.K.empty()) {
-       this->useExternalArrayOfTangentOperatorBlocks(i.K);
+       this->useExternalArrayOfTangentOperatorBlocks(i.K, i.K_owner);
      }
-@@ -94,7 +74,7 @@ namespace mgis::behaviour {
+@@ -96,7 +76,7 @@ namespace mgis::behaviour {
  
    static void allocateArrayWithoutSynchronization(
        std::span<real>& v,
@@ -2561,7 +2532,7 @@ index 699b1647..3a53cc84 100644
        const mgis::size_type s) {
      if (v.empty()) {
        constexpr const auto zero = real{0};
-@@ -103,9 +83,10 @@ namespace mgis::behaviour {
+@@ -105,9 +85,10 @@ namespace mgis::behaviour {
      }
    }  // end of allocateArrayWithoutSynchronization
  
@@ -2575,7 +2546,7 @@ index 699b1647..3a53cc84 100644
      static std::mutex mt;
      std::lock_guard<std::mutex> lock(mt);
      allocateArrayWithoutSynchronization(v, values, s);
-@@ -117,23 +98,27 @@ namespace mgis::behaviour {
+@@ -119,23 +100,27 @@ namespace mgis::behaviour {
  
    /*!
     * \brief check that an array can be allocated by a material data manager,
@@ -2613,7 +2584,7 @@ index 699b1647..3a53cc84 100644
      if (this->thread_safe) {
        allocateArrayWithSynchronization(this->K, this->K_values,
                                         this->n * this->K_stride);
-@@ -160,7 +145,8 @@ namespace mgis::behaviour {
+@@ -164,7 +149,8 @@ namespace mgis::behaviour {
    }  // end of useExternalArrayOfTangentOperatorBlocks
  
    void MaterialDataManager::allocateArrayOfSpeedOfSounds() {
@@ -2623,7 +2594,7 @@ index 699b1647..3a53cc84 100644
      if (this->thread_safe) {
        allocateArrayWithSynchronization(this->speed_of_sound,
                                         this->speed_of_sound_values, this->n);
-@@ -219,7 +205,7 @@ namespace mgis::behaviour {
+@@ -226,7 +212,7 @@ namespace mgis::behaviour {
     */
    static void checkHostAccess(const char* const f,
                                const MaterialDataManager& m) {
@@ -2632,7 +2603,7 @@ index 699b1647..3a53cc84 100644
        mgis::raise(std::string{f} +
                    ": the arrays of the material data manager are located in "
                    "the memory of a device, which is not accessible by the "
-@@ -260,6 +246,11 @@ namespace mgis::behaviour {
+@@ -267,6 +253,11 @@ namespace mgis::behaviour {
              const MaterialDataManager& m,
              const MaterialDataManagerSavingOptions& opts) MGIS_NOEXCEPT {
      using namespace mgis::utilities::hdf5;
@@ -2644,7 +2615,7 @@ index 699b1647..3a53cc84 100644
      // group for the state at the beginning of the time step
      if ((opts.allow_overwrite) && (!unlinkIfExists(ctx, g, "s0"))) {
        return false;
-@@ -291,6 +282,11 @@ namespace mgis::behaviour {
+@@ -298,6 +289,11 @@ namespace mgis::behaviour {
                 const H5::Group& g,
                 const MaterialDataManagerRestoreOptions& opts) MGIS_NOEXCEPT {
      using namespace mgis::utilities::hdf5;
@@ -2657,10 +2628,10 @@ index 699b1647..3a53cc84 100644
      auto og_s0 = openGroup(ctx, g, "s0");
      if (isInvalid(og_s0)) {
 diff --git a/src/MaterialStateManager.cxx b/src/MaterialStateManager.cxx
-index 0e46615d..b03b6e73 100644
+index d9d57a90..e258992b 100644
 --- a/src/MaterialStateManager.cxx
 +++ b/src/MaterialStateManager.cxx
-@@ -49,7 +49,8 @@ namespace mgis::behaviour {
+@@ -64,7 +64,8 @@ namespace mgis::behaviour {
          n(s),
          b(behaviour) {
      auto init = [this](std::span<mgis::real>& view,
@@ -2668,9 +2639,9 @@ index 0e46615d..b03b6e73 100644
 +                       std::pmr::vector<mgis::real>& values,
 +                       const size_type vs) {
        constexpr const auto zero = real{0};
+       checkArraySize(this->n, vs);
        values.resize(this->n * vs, zero);
-       view = std::span<mgis::real>(values);
-@@ -79,6 +80,15 @@ namespace mgis::behaviour {
+@@ -95,6 +96,15 @@ namespace mgis::behaviour {
        const Behaviour& behaviour,
        const size_type s,
        const MaterialStateManagerInitializer& i)
@@ -2686,14 +2657,15 @@ index 0e46615d..b03b6e73 100644
        : gradients_stride(
              getArraySize(behaviour.gradients, behaviour.hypothesis)),
          thermodynamic_forces_stride(
-@@ -86,12 +96,27 @@ namespace mgis::behaviour {
+@@ -102,14 +112,29 @@ namespace mgis::behaviour {
          internal_state_variables_stride(
              getArraySize(behaviour.isvs, behaviour.hypothesis)),
          n(s),
 -        b(behaviour) {
 -    auto init = [this](std::span<mgis::real>& view,
 -                       std::vector<mgis::real>& values,
--                       std::span<mgis::real> evalues, const size_type vs,
+-                       std::span<mgis::real> evalues,
+-                       const std::shared_ptr<void>& owner, const size_type vs,
 -                       const char* const vn) {
 +        b(behaviour),
 +        memory_location(l),
@@ -2705,8 +2677,10 @@ index 0e46615d..b03b6e73 100644
 +    auto init = [this, allocates = canAllocateIn(l, r)](
 +                    std::span<mgis::real>& view,
 +                    std::pmr::vector<mgis::real>& values,
-+                    std::span<mgis::real> evalues, const size_type vs,
++                    std::span<mgis::real> evalues,
++                    const std::shared_ptr<void>& owner, const size_type vs,
 +                    const char* const vn) {
+       checkArraySize(this->n, vs);
        if (evalues.empty()) {
 +        if ((!allocates) && (this->n * vs != 0)) {
 +          mgis::raise(
@@ -2719,7 +2693,7 @@ index 0e46615d..b03b6e73 100644
          constexpr const auto zero = real{0};
          values.resize(this->n * vs, zero);
          view = std::span<mgis::real>(values);
-@@ -402,10 +427,15 @@ namespace mgis::behaviour {
+@@ -438,10 +463,15 @@ namespace mgis::behaviour {
      // created first, so that the hook is called if the values are not stored
      auto hook = makeExternalStorageHook(ctx, std::move(h)) |
                  ctx.getThrowingFailureHandler();
@@ -2739,7 +2713,7 @@ index 0e46615d..b03b6e73 100644
        m.mass_density = MaterialStateManager::MutableFieldHolder{
            .value = std::vector<real>{v.begin(), v.end()},
            .shall_be_updated = (p == MaterialStateManager::UPDATE)};
-@@ -740,9 +770,25 @@ namespace mgis::behaviour {
+@@ -798,9 +828,25 @@ namespace mgis::behaviour {
      return true;
    }  // end of updateFieldHolder
  
@@ -2765,7 +2739,7 @@ index 0e46615d..b03b6e73 100644
      using FieldHolder = MaterialStateManager::FieldHolder;
      using MutableFieldHolder = MaterialStateManager::MutableFieldHolder;
      auto update_span =
-@@ -891,6 +937,9 @@ namespace mgis::behaviour {
+@@ -949,6 +995,9 @@ namespace mgis::behaviour {
        std::span<mgis::real> o,
        const mgis::behaviour::MaterialStateManager& s,
        const std::string_view n) {
@@ -2775,7 +2749,7 @@ index 0e46615d..b03b6e73 100644
      const auto& iv = mgis::behaviour::getVariable(s.b.isvs, n);
      const auto nc = mgis::behaviour::getVariableSize(iv, s.b.hypothesis);
      const auto offset =
-@@ -952,6 +1001,9 @@ namespace mgis::behaviour {
+@@ -1010,6 +1059,9 @@ namespace mgis::behaviour {
              const MaterialStateManager& s,
              const MaterialStateManagerSavingOptions& opts) MGIS_NOEXCEPT {
      using namespace mgis::utilities::hdf5;
@@ -2785,7 +2759,7 @@ index 0e46615d..b03b6e73 100644
      if ((opts.save_gradients) && (!s.b.gradients.empty())) {
        if (!write(ctx, g, "gradients", s.gradients, opts.allow_overwrite)) {
          return false;
-@@ -1212,6 +1264,9 @@ namespace mgis::behaviour {
+@@ -1270,6 +1322,9 @@ namespace mgis::behaviour {
                 const MaterialStateManagerRestoreOptions& opts) MGIS_NOEXCEPT {
      using namespace mgis::utilities::hdf5;
      using MutableFieldHolder = MaterialStateManager::MutableFieldHolder;

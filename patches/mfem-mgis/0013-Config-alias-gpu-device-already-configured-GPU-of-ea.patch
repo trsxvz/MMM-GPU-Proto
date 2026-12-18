@@ -1,4 +1,4 @@
-From 4b602cf3006b828d9996192b3e19c8698cc90039 Mon Sep 17 00:00:00 2001
+From 4c41c33a135e6a62c5bf61d0f122c0d52f8d623c Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 14:19:38 +0200
 Subject: [PATCH] Config: alias gpu, device already configured, GPU of each

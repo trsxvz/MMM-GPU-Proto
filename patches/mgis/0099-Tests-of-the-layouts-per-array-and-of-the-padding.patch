@@ -1,4 +1,4 @@
-From 05ba347415742416cf11362e1d490800823e7eec Mon Sep 17 00:00:00 2001
+From 508cda3626628a4483a3e3588ac21ec2a2d0ecb9 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 9 Nov 2026 23:25:46 +0100
 Subject: [PATCH] Tests of the layouts per array and of the padding
@@ -228,7 +228,7 @@ index 2503c2c7..b2c1b613 100644
          bt = mgis_bv.load(lib, 'TensorialExternalStateVariableTest', h)
          d = mgis_bv.BehaviourData(bt)
 diff --git a/tests/MaterialDataManagerLayoutTest.cxx b/tests/MaterialDataManagerLayoutTest.cxx
-index 77113394..589fd4ed 100644
+index 9135c7d6..78394265 100644
 --- a/tests/MaterialDataManagerLayoutTest.cxx
 +++ b/tests/MaterialDataManagerLayoutTest.cxx
 @@ -108,11 +108,11 @@ static void copy(const FieldView<real>& dst, const FieldView<const real>& src) {
@@ -245,7 +245,7 @@ index 77113394..589fd4ed 100644
    auto i = mgis::behaviour::MaterialDataManagerInitializer{};
    i.layout = l;
    return std::make_unique<mgis::behaviour::MaterialDataManager>(b, n, i);
-@@ -1029,7 +1029,10 @@ static void testHDF5(const std::string& library) {
+@@ -1027,7 +1027,10 @@ static void testHDF5(const std::string& library) {
      const auto other = l == FieldLayout::POINT_BY_POINT
                             ? FieldLayout::COMPONENT_BY_COMPONENT
                             : FieldLayout::POINT_BY_POINT;
@@ -257,7 +257,7 @@ index 77113394..589fd4ed 100644
      auto r = makeManager(b, n, other);
      for (auto* const s : {&m->s1, &r->s1}) {
        setMaterialProperty(*s, "YoungModulus", 150e9);
-@@ -1097,6 +1100,202 @@ static void testHDF5(const std::string& library) {
+@@ -1095,6 +1098,202 @@ static void testHDF5(const std::string& library) {
  
  #endif /* MGIS_HAVE_HDF5 */
  
@@ -460,7 +460,7 @@ index 77113394..589fd4ed 100644
  int main(const int argc, const char* const* const argv) {
    if (argc != 3) {
      std::cerr << "usage: " << argv[0]
-@@ -1114,6 +1313,7 @@ int main(const int argc, const char* const* const argv) {
+@@ -1112,6 +1311,7 @@ int main(const int argc, const char* const* const argv) {
        testUpdateOfMaterialPropertiesAndExternalStateVariables(library);
        testFiniteStrainConversionsOnViews(library);
        testVariablesViews(library);

@@ -1,4 +1,4 @@
-From 4d2d369160a974fe89ccfceda57d43fb19b0df27 Mon Sep 17 00:00:00 2001
+From a259a4395b49db68d8edbe5081cd3d5a920a1fce Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 10:31:36 +0200
 Subject: [PATCH] Kernels: review (dead check, documentation, saturated
@@ -26,10 +26,10 @@ Subject: [PATCH] Kernels: review (dead check, documentation, saturated
  5 files changed, 43 insertions(+), 22 deletions(-)
 
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index c696f5f88c..f0b1e571df 100644
+index 10a36e325d..689bf191f9 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -80,14 +80,17 @@ namespace mfem_mgis {
+@@ -81,14 +81,17 @@ namespace mfem_mgis {
       * \brief name of the parameter selecting the computation of the
       * gradients in the integration by batches: `ElementByElement` (default:
       * the behaviour integrators compute the gradients element by element)
@@ -84,10 +84,10 @@ index 0632b347ba..72b000b159 100644
              "computeUnknownsDerivatives: the values of the shape functions "
              "cached by the finite element do not match the integration rule");
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 3f34d633b5..18a18a9c38 100644
+index 3188404002..1f50fd39f2 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -847,9 +847,12 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -935,9 +935,12 @@ if(MFEM_MGIS_HAVE_TFEL)
             COMMAND BatchIntegrationTest ${batch_integration_test_arguments}
                     ${batch_integration_test_libraries})
    # the variants of the longest tests on the debug device of MFEM, which

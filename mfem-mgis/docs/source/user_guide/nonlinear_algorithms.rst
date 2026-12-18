@@ -308,7 +308,8 @@ where the step length :math:`\theta` is the first value of
 where:
 
 - :math:`\mathbb{r}` denotes the residual, whose euclidean norm is the one
-  of the convergence criterion;
+  of the default convergence criterion (see `Convergence criteria`_); the
+  line search uses this norm whatever the convergence criteria;
 - :math:`t` is the option :cxx:`SufficientDecrease`
   (:math:`10^{-4}` by default);
 - :math:`\eta` is the relative tolerance of the linear solve of the
@@ -327,7 +328,8 @@ The line search has the following properties:
   fails: the behaviours were integrated at the last trial, and the time
   step shall be reverted, as after any failed resolution. A search which
   fails at the floor of the rounding errors (see below) is accepted as
-  convergence.
+  convergence, if the additional convergence criteria are satisfied (see
+  `Additional convergence criteria`_).
 - The behaviours are integrated with the consistent tangent operator at
   each trial. When the full step is accepted, which is the case of most
   iterations, the line search requires no other integration and no other
@@ -381,7 +383,12 @@ worse than a previous one. A slow convergence, even with a factor 0.9 per
 iteration, is not taken for a stagnation. The default value of
 the option is :math:`10^4` times the machine epsilon of the numerical type:
 about :math:`1.2\,10^{-3}` with ``float``, :math:`2.2\,10^{-12}` with
-``double``. A null value disables this criterion. A message is printed
+``double``. A null value disables this criterion, which only completes the
+default convergence criterion (see `Convergence criteria`_): it is ignored
+if its tolerances are null, unless the line search finds no step decreasing
+the residual, the option is mutually exclusive with the
+:cxx:`ConvergenceCriterion` and :cxx:`ConvergenceCriteria` options, and the
+additional convergence criteria must still be satisfied. A message is printed
 when the criterion stops the iterations. Finite strain computations with
 ``float`` on large meshes may have a floor close to this default value:
 the H = F - I formulation, not available yet, would lower it. The
@@ -793,15 +800,17 @@ advised.
 Criterion on the correction
 ---------------------------
 
-The iterations stop when the norm of the residual satisfies the criterion
-of the options :cxx:`RelativeTolerance` and :cxx:`AbsoluteTolerance`. A
-second criterion may be added on the correction
+The iterations stop when the convergence criteria, shared by all the
+nonlinear solvers, are satisfied (see `Convergence criteria`_): by default,
+the one on the norm of the residual of the options
+:cxx:`RelativeTolerance` and :cxx:`AbsoluteTolerance`. Another criterion may
+be added on the correction
 :math:`\mathbb{S}\,\cdot\,\mathbb{r}\left(\mathbb{u}^{(n)}\right)`, the
 fixed point residual, as advised for the accelerated iterations
 :cite:`ramiere_iterative_2015`: with the options
 :cxx:`CorrectionRelativeTolerance` and :cxx:`CorrectionAbsoluteTolerance`
 (both null by default: no criterion), the iterations stop when the
-criterion on the residual is satisfied and
+convergence criteria are satisfied and
 
 .. math::
 
@@ -952,21 +961,26 @@ When the integration of the behaviours fails at a new estimate, KINSOL
 halves the step of Newton's method, at most five times, at the first trial
 point of an iteration; a failure later in the line search, or with Picard's
 method, stops the resolution. The Newton solver of mfem-mgis halves the
-correction until the maximum number of iterations. In all cases, the
+correction until the maximum number of iterations. The line search is
+stopped after 30 evaluations of the residual, or after 3 when the iteration
+starts from a residual which is only refused by an additional criterion (see
+`Additional convergence criteria`_) and which is below the option
+:cxx:`StagnationRelativeTolerance` times the reference norm. If the
+integration fails at
+all the trial points or if the line search finds no step, and if the tangent
+operator is the one of a previous iteration (option
+:cxx:`MaximumSetupCalls`), the resolution goes on from the last estimate
+with a new tangent operator. In all cases, the
 behaviours are integrated again at the solution returned by KINSOL when
 their last integration was made elsewhere.
 
-KINSOL stops when the maximum norm of the residual is lower than
-:math:`\max\left(\varepsilon_{r}\,r_{\mathrm{ref}},\varepsilon_{a}\right)`, where
-:math:`\varepsilon_{r}` and :math:`\varepsilon_{a}` are the relative and
-absolute tolerances (options :cxx:`RelativeTolerance` and
-:cxx:`AbsoluteTolerance`) and :math:`r_{\mathrm{ref}}` the maximum norm of
-the initial residual, multiplied by the ratio of the reference norm of the
-residual (given by the prediction, if any) to the norm of the initial
-residual. Unlike the other nonlinear solvers, the absolute tolerance thus
-applies to the maximum norm of the residual, not to its euclidean norm. A
-null tolerance gives a fixed number of iterations (option
-:cxx:`MaximumNumberOfIterations`, strictly positive).
+The resolution stops when the convergence criteria, shared by all the
+nonlinear solvers, are satisfied (see `Convergence criteria`_), by default
+on the euclidean norm of the residual (options :cxx:`RelativeTolerance` and
+:cxx:`AbsoluteTolerance`). They are checked at each evaluation of the
+residual made by KINSOL, whose own criterion, on the maximum norm of the
+residual, is not used. Null tolerances give a fixed number of iterations
+(option :cxx:`MaximumNumberOfIterations`, strictly positive).
 
 The unknowns are not scaled: the stopping criterion of KINSOL on the
 scaled step is disabled unless the option :cxx:`ScaledStepTolerance` is
@@ -981,7 +995,9 @@ without a decrease of more than 10 %) below the option
 :cxx:`StagnationRelativeTolerance` (:math:`10^{4}` times the machine
 epsilon by default) times the reference norm, which happens at the floor of
 the rounding errors, and is then accepted, as a resolution which KINSOL
-stops without reaching the tolerance with a residual below this value.
+stops without reaching the tolerance with a residual below this value. As
+for the Newton solver, this rule only completes the default convergence
+criterion with a non null tolerance.
 
 The other options are the ones of the iterative solvers
 (:cxx:`MaximumNumberOfIterations`, :cxx:`VerbosityLevel`, which prints
@@ -1022,9 +1038,15 @@ leading dash: by default, Newton's method with a backtracking line search
 :cxx:`bt`); the other methods of SNES (trust region :cxx:`newtontr`,
 quasi-Newton :cxx:`qn`, nonlinear GMRES :cxx:`ngmres`, ...) and line
 searches (:cxx:`none`, which is Newton's method without line search,
-:cxx:`secant`, ...) are selected by these options. The trust region
+:cxx:`secant`, ...) are selected by these options. The quasi-Newton and
+nonlinear GMRES methods do not use the tangent operator by default and then
+fail or converge very slowly: it is given to the first one by the option
+:cxx:`snes_qn_scale_type` :cxx:`jacobian`, and to the second one by a
+nonlinear preconditioner (:cxx:`npc_snes_type` :cxx:`newtonls`,
+:cxx:`npc_snes_max_it` 1, :cxx:`snes_npc_side` :cxx:`right`). The trust region
 methods, which multiply the residual by the transposed tangent operator,
-require an assembled tangent operator. The convergence test is the one of
+require an assembled tangent operator, in the format of :code:`hypre` or of
+:code:`PETSc`. The convergence test is the one of
 mfem-mgis (see below: the option :cxx:`snes_convergence_test` is refused).
 The options are written in
 the options database of :code:`PETSc` with a prefix which is unique to the
@@ -1048,8 +1070,8 @@ systems:
   preconditions a Krylov solver of :code:`PETSc`, this solver checks its own
   convergence (the linear solvers of mfem-mgis having no transposed
   application, the Krylov solvers which need it fail);
-- :cxx:`PETSc`: the tangent operator, which must then be assembled, is
-  copied in the AIJ format of the host at each update, and the
+- :cxx:`PETSc`: the tangent operator, which must then be assembled, in the
+  numbering :cxx:`Native` of the unknowns, is copied in the AIJ format of the host at each update, and the
   Krylov solver and the preconditioner are the ones of :code:`PETSc` given
   by the options (:cxx:`ksp_type`, :cxx:`pc_type`, ...). The option
   :cxx:`DiscardLinearSolverFailure` lets SNES go on after a failure of the
@@ -1059,12 +1081,14 @@ systems:
   algebraic multigrid of :code:`PETSc` (option :cxx:`RigidBodyModes`, true
   by default, see :ref:`petsc_linear_solvers`).
 
-With a GPU, SNES and the solvers of :code:`PETSc` compute on the host: the
-functions called by :code:`PETSc` copy its vectors from and to the vectors
-of mfem-mgis on the device. The tangent operator given to the linear
-solvers of :code:`PETSc` is copied in the AIJ format of the host, on the
-host as on a GPU, without initializing the GPU (see
-:ref:`petsc_linear_solvers`). The vectors of :code:`PETSc` of the GPU, whose
+With a GPU, SNES and the solvers of the option :cxx:`LinearSolver`
+:cxx:`PETSc` compute on the host: the functions called by :code:`PETSc`
+copy its vectors from and to the vectors of mfem-mgis on the device. The
+tangent operator given to these linear solvers is copied in the AIJ format
+of the host, on the host as on a GPU, without initializing the GPU. The
+linear solver of the problem, also when it is a solver of :code:`PETSc`,
+and the products by the tangent operator are computed where they are with
+the other nonlinear solvers (see :ref:`petsc_linear_solvers`). The vectors of :code:`PETSc` of the GPU, whose
 memory :code:`MFEM` places in the vectors of :code:`PETSc`, were left by
 :code:`MFEM` 4.10 in states unknown to its memory manager (with the memory
 of :code:`MFEM` managed by Umpire).
@@ -1075,20 +1099,24 @@ its step, the other methods stop. The behaviours are integrated again at
 the solution returned by SNES, and at the estimate where SNES asks for the
 tangent operator, when their last integration was made elsewhere.
 
-SNES stops when the euclidean norm of the residual is lower than
-:math:`\max\left(\varepsilon_{r}\,r_{\mathrm{ref}},\varepsilon_{a}\right)`,
-:math:`r_{\mathrm{ref}}` being the reference norm of the residual (the
-norm of the residual of the prediction, if any, or of the initial
-residual), as the Newton solver of mfem-mgis; the other criteria of SNES
-(length of the step, divergence) are not used, and a resolution which SNES
-stops for another reason is only accepted if its residual is below the
-tolerance or the stagnation tolerance. The resolution is stopped
+SNES stops when the convergence criteria, shared by all the nonlinear
+solvers, are satisfied (see `Convergence criteria`_), by default on the
+euclidean norm of the residual, as the Newton solver of mfem-mgis; the
+criteria of SNES (length of the step, divergence) are not used, nor the
+absolute tolerance of the line search :cxx:`cp`, unless the option
+:cxx:`snes_linesearch_atol` is given (the one of a nonlinear preconditioner
+is used: :cxx:`npc_snes_linesearch_atol`), and a
+resolution which SNES stops for another reason is only accepted if its
+residual satisfies the criteria or is below the stagnation tolerance. The
+resolution is stopped
 when the residual stagnates (three iterations without a decrease of more
 than 10 %, the initial residual not being counted) below the option
 :cxx:`StagnationRelativeTolerance`
 (:math:`10^{4}` times the machine epsilon by default) times the reference
-norm, and is then accepted. The other options are the ones of the
-iterative solvers (:cxx:`RelativeTolerance`, :cxx:`AbsoluteTolerance`,
+norm, and is then accepted; as for the Newton solver, this rule only
+completes the default convergence criterion with a non null tolerance. The
+other options are the ones of the iterative solvers
+(:cxx:`RelativeTolerance`, :cxx:`AbsoluteTolerance`,
 :cxx:`MaximumNumberOfIterations`, strictly positive, :cxx:`VerbosityLevel`,
 which prints each iteration).
 
@@ -1098,6 +1126,327 @@ with or without line search, and its trust region method, give the
 solution of the Newton solver of mfem-mgis in its 9 iterations (8 on a
 GPU), the test checking the solution and the number of iterations within
 two.
+
+Convergence criteria
+====================
+
+The nonlinear solvers decide whether the iterations shall be pursued
+using a convergence criterion, which is evaluated at each iteration
+from the residual :math:`r = \ets{\mathbb{F}_{e}}-\ets{\mathbb{F}_{i}}`.
+
+The same criteria are used by all the nonlinear solvers (:cxx:`Newton`,
+:cxx:`FixedPoint`, :cxx:`KINSOL` and :cxx:`SNES`). By default, they check
+that the L2 norm of the residual does not exceed the greater between the
+product of the relative tolerance by the norm of the reference residual
+and the absolute tolerance:
+
+.. math::
+
+   \Vert r \Vert_2 \le \max\left(\eta_{\mathrm{rel}}\,\Vert r_0
+   \Vert_2,\,\eta_{\mathrm{abs}}\right)
+
+where :math:`\eta_{\mathrm{rel}}` and :math:`\eta_{\mathrm{abs}}` are
+respectively the :param:`RelativeTolerance` and the
+:param:`AbsoluteTolerance` parameters of the solver and :math:`r_0` is
+the reference residual. The reference residual is the norm of the
+residual evaluated at the predicted state, i.e. at the state predicted
+at the beginning of the time step according to the prediction strategy
+(see `Prediction of the solution`_). When no prediction is performed,
+e.g. when the default prediction strategy is used, the norm of the
+residual computed at the first iteration is used as the reference
+value.
+
+The convergence criterion can be changed by passing the
+:param:`ConvergenceCriterion` parameter to
+:cxx:`setSolverParameters`, as follows:
+
+.. code-block:: c++
+
+   problem.setSolverParameters(
+       ctx, {{"VerbosityLevel", 0},
+             {"MaximumNumberOfIterations", 50},
+             {"ConvergenceCriterion",
+              mfem_mgis::Parameters{{"ElementaryResidual",
+                                     mfem_mgis::Parameters{{"RelativeTolerance",
+                                                            1e-8}}}}}}) |
+       or_die;
+
+The :param:`ConvergenceCriterion` parameter must be a dictionary with
+a unique entry, whose key is the name of the criterion and whose value
+is a dictionary holding the parameters of the criterion. The
+:param:`RelativeTolerance` and :param:`AbsoluteTolerance` parameters
+are mutually exclusive with the :param:`ConvergenceCriterion` and
+:param:`ConvergenceCriteria` parameters, as criteria carry their own
+tolerances.
+
+Several convergence criteria can be configured at the same time by
+passing the :param:`ConvergenceCriteria` parameter, which accepts a
+list of criteria. The nonlinear solver converges when all of them are
+satisfied:
+
+.. code-block:: c++
+
+   problem.setSolverParameters(
+       ctx, {{"VerbosityLevel", 0},
+             {"MaximumNumberOfIterations", 50},
+             {"ConvergenceCriteria",
+              mfem_mgis::list{
+                  mfem_mgis::dict{{"L2",
+                                   mfem_mgis::dict{{"RelativeTolerance",
+                                                   1e-8}}}},
+                  mfem_mgis::dict{{"ElementaryResidual",
+                                   mfem_mgis::dict{{"RelativeTolerance",
+                                                   1e-8}}}}}}}}) |
+       or_die;
+
+Each entry of the list must be a dictionary with a unique entry, whose
+key is the name of the criterion and whose value is a dictionary
+holding the parameters of the criterion, as for the
+:param:`ConvergenceCriterion` parameter. The
+:param:`ConvergenceCriteria` and :param:`ConvergenceCriterion`
+parameters are mutually exclusive and the list shall not be empty.
+
+Available criteria
+------------------
+
+L2 norm of the residual (:cxx:`L2ConvergenceCriterion`)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The :cxx:`L2ConvergenceCriterion` criterion, which is registered as
+``L2``, is satisfied when the L2 norm of the residual satisfies the
+inequality given above. It accepts the following parameters:
+
+- :param:`RelativeTolerance`: the relative tolerance
+  :math:`\eta_{\mathrm{rel}}`, which defaults to zero,
+- :param:`AbsoluteTolerance`: the absolute tolerance
+  :math:`\eta_{\mathrm{abs}}`, which defaults to zero.
+
+.. note::
+
+   When neither the :param:`ConvergenceCriterion` nor the
+   :param:`ConvergenceCriteria` parameter is passed to
+   :cxx:`setSolverParameters`, a default :cxx:`L2ConvergenceCriterion`
+   is built internally from the :param:`RelativeTolerance` and
+   :param:`AbsoluteTolerance` parameters of the solver, so that the
+   nonlinear solvers perform the check of the L2 norm of the residual
+   described above. These two parameters are forwarded to the criterion
+   by the subsequent calls to :cxx:`setSolverParameters`, which shall
+   not configure a criterion, as the :param:`RelativeTolerance` and
+   :param:`AbsoluteTolerance` parameters are mutually exclusive with
+   the :param:`ConvergenceCriterion` and
+   :param:`ConvergenceCriteria` parameters.
+
+Element-wise norm of the residual (:cxx:`ElementaryResidualConvergenceCriterion`)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The :cxx:`ElementaryResidualConvergenceCriterion` criterion, which is
+registered as ``ElementaryResidual``, checks that the residual is small
+enough in every element of the mesh. At each nonlinear iteration, the
+residual is restricted to each element :math:`e` owned by the current
+process and the criterion is satisfied when
+
+.. math::
+
+   \forall e,\quad
+   \Vert r|_e \Vert_2 \le \max\left(\eta_{\mathrm{rel}}\,R_e,\,
+   \eta_{\mathrm{abs}}\right)
+
+where :math:`\Vert r|_e \Vert_2` is the Euclidean norm of the
+restriction of the residual to the degrees of freedom of the element
+:math:`e` and :math:`R_e` is the reference residual associated with
+the element :math:`e`. Unlike the L2 norm of the residual, which can
+be satisfied while the residual is large in a few elements, this
+criterion ensures that the residual is small enough in every element
+of the mesh.
+
+The reference residual :math:`R_e` is computed from the behaviour
+integrators of the mesh. Only the behaviour integrators that are able
+to compute the reference elementary residual norm, see
+:cxx:`AbstractBehaviourIntegrator`, are taken into account, which
+requires the :param:`ReferenceThermodynamicForceAmplitude` parameter to
+be set when the behaviour integrator is added to the non linear
+evolution problem, as follows:
+
+.. code-block:: c++
+
+   problem.addBehaviourIntegrator(
+       ctx, "Mechanics", 1, "libBehaviour.so", "BehaviourName",
+       {{"ReferenceThermodynamicForceAmplitude",
+         mfem_mgis::Parameters{{"Value", 150e6}}}}) |
+       or_die;
+
+The :param:`Value` key can only be used if the behaviour declares a
+unique thermodynamic force. When the behaviour declares several
+thermodynamic forces that may have different magnitudes, the
+:param:`Values` key must be used instead. It is associated with a
+dictionary mapping the name of some thermodynamic forces declared by the
+behaviour to their reference amplitude. This dictionary must contain at
+least one entry:
+
+.. code-block:: c++
+
+   problem.addBehaviourIntegrator(
+       ctx, "Mechanics", 1, "libBehaviour.so", "BehaviourName",
+       {{"ReferenceThermodynamicForceAmplitude",
+         mfem_mgis::Parameters{{"Values",
+                                mfem_mgis::Parameters{{"Force1", 150e6},
+                                                      {"Force2", 30e6}}}}}}) |
+       or_die;
+
+The :param:`Value` and :param:`Values` keys are mutually exclusive and
+no unknown thermodynamic force is accepted when the :param:`Values` key
+is used. The thermodynamic forces whose reference amplitude is not
+provided do not contribute to the reference elementary residual norm.
+The elements whose material has no behaviour integrator able to compute
+the reference elementary residual norm are not tested. An error is
+reported if no element is tested, so that the criterion is never
+vacuously satisfied.
+
+For each thermodynamic force component, a reference load family is
+defined by setting this component to the reference thermodynamic force
+amplitude associated with the thermodynamic force it belongs to and the
+other components to zero at the integration points of the element. The
+norms of the inner forces generated by the members of the family are
+summed over all the components and all the behaviour integrators able
+to compute the reference elementary residual norm. The criterion
+ignores the global reference residual norm set by the non linear
+evolution problem, i.e. the norm of the residual evaluated at the
+predicted state.
+
+.. note::
+
+   The :param:`ReferenceThermodynamicForceAmplitude` parameter is
+   supported by the behaviour integrators generated by
+   :cxx:`BehaviourIntegratorFactory`.
+
+The criterion accepts the following parameters:
+
+- :param:`RelativeTolerance`: the relative tolerance
+  :math:`\eta_{\mathrm{rel}}`, which defaults to zero,
+- :param:`AbsoluteTolerance`: the absolute tolerance
+  :math:`\eta_{\mathrm{abs}}`, which defaults to zero.
+
+.. note::
+
+   In parallel, the residual is gathered over all the processes so
+   that the restriction is exact for every element owned by the
+   current process, and the results are combined over all the
+   processes so that the criterion is satisfied at the same
+   iterations everywhere.
+
+Additional convergence criteria
+===============================
+
+The convergence criteria configured through the
+:param:`ConvergenceCriterion` or :param:`ConvergenceCriteria` parameters
+only depend on the residual. Some use cases require a deeper
+access to the state of the non linear solver, e.g. to manipulate the
+parameters of the problem until a target is achieved during the
+resolution. This is the purpose of the additional convergence criteria,
+which are registered on the non linear solver and checked in addition
+to the configured criterion. They are implemented by deriving from
+:cxx:`AbstractNonLinearSolverConvergenceCriterion`, the same base class
+as the criteria registered in the factory.
+
+A criterion implements :cxx:`isSatisfied`, which is called at each
+iteration of the non linear solver, see :cxx:`NewtonSolver::Mult`, and
+may optionally override two hooks whose default implementations do
+nothing:
+
+- :cxx:`prepareStep`, which is called by
+  :cxx:`NonLinearEvolutionProblemImplementationBase::setup` and can be
+  used to ensure that some parameters are set correctly for the
+  prediction,
+- :cxx:`afterPrediction`, which is called by
+  :cxx:`NonLinearEvolutionProblemImplementationBase::solve` once the
+  prediction has been computed and before the iterations start, and can
+  be used to set the parameters to another value for the non linear
+  solver iterations.
+
+A criterion is registered using
+:cxx:`AbstractNonLinearEvolutionProblem::addAdditionalConvergenceCriterion`,
+which registers the criterion on the non linear solver of the problem:
+
+.. code-block:: c++
+
+   problem.addAdditionalConvergenceCriterion(
+       ctx, std::make_shared<MyCriterion>()) |
+       or_die;
+
+The :cxx:`isSatisfied` method receives a
+:cxx:`AbstractNonLinearSolverConvergenceCriterion::CheckArguments`
+structure holding the current state of the non linear solver:
+
+- :cxx:`r`: the residual,
+- :cxx:`reference_residual_norm`: the norm of the residual obtained in
+  the prediction or at the first iteration,
+- :cxx:`iter`: the current iteration number,
+- :cxx:`max_iter`: the maximum number of iterations,
+- :cxx:`u`: the current estimate of the unknowns.
+
+The non linear solver converges when the configured criterion (or the
+default convergence check, see `Convergence criteria`_) and all the
+registered additional criteria are satisfied. Returning `false`
+prevents the convergence. A criterion that is not able to evaluate
+itself shall register an explicit error message in the execution
+context and return `false`, so that the non linear solver does not
+converge and the failure is made visible.
+
+A criterion which changes the parameters of the problem shall return
+`false` at this iteration: the residual that it received is not the one of
+the changed problem. This residual is then never accepted. When a criterion
+returns `false` while the residual is small enough, the non linear solvers
+integrate the behaviours again at the same estimate, and compare the two
+residuals:
+
+- if they are equal, up to the rounding errors, the criterion only asked for
+  more iterations, which are made as usual;
+- if they differ, the problem was changed: the solvers forget the norms and
+  the histories of the previous problem (line search, detection of the
+  stagnation and of the divergence, accelerations). The pairs of the
+  :cxx:`LBFGS` method, which describe the tangent operator, are kept.
+  :cxx:`SNES` and
+  :cxx:`KINSOL`, which keep them themselves, start a new resolution from the
+  current estimate, the iterations already made being counted.
+
+The residual is also evaluated again after each refusal when a line search
+of :cxx:`Newton` or :cxx:`FixedPoint`, or the detection of the divergence of
+:cxx:`FixedPoint`, compares it to the next ones.
+
+For instance, the following criterion refuses the convergence until the
+third iteration is reached:
+
+.. code-block:: c++
+
+   struct MyCriterion : public mfem_mgis::AbstractNonLinearSolverConvergenceCriterion {
+     [[nodiscard]] bool isSatisfied(
+         mfem_mgis::Context& ctx,
+         const mfem_mgis::AbstractNonLinearSolverConvergenceCriterion::CheckArguments& s)
+         const noexcept override {
+       return s.iter >= 3;  // the convergence is refused during the first iterations
+     }
+   };  // end of struct MyCriterion
+
+.. warning::
+
+   The additional convergence criteria are only supported by the built-in
+   non linear solvers. Registering a criterion fails when PETSc is used,
+   since :cxx:`mfem::PetscNonlinearSolver` does not derive from
+   :cxx:`AbstractNonLinearSolver` (this restriction concerns the global mode
+   selected by :cxx:`setPETSc`, not the :cxx:`SNES` solver). Registered
+   criteria remain registered for the lifetime of the non linear solver.
+
+.. note::
+
+   In parallel, the values returned by the :cxx:`isSatisfied` methods
+   must be the same on all processes, since the non linear solver
+   decides from them whether to iterate again. As a safety net, the
+   combination of the results of the configured criterion and of all
+   the registered additional criteria is synchronized over the
+   communicator of the finite element space of the problem: the
+   convergence requires that all the processes agree. The side effects
+   of the criteria, e.g. the manipulation of the problem parameters,
+   are not synchronized and shall be consistent across the processes.
 
 .. _non_linear_solver_override:
 
@@ -1126,16 +1475,19 @@ with the options of the override (the name and the options of the
 :cxx:`NonLinearSolver` parameter of the program are ignored). The
 parameters which the program gives later by :cxx:`setSolverParameters` are
 then given to the nonlinear solver override, its own options taking
-precedence over the parameters of the same name. If it refuses them (the
-parameters of the program may be specific to another nonlinear solver,
-such as the :cxx:`StagnationRelativeTolerance` option of the Newton
-solver), it only receives the parameters accepted by all the nonlinear
-solvers (:cxx:`VerbosityLevel`, :cxx:`RelativeTolerance`,
+precedence over the parameters of the same name; the tolerances and the
+convergence criteria of the program are also replaced by the ones of these
+options when they are mutually exclusive (see `Convergence criteria`_). If
+it refuses them (the parameters of the program may be specific to another
+nonlinear solver, such as the :cxx:`StagnationRelativeTolerance` option of
+the Newton solver), it only receives the parameters accepted by all the
+nonlinear solvers (:cxx:`VerbosityLevel`, :cxx:`RelativeTolerance`,
 :cxx:`AbsoluteTolerance`, :cxx:`MaximumNumberOfIterations`,
-:cxx:`DiscardLinearSolverFailure`) and the parameters also given by its
-options. The other parameters are ignored, and reported once on the output
-of MFEM with the reason of the refusal: an invalid value of such a
-parameter is thus reported, not raised. An invalid value of a parameter
+:cxx:`DiscardLinearSolverFailure`, :cxx:`ConvergenceCriterion`,
+:cxx:`ConvergenceCriteria`) and the parameters also given by its options.
+The other parameters are ignored, and reported once on the output of MFEM
+with the reason of the refusal: an invalid value of such a parameter is
+thus reported, not raised. An invalid value of a parameter
 accepted by all the nonlinear solvers is refused, and the value of a
 parameter also given by the options of the override is replaced by the one
 of the override. The replacement of the nonlinear solver is reported too.

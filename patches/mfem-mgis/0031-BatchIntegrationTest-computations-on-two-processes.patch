@@ -1,4 +1,4 @@
-From 40158eb90af0abe726e3dfd09f8249b40aac8e74 Mon Sep 17 00:00:00 2001
+From 78ddd7476cb236b8b3d0a81b058dbabccc8411d7 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 21:52:19 +0200
 Subject: [PATCH] BatchIntegrationTest: computations on two processes
@@ -151,10 +151,10 @@ index adeb94b68e..dde370761a 100644
    // invalid value
    {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 00aa15e9c2..6f44ddc958 100644
+index 91d6ad750f..bb4edd2e85 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -834,6 +834,23 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -922,6 +922,23 @@ if(MFEM_MGIS_HAVE_TFEL)
               COMMAND BatchIntegrationTest --device cuda
                       ${batch_integration_test_arguments})
    endif()

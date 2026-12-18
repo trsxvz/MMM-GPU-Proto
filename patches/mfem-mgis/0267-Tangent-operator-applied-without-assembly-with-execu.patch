@@ -1,4 +1,4 @@
-From cd622513f9e22946251c1bebfb1a1e160d261f06 Mon Sep 17 00:00:00 2001
+From 2f60a7a6cf546af9dd17af0cf29291463fa702bb Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 17 Oct 2026 00:51:27 +0200
 Subject: [PATCH] Tangent operator applied without assembly with --execution
@@ -48,7 +48,7 @@ index b7066733d6..cacd28a9bd 100644
  The behaviour libraries and the linear solvers are checked against the
  settings, since they decide where they compute:
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 11799735e6..1589d78ec2 100644
+index cfe3775150..2ea133081f 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -9,6 +9,7 @@
@@ -90,7 +90,7 @@ index 11799735e6..1589d78ec2 100644
          e != nullptr
              ? std::string{e}
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 83b393a683..f8e21603dd 100644
+index ac86f5090d..545070814a 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -236,6 +236,37 @@ if(MFEM_MGIS_HAVE_TFEL)

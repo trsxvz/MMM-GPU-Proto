@@ -966,7 +966,8 @@ namespace mfem_mgis::batch {
                         "failed");
     }
     // the matrix of PETSc is owned by the matrix of MFEM
-    this->matrix = std::make_unique<mfem::PetscParMatrix>(M, false);
+    this->matrix =
+        std::make_unique<::mfem_mgis::internals::PETScMatrix>(M, false);
     this->number_of_rows = A.Height();
     this->number_of_entries = A.NumNonZeroElems();
     this->codes_valid = false;

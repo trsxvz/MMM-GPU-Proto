@@ -1,4 +1,4 @@
-From 641568facc38768949f15e7ddbd7d9582f87b3f1 Mon Sep 17 00:00:00 2001
+From 485d043ae4e2d9375e345f75088b8e5f34beeb13 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 15 Nov 2026 08:34:11 +0100
 Subject: [PATCH] Mean thermodynamic forces: sums computed by kernels
@@ -50,10 +50,10 @@ the debug device of MFEM.
  12 files changed, 398 insertions(+), 43 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 096fbce726..91a940309f 100644
+index 79a8996218..ad2241a3d2 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -105,6 +105,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -158,6 +158,12 @@ for a detailed description of this version.
    (`rocprofv3`) with the calls of the `HIP` runtime, the kernels and the
    memory copies (see `mgis::setProfilingMarkers`). Without the option,
    `roctx` is neither searched nor used.
@@ -203,7 +203,7 @@ index 69d198d5f8..6704a18b37 100644
          if (isInvalid(obi)) {
            return {};
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index 31635cfe64..79d7f6b94f 100644
+index 30ee3cfdcb..d63758ee56 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 @@ -10,6 +10,7 @@
@@ -214,7 +214,7 @@ index 31635cfe64..79d7f6b94f 100644
  #include <memory>
  #include <utility>
  #include <optional>
-@@ -344,6 +345,39 @@ namespace mfem_mgis {
+@@ -345,6 +346,39 @@ namespace mfem_mgis {
      getIntegrationPointsWeights(Context& ctx,
                                  const size_type m,
                                  const size_type b) const noexcept;
@@ -254,7 +254,7 @@ index 31635cfe64..79d7f6b94f 100644
      std::optional<std::map<size_type, size_type>> addBehaviourIntegrator(
          Context& ctx,
          const std::string& n,
-@@ -659,6 +693,30 @@ namespace mfem_mgis {
+@@ -680,6 +714,30 @@ namespace mfem_mgis {
       */
      mutable std::map<std::pair<size_type, size_type>, std::vector<real>>
          integration_points_weights;
@@ -382,7 +382,7 @@ index 05660fa2d2..948ac2f698 100644
     * \brief launches the kernel adding the right-hand side of the L2
     * projection of a component of a function to values element by element
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index ed5f2c5df1..84cf963258 100644
+index 3954c0d987..ff9051a0d5 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -28,8 +28,11 @@
@@ -493,10 +493,10 @@ index ed5f2c5df1..84cf963258 100644
        const real dt) {
      if (this->mgis_integrator != nullptr) {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 7d895ed285..b6364d37b9 100644
+index d295416d06..80ce3c85dc 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -689,14 +689,17 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -777,14 +777,17 @@ if(MFEM_MGIS_HAVE_TFEL)
  
    # IntegrationPointsWeightsTest executable: weights of the integration
    # points kept by the non linear evolution problems and mean values of the
@@ -518,7 +518,7 @@ index 7d895ed285..b6364d37b9 100644
      add_test(NAME ${test} COMMAND ./IntegrationPointsWeightsTest ${params})
      set_property(TEST ${test} PROPERTY DEPENDS BehaviourTest)
      if(MFEM_USE_MPI)
-@@ -707,7 +710,13 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -795,7 +798,13 @@ if(MFEM_MGIS_HAVE_TFEL)
      endif(MFEM_USE_MPI)
    endfunction()
  

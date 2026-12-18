@@ -1,4 +1,4 @@
-From f96ad2305a6d83ebd3d286ca89802e8f2753905e Mon Sep 17 00:00:00 2001
+From 87cfde330651447c86e3506652e23404799254b7 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 20:13:12 +0200
 Subject: [PATCH] Stiffness matrices computed by kernels, geometry without the
@@ -74,7 +74,7 @@ refusals fail (heat transfer, micromorphic damage).
  create mode 100644 src/Batch/StiffnessMatricesKernels.hxx
 
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index 774fb3b732..fe18e2cdfd 100644
+index b4aa5a9156..b64378e0c4 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
 @@ -38,8 +38,10 @@ if(NOT MFEM_USE_HIP STREQUAL "YES")
@@ -89,10 +89,10 @@ index 774fb3b732..fe18e2cdfd 100644
  mfem_mgis_header(MFEMMGIS MultiMaterialNonLinearIntegrator.hxx)
  mfem_mgis_header(MFEMMGIS AbstractBehaviourIntegrator.hxx)
 diff --git a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-index 751ca04e07..50d45bcf07 100644
+index c90f0dd72f..e8ab2afa2d 100644
 --- a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
 +++ b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-@@ -15,6 +15,7 @@
+@@ -16,6 +16,7 @@
  #include "MFEMMGIS/TimeStepStage.hxx"
  #include "MFEMMGIS/Batch/Gradients.hxx"
  #include "MFEMMGIS/Batch/InnerForces.hxx"
@@ -100,7 +100,7 @@ index 751ca04e07..50d45bcf07 100644
  
  namespace mfem_mgis {
  
-@@ -134,9 +135,10 @@ namespace mfem_mgis {
+@@ -135,9 +136,10 @@ namespace mfem_mgis {
       */
      [[nodiscard]] virtual bool integrateBatch(const IntegrationType it);
      /*!
@@ -114,7 +114,7 @@ index 751ca04e07..50d45bcf07 100644
       * false.
       */
      [[nodiscard]] virtual bool supportsKernels() const noexcept;
-@@ -152,10 +154,14 @@ namespace mfem_mgis {
+@@ -153,10 +155,14 @@ namespace mfem_mgis {
       * \param[in, out] ctx: execution context
       * \param[in] d: derivatives of the unknowns, which must contain the ones
       * of the integration rule of the elements
@@ -130,7 +130,7 @@ index 751ca04e07..50d45bcf07 100644
      /*!
       * \brief add the inner forces of all the elements, computed by kernels
       * from the thermodynamic forces at the end of the time step, to values
-@@ -170,6 +176,19 @@ namespace mfem_mgis {
+@@ -171,6 +177,19 @@ namespace mfem_mgis {
       */
      [[nodiscard]] virtual bool addInnerForcesByKernels(
          Context&, mfem::Vector&, const batch::ElementsGeometrySet&) noexcept;
@@ -526,10 +526,10 @@ index 63c35fa28b..0998fd4e35 100644
      [[nodiscard]] bool addBoundaryCondition(
          Context& ctx,
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index 1fec9fa1cd..04cdbd6880 100644
+index 45e1a04f59..9d77ff3569 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -92,6 +92,18 @@ namespace mfem_mgis {
+@@ -93,6 +93,18 @@ namespace mfem_mgis {
       * `MFEM_MGIS_INNER_FORCES_COMPUTATION`, if defined.
       */
      static const char* const InnerForcesComputation;
@@ -548,7 +548,7 @@ index 1fec9fa1cd..04cdbd6880 100644
      //! \return the list of valid parameters
      static std::vector<std::string> getParametersList();
      /*!
-@@ -313,6 +325,11 @@ namespace mfem_mgis {
+@@ -334,6 +346,11 @@ namespace mfem_mgis {
      const bool gradients_kernels;
      //! \brief if true, the inner forces are computed by kernels
      const bool inner_forces_kernels;
@@ -671,10 +671,10 @@ index 1ade27a1f3..ad51fbd907 100644
    void StandardBehaviourIntegratorCRTPBase<Child>::implementUpdateResidual(
        mfem::Vector &Fe,
 diff --git a/src/AbstractBehaviourIntegrator.cxx b/src/AbstractBehaviourIntegrator.cxx
-index 01c4f23081..e51e0cec42 100644
+index 4f32845727..54cf35de6a 100644
 --- a/src/AbstractBehaviourIntegrator.cxx
 +++ b/src/AbstractBehaviourIntegrator.cxx
-@@ -43,7 +43,9 @@ namespace mfem_mgis {
+@@ -44,7 +44,9 @@ namespace mfem_mgis {
    }  // end of supportsKernels
  
    bool AbstractBehaviourIntegrator::computeGradientsByKernels(
@@ -685,7 +685,7 @@ index 01c4f23081..e51e0cec42 100644
      return ctx.registerErrorMessage(
          "AbstractBehaviourIntegrator::computeGradientsByKernels: the "
          "gradients of this behaviour integrator can't be computed by "
-@@ -57,6 +59,14 @@ namespace mfem_mgis {
+@@ -58,6 +60,14 @@ namespace mfem_mgis {
          "forces of this behaviour integrator can't be computed by kernels");
    }  // end of addInnerForcesByKernels
  
@@ -1544,10 +1544,10 @@ index 0000000000..ecbc31fc81
 +
 +#endif /* LIB_MFEM_MGIS_SRC_BATCH_STIFFNESSMATRICESKERNELS_HXX */
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 3f068d25a5..0deced3fdb 100644
+index 8c63dceda7..161048beaa 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -149,7 +149,8 @@ endif(MGIS_FUNCTION_SUPPORT AND MGIS_HAVE_TFEL)
+@@ -153,7 +153,8 @@ endif(MGIS_FUNCTION_SUPPORT AND MGIS_HAVE_TFEL)
  set(MFEMMGIS_DEVICE_SOURCES
    Batch/MFEMFieldOperations.cxx
    Batch/GradientsKernels.cxx
@@ -1557,7 +1557,7 @@ index 3f068d25a5..0deced3fdb 100644
  if(MFEM_USE_HIP STREQUAL "YES")
    message(STATUS "mfem-mgis: MFEM compiled with HIP, the sources containing "
            "kernels of MFEM are not compiled (${MFEMMGIS_DEVICE_SOURCES})")
-@@ -158,7 +159,11 @@ endif()
+@@ -162,7 +163,11 @@ endif()
  list(APPEND MFEMMGIS_SOURCES ${MFEMMGIS_DEVICE_SOURCES})
  # host part of the computations by kernels (gradients, inner forces), which
  # reports an error if the kernels are not compiled
@@ -1711,7 +1711,7 @@ index 364f0395bb..e5b2300838 100644
      checkIfBehaviourIntegratorsAreDefined(this->behaviour_integrators,
                                            "AssembleElementGrad", m);
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 07f04d4e24..e6a992a366 100644
+index 4991b39ea4..10bbace1bb 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -360,6 +360,21 @@ namespace mfem_mgis {
@@ -1736,7 +1736,7 @@ index 07f04d4e24..e6a992a366 100644
  #ifdef MFEM_USE_MPI
  
    NonLinearEvolutionProblemImplementation<true>::
-@@ -457,6 +472,16 @@ namespace mfem_mgis {
+@@ -468,6 +483,16 @@ namespace mfem_mgis {
      }
    }  // end of Mult
  
@@ -1753,7 +1753,7 @@ index 07f04d4e24..e6a992a366 100644
    bool NonLinearEvolutionProblemImplementation<true>::addBoundaryCondition(
        Context& ctx,
        std::unique_ptr<AbstractDirichletBoundaryCondition> bc) noexcept {
-@@ -727,6 +752,16 @@ namespace mfem_mgis {
+@@ -749,6 +774,16 @@ namespace mfem_mgis {
      }
    }  // end of Mult
  
@@ -1771,7 +1771,7 @@ index 07f04d4e24..e6a992a366 100644
        Context& ctx,
        std::unique_ptr<AbstractDirichletBoundaryCondition> bc) noexcept {
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 68565ff2ba..ff0e0daf00 100644
+index 4e6dc50709..9db86cf762 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -40,16 +40,20 @@ namespace mfem_mgis {

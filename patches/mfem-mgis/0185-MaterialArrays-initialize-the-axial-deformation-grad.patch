@@ -1,4 +1,4 @@
-From e5cdd41893991505038e3aaf12a5dcb32ca7b1a8 Mon Sep 17 00:00:00 2001
+From d51cb90831680a7df90650b25a74c3d29c32e938 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 00:11:54 +0200
 Subject: [PATCH] MaterialArrays: initialize the axial deformation gradient to
@@ -95,7 +95,7 @@ index 6696fbb0fa..81815a5ce7 100644
  
    mgis::behaviour::MaterialDataManagerInitializer
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 2efdd2f1b9..41d332c8e3 100644
+index 6436ead227..7f75758f36 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -68,6 +68,7 @@ if(MFEM_MGIS_HAVE_TFEL)

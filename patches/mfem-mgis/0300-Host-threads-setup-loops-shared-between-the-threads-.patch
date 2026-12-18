@@ -1,4 +1,4 @@
-From c172eb98d6a2527194d71456a9d664d37173077f Mon Sep 17 00:00:00 2001
+From e85500f6517ce37671c9ef16024c59e6c89ba432 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 16 Nov 2026 01:38:21 +0100
 Subject: [PATCH] Host threads: setup loops shared between the threads of
@@ -91,7 +91,7 @@ index 5bc9bc8fb6..12dd9b3e59 100644
                           MFEM_MGIS_HAVE_TEKO \
                           MFEM_MGIS_HAVE_MAGMA_SPARSE \
 diff --git a/docs/source/installation_guide/installation_guide.rst b/docs/source/installation_guide/installation_guide.rst
-index 9ab54c28f2..ff6e431cc7 100644
+index c7524a7b82..76ad23e96c 100644
 --- a/docs/source/installation_guide/installation_guide.rst
 +++ b/docs/source/installation_guide/installation_guide.rst
 @@ -181,6 +181,9 @@ CMake options
@@ -196,10 +196,10 @@ index 0000000000..3c603c97e5
 +
 +#endif /* LIB_MFEM_MGIS_SRC_BATCH_HOSTTHREADS_HXX */
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 58203611d9..656de93b4a 100644
+index 6d55e6a234..afdcaa36de 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -279,6 +279,11 @@ if(MFEM_MGIS_HAVE_ROCTX)
+@@ -283,6 +283,11 @@ if(MFEM_MGIS_HAVE_ROCTX)
    target_include_directories(MFEMMGIS SYSTEM PRIVATE ${ROCTX_INCLUDE_DIR})
    target_link_libraries(MFEMMGIS PRIVATE ${ROCTX_LIBRARY})
  endif()
@@ -256,10 +256,10 @@ index 12a6d9663b..8cd252d1e2 100644
  # and of the behaviours (given to mfront by mfem_mgis_add_behaviours_library)
  set(MFEMMGIS_REAL_TYPE @MFEM_MGIS_REAL_TYPE@)
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index b6364d37b9..110ea260e9 100644
+index 80ce3c85dc..5dd9242cab 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1659,6 +1659,26 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1747,6 +1747,26 @@ if(MFEM_MGIS_HAVE_TFEL)
      endif()
    endif()
  

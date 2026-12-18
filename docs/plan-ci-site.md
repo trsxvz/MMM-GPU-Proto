@@ -116,8 +116,8 @@ and pull request on main, every night, and by hand).
   only, ptxas needing more than 12 GB for one of its files); TFEL with the configuration `cuda-nvcc`, MGIS with its CUDA
   tests, mfem-mgis with its GPU tests, the examples and mm-opera-hpc,
   compiled and not run (no GPU). The behaviours compiled by mfront for
-  the `cuda` backend also go through ccache (variable `CUDA_COMPILER` of
-  mfront).
+  the `cuda` backend also go through ccache (variable
+  `MFRONT_CUDA_COMPILER` of mfront).
 - Job `hip`: ROCm 10.1 from its Python packages (TheRock, devices
   gfx90a); environment `deps/spack/ci-cpu` for MPI, METIS, SuiteSparse,
   OpenBLAS and hypre (on the CPU, shared with the job `cpu` through the

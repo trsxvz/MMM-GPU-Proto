@@ -22,8 +22,11 @@
 #   the generic-parallel interface: <dir>/gpu/lib<name>.so. Otherwise, a
 #   message tells why they are not built. With HIP, they are compiled by the
 #   compiler of MFEM (hipcc) for the AMD platform and the GPU architectures
-#   of MFEM (variables HIP_COMPILER, HIPFLAGS and HIP_PLATFORM of mfront),
-#   whatever the HIP configuration of TFEL.
+#   of MFEM, whatever the HIP configuration of TFEL: mfront is given the
+#   configuration file <dir>/config-hip-hipcc.json, written by this function
+#   on the model of the one of TFEL. The environment variables
+#   MFRONT_HIP_COMPILER and MFRONT_HIP_FLAGS of mfront, if defined at build
+#   time, still replace its compiler and its optimisation flags.
 #
 # <name> is each name given after LIBRARIES (Behaviour by default): the
 # material of the sources (@Material keyword), or Behaviour for the sources
@@ -94,6 +97,7 @@ function(mfem_mgis_add_behaviours_library target)
   get_property(_hip GLOBAL PROPERTY MFEM_MGIS_MFEM_USE_HIP)
   set(_gpu_backend)
   set(_gpu_configuration)
+  set(_gpu_configuration_content)
   set(_gpu_environment)
   if(_cuda STREQUAL "YES")
     set(_gpu_backend cuda)
@@ -101,9 +105,12 @@ function(mfem_mgis_add_behaviours_library target)
   elseif(_hip STREQUAL "YES")
     set(_gpu_backend hip)
     set(_gpu_configuration config-hip-hipcc.json)
-    # the GPU of MFEM: the compiler and the architectures of the
-    # configuration file of TFEL (which may target the NVIDIA platform, or
-    # the default architecture of hipcc) are replaced by the ones of MFEM
+    # the GPU of MFEM: the configuration file of TFEL (which may target the
+    # NVIDIA platform, or the default architecture of hipcc) is replaced by
+    # one which has the compiler and the architectures of MFEM. The
+    # environment variables read by mfront would not be enough: they only
+    # replace the compiler and the optimisation flags of a configuration
+    # file, whose other compilation flags are kept.
     get_property(_hipcc GLOBAL PROPERTY MFEM_MGIS_MFEM_HIP_COMPILER)
     get_filename_component(_hipcc_name "${_hipcc}" NAME)
     if((NOT _hipcc_name MATCHES "^hipcc") AND hip_HIPCC_EXECUTABLE)
@@ -117,18 +124,68 @@ function(mfem_mgis_add_behaviours_library target)
     endif()
     # C++20, the standard of TFEL and of mfem-mgis. The kernels of the
     # generic-parallel interface are launched by blocks of 64 threads
-    # (number_of_threads_per_block of config-hip-hipcc.json): without launch
+    # (number_of_threads_per_block of the configuration file): without launch
     # bounds, clang compiles them for blocks of up to 1024 threads, which
     # limits the registers of each thread, and the integrators of the
     # behaviours with large states spill into the scratch memory (the single
     # crystal behaviour of the polycrystal of mm-opera-hpc was integrated 8.7
     # times slower on a MI300A)
-    set(_hip_flags "-fPIC -O2 -std=c++20 --gpu-max-threads-per-block=64")
+    set(_hip_flags "-fPIC -std=c++20 --gpu-max-threads-per-block=64")
     foreach(_arch IN LISTS _hip_archs)
       string(APPEND _hip_flags " --offload-arch=${_arch}")
     endforeach()
-    set(_gpu_environment ${CMAKE_COMMAND} -E env "HIP_COMPILER=${_hipcc}"
-                         "HIPFLAGS=${_hip_flags}" HIP_PLATFORM=amd)
+    # headers and runtime of the HIP of MFEM, if known, as in the
+    # configuration file of TFEL: clang searches the include directory of HIP
+    # after the default ones, where another HIP may be installed (packages of
+    # Ubuntu), and ignores -I for it. hipcc may search the default link
+    # directories first, and may not give the run path.
+    set(_hip_linker_flags)
+    if(TARGET hip::amdhip64)
+      get_target_property(_hip_include_directories hip::amdhip64
+                          INTERFACE_INCLUDE_DIRECTORIES)
+      foreach(_hip_include_directory IN LISTS _hip_include_directories)
+        # a default directory would come before the headers of the C++
+        # standard library
+        get_filename_component(_real_directory "${_hip_include_directory}"
+                               REALPATH)
+        if((IS_DIRECTORY "${_hip_include_directory}") AND
+           (NOT "${_real_directory}" IN_LIST
+                CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES))
+          string(APPEND _hip_flags " -isystem ${_hip_include_directory}")
+        endif()
+      endforeach()
+      get_target_property(_hip_runtime hip::amdhip64 LOCATION)
+      if(_hip_runtime)
+        get_filename_component(_hip_runtime "${_hip_runtime}" DIRECTORY)
+        set(_hip_linker_flags
+            "-L${_hip_runtime} -Xlinker -rpath -Xlinker ${_hip_runtime}")
+      endif()
+    endif()
+    # same content as the configuration file of TFEL
+    set(_gpu_configuration_content "dsl_options: {
+  disable_runtime_checks: false
+},
+interfaces_options: {
+  generic-parallel: {
+    backend: {hip: {
+        number_of_threads_per_block: 64
+      }
+    }
+  }
+},
+compilation_options : {
+  hip: {
+    compiler: \"${_hipcc}\",
+    compilation_flags: \"${_hip_flags}\",
+    optimisation_flags: \"-O2\"
+  }
+},
+linking_options: {
+  linker_flags: \"${_hip_linker_flags}\"
+}
+")
+    # platform targeted by hipcc
+    set(_gpu_environment ${CMAKE_COMMAND} -E env HIP_PLATFORM=amd)
   endif()
   if(_b_NO_GPU)
     set(_gpu_backend)
@@ -145,6 +202,20 @@ function(mfem_mgis_add_behaviours_library target)
               "library for the GPU, the configuration file "
               "${_gpu_configuration} of TFEL is not found")
       set(_gpu_backend)
+    endif()
+  endif()
+  set(_gpu_configuration_dependency)
+  if(_gpu_backend AND _gpu_configuration_content)
+    # configuration file written for MFEM, only if its content changes: the
+    # libraries depend on it
+    set(_gpu_configuration "${_directory}/${_gpu_configuration}")
+    set(_gpu_configuration_dependency "${_gpu_configuration}")
+    set(_previous_content)
+    if(EXISTS "${_gpu_configuration}")
+      file(READ "${_gpu_configuration}" _previous_content)
+    endif()
+    if(NOT "${_previous_content}" STREQUAL "${_gpu_configuration_content}")
+      file(WRITE "${_gpu_configuration}" "${_gpu_configuration_content}")
     endif()
   endif()
   # libraries for the CPU: generic interface
@@ -194,6 +265,7 @@ function(mfem_mgis_add_behaviours_library target)
       ${_links}
       WORKING_DIRECTORY "${_directory}/gpu-build"
       DEPENDS ${_sources} ${_b_DEPENDS} ${_mfront_dependencies}
+              ${_gpu_configuration_dependency}
       COMMENT "MFront: behaviours of ${target} (GPU, ${_gpu_backend})")
     list(APPEND _all ${_outputs})
     set(${target}_HAVE_GPU_BEHAVIOURS TRUE PARENT_SCOPE)

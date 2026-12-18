@@ -1,41 +1,15 @@
-From a2f6086aa5f182340a6997bcfcc30c9b70b545c8 Mon Sep 17 00:00:00 2001
+From 513fd816672fd1861a9d1abd32703a5aaa6099f2 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 9 Nov 2026 23:25:46 +0100
 Subject: [PATCH] Documentation: layouts per array and padding of the material
  managers
 
 ---
- docs/web/release-notes-3.2.md |  14 +++--
- docs/web/views.md             | 115 +++++++++++++++++++++++++---------
- 2 files changed, 97 insertions(+), 32 deletions(-)
+ docs/web/views.md | 115 +++++++++++++++++++++++++++++++++++-----------
+ 1 file changed, 87 insertions(+), 28 deletions(-)
 
-diff --git a/docs/web/release-notes-3.2.md b/docs/web/release-notes-3.2.md
-index c2e2c9f7..849ea62c 100644
---- a/docs/web/release-notes-3.2.md
-+++ b/docs/web/release-notes-3.2.md
-@@ -428,10 +428,16 @@ This is described in a dedicated [page](views.html). In short:
-   of points, with a stride between two points and a stride between two
-   components. A null point stride describes uniform values;
- - the `layout` member of `MaterialDataManagerInitializer` selects the
--  layout of the arrays of a material data manager (`POINT_BY_POINT` by
--  default, or `COMPONENT_BY_COMPONENT`). Everything given point by point to
--  the manager follows this layout. `save` and `restore` always use the
--  point by point layout;
-+  layouts of the arrays of a material data manager (`POINT_BY_POINT` by
-+  default, or `COMPONENT_BY_COMPONENT`), one per array if needed
-+  (`MaterialDataManagerLayout`: gradients, thermodynamic forces, internal
-+  state variables, external state variables, tangent operator blocks). A
-+  `FieldLayout` sets the layout of all the arrays. `save` and `restore`
-+  always use the point by point layout;
-+- a padding of the arrays (`padding` member of the layouts) adds unused
-+  values, set to NaN, to the leading dimension of the arrays: a code
-+  computing the position of a value by hand instead of using the views
-+  fails loudly;
- - `MaterialDataView` describes the data of a material stored in arrays of
-   the calling code. The functions of the material data managers
-   (integration, initialize functions, post-processings, end of time step,
 diff --git a/docs/web/views.md b/docs/web/views.md
-index fb5fa3c3..18dc24f9 100644
+index 7134dea2..ca49be5f 100644
 --- a/docs/web/views.md
 +++ b/docs/web/views.md
 @@ -47,7 +47,7 @@ Views are built by:
@@ -126,9 +100,9 @@ index fb5fa3c3..18dc24f9 100644
 -
 -`MaterialFunctionManager` takes an initializer. With the
 -`COMPONENT_BY_COMPONENT` layout, its usual accessors refuse the variables
--with several components, and `getStridedCoalescedGradient<N>`,
--`getStridedCoalescedThermodynamicForce<N>` and
--`getStridedCoalescedInternalStateVariable<N>` return strided coalesced
+-with several components, and `getStridedGradient<N>`,
+-`getStridedThermodynamicForce<N>` and
+-`getStridedInternalStateVariable<N>` return strided
 -views of `mgis::function`.
 -
 -The layout is exposed by the `C`, `Fortran` and `Python` bindings. The
@@ -161,8 +135,8 @@ index fb5fa3c3..18dc24f9 100644
 +of the arrays. The variables whose components are contiguous at each
 +point (scalar variables, variables of arrays stored point by point, with
 +or without padding) are returned by its usual accessors. With the `COMPONENT_BY_COMPONENT` layout,
-+`getStridedCoalescedGradient<N>`, `getStridedCoalescedThermodynamicForce<N>`
-+and `getStridedCoalescedInternalStateVariable<N>` return strided coalesced
++`getStridedGradient<N>`, `getStridedThermodynamicForce<N>`
++and `getStridedInternalStateVariable<N>` return strided
 +views of `mgis::function`, which require arrays without padding.
 +
 +The layouts are exposed by the `C`, `Fortran` and `Python` bindings:

@@ -1,10 +1,11 @@
 @Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::cuda-nvcc"};
+@Requires {"tfel::material_environment::gpu_runner"};
 
 @Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 // libraries of the reference (`generic` interface, host compiler) and of the
 // tested configuration (see build-libraries.sh)
 @Command "sh ../build-libraries.sh @mfront@ config-cuda-nvcc.json";
-@Command "@TFEL_NVCC_COMPILER@ -O2 --std=c++@TFEL_CXX_STANDARD@ -arch=native -x cu -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
+@Command "@TFEL_NVCC_COMPILER@ @TFEL_NVCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -x cu -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
 // comparisons with the `generic` interface, which gives the reference
 // results (see compare-all.sh)
 @Command "sh ../compare-all.sh ./compare src/libGenericParallelBehaviour-cuda.so";

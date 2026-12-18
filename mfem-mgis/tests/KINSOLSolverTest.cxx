@@ -16,6 +16,8 @@
  *   acceleration reduces the iterations of Picard's method;
  * - with a relative tolerance below the floor of the rounding errors, the
  *   resolution is stopped by the stagnation of the residual and accepted;
+ * - with a loose tolerance and a stricter additional criterion, the
+ *   resolution goes on until the additional criterion is satisfied;
  * - a failure of the linear solver stops the resolution at the first
  *   iteration;
  * - the invalid options are refused.
@@ -25,8 +27,10 @@
  */
 
 #include <cmath>
+#include <memory>
 #include <string>
 #include <vector>
+#include <utility>
 #include <cstdlib>
 #include <iostream>
 #include <algorithm>
@@ -35,6 +39,8 @@
 #include "MFEMMGIS/Parameters.hxx"
 #include "MFEMMGIS/Material.hxx"
 #include "MFEMMGIS/NonLinearEvolutionProblem.hxx"
+#include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
+#include "MFEMMGIS/NonLinearSolvers/L2ConvergenceCriterion.hxx"
 #include "SequentialLinearSolver.hxx"
 #include "Tolerance.hxx"
 
@@ -78,13 +84,22 @@ struct Results {
  * solver of the sequential tests if null
  * \param[in] linear_solver_options: options of the linear solver
  * \param[in] relative_tolerance: relative tolerance of the non linear solver
+ * \param[in] compression: if strictly positive, displacement of the large
+ * compression of a hyperelastic cube, instead of the small elongation of an
+ * elasto-plastic one
+ * \param[in] maximum_number_of_iterations: maximum number of iterations
+ * \param[in] additional_tolerance: if strictly positive, relative tolerance
+ * of an additional convergence criterion
  */
 static Results compute(const char* const mesh,
                        const char* const library,
                        const mfem_mgis::Parameters& solver,
                        const char* const linear_solver = nullptr,
                        const mfem_mgis::Parameters& linear_solver_options = {},
-                       const mfem_mgis::real relative_tolerance = 1e-12) {
+                       const mfem_mgis::real relative_tolerance = 1e-12,
+                       const mfem_mgis::real compression = 0,
+                       const int maximum_number_of_iterations = 100,
+                       const mfem_mgis::real additional_tolerance = 0) {
   using namespace mfem_mgis;
   auto ctx = Context{};
   auto or_die = ctx.getFatalFailureHandler();
@@ -104,12 +119,20 @@ static Results compute(const char* const mesh,
   }
   auto problem = construct<NonLinearEvolutionProblem>(ctx, params) | or_die;
   problem.addBehaviourIntegrator(ctx, "Mechanics", "Cube", library,
-                                 "IsotropicLinearHardeningPlasticity") |
+                                 (compression > 0)
+                                     ? "SaintVenantKirchhoffElasticityV2"
+                                     : "IsotropicLinearHardeningPlasticity") |
       or_die;
   auto& m = problem.getMaterial(ctx, "Cube", 0) | or_die;
   for (auto* s : {&m.s0, &m.s1}) {
     mgis::behaviour::setExternalStateVariable(ctx, *s, "Temperature", 293.15) |
         or_die;
+    if (compression > 0) {
+      mgis::behaviour::setMaterialProperty(ctx, *s, "YoungModulus", 200e9) |
+          or_die;
+      mgis::behaviour::setMaterialProperty(ctx, *s, "PoissonRatio", 0.3) |
+          or_die;
+    }
   }
   for (const auto& [boundary, component] :
        {std::pair{"Xmin", 0}, std::pair{"Ymin", 1}, std::pair{"Zmin", 2}}) {
@@ -117,11 +140,14 @@ static Results compute(const char* const mesh,
         ctx, {{"Boundary", boundary}, {"Component", component}}) |
         or_die;
   }
+  const auto displacement =
+      (compression > 0) ? -compression : static_cast<real>(1e-2);
   problem.addUniformDirichletBoundaryCondition(
       ctx,
       {{"Boundary", "Xmax"},
        {"Component", 0},
-       {"LoadingEvolution", [](const real t) noexcept { return 1e-2 * t; }}}) |
+       {"LoadingEvolution",
+        [displacement](const real t) noexcept { return displacement * t; }}}) |
       or_die;
   const auto* const ls =
       (linear_solver != nullptr)
@@ -133,11 +159,28 @@ static Results compute(const char* const mesh,
           : linear_solver_options;
   problem.setLinearSolver(ctx, ls, ls_options) | or_die;
   problem.setSolverParameters(
-      ctx, Parameters{{"VerbosityLevel", 0},
-                      {"RelativeTolerance", relative_tolerance},
-                      {"AbsoluteTolerance", 0.},
-                      {"MaximumNumberOfIterations", 100}}) |
+      ctx,
+      Parameters{{"VerbosityLevel", 0},
+                 {"RelativeTolerance", relative_tolerance},
+                 {"AbsoluteTolerance", 0.},
+                 {"MaximumNumberOfIterations", maximum_number_of_iterations}}) |
       or_die;
+  if (additional_tolerance > 0) {
+    const auto options =
+        Parameters{{"RelativeTolerance", additional_tolerance}};
+    auto criterion =
+        std::shared_ptr<AbstractNonLinearSolverConvergenceCriterion>{};
+    if (parallel) {
+#ifdef MFEM_USE_MPI
+      criterion = std::make_shared<L2ConvergenceCriterion>(
+          problem.getImplementation<true>(), options);
+#endif /* MFEM_USE_MPI */
+    } else {
+      criterion = std::make_shared<L2ConvergenceCriterion>(
+          problem.getImplementation<false>(), options);
+    }
+    problem.addAdditionalConvergenceCriterion(ctx, criterion) | or_die;
+  }
   auto r = Results{};
   constexpr auto nsteps = 2;
   const auto dt = real{1} / nsteps;
@@ -263,6 +306,58 @@ int main(int argc, char** argv) {
   check(updated.iterations < picard.iterations,
         "KINSOL, Picard: the updates of the tangent operator do not reduce "
         "the iterations");
+  // large compression: the steps made with the tangent operator of a previous
+  // iteration do not always decrease the residual. The tangent operator is
+  // then computed again, instead of reducing the steps
+  {
+    const auto tol = unit_tests::tolerance(1e-10, 1e-3);
+    const auto r1 = compute(mesh, library, Parameters{}, nullptr, {}, tol, 0.6);
+    const auto r2 =
+        compute(mesh, library,
+                Parameters{{"KINSOL", Parameters{{"MaximumSetupCalls", 5}}}},
+                nullptr, {}, tol, 0.6);
+    const auto d = getRelativeDifference(r1.u, r2.u);
+    std::cout << "KINSOL, large compression, tangent updated every 5 "
+                 "iterations: "
+              << r2.iterations << " iterations (Newton: " << r1.iterations
+              << "), relative difference with Newton " << d << '\n';
+    check(r1.status && r2.status && (d < solution_tolerance),
+          "KINSOL, large compression: wrong solution");
+  }
+  // a loose tolerance and a stricter additional criterion: the residual is
+  // accepted long before it can't decrease any more, the line search must not
+  // be shortened
+  {
+    const auto additional_tolerance = unit_tests::tolerance(1e-9, 1e-3);
+    for (const auto& [compression, calls] :
+         {std::pair{real(0.43), 1}, std::pair{real(0.52), 3}}) {
+      const auto r1 = compute(mesh, library, Parameters{}, nullptr, {},
+                              additional_tolerance, compression);
+      const auto r2 = compute(
+          mesh, library,
+          Parameters{{"KINSOL", Parameters{{"MaximumSetupCalls", calls}}}},
+          nullptr, {}, real(0.2), compression, 100, additional_tolerance);
+      const auto d = getRelativeDifference(r1.u, r2.u);
+      std::cout << "KINSOL, stricter additional criterion, compression "
+                << compression << ": " << r2.iterations
+                << " iterations (Newton: " << r1.iterations
+                << "), relative difference with Newton " << d << '\n';
+      check(r1.status && r2.status && (d < solution_tolerance),
+            "KINSOL, stricter additional criterion: wrong solution");
+    }
+  }
+  // Anderson's acceleration with only one iteration allowed: KINSOL can't
+  // allocate the acceleration, which is ignored
+  {
+    const auto options = Parameters{{"Strategy", "Picard"},
+                                    {"AndersonAccelerationSubspaceSize", 5}};
+    const auto r = compute(mesh, library, Parameters{{"KINSOL", options}},
+                           nullptr, {}, 1e-12, 0, 1);
+    std::cout << "KINSOL, Picard, Anderson, one iteration: "
+              << (r.status ? "converged" : "not converged") << '\n';
+    check((!r.status) && (r.failed_iterations == 1),
+          "KINSOL, Picard, Anderson, one iteration: wrong result");
+  }
   // a relative tolerance below the floor of the rounding errors: the
   // resolution is stopped by the stagnation of the residual, and accepted
   {

@@ -1,4 +1,4 @@
-From e3bed802b51614d4d53b49d2ed8c8994d3d08f9e Mon Sep 17 00:00:00 2001
+From c7bfeaa4d4bc55be95755fece1a04ad8b1802052 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 14 Oct 2026 15:31:43 +0200
 Subject: [PATCH] ParaSails in single precision: hypre with its internal LAPACK
@@ -61,7 +61,7 @@ index 61d9b6242a..b262cec09e 100644
  # testing
  set(CTEST_CONFIGURATION_TYPE "${JOB_BUILD_CONFIGURATION}")
 diff --git a/docs/source/installation_guide/installation_guide.rst b/docs/source/installation_guide/installation_guide.rst
-index d82e0e4588..ad1cffc3d9 100644
+index 103479d59f..bc69dbca16 100644
 --- a/docs/source/installation_guide/installation_guide.rst
 +++ b/docs/source/installation_guide/installation_guide.rst
 @@ -272,7 +272,13 @@ Numerical type
@@ -80,10 +80,10 @@ index d82e0e4588..ad1cffc3d9 100644
  - ``MGIS`` must be configured with the same type
    (``-DMGIS_REAL_TYPE=float``), which the configuration checks;
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 43d9fd68f3..7857eeb93a 100644
+index 600faf4566..5362f25f5c 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1396,15 +1396,14 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1484,15 +1484,14 @@ if(MFEM_MGIS_HAVE_TFEL)
      endif()
      # HypreParaSailsTest executable: ParaSails preconditioner given a new
      # operator after the destruction of the previous one, refused when hypre

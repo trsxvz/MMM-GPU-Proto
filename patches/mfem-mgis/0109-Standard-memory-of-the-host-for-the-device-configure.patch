@@ -1,4 +1,4 @@
-From f8cc9e162c80c62f22ab2c579259e6a2434aa083 Mon Sep 17 00:00:00 2001
+From fa43a96fb36df1ab87f818ba284be77803c88dce Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 19:09:38 +0200
 Subject: [PATCH] Standard memory of the host for the device configured by
@@ -150,10 +150,10 @@ index 87722c16b5..9570462b11 100644
            std::make_unique<mfem::Device>(device_configuration, identifier);
        // the kernels are launched asynchronously on a GPU: the profiling
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 134501c055..3834246735 100644
+index 359096b41b..88caab7dee 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1305,6 +1305,23 @@ add_test(NAME DeviceOptionTest-debug
+@@ -1393,6 +1393,23 @@ add_test(NAME DeviceOptionTest-debug
           COMMAND DeviceOptionTest --device debug --expected debug)
  add_test(NAME DeviceOptionTest-debug-short
           COMMAND DeviceOptionTest -dev debug --expected debug)

@@ -85,8 +85,11 @@ namespace mfem_mgis::internals {
     void initialize(mfem::Solver& ls) {
       const auto& s = this->solver;
       // the acceleration must be enabled before the initialization of
-      // KINSOL by `SetOperator`
-      if (s.anderson_subspace_size > 0) {
+      // KINSOL by `SetOperator`. KINSOL fails (memory access) with an
+      // acceleration if only one iteration is allowed, which then has no
+      // effect
+      if ((s.anderson_subspace_size > 0) &&
+          (s.max_iter - this->previous_iterations > 1)) {
         this->EnableAndersonAcc(s.anderson_subspace_size, KIN_ORTH_MGS,
                                 s.anderson_delay, s.anderson_damping);
       }
@@ -144,7 +147,12 @@ namespace mfem_mgis::internals {
       // value avoids a product by the tangent operator after each linear
       // solve
       check(KINSetEtaForm(m, KIN_ETACONSTANT), "KINSetEtaForm");
-      this->SetMaxIter(s.max_iter);
+      // the resolution stops when the convergence criteria are satisfied,
+      // not when the maximum norm of the residual is low enough (see
+      // `checkConvergence`). A null tolerance would be replaced by the
+      // default one of KINSOL
+      check(KINSetFuncNormTol(m, unreachable_tolerance), "KINSetFuncNormTol");
+      this->SetMaxIter(s.max_iter - this->previous_iterations);
       this->iterative_mode = true;
     }  // end of initialize
     /*!
@@ -183,6 +191,17 @@ namespace mfem_mgis::internals {
     mfem::Vector last_unknowns;
     //! \brief last residual evaluated
     mfem::Vector last_residual;
+    /*!
+     * \brief estimate from which the current iteration starts (only with
+     * additional convergence criteria)
+     */
+    mfem::Vector reference_unknowns;
+    /*!
+     * \brief residual of the estimate from which the current iteration starts,
+     * to which KINSOL compares the next ones (only with additional convergence
+     * criteria)
+     */
+    mfem::Vector reference_residual;
     //! \brief if false, the last evaluation of the residual failed
     bool last_evaluation_succeeded = true;
     //! \brief number of evaluations of the residual
@@ -205,10 +224,86 @@ namespace mfem_mgis::internals {
     real window_norm = std::numeric_limits<real>::max();
     //! \brief number of evaluations of the current window
     int evaluations_without_decrease = 0;
-    //! \brief if true, a stagnation of the residual stopped KINSOL
-    bool stagnated = false;
+    //! \brief number of iterations made before the ones of this resolution
+    int previous_iterations = 0;
+    //! \brief current iteration of KINSOL
+    long current_iteration = 0;
+    /*!
+     * \brief number of evaluations of the residual during the current
+     * iteration (see `maximum_number_of_evaluations_per_iteration`)
+     */
+    int evaluations_of_iteration = 0;
+    /*!
+     * \brief if true, the residual of the last unknowns evaluated is at the
+     * floor of the rounding errors, the convergence being only refused by an
+     * additional criterion (see `isBelowStagnationTolerance`)
+     */
+    bool last_residual_at_floor = false;
+    /*!
+     * \brief value of `last_residual_at_floor` for the estimate from which the
+     * current iteration starts
+     */
+    bool iteration_starts_at_floor = false;
+    //! \brief iteration of KINSOL of the last update of the tangent operator
+    long iteration_of_last_setup = 0;
+    /*!
+     * \brief if true, the resolution was stopped because no step along the
+     * correction given by the tangent operator of a previous iteration
+     * decreases the residual (see `KINSOLSolver::Mult`)
+     */
+    bool outdated_operator = false;
+    /*!
+     * \brief if true, an additional convergence criterion was not satisfied
+     * at one of the evaluations: it may have changed the problem, KINSOL
+     * still using the residual computed before (see
+     * `NonLinearSolverBase::mayResidualBeOutdated`)
+     */
+    bool refused = false;
+    /*!
+     * \brief if true, the resolution was stopped because an additional
+     * convergence criterion changed the residual at the last unknowns
+     * evaluated. `last_residual` is the residual of the new problem.
+     */
+    bool changed = false;
+    /*!
+     * \brief if true, the resolution has converged at the last evaluation of
+     * the residual (convergence criteria satisfied, or stagnation)
+     */
+    bool converged = false;
+    /*!
+     * \brief maximum number of evaluations of the residual during an
+     * iteration. The line search of KINSOL only stops on its scaled step
+     * tolerance, disabled by default: it would reduce the step about a
+     * thousand times if no step decreases the residual
+     */
+    static constexpr int maximum_number_of_evaluations_per_iteration = 30;
+    /*!
+     * \brief maximum number of evaluations of the residual during an
+     * iteration which starts from an accepted residual at the floor of the
+     * rounding errors: no step decreases it
+     */
+    static constexpr int maximum_number_of_evaluations_at_floor = 3;
     //! \brief value of the maximum Newton step meaning no limit
     static constexpr double no_maximum_newton_step = 1e300;
+    //! \brief tolerance of KINSOL on the residual which is never reached
+    static constexpr auto unreachable_tolerance =
+        std::numeric_limits<sunrealtype>::min();
+    //! \brief tolerance of KINSOL on the residual which is always satisfied
+    static constexpr auto satisfied_tolerance =
+        std::numeric_limits<sunrealtype>::max();
+    /*!
+     * \return if a residual is below the stagnation tolerance, whatever the
+     * convergence criteria: the rounding errors may then prevent any step from
+     * decreasing it. An accepted residual may be far above, with a loose
+     * tolerance: it can still decrease.
+     * \param[in] s: non linear solver
+     * \param[in] norm: norm of the residual
+     */
+    static bool isBelowStagnationTolerance(const KINSOLSolver& s,
+                                           const real norm) noexcept {
+      return norm <= s.stagnation_relative_tolerance *
+                         (*(s.global_residual_reference_norm));
+    }  // end of isBelowStagnationTolerance
 
    private:
     //! \return the implementation given as the user data of KINSOL
@@ -229,18 +324,36 @@ namespace mfem_mgis::internals {
      * \return 0 on success, 1 if the integration of the behaviours failed
      * (KINSOL may then reduce the step of Newton's method), -1 on another
      * failure, on a failure of the integration with Picard's method (KINSOL
-     * ignores the recoverable failures of Picard's method) and on a
-     * stagnation of the residual
+     * ignores the recoverable failures of Picard's method) and when the
+     * resolution is stopped here (see `converged`, `changed` and
+     * `outdated_operator`)
      */
     static int computeResidual(N_Vector nu,
                                N_Vector nr,
                                void* const d) noexcept {
       try {
         auto& i = get(d);
+        const auto& s = i.solver;
         const auto u = mfem::SundialsNVector(nu);
         auto r = mfem::SundialsNVector(nr);
+        auto iterations = long{};
+        if (KINGetNumNonlinSolvIters(i.GetMem(), &iterations) != KIN_SUCCESS) {
+          return -1;
+        }
+        if (iterations != i.current_iteration) {
+          // first evaluation of an iteration: the previous one was made at the
+          // estimate accepted by KINSOL
+          i.current_iteration = iterations;
+          i.evaluations_of_iteration = 0;
+          i.iteration_starts_at_floor = i.last_residual_at_floor;
+          if (!s.additional_convergence_criteria.empty()) {
+            i.reference_unknowns = i.last_unknowns;
+            i.reference_residual = i.last_residual;
+          }
+        }
         i.last_unknowns = u;
         i.last_evaluation_succeeded = false;
+        i.converged = false;
         if (i.initial_residual_available) {
           i.initial_residual_available = false;
           r = i.initial_residual;
@@ -249,16 +362,16 @@ namespace mfem_mgis::internals {
           i.last_evaluation_succeeded = true;
           return 0;
         }
-        const auto& s = i.solver;
         auto integrated = true;
-        const auto success = s.callAndHandleFailures([&s, &u, &r, &integrated] {
+        auto evaluate = [&s, &u, &r, &integrated] {
           integrated = s.processNewUnknownsEstimate(u);
           if (!integrated) {
             return false;
           }
           s.computeResidual(r, u);
           return true;
-        });
+        };
+        const auto success = s.callAndHandleFailures(evaluate);
         ++(i.number_of_evaluations);
         if (!success) {
           if (s.shallPrint()) {
@@ -282,9 +395,15 @@ namespace mfem_mgis::internals {
                            << i.number_of_evaluations << " : ||r|| = " << norm
                            << '\n';
         }
+        if (!std::isfinite(norm)) {
+          // refused as an integration failure: the comparisons of the line
+          // search of KINSOL are all false with such a norm
+          i.last_evaluation_succeeded = false;
+          return s.strategy == KINSOLSolver::Strategy::PICARD ? -1 : 1;
+        }
         // stagnation of the residual at the floor of the rounding errors:
         // three evaluations without a decrease of more than 10 %, below the
-        // stagnation tolerance (KINSOL is stopped, see `Mult`)
+        // stagnation tolerance
         constexpr auto window_decrease = real{9} / 10;
         if (norm < window_decrease * i.window_norm) {
           i.window_norm = norm;
@@ -292,15 +411,72 @@ namespace mfem_mgis::internals {
         } else {
           ++(i.evaluations_without_decrease);
         }
-        if ((i.evaluations_without_decrease >= 3) &&
-            (norm <= s.stagnation_relative_tolerance *
-                         (*(s.reference_residual_norm)))) {
+        const auto stagnation =
+            (i.evaluations_without_decrease >= 3) &&
+            s.isStagnationAllowed(norm, s.stagnation_relative_tolerance);
+        i.converged = s.checkConvergence(
+            r, norm, u,
+            static_cast<size_type>(iterations + i.previous_iterations),
+            stagnation);
+        if (i.converged && stagnation) {
+          // KINSOL is stopped at once, its line search finding no decrease
+          // of the residual (see `Mult`)
           if (s.shallPrint()) {
             s.getLogStream() << "KINSOL : stagnation of the residual below "
                                 "the relative tolerance "
                              << s.stagnation_relative_tolerance << '\n';
           }
-          i.stagnated = true;
+          return -1;
+        }
+        if (i.converged && i.refused) {
+          // the line search of KINSOL could refuse this estimate, the norm
+          // of the previous one being the one of another problem
+          return -1;
+        }
+        if (s.mayResidualBeOutdated()) {
+          i.refused = true;
+          if (s.isConvergenceRefused() ||
+              s.isStagnationAllowed(norm, s.stagnation_relative_tolerance)) {
+            // KINSOL would find no step which decreases this residual if the
+            // criterion changed the problem: the residual is evaluated again
+            // at the same unknowns, and a new resolution is made if it
+            // changed
+            i.last_evaluation_succeeded = false;
+            if (!s.callAndHandleFailures(evaluate)) {
+              return -1;
+            }
+            ++(i.number_of_evaluations);
+            synchronize(r);
+            i.last_evaluation_succeeded = true;
+            if (s.hasResidualChanged(r, i.last_residual, norm)) {
+              i.last_residual = r;
+              i.changed = true;
+              return -1;
+            }
+          }
+        }
+        i.last_residual_at_floor =
+            s.isConvergenceRefused() && isBelowStagnationTolerance(s, norm);
+        ++(i.evaluations_of_iteration);
+        const auto maximum_number_of_evaluations =
+            i.iteration_starts_at_floor
+                ? maximum_number_of_evaluations_at_floor
+                : maximum_number_of_evaluations_per_iteration;
+        if ((!i.converged) &&
+            (i.evaluations_of_iteration >= maximum_number_of_evaluations)) {
+          i.outdated_operator = i.iteration_of_last_setup != iterations;
+          if (s.shallPrint()) {
+            s.getLogStream() << "KINSOL : line search stopped after "
+                             << i.evaluations_of_iteration << " evaluations\n";
+          }
+          return -1;
+        }
+        // KINSOL tests its tolerance when it accepts the new estimate of the
+        // unknowns, after this evaluation
+        if (KINSetFuncNormTol(i.GetMem(), i.converged
+                                              ? satisfied_tolerance
+                                              : unreachable_tolerance) !=
+            KIN_SUCCESS) {
           return -1;
         }
         return 0;
@@ -327,6 +503,10 @@ namespace mfem_mgis::internals {
           return 0;
         }
         ++(i.number_of_setups);
+        if (KINGetNumNonlinSolvIters(
+                i.GetMem(), &(i.iteration_of_last_setup)) != KIN_SUCCESS) {
+          return -1;
+        }
         const auto u = mfem::SundialsNVector(nu);
         const auto success = i.solver.callAndHandleFailures([&i, &u] {
           i.jacobian = &(i.solver.getJacobian(u));
@@ -443,30 +623,45 @@ namespace mfem_mgis::internals {
     this->final_norm = std::numeric_limits<real>::max();
     auto& log = this->getLogStream();
     const auto shall_print = this->shallPrint();
-    // initial residual
     auto& r = this->getWorkVector(WorkVector::RESIDUAL, this->Height());
     r.UseDevice(true);
-    const auto initialized = this->callAndHandleFailures([this, &x, &r] {
-      if (!this->processNewUnknownsEstimate(x)) {
-        return false;
-      }
-      this->computeResidual(r, x);
-      return true;
-    });
-    if (!initialized) {
+    // integrates the behaviours and computes the residual at the current
+    // estimate
+    auto evaluate = [this, &x, &r] {
+      return this->callAndHandleFailures([this, &x, &r] {
+        if (!this->processNewUnknownsEstimate(x)) {
+          return false;
+        }
+        this->computeResidual(r, x);
+        return true;
+      });
+    };
+    // initial residual
+    if (!evaluate()) {
       return;
     }
-    const auto norm = this->Norm(r);
-    if (!this->reference_residual_norm.has_value()) {
-      this->reference_residual_norm = norm;
+    auto norm = this->Norm(r);
+    if (!isValid(this->global_residual_reference_norm)) {
+      this->global_residual_reference_norm = norm;
     }
-    this->initial_norm = *(this->reference_residual_norm);
+    this->initial_norm = *(this->global_residual_reference_norm);
     if (shall_print) {
       log << "KINSOL, initial residual : ||r|| = " << norm
-          << ", ||r||/||r_0|| = " << norm / (*(this->reference_residual_norm))
-          << '\n';
+          << ", ||r||/||r_0|| = "
+          << norm / (*(this->global_residual_reference_norm)) << '\n';
     }
-    // maximum norm of the residual
+    if (this->checkConvergence(r, norm, x, 0)) {
+      this->converged = 1;
+      this->final_norm = norm;
+      return;
+    }
+    if (this->mayResidualBeOutdated()) {
+      if (!evaluate()) {
+        return;
+      }
+      norm = this->Norm(r);
+    }
+    // maximum norm of a vector
     auto maximum_norm = [this](const mfem::Vector& v) {
       auto n = static_cast<real>(v.Normlinf());
 #ifdef MFEM_USE_MPI
@@ -478,110 +673,164 @@ namespace mfem_mgis::internals {
 #endif /* MFEM_USE_MPI */
       return n;
     };
-    // the criterion of KINSOL, on the maximum norm of the residual. A null
-    // tolerance (a fixed number of iterations) is kept: KINSOL replaces a
-    // null tolerance by its default one
-    const auto initial_maximum_norm = maximum_norm(r);
-    const auto reference_maximum_norm =
-        norm > 0
-            ? initial_maximum_norm * (*(this->reference_residual_norm)) / norm
-            : real{0};
-    const auto tolerance =
-        std::max(this->rel_tol * reference_maximum_norm, this->abs_tol);
-    if (initial_maximum_norm <= tolerance) {
-      this->converged = 1;
-      this->final_norm = norm;
-      return;
-    }
-    const auto kinsol_tolerance = tolerance > 0
-                                      ? static_cast<double>(tolerance)
-                                      : std::numeric_limits<double>::min();
-    // resolution
-    auto status = int{};
-    auto iterations = long{};
-    auto setups = long{};
     // no scaling of the unknowns and of the residual: the scaling vector,
     // referenced by KINSOL, outlives it
     auto scaling = mfem::Vector(x.Size());
     scaling.UseDevice(true);
     scaling = 1.;
-    auto i = std::unique_ptr<KINSOLSolverImplementation>{};
-    const auto solved = this->callAndHandleFailures([&] {
+    // resolution. The line search of KINSOL compares the norms of the
+    // residual. If KINSOL stops, a new resolution starts from the current
+    // estimate:
+    // - if an additional criterion changed the problem, KINSOL using the
+    //   residual computed before;
+    // - if the residual is accepted, the convergence being only refused by an
+    //   additional criterion;
+    // - if no step along the correction decreases the residual, or if the
+    //   integration fails for all of them, the tangent operator being the one
+    //   of a previous iteration (option `MaximumSetupCalls`): the new
+    //   resolution computes it.
+    // Each resolution is counted as one iteration at least
+    auto iterations = int{};
+    auto residual_at_floor = false;
+    while (true) {
+      auto status = int{};
+      auto n = long{};
+      auto setups = int{};
+      auto i = std::unique_ptr<KINSOLSolverImplementation>{};
+      const auto solved = this->callAndHandleFailures([&] {
 #ifdef MFEM_USE_MPI
-      if (this->GetComm() != MPI_COMM_NULL) {
-        i = std::make_unique<KINSOLSolverImplementation>(*this,
-                                                         this->GetComm());
-      } else {
-        i = std::make_unique<KINSOLSolverImplementation>(*this);
-      }
-#else  /* MFEM_USE_MPI */
-      i = std::make_unique<KINSOLSolverImplementation>(*this);
-#endif /* MFEM_USE_MPI */
-      i->initialize(*(this->prec));
-      if (KINSetFuncNormTol(i->GetMem(), kinsol_tolerance) != KIN_SUCCESS) {
-        throw CollectiveFailure("KINSOLSolver: KINSetFuncNormTol failed");
-      }
-      i->initial_residual = r;
-      i->initial_residual_available = true;
-      i->window_norm = norm;
-      status = i->solve(x, scaling);
-      std::ignore = KINGetNumNonlinSolvIters(i->GetMem(), &iterations);
-      setups = i->number_of_setups;
-      return true;
-    });
-    if (!solved) {
-      return;
-    }
-    this->final_iter = static_cast<int>(iterations);
-    // the behaviours are integrated again if the last evaluation of the
-    // residual failed or was not made at the solution (a trial step of the
-    // line search, when KINSOL stops), or if KINSOL stopped before any
-    // evaluation
-    auto evaluated_at_solution =
-        (i->last_evaluation_succeeded) && (i->last_unknowns.Size() == x.Size());
-    if (evaluated_at_solution) {
-      auto d = mfem::Vector(x.Size());
-      d.UseDevice(true);
-      subtract(x, i->last_unknowns, d);
-      evaluated_at_solution = !(maximum_norm(d) > 0);
-    }
-    if (!evaluated_at_solution) {
-      const auto updated = this->callAndHandleFailures([this, &x, &r] {
-        if (!this->processNewUnknownsEstimate(x)) {
-          return false;
+        if (this->GetComm() != MPI_COMM_NULL) {
+          i = std::make_unique<KINSOLSolverImplementation>(*this,
+                                                           this->GetComm());
+        } else {
+          i = std::make_unique<KINSOLSolverImplementation>(*this);
         }
-        this->computeResidual(r, x);
+#else  /* MFEM_USE_MPI */
+        i = std::make_unique<KINSOLSolverImplementation>(*this);
+#endif /* MFEM_USE_MPI */
+        i->previous_iterations = iterations;
+        i->initialize(*(this->prec));
+        i->initial_residual = r;
+        i->initial_residual_available = true;
+        i->window_norm = norm;
+        i->last_residual_at_floor = residual_at_floor;
+        status = i->solve(x, scaling);
+        std::ignore = KINGetNumNonlinSolvIters(i->GetMem(), &n);
+        setups = i->number_of_setups;
         return true;
       });
-      if (!updated) {
+      if (!solved) {
         return;
       }
-      i->last_residual = r;
-    }
-    this->final_norm = this->Norm(i->last_residual);
-    // KINSOL stops when the residual is low enough, but also on a step
-    // lower than its scaled step tolerance, or when its line search finds
-    // no decrease of the residual, and it is stopped when the residual
-    // stagnates (see `computeResidual`), which happens when the residual
-    // reaches the floor of the rounding errors: the resolution is then
-    // accepted if the residual is lower than the tolerance or than the
-    // floor (see the option `StagnationRelativeTolerance` of the Newton
-    // solver)
-    const auto final_maximum_norm = maximum_norm(i->last_residual);
-    const auto stagnation =
-        this->final_norm <= this->stagnation_relative_tolerance *
-                                (*(this->reference_residual_norm));
-    this->converged = (status == KIN_SUCCESS) ||
-                      (status == KIN_INITIAL_GUESS_OK) ||
-                      (final_maximum_norm <= tolerance) || stagnation;
-    if (shall_print) {
-      auto* const n = KINGetReturnFlagName(status);
-      log << "KINSOL : " << n << " after " << iterations << " iterations ("
-          << setups
-          << " updates of the tangent operator), ||r|| = " << this->final_norm
-          << ", max |r| = " << final_maximum_norm << " (tolerance " << tolerance
-          << ")" << (this->converged ? "" : ", not converged") << "\n\n";
-      free(n);
+      iterations += static_cast<int>(n);
+      this->final_iter = iterations;
+      if ((status == KIN_REPTD_SYSFUNC_ERR) &&
+          (i->iteration_of_last_setup != n)) {
+        i->outdated_operator = true;
+      }
+      if (i->converged || i->changed) {
+        // KINSOL keeps the previous estimate when it is stopped by the
+        // evaluation of the residual
+        x = i->last_unknowns;
+      }
+      // the behaviours are integrated again if the last evaluation of the
+      // residual failed or was not made at the solution (a trial step of the
+      // line search, when KINSOL stops), if KINSOL stopped before any
+      // evaluation, or if an additional criterion refused the convergence at
+      // this evaluation
+      auto is_solution = [&x, &maximum_norm](const mfem::Vector& u) {
+        if (u.Size() != x.Size()) {
+          return false;
+        }
+        auto d = mfem::Vector(x.Size());
+        d.UseDevice(true);
+        subtract(x, u, d);
+        return !(maximum_norm(d) > 0);
+      };
+      const auto evaluated_at_solution =
+          (i->last_evaluation_succeeded) && is_solution(i->last_unknowns);
+      const auto checked =
+          evaluated_at_solution &&
+          (i->converged || i->changed || (!this->mayResidualBeOutdated()));
+      if (checked) {
+        r = i->last_residual;
+      } else if (!evaluate()) {
+        return;
+      }
+      norm = this->Norm(r);
+      // KINSOL stops when the convergence criteria are satisfied, but also on
+      // a step lower than its scaled step tolerance, or when its line search
+      // finds no decrease of the residual, which happens when the residual
+      // reaches the floor of the rounding errors: the resolution is then
+      // accepted if the residual is lower than this floor (see the option
+      // `StagnationRelativeTolerance` of the Newton solver)
+      const auto stagnation =
+          this->isStagnationAllowed(norm, this->stagnation_relative_tolerance);
+      this->converged = i->converged;
+      auto changed = i->changed;
+      // true if the residual of the current estimate is accepted
+      auto accepted = false;
+      if ((!i->converged) && (!i->changed) && (stagnation || (!checked))) {
+        this->converged =
+            this->checkConvergence(r, norm, x, iterations, stagnation);
+        accepted = this->isConvergenceRefused();
+        if (this->mayResidualBeOutdated()) {
+          // this check may have changed the problem
+          const auto previous = mfem::Vector(r);
+          if (!evaluate()) {
+            return;
+          }
+          norm = this->Norm(r);
+          changed = this->hasResidualChanged(r, previous, norm);
+        }
+      }
+      if (i->refused && (!i->changed) && (this->strategy != Strategy::PICARD)) {
+        // KINSOL may have compared the residuals to the one of another
+        // problem (Picard's method does not compare them). The trial steps of
+        // an iteration are compared to the residual of the estimate from
+        // which it starts, which is kept if they are all rejected
+        if (is_solution(i->reference_unknowns)) {
+          changed = changed ||
+                    this->hasResidualChanged(r, i->reference_residual, norm);
+        } else if (evaluated_at_solution) {
+          changed =
+              changed || this->hasResidualChanged(r, i->last_residual, norm);
+        }
+      }
+      this->final_norm = norm;
+      if (shall_print) {
+        auto* const f = KINGetReturnFlagName(status);
+        log << "KINSOL : " << f << " after " << iterations << " iterations ("
+            << setups
+            << " updates of the tangent operator), ||r|| = " << this->final_norm
+            << (this->converged ? "" : ", not converged") << "\n\n";
+        free(f);
+      }
+      // a failure of the linear solver is not handled by a new resolution
+      const auto linear_solver_failure =
+          (status == KIN_LINSOLV_NO_RECOVERY) || (status == KIN_LINIT_FAIL) ||
+          (status == KIN_LSETUP_FAIL) || (status == KIN_LSOLVE_FAIL);
+      if (this->converged || linear_solver_failure ||
+          (!(accepted || changed || i->outdated_operator)) ||
+          (!std::isfinite(norm))) {
+        return;
+      }
+      residual_at_floor =
+          accepted && (!changed) &&
+          KINSOLSolverImplementation::isBelowStagnationTolerance(*this, norm);
+      if (n == 0) {
+        this->final_iter = ++iterations;
+      }
+      if (iterations >= this->max_iter) {
+        return;
+      }
+      if (shall_print) {
+        log << "KINSOL, new resolution from the current estimate, "
+            << ((accepted || changed)
+                    ? "as required by the additional convergence criteria"
+                    : "with a new tangent operator")
+            << " : ||r|| = " << norm << '\n';
+      }
     }
   }  // end of Mult
 
@@ -640,6 +889,9 @@ namespace mfem_mgis::internals {
     const auto oanderson_damping =
         get_if<double>(ctx, params, "AndersonAccelerationDamping",
                        static_cast<double>(this->anderson_damping));
+    if (!this->checkStagnationOption(ctx, params)) {
+      return false;
+    }
     const auto ostagnation = get_if<double>(
         ctx, params, "StagnationRelativeTolerance",
         static_cast<double>(this->stagnation_relative_tolerance));

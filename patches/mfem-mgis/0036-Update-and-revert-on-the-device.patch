@@ -1,4 +1,4 @@
-From 90fe68c25581657f2612711d856d760c5c1ae09e Mon Sep 17 00:00:00 2001
+From fc68773bdd462f9adcf9bbdeaf57613cb4ae1767 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 23:44:17 +0200
 Subject: [PATCH] Update and revert on the device
@@ -21,10 +21,10 @@ Beam (111843 unknowns, 10 steps, 1 process, GPU): 3.3 s instead of
  3 files changed, 88 insertions(+), 8 deletions(-)
 
 diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-index ad451f5402..e557172fc2 100644
+index 6d38c59436..b575dc0715 100644
 --- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
 +++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-@@ -33,7 +33,15 @@ namespace mfem_mgis {
+@@ -35,7 +35,15 @@ namespace mfem_mgis {
                               const real t,
                               const real dt) noexcept override;
      [[nodiscard]] bool cleanup(Context& ctx) noexcept override;
@@ -40,7 +40,7 @@ index ad451f5402..e557172fc2 100644
      void update() override;
      [[nodiscard]] bool hasMaterial() const noexcept override;
      OptionalReference<Material> getMaterial(Context& ctx) noexcept override;
-@@ -352,6 +360,14 @@ namespace mfem_mgis {
+@@ -410,6 +418,14 @@ namespace mfem_mgis {
       * \param[in] it: integration type
       */
      [[nodiscard]] bool integrateBatchOnDevice(const IntegrationType);
@@ -56,26 +56,26 @@ index ad451f5402..e557172fc2 100644
  
  }  // end of namespace mfem_mgis
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index a4d9ccdc18..bffcfde7fa 100644
+index 07b1b85946..80775cd334 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -6,6 +6,7 @@
-  */
- 
+@@ -9,6 +9,7 @@
+ #include <cmath>
+ #include <tuple>
  #include <span>
 +#include <algorithm>
  #include <limits>
  #include <utility>
- #include <variant>
-@@ -15,6 +16,7 @@
- #include "MGIS/Behaviour/Integrate.hxx"
- #include "MGIS/Behaviour/BehaviourDataView.hxx"
+ #include <vector>
+@@ -21,6 +22,7 @@
+ #include "MGIS/Behaviour/Variable.hxx"
+ #include "mfem/linalg/operator.hpp"
  #include "MGIS/Behaviour/MaterialDataView.hxx"
 +#include "MFEMMGIS/Batch/MFEMFieldOperations.hxx"
  #include "MFEMMGIS/MPI.hxx"
  #include "MFEMMGIS/IntegrationType.hxx"
  #include "MFEMMGIS/MeshDiscretization.hxx"
-@@ -1179,13 +1181,73 @@ namespace mfem_mgis {
+@@ -1185,13 +1187,73 @@ namespace mfem_mgis {
      return true;
    }  // end of cleanup
  
@@ -152,10 +152,10 @@ index a4d9ccdc18..bffcfde7fa 100644
  
    void BehaviourIntegratorBase::setMacroscopicGradients(
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index ef515eb393..277a04787b 100644
+index 3317d334b0..1fe35db1a7 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
-@@ -583,12 +583,14 @@ namespace mfem_mgis {
+@@ -606,12 +606,14 @@ namespace mfem_mgis {
        Context& ctx, const real t, const real dt) noexcept {
      CatchTimeSection(ctx, "NLEPIB::solve");
      NonLinearResolutionOutput output;

@@ -1,4 +1,4 @@
-From b064f61b33552dff56f026419995253943bcd8b4 Mon Sep 17 00:00:00 2001
+From 52f3b555e64d46b8b2cab590e5d8435a09381468 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 13 Nov 2026 23:28:19 +0100
 Subject: [PATCH] Polycrystal: maximum adaptive tolerance of the linear solver

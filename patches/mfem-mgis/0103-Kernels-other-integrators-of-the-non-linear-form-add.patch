@@ -1,4 +1,4 @@
-From aa60cf266d6ab3a20c79054bfa498170daaf64e1 Mon Sep 17 00:00:00 2001
+From 90ba961548e961bf02e63cd232e1d6eec5dab405 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 13:17:56 +0200
 Subject: [PATCH] Kernels: other integrators of the non linear form added to
@@ -190,10 +190,10 @@ index c8e215d45d..e88c2db4b9 100644
      [[nodiscard]] std::optional<real> computePrediction(
          Context& ctx, const real t, const real dt) noexcept override;
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index 95942f4c93..aceab47fff 100644
+index 8e0c746a19..0eef6d9ad0 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -112,9 +112,10 @@ namespace mfem_mgis {
+@@ -113,9 +113,10 @@ namespace mfem_mgis {
       * mfem-mgis in the tangent operator: `ElementByElement` (default) or
       * `Kernels` (computed for all the elements by kernels from the tangent
       * operator blocks, on the device if a device is enabled, and assembled
@@ -207,7 +207,7 @@ index 95942f4c93..aceab47fff 100644
       * `MatrixFree` (the tangent operator is applied without assembly by
       * kernels, see `MatrixFreeTangentOperator`, the essential degrees of
       * freedom being constrained by `mfem::ConstrainedOperator`: the linear
-@@ -288,6 +289,21 @@ namespace mfem_mgis {
+@@ -309,6 +310,21 @@ namespace mfem_mgis {
          Context& ctx, const real t, const real dt) noexcept override;
      [[nodiscard]] bool revert(Context& ctx) noexcept override;
      [[nodiscard]] bool update(Context& ctx) noexcept override;
@@ -229,7 +229,7 @@ index 95942f4c93..aceab47fff 100644
      //! \brief destructor
      ~NonLinearEvolutionProblemImplementationBase() override;
  
-@@ -410,6 +426,12 @@ namespace mfem_mgis {
+@@ -431,6 +447,12 @@ namespace mfem_mgis {
       */
      const std::shared_ptr<size_type> assembled_tangent_operator_revision =
          std::make_shared<size_type>(0);
@@ -243,7 +243,7 @@ index 95942f4c93..aceab47fff 100644
       * \brief local matrix of the operator of the prediction, assembled by
       * kernels (see `TangentOperatorComputation`), created at the first
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 0ad3dc63c6..06cebdbce9 100644
+index 89a6d8a6ff..4b347bfb7a 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -80,6 +80,272 @@ namespace mfem_mgis {
@@ -556,7 +556,7 @@ index 0ad3dc63c6..06cebdbce9 100644
      } catch (...) {
        std::ignore = registerExceptionInErrorBacktrace(ctx);
      }
-@@ -755,20 +1030,47 @@ namespace mfem_mgis {
+@@ -766,20 +1041,47 @@ namespace mfem_mgis {
      // assembly of MFEM is skipped if the form has no other integrator
      const auto only_mfem_mgis =
          kernels && isTheOnlyIntegrator(*this, this->mgis_integrator);
@@ -608,7 +608,7 @@ index 0ad3dc63c6..06cebdbce9 100644
      // the stiffness matrices are assembled by kernels in the local matrix,
      // then the global matrix is built as by
      // `mfem::ParNonlinearForm::GetGradient`
-@@ -776,6 +1078,13 @@ namespace mfem_mgis {
+@@ -787,6 +1089,13 @@ namespace mfem_mgis {
      assembleStiffnessMatrixByKernels(this->getFiniteElementDiscretization(),
                                       *(this->mgis_integrator),
                                       this->getFiniteElementSpace(), this->Grad);
@@ -622,7 +622,7 @@ index 0ad3dc63c6..06cebdbce9 100644
      auto* const pfes = this->ParFESpace();
      if (this->pGrad.Type() == mfem::Operator::Hypre_ParCSR) {
        // global matrix whose pattern and exchanges between processes are
-@@ -837,7 +1146,11 @@ namespace mfem_mgis {
+@@ -848,7 +1157,11 @@ namespace mfem_mgis {
      if (isTheOnlyIntegrator(*this, this->mgis_integrator)) {
        return this->assembleTangentOperatorByKernels();
      }
@@ -635,7 +635,7 @@ index 0ad3dc63c6..06cebdbce9 100644
      // kernels are copied by the element loop of MFEM
      computeStiffnessMatricesByKernels(this->getFiniteElementDiscretization(),
                                        *(this->mgis_integrator),
-@@ -1148,24 +1461,56 @@ namespace mfem_mgis {
+@@ -1170,24 +1483,56 @@ namespace mfem_mgis {
      }
      const auto only_mfem_mgis =
          kernels && isTheOnlyIntegrator(*this, this->mgis_integrator);
@@ -696,7 +696,7 @@ index 0ad3dc63c6..06cebdbce9 100644
      // as `mfem::NonlinearForm::GetGradient`, the elimination of the
      // essential degrees of freedom giving the same result as
      // `EliminateRowCol`, the pattern of the matrix being symmetric
-@@ -1204,6 +1549,9 @@ namespace mfem_mgis {
+@@ -1226,6 +1571,9 @@ namespace mfem_mgis {
      if (isTheOnlyIntegrator(*this, this->mgis_integrator)) {
        return this->assembleTangentOperatorByKernels();
      }
@@ -707,10 +707,10 @@ index 0ad3dc63c6..06cebdbce9 100644
                                        *(this->mgis_integrator),
                                        this->getFiniteElementSpace());
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index b8dcb5cb0d..7a560998e1 100644
+index ef3d856a5d..77321ac507 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
-@@ -747,6 +747,16 @@ namespace mfem_mgis {
+@@ -776,6 +776,16 @@ namespace mfem_mgis {
             TangentOperatorComputationMode::MATRIX_FREE;
    }  // end of appliesTangentOperatorWithoutAssembly
  
@@ -1384,10 +1384,10 @@ index d544e78cd1..6bb14d9d77 100644
      // meshes (elements which are not affine and have different shapes); the
      // tangent operator computed by kernels with the inner forces computed
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index a48a742f13..5c57990bb9 100644
+index f46affe9fd..7d76d75daf 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -842,6 +842,8 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -930,6 +930,8 @@ if(MFEM_MGIS_HAVE_TFEL)
        --mesh-2d ${CMAKE_CURRENT_SOURCE_DIR}/bar.msh
        --square-mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube2d.msh
        --two-materials-mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube-two-materials.mesh

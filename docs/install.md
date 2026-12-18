@@ -418,10 +418,9 @@ goes through `bundle.sh update` as for the other machines.
   the most recent gcc it finds, that of `gcc-toolset-12` (no `<format>` of
   C++20): the profile gives it the gcc 14 of the modules
   (`--gcc-install-dir`, through `HIPCC_COMPILE_FLAGS_APPEND` and
-  `CMAKE_HIP_FLAGS`). The variable `HIPFLAGS` is not used: MFront reads it
-  instead of the flags of its `hip-hipcc` configuration (`-fPIC`). The
-  module of ROCm sets `HIP_COMPILER=clang`, which MFront also reads to
-  choose the compiler of this configuration: the profile unsets it.
+  `CMAKE_HIP_FLAGS`). The variables `HIPFLAGS`, which CMake would also
+  read, and `HIP_COMPILER`, set to `clang` by the module of ROCm, are not
+  used: the profile unsets them.
 - **Several GPUs of a node**: as recommended by CINES, `srun
   --gpu-bind=none`, each process seeing only its MI300A
   (`ROCR_VISIBLE_DEVICES`, set by `scripts/mpirun-srun` to the GPU close to

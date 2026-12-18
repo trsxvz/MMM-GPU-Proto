@@ -1,4 +1,4 @@
-From ef965b37cd0fdf3444c7c5f5af71fea7dab12d48 Mon Sep 17 00:00:00 2001
+From 2bcd6c62574b9ee416620b5a2f3caa03d6f7aefc Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 14 Oct 2026 22:08:14 +0200
 Subject: [PATCH] Tests: Umpire linked to HypreDevicePoolSizeTest
@@ -12,10 +12,10 @@ from command line). The library is now found and linked explicitly.
  1 file changed, 8 insertions(+)
 
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 39dcf04cc4..ade4fc8fbd 100644
+index 1f92667c15..4e2abb7c4a 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1608,6 +1608,14 @@ endif()
+@@ -1696,6 +1696,14 @@ endif()
  # (no memory allocated on the GPU)
  if(MFEM_USE_MPI)
    add_test_executable(HypreDevicePoolSizeTest)

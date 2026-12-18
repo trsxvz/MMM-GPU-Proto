@@ -1,4 +1,4 @@
-From edcd04d1c2334d3b00e893f8e4e63a9508113c75 Mon Sep 17 00:00:00 2001
+From 94ed0eab06f710189f41f3aba91b0c63c48ad6ab Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 11:24:49 +0200
 Subject: [PATCH] Add the preconditioner of MUMPS
@@ -16,9 +16,9 @@ and by the block low-rank one; the generic test runs the new entry.
  .../release_notes/release_notes-1.1.0.rst     |   3 +-
  src/LinearSolverModules.cxx                   |   5 +-
  src/LinearSolverModules.hxx                   |   5 +
- src/MUMPSSolvers.cxx                          | 198 ++++++++++--------
+ src/MUMPSSolvers.cxx                          | 200 ++++++++++--------
  tests/SparseDirectSolversTest.cxx             |  26 ++-
- 7 files changed, 156 insertions(+), 90 deletions(-)
+ 7 files changed, 157 insertions(+), 91 deletions(-)
 
 diff --git a/docs/source/user_guide/glossary.rst b/docs/source/user_guide/glossary.rst
 index 1956a56543..e24766ccbf 100644
@@ -52,10 +52,10 @@ index d39845b52c..994b5cb770 100644
       - PETSc
       - host
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index 0dabdc084b..a312e5a32e 100644
+index 18a59d4118..6e620c191d 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -226,7 +226,8 @@ the diagonal block of each process in parallel, as well as the
+@@ -271,7 +271,8 @@ the diagonal block of each process in parallel, as well as the
  wrapper :cxx:`OrthoSolver` for the operators whose kernel is the constant
  vector. The :cxx:`MUMPSSolver` direct solver accepts a reordering
  strategy, a tolerance of its block low-rank factorization and a verbosity
@@ -105,10 +105,10 @@ index 033c9bfd54..c454987ce5 100644
  #if defined(MFEM_USE_MPI) && defined(MFEM_USE_CUDSS)
    /*!
 diff --git a/src/MUMPSSolvers.cxx b/src/MUMPSSolvers.cxx
-index 8b6d1dbbed..88188c213b 100644
+index 203c7fc845..f90c2524ce 100644
 --- a/src/MUMPSSolvers.cxx
 +++ b/src/MUMPSSolvers.cxx
-@@ -61,7 +61,7 @@ namespace mfem_mgis::internals {
+@@ -90,7 +90,7 @@ namespace mfem_mgis::internals {
    }  // end of getMUMPSSolverOptions
  
    /*!
@@ -117,7 +117,7 @@ index 8b6d1dbbed..88188c213b 100644
     * - `Symmetric` and `PositiveDefinite`: type of the matrix;
     * - `ReuseAnalysis`: if true, the analysis is reused for the matrices of
     *   the same pattern;
-@@ -72,101 +72,101 @@ namespace mfem_mgis::internals {
+@@ -101,102 +101,102 @@ namespace mfem_mgis::internals {
     *   positive, whose result is not checked);
     * - `VerbosityLevel`: print level of MUMPS (`ICNTL(4)`, one, errors only,
     *   by default).
@@ -177,6 +177,7 @@ index 8b6d1dbbed..88188c213b 100644
 +    if (isInvalid(opositive_definite)) {
 +      return {};
 +    }
++    warnAboutMUMPSOversubscription(ctx, fespace.GetComm());
 +    // errors only, by default
 +    const auto olvl =
 +        get_if<int>(ctx, params, Problem::SolverVerbosityLevel, 1);
@@ -212,6 +213,7 @@ index 8b6d1dbbed..88188c213b 100644
 +        return ctx.registerErrorMessage("invalid reordering strategy '" +
 +                                        *ostrategy + "' of MUMPS");
        }
+-      warnAboutMUMPSOversubscription(ctx, fespace.GetComm());
 -      // errors only, by default
 -      const auto olvl =
 -          get_if<int>(ctx, params, Problem::SolverVerbosityLevel, 1);
@@ -303,7 +305,7 @@ index 8b6d1dbbed..88188c213b 100644
  
    void declareMUMPSLinearSolvers(LinearSolverFactory<true>& f) {
      declare(f, "MUMPSSolver",
-@@ -177,9 +177,35 @@ namespace mfem_mgis::internals {
+@@ -207,9 +207,35 @@ namespace mfem_mgis::internals {
                  .preconditioners = AcceptedPreconditioners::NONE,
                  .options = getMUMPSSolverOptions(),
                  .description = "MUMPS parallel direct solver"},

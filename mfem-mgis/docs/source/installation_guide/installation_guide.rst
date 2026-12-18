@@ -21,18 +21,18 @@ installs all its dependencies. These commands set up Spack:
 The last command selects the ``develop`` branch of the Spack packages,
 because their releases do not provide ``mfem-mgis`` yet.
 
+The last release (1.1.0) is installed by:
+
+.. code:: sh
+
+   spack install mfem-mgis@1.1.0
+
 The ``@master`` version of ``mfem-mgis``, its development version, is
-currently recommended, as it includes many fixes:
+installed by:
 
 .. code:: sh
 
    spack install mfem-mgis@master
-
-The last release (1.0.4) is installed by:
-
-.. code:: sh
-
-   spack install mfem-mgis
 
 .. note::
 
@@ -65,8 +65,8 @@ and by kernels, the execution settings (option ``--execution``), the
 computations and the solvers on a GPU (see
 :ref:`mfem_mgis_batch_computations`) and the ``float`` numerical type
 (see below) are not available in the ``@master`` version nor in the
-releases. Some of the other features it describes are
-not available in the last release (1.0.4). They are marked as such.
+releases. Some of the other features it describes may
+not be available in the last release (1.1.0).
 
 Variants
 ^^^^^^^^
@@ -74,7 +74,7 @@ Variants
 The package has three variants:
 
 - ``mpi`` enables MPI parallelism. It is enabled by default. Only the
-  ``@master`` version can be built without MPI, with ``~mpi``.
+  versions 1.1.0 and later can be built without MPI, with ``~mpi``.
 - ``mumps`` adds the ``MUMPS`` solver to ``MFEM``. It is enabled by
   default when MPI is.
 - ``int64`` uses 64 bit integers in ``hypre`` and ``metis``. It is

@@ -1,4 +1,4 @@
-From 93028dfbff6a0100355a7ab1726dda12b06f5023 Mon Sep 17 00:00:00 2001
+From 342d741934ad6c07b88df9bb96d339fd0fc33e32 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 14 Oct 2026 16:05:11 +0200
 Subject: [PATCH] Newton solver: stagnation criterion fixed after an
@@ -36,12 +36,12 @@ restored). Double: CI simulation 208/208, examples 22/22, mm-opera-hpc
  CMakeLists.txt                                | 10 ++--
  .../installation_guide/installation_guide.rst |  4 +-
  docs/source/user_guide/glossary.rst           | 22 +++++++
- .../user_guide/nonlinear_algorithms.rst       | 32 +++++++----
+ .../user_guide/nonlinear_algorithms.rst       | 36 ++++++++----
  .../NonLinearSolvers/NewtonSolver.hxx         | 10 ++--
- src/NewtonSolver.cxx                          | 51 ++++++++++++++---
+ src/NewtonSolver.cxx                          | 54 ++++++++++++++----
  tests/CMakeLists.txt                          | 57 ++++++++-----------
  tests/UniaxialTensileTest.cxx                 |  3 +-
- 8 files changed, 124 insertions(+), 65 deletions(-)
+ 8 files changed, 130 insertions(+), 66 deletions(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
 index b262cec09e..db3dcbfaf8 100644
@@ -73,7 +73,7 @@ index b262cec09e..db3dcbfaf8 100644
      message(WARNING "mfem-mgis: hypre is built in single precision with an "
              "external LAPACK, whose routines of the double type it calls on "
 diff --git a/docs/source/installation_guide/installation_guide.rst b/docs/source/installation_guide/installation_guide.rst
-index 05ffcec26d..136df13f28 100644
+index 40120ea1e4..074f7b5175 100644
 --- a/docs/source/installation_guide/installation_guide.rst
 +++ b/docs/source/installation_guide/installation_guide.rst
 @@ -276,8 +276,8 @@ the Spack package, which requires ``hypre`` in single precision and
@@ -121,10 +121,10 @@ index cd481a376a..4fe9c45e37 100644
  ===========================
  
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index fc5f7bc07c..dda21ddb14 100644
+index b7944136fd..7efa727d3c 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
-@@ -203,18 +203,26 @@ Stagnation of the residual
+@@ -203,18 +203,30 @@ Stagnation of the residual
  The residual is computed with rounding errors: its norm cannot go below a
  floor, which grows with the size of the problem and with the level of the
  stresses, and which is much higher with ``float`` than with ``double``
@@ -155,7 +155,11 @@ index fc5f7bc07c..dda21ddb14 100644
 +iteration, is not taken for a stagnation. The default value of
 +the option is :math:`10^4` times the machine epsilon of the numerical type:
 +about :math:`1.2\,10^{-3}` with ``float``, :math:`2.2\,10^{-12}` with
-+``double``. A null value disables this criterion. A message is printed
++``double``. A null value disables this criterion, which only completes the
++default convergence criterion (see `Convergence criteria`_): it is ignored
++if its tolerances are null, the option is mutually exclusive with the
++:cxx:`ConvergenceCriterion` and :cxx:`ConvergenceCriteria` options, and the
++additional convergence criteria must still be satisfied. A message is printed
 +when the criterion stops the iterations. Finite strain computations with
 +``float`` on large meshes may have a floor close to this default value:
 +the H = F - I formulation, not available yet, would lower it. The
@@ -185,12 +189,12 @@ index 0bcbb9bb3e..8aa0456480 100644
      real stagnation_relative_tolerance =
          10000 * std::numeric_limits<real>::epsilon();
 diff --git a/src/NewtonSolver.cxx b/src/NewtonSolver.cxx
-index 4213143a4f..f1a6009f30 100644
+index b0cd609e73..233fd95517 100644
 --- a/src/NewtonSolver.cxx
 +++ b/src/NewtonSolver.cxx
-@@ -136,10 +136,19 @@ namespace mfem_mgis {
-     const auto norm_goal =
-         std::max(rel_tol * (*(this->reference_residual_norm)), abs_tol);
+@@ -134,10 +134,19 @@ namespace mfem_mgis {
+     auto previous_norms =
+         std::array<real, 2u>{this->initial_norm, this->initial_norm};
      auto it = size_type{};
 -    // smallest residual and number of iterations since it was last halved,
 -    // to detect a stagnation of the residual
@@ -211,10 +215,10 @@ index 4213143a4f..f1a6009f30 100644
  
      this->converged = 0;
      while (true) {
-@@ -161,15 +170,23 @@ namespace mfem_mgis {
-         this->converged = 1;
-         break;
+@@ -154,27 +163,50 @@ namespace mfem_mgis {
        }
+       this->Monitor(it, norm, r, x);
+       //
 -      // the smallest residual has not been halved during the last two
 +      // the residual has not decreased by more than 10 % during the last two
        // iterations, at a level of the order of the rounding errors: the
@@ -236,18 +240,26 @@ index 4213143a4f..f1a6009f30 100644
 +        smallest_norm = norm;
 +        best_x = x;
 +      }
-       if ((iterations_without_decrease >= 2) &&
-           (norm <= this->stagnation_relative_tolerance *
-                        (*(this->reference_residual_norm)))) {
-@@ -180,7 +197,21 @@ namespace mfem_mgis {
+       const auto stagnation =
+           (iterations_without_decrease >= 2) &&
+           this->isStagnationAllowed(norm, this->stagnation_relative_tolerance);
+       this->converged = this->checkConvergence(r, norm, x, it, stagnation);
+       if (this->converged) {
+-        if (stagnation && (norm > norm_goal) && shall_print) {
++        converged_by_stagnation = stagnation && (norm > norm_goal);
++        if (converged_by_stagnation && shall_print) {
+           log << "Newton iteration " << std::setw(2) << it
+               << " : stagnation of the residual below the relative "
+                  "tolerance "
                << this->stagnation_relative_tolerance
                << ", accepted as convergence\n";
          }
-+        if (norm > smallest_norm) {
++        if (converged_by_stagnation && (norm > smallest_norm)) {
 +          // the best iterate is restored, the behaviours being integrated
 +          // again
 +          x = best_x;
 +          if (!this->processNewUnknownsEstimate(x)) {
++            this->converged = 0;
 +            break;
 +          }
 +          norm = updateResidual();
@@ -256,12 +268,10 @@ index 4213143a4f..f1a6009f30 100644
 +                << " : best iterate restored, ||r|| = " << norm << '\n';
 +          }
 +        }
-         this->converged = 1;
-+        converged_by_stagnation = true;
          break;
        }
        //
-@@ -261,8 +292,10 @@ namespace mfem_mgis {
+@@ -254,8 +286,10 @@ namespace mfem_mgis {
      this->final_iter = it;
      this->final_norm = norm;
      if (this->converged == 1) {
@@ -275,7 +285,7 @@ index 4213143a4f..f1a6009f30 100644
              (previous_norms[0] > 100 * std::numeric_limits<real>::min()) &&
              (previous_norms[1] > 100 * std::numeric_limits<real>::min())) {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index eed9372f2f..782742ae62 100644
+index 1de98cb926..0accffd583 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -156,43 +156,34 @@ if(MFEM_MGIS_HAVE_TFEL)

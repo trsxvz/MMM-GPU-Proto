@@ -1,4 +1,4 @@
-From 9eb3d5a9601bfb4174049c26e343b845fd8f2de3 Mon Sep 17 00:00:00 2001
+From 30d42255b7db577dacc089fce27637ccae490fd0 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:49 +0100
 Subject: [PATCH] MFront: generic-parallel interface for behaviours and models
@@ -54,13 +54,13 @@ being unable to assume that the fields and the arrays don't overlap.
  create mode 100644 mfront/src/GenericParallelModelInterface.cxx
 
 diff --git a/mfront/include/CMakeLists.txt b/mfront/include/CMakeLists.txt
-index 784db9095..be1f7535a 100644
+index 41948f35c..4427ddadd 100644
 --- a/mfront/include/CMakeLists.txt
 +++ b/mfront/include/CMakeLists.txt
-@@ -150,6 +150,16 @@ install_mfront_header(MFront/GenericParallel BackendFactory.hxx)
- install_mfront_header(MFront/GenericParallel GPUBackend.hxx)
- install_mfront_header(MFront/GenericParallel ParallelSTLBackend.hxx)
+@@ -158,6 +158,16 @@ install_mfront_header(MFront/GenericParallel ParallelSTLBackend.hxx)
  install_mfront_header(MFront/GenericParallel SYCLBackend.hxx)
+ install_mfront_header(MFront/GenericParallel ArcaneBackend.hxx)
+ install_mfront_header(MFront/GenericParallel KokkosBackend.hxx)
 +# generic-parallel interface for behaviours and models
 +install_mfront_header(MFront BehaviourRotationFunctions.hxx)
 +install_mfront_header(MFront GenericParallelBehaviourInterface.hxx)
@@ -3709,10 +3709,10 @@ index 000000000..6d7831714
 +
 +}  // end of namespace mfront
 diff --git a/mfront/src/CMakeLists.txt b/mfront/src/CMakeLists.txt
-index 9a3b2a004..d5a222b5f 100644
+index 0ba7ebb50..117313edb 100644
 --- a/mfront/src/CMakeLists.txt
 +++ b/mfront/src/CMakeLists.txt
-@@ -242,8 +242,11 @@ set(TFELMFront_SOURCES
+@@ -245,8 +245,11 @@ set(TFELMFront_SOURCES
      GenericParallel/ParallelSTLBackend.cxx
      GenericParallel/SYCLBackend.cxx
      GenericBehaviourInterface.cxx

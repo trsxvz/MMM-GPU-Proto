@@ -1,4 +1,4 @@
-From c6ab9ab79a7ca1e37463c06eec6ad15001cc6110 Mon Sep 17 00:00:00 2001
+From 40014b02e2a1738f05384539bea523e98983e7ea Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 11:11:44 +0200
 Subject: [PATCH] Test and document the Jacobi preconditioner by nodal blocks
@@ -115,10 +115,10 @@ index 172748ef62..ae379a0621 100644
  
  Linear solvers and preconditioners of PETSc
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index ffbe17d869..ce4a08f2cc 100644
+index b22d47d244..4e1a54d543 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -197,6 +197,14 @@ GPU, are available when :code:`MFEM` is built with MAGMA in double
+@@ -242,6 +242,14 @@ GPU, are available when :code:`MFEM` is built with MAGMA in double
  precision and the library :code:`magma_sparse` of MAGMA is found. See
  :ref:`magma_linear_solvers`.
  
@@ -134,10 +134,10 @@ index ffbe17d869..ce4a08f2cc 100644
  --------------------------
  
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 2aca1021e3..1ab5b2a60f 100644
+index 831de7dcf9..560751481a 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1757,6 +1757,39 @@ if(((MFEM_USE_MKL_PARDISO STREQUAL "YES") OR
+@@ -1845,6 +1845,39 @@ if(((MFEM_USE_MKL_PARDISO STREQUAL "YES") OR
      FAIL_REGULAR_EXPRESSION "check failed" RESOURCE_LOCK gpu TIMEOUT 300)
  endif()
  

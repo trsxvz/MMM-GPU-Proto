@@ -1,4 +1,4 @@
-From f1685be73eb8abad579ff145bc6022f92d3d11d1 Mon Sep 17 00:00:00 2001
+From 44dba167c5ac7ad9447dc2e22bfa89ff146b5da2 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 11:11:29 +0200
 Subject: [PATCH] Test and document the sparse solvers of MAGMA
@@ -172,10 +172,10 @@ index 579ead6789..172748ef62 100644
  
  Linear solvers and preconditioners of Ginkgo
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index 8c69423688..ffbe17d869 100644
+index aa7543d451..b22d47d244 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -187,6 +187,16 @@ its Cluster Sparse Solver (:cxx:`MKLClusterSparseSolver`, parallel) are
+@@ -232,6 +232,16 @@ its Cluster Sparse Solver (:cxx:`MKLClusterSparseSolver`, parallel) are
  available when :code:`MFEM` is built with them. See
  :ref:`mkl_linear_solvers`.
  
@@ -193,10 +193,10 @@ index 8c69423688..ffbe17d869 100644
  --------------------------
  
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 35b015659b..2aca1021e3 100644
+index c1aa12d5fa..831de7dcf9 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1757,6 +1757,33 @@ if(((MFEM_USE_MKL_PARDISO STREQUAL "YES") OR
+@@ -1845,6 +1845,33 @@ if(((MFEM_USE_MKL_PARDISO STREQUAL "YES") OR
      FAIL_REGULAR_EXPRESSION "check failed" RESOURCE_LOCK gpu TIMEOUT 300)
  endif()
  

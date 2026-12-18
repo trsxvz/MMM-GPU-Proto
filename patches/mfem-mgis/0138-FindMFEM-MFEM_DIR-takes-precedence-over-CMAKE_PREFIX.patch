@@ -1,4 +1,4 @@
-From b870db826d77264e64ead3430efff37231ef31b7 Mon Sep 17 00:00:00 2001
+From f89f64241d0c843276b5c74fdb9ea7a2721e6d00 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 15:49:36 +0200
 Subject: [PATCH] FindMFEM: MFEM_DIR takes precedence over CMAKE_PREFIX_PATH

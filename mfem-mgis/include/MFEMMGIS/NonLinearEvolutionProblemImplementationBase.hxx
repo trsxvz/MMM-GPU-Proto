@@ -28,6 +28,7 @@
 #include "MFEMMGIS/Batch/IntegrationPointsFunctions.hxx"
 #include "MFEMMGIS/FiniteElementDiscretization.hxx"
 #include "MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx"
+#include "MFEMMGIS/NonLinearSolvers/AbstractNonLinearSolver.hxx"
 
 namespace mfem {
   // forward declaration
@@ -205,12 +206,16 @@ namespace mfem_mgis {
      * \brief name of the parameter selecting the format of the parallel
      * matrices of the assembled tangent operator and of the operator of the
      * prediction: `Automatic` (default: the AIJ format of PETSc if the
-     * linear solver of the problem is a Krylov solver of PETSc, the
-     * `PETScLinearSolver` of the factory, which then uses the matrices
-     * without copy, the parallel matrices of hypre otherwise), `Hypre` or
-     * `PETSc`, or `HypreProduct` and `PETScProduct`. The format of PETSc
-     * requires mfem-mgis built with PETSc and a linear solver which accepts
-     * the matrices of PETSc (a solver of PETSc). With the stiffness matrices
+     * linear solver of the problem, and the one of the non linear solver for
+     * the elastic operator, if any, are Krylov solvers of PETSc, the
+     * `PETScLinearSolver` of the factory, without preconditioner of another
+     * library, which then use the matrices without copy, if their pattern is
+     * kept (see below) or if PETSc computes on the device; the parallel
+     * matrices of hypre otherwise, which the solvers of PETSc copy), `Hypre`
+     * or `PETSc`, or `HypreProduct` and `PETScProduct`. The format of PETSc
+     * requires mfem-mgis built with PETSc and linear solvers which accept its
+     * matrices (the ones of PETSc, and the iterative solvers of MFEM without
+     * preconditioner of hypre). With the stiffness matrices
      * computed by kernels, the tangent operator is assembled with a pattern
      * kept from one assembly to the next when the space allows it (each row
      * of its prolongation has a single entry, equal to one): by
@@ -221,9 +226,11 @@ namespace mfem_mgis {
      * PETSc at each assembly). The essential degrees of freedom are
      * eliminated in place (diagonal set to one); element by element, the
      * matrix is built by `mfem::ParNonlinearForm::GetGradient` itself. The
-     * operator of the prediction follows the same format when it is
-     * assembled by kernels (product PᵀAP, assembled once per time step,
-     * unless the unknowns are renumbered, see `LinearSystemNumbering`). The
+     * operator of the prediction assembled by kernels is a product PᵀAP of
+     * hypre, assembled once per time step, which the solvers of PETSc copy;
+     * it follows the format of the tangent operator if the unknowns are
+     * renumbered (see `LinearSystemNumbering`) or if the matrices of PETSc
+     * are on the GPU with a kept pattern. The
      * sequential problems are not concerned. The default value is given by
      * the environment variable `MFEM_MGIS_TANGENT_OPERATOR_FORMAT`, if
      * defined.
@@ -231,7 +238,7 @@ namespace mfem_mgis {
     static const char* const TangentOperatorFormat;
     //! \brief format of the parallel matrices of the tangent operator
     enum struct TangentOperatorFormatMode {
-      //! \brief PETSc with a Krylov solver of PETSc, hypre otherwise
+      //! \brief PETSc if all the linear solvers use it, hypre otherwise
       AUTOMATIC,
       //! \brief parallel matrices of hypre
       HYPRE,
@@ -547,8 +554,28 @@ namespace mfem_mgis {
     void setPredictionPolicy(const PredictionPolicy& p) noexcept override;
     [[nodiscard]] bool setSolverParameters(
         Context& ctx, const Parameters& params) noexcept override;
+    /*!
+     * \brief register an additional convergence criterion
+     * \param[in, out] ctx: execution context
+     * \param[in] criterion: additional convergence criterion
+     * \return true on success
+     * \note this method fails when PETSc is used, since the additional
+     * convergence criteria are not supported by `mfem::PetscNonlinearSolver`
+     */
+    [[nodiscard]] bool addAdditionalConvergenceCriterion(
+        Context& ctx,
+        std::shared_ptr<AbstractNonLinearSolverConvergenceCriterion> criterion)
+        noexcept override;
     [[nodiscard]] PredictionPolicy getPredictionPolicy()
         const noexcept override;
+    /*!
+     * \brief get the non linear solver
+     * \warning this method shall not be called when PETSc is used: the
+     * non-linear solver is then not available, since
+     * `mfem::PetscNonlinearSolver` does not derive from
+     * `AbstractNonLinearSolver`
+     */
+    [[nodiscard]] AbstractNonLinearSolver& getSolver() noexcept;
     /*!
      * \brief solve the non linear problem over the given time step
      * \param[in, out] ctx: execution context

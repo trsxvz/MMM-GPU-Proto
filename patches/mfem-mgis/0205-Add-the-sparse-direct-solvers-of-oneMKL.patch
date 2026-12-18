@@ -1,4 +1,4 @@
-From d5e3dd4d53d64c63c6192a2688962a1841bfab17 Mon Sep 17 00:00:00 2001
+From 87439e9db17a5e26a9d036350113855afca89a55 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 10:10:43 +0200
 Subject: [PATCH] Add the sparse direct solvers of oneMKL
@@ -33,7 +33,7 @@ only if its residual is lower than 1e-3 times the right hand side.
  create mode 100644 src/MKLSparseSolvers.hxx
 
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 4af9fa683a..5cb5d2b815 100644
+index 056fe86d70..b3cae6848a 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -60,6 +60,7 @@ list(APPEND MFEMMGIS_SOURCES

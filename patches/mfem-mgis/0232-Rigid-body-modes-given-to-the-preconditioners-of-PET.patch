@@ -1,4 +1,4 @@
-From 71751ff291dab951eb68ac3e9af71e3b3e33a5fe Mon Sep 17 00:00:00 2001
+From 504b407d0c5e56ade20e99d20a2a7cf537c4507c Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 18:45:06 +0200
 Subject: [PATCH] Rigid body modes given to the preconditioners of PETSc
@@ -73,10 +73,10 @@ index acc50bb13f..41f61595fd 100644
  parameter of :cxx:`PETScLinearSolver`:
  
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index 2b17b4d8ef..5bd9ffae66 100644
+index f984a99799..f1c6724e92 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -146,7 +146,8 @@ parameter, and give access to the Krylov solvers and to most
+@@ -191,7 +191,8 @@ parameter, and give access to the Krylov solvers and to most
  preconditioners of PETSc, among which its algebraic multigrid (GAMG). A preconditioner of
  mfem-mgis can be given to :cxx:`PETScLinearSolver`, and
  :cxx:`PETScPreconditioner` can be used by the Krylov solvers of |MFEM|.
@@ -87,7 +87,7 @@ index 2b17b4d8ef..5bd9ffae66 100644
  Linear solvers and preconditioners of Ginkgo
  --------------------------------------------
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 1aa8566b44..3b4417add5 100644
+index 0101efed28..3246e81000 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -57,6 +57,7 @@ list(APPEND MFEMMGIS_SOURCES

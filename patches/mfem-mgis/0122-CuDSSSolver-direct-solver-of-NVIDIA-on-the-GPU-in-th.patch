@@ -1,4 +1,4 @@
-From e92c7aeeb567c3088f56dd49897349faf915c14f Mon Sep 17 00:00:00 2001
+From 1b710b14236a2e439305d4e9480a495786be284c Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 12 Oct 2026 06:18:10 +0200
 Subject: [PATCH] CuDSSSolver: direct solver of NVIDIA on the GPU in the
@@ -145,7 +145,7 @@ index c5965a727c..3d011bcb1e 100644
     * \return the relative tolerance of an iterative linear solver (iterative
     * solvers of MFEM, Krylov solvers of hypre), empty if the solver is not
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index da2d735245..d9e0614f3b 100644
+index 8ae852b960..af1eefaf42 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -52,7 +52,9 @@ list(APPEND MFEMMGIS_SOURCES
@@ -156,8 +156,8 @@ index da2d735245..d9e0614f3b 100644
    MUMPSSolvers.cxx
 +  CuDSSSolvers.cxx
    AbstractNonLinearSolver.cxx
-   NonLinearSolverBase.cxx
-   NonLinearSolverFactory.cxx
+   AbstractNonLinearSolverConvergenceCriterion.cxx
+   ElementaryResidualConvergenceCriterion.cxx
 diff --git a/src/CuDSSSolvers.cxx b/src/CuDSSSolvers.cxx
 new file mode 100644
 index 0000000000..e808094f21
@@ -579,10 +579,10 @@ index 0000000000..3ff3b03253
 +
 +#endif /* LIB_MFEM_MGIS_SRC_HYPREMATRIXPATTERN_HXX */
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index f9847a471b..ea9663d3af 100644
+index 1ac82d4dd4..59d6aeeb83 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -18,6 +18,7 @@
+@@ -19,6 +19,7 @@
  #include "mfem/linalg/petsc.hpp"
  #include "mfem/config/config.hpp"
  #include "mfem/fem/fespace.hpp"
@@ -590,15 +590,15 @@ index f9847a471b..ea9663d3af 100644
  #ifdef MFEM_USE_MPI
  #include "mfem/fem/pfespace.hpp"
  #endif /* MFEM_USE_MPI */
-@@ -33,6 +34,7 @@
- #include "MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx"
+@@ -35,6 +36,7 @@
+ #include "MFEMMGIS/MPI.hxx"
  #include "AmgXSolvers.hxx"
  #include "MUMPSSolvers.hxx"
 +#include "CuDSSSolvers.hxx"
  
  #ifdef MFEM_USE_MPI
  
-@@ -1258,6 +1260,53 @@ namespace mfem_mgis {
+@@ -1279,6 +1281,53 @@ namespace mfem_mgis {
  
  #endif /* MFEM_USE_MUMPS */
  
@@ -652,7 +652,7 @@ index f9847a471b..ea9663d3af 100644
    template <bool parallel>
    static void declareDefaultSolvers(LinearSolverFactory<parallel>& f) {
      auto ctx = Context{};
-@@ -1311,6 +1360,9 @@ namespace mfem_mgis {
+@@ -1332,6 +1381,9 @@ namespace mfem_mgis {
      if constexpr (parallel) {
  #ifdef MFEM_USE_MUMPS
        check(f.add(ctx, "MUMPSSolver", buildMUMPSSolverGenerator()));
@@ -900,10 +900,10 @@ index 48ae740f8c..205b71b7ec 100644
    namespace {
  
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 79905ae101..9fb52326ad 100644
+index 9f2144ecd8..1d6525ce6d 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1227,20 +1227,43 @@ if(MFEM_USE_MPI)
+@@ -1315,20 +1315,43 @@ if(MFEM_USE_MPI)
                         PROPERTIES ENVIRONMENT OMP_NUM_THREADS=1)
  endif()
  

@@ -1,4 +1,4 @@
-From ec36a42d6aedfb2a4d2bc5fbc3186d0350ebf34a Mon Sep 17 00:00:00 2001
+From aa7b0a190c936f21ebf697a95e74c7696ba6b3a3 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 12:58:54 +0200
 Subject: [PATCH] Profiling: setup of the linear solver, prediction and end of
@@ -16,10 +16,10 @@ Subject: [PATCH] Profiling: setup of the linear solver, prediction and end of
  2 files changed, 22 insertions(+), 4 deletions(-)
 
 diff --git a/src/NewtonSolver.cxx b/src/NewtonSolver.cxx
-index 4ec24fd37f..9b384512a0 100644
+index 7d71449bb1..2da835a2d8 100644
 --- a/src/NewtonSolver.cxx
 +++ b/src/NewtonSolver.cxx
-@@ -242,7 +242,18 @@ namespace mfem_mgis {
+@@ -279,7 +279,18 @@ namespace mfem_mgis {
                  "the Operator is not set (use SetOperator).");
      MFEM_ASSERT(this->prec != nullptr,
                  "the Solver is not set (use setLinearSolver).");
@@ -40,7 +40,7 @@ index 4ec24fd37f..9b384512a0 100644
        auto profiler_mfem =
            this->ctx_ptr != nullptr
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 540f11d8f9..fe5d384f2f 100644
+index 8e466c6990..e19b3b5cac 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -89,7 +89,9 @@ namespace mfem_mgis {
@@ -65,8 +65,8 @@ index 540f11d8f9..fe5d384f2f 100644
      this->u0 = this->u1;
      if (this->mgis_integrator != nullptr) {
        this->mgis_integrator->update();
-@@ -438,7 +442,10 @@ namespace mfem_mgis {
-     NonLinearResolutionOutput output;
+@@ -462,7 +466,10 @@ namespace mfem_mgis {
+ 
      if (this->prediction_policy.strategy !=
          PredictionStrategy::DEFAULT_PREDICTION) {
 -      const auto onorm = this->computePrediction(ctx, t, dt);

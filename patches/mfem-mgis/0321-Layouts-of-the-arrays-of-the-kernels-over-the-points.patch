@@ -1,4 +1,4 @@
-From 212c7c8d5fff8559b2fffd6947573a8bacd5ad97 Mon Sep 17 00:00:00 2001
+From e56425d6e0b8b7433c05511195d5f9a93059266a Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 3 Dec 2026 19:41:16 +0100
 Subject: [PATCH] Layouts of the arrays of the kernels over the points of the
@@ -73,10 +73,10 @@ documented in the user guide (batch computations, glossary).
  16 files changed, 608 insertions(+), 62 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 54a94a7..132609b 100644
+index 1a3837783f..b8a72c61fe 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -46,6 +46,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -99,6 +99,23 @@ for a detailed description of this version.
    this layout over the points of all the elements, as the derivatives of
    the unknowns (`batch::computeElementsGeometry` takes the layout,
    `batch::getInverseJacobiansStrides` gives the strides).
@@ -101,7 +101,7 @@ index 54a94a7..132609b 100644
    `MFEMMGISBehaviours.cmake`): behaviour libraries for the CPU (generic
    interface) and for the GPU of MFEM (generic-parallel interface), chosen at
 diff --git a/docs/source/user_guide/batch_computations.rst b/docs/source/user_guide/batch_computations.rst
-index a9e7080..2ab0711 100644
+index a9e708045d..2ab07117db 100644
 --- a/docs/source/user_guide/batch_computations.rst
 +++ b/docs/source/user_guide/batch_computations.rst
 @@ -35,9 +35,9 @@ Selecting the computations
@@ -180,7 +180,7 @@ index a9e7080..2ab0711 100644
  thread per point on a GPU, the contributions of the points to the nodes of
  an element being summed in their order: the results do not depend on the
 diff --git a/docs/source/user_guide/glossary.rst b/docs/source/user_guide/glossary.rst
-index 31019d2..7264089 100644
+index 31019d2ad3..7264089bc8 100644
 --- a/docs/source/user_guide/glossary.rst
 +++ b/docs/source/user_guide/glossary.rst
 @@ -1202,11 +1202,16 @@ ones:
@@ -202,7 +202,7 @@ index 31019d2..7264089 100644
  
  PeriodicNonLinearEvolutionProblem
 diff --git a/include/MFEMMGIS/Batch/Gradients.hxx b/include/MFEMMGIS/Batch/Gradients.hxx
-index 8a23886..495857c 100644
+index 8a23886a5c..495857cd82 100644
 --- a/include/MFEMMGIS/Batch/Gradients.hxx
 +++ b/include/MFEMMGIS/Batch/Gradients.hxx
 @@ -20,6 +20,7 @@
@@ -291,7 +291,7 @@ index 8a23886..495857c 100644
     * \param[in, out] ctx: execution context
     * \param[in, out] m: material. All the elements of its quadrature space
 diff --git a/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx b/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
-index edb6ccd..76fef98 100644
+index edb6ccd062..76fef98441 100644
 --- a/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
 +++ b/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
 @@ -272,6 +272,31 @@ namespace mfem_mgis {
@@ -373,10 +373,10 @@ index edb6ccd..76fef98 100644
       * \param[in, out] ctx: execution context
       * \param[in] fes: finite element space
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index ce16be1..f8c83c5 100644
+index ae5e5580df..2d3e5d4133 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -215,6 +215,32 @@ namespace mfem_mgis {
+@@ -216,6 +216,32 @@ namespace mfem_mgis {
       * `MFEM_MGIS_QUADRATURE_DATA_LAYOUT`, if defined.
       */
      static const char* const QuadratureDataLayout;
@@ -410,7 +410,7 @@ index ce16be1..f8c83c5 100644
      enum struct TangentOperatorComputationMode {
        //! \brief stiffness matrices computed element by element, assembled
 diff --git a/include/MFEMMGIS/QuadratureDataLayout.hxx b/include/MFEMMGIS/QuadratureDataLayout.hxx
-index 51d648d..6d47b8d 100644
+index 51d648d28e..6d47b8d9d1 100644
 --- a/include/MFEMMGIS/QuadratureDataLayout.hxx
 +++ b/include/MFEMMGIS/QuadratureDataLayout.hxx
 @@ -109,6 +109,58 @@ namespace mfem_mgis {
@@ -473,7 +473,7 @@ index 51d648d..6d47b8d 100644
     * \return the layouts of the arrays of a material given by a
     * specification, the automatic layouts being chosen from the placement of
 diff --git a/src/Batch/FBar.cxx b/src/Batch/FBar.cxx
-index d5649e7..f6aadef 100644
+index d5649e7e8b..f6aadefe51 100644
 --- a/src/Batch/FBar.cxx
 +++ b/src/Batch/FBar.cxx
 @@ -167,6 +167,12 @@ namespace mfem_mgis::batch {
@@ -490,7 +490,7 @@ index d5649e7..f6aadef 100644
      if (r == nullptr) {
        return ctx.registerErrorMessage(
 diff --git a/src/Batch/Faltus.cxx b/src/Batch/Faltus.cxx
-index 18e149c..e8cc795 100644
+index 18e149c085..e8cc795d98 100644
 --- a/src/Batch/Faltus.cxx
 +++ b/src/Batch/Faltus.cxx
 @@ -190,6 +190,11 @@ namespace mfem_mgis::batch {
@@ -506,7 +506,7 @@ index 18e149c..e8cc795 100644
        const auto macroscopic_gradients = m.getMacroscopicGradients();
        auto a = internals::FaltusCentersKernelArguments{};
 diff --git a/src/Batch/Gradients.cxx b/src/Batch/Gradients.cxx
-index c6827ef..2a0514c 100644
+index c6827ef65c..2a0514cd7a 100644
 --- a/src/Batch/Gradients.cxx
 +++ b/src/Batch/Gradients.cxx
 @@ -172,7 +172,8 @@ namespace mfem_mgis::batch {
@@ -598,7 +598,7 @@ index c6827ef..2a0514c 100644
        if (!d.has_point_values) {
          return ctx.registerErrorMessage(
 diff --git a/src/Batch/GradientsKernels.cxx b/src/Batch/GradientsKernels.cxx
-index cf5f720..19b2748 100644
+index cf5f720f16..19b27481b2 100644
 --- a/src/Batch/GradientsKernels.cxx
 +++ b/src/Batch/GradientsKernels.cxx
 @@ -76,12 +76,55 @@ namespace mfem_mgis::batch::internals {
@@ -784,7 +784,7 @@ index cf5f720..19b2748 100644
          break;
      }
 diff --git a/src/Batch/GradientsKernels.hxx b/src/Batch/GradientsKernels.hxx
-index 38c36fc..4f37451 100644
+index 38c36fc325..4f37451175 100644
 --- a/src/Batch/GradientsKernels.hxx
 +++ b/src/Batch/GradientsKernels.hxx
 @@ -21,9 +21,27 @@ namespace mfem_mgis::batch::internals {
@@ -842,7 +842,7 @@ index 38c36fc..4f37451 100644
     * \param[in] a: arguments
     * \param[in] use_device: if true, the kernel runs on the device (if a device
 diff --git a/src/MultiMaterialNonLinearIntegrator.cxx b/src/MultiMaterialNonLinearIntegrator.cxx
-index 3718a09..e028507 100644
+index 3718a0909a..e028507971 100644
 --- a/src/MultiMaterialNonLinearIntegrator.cxx
 +++ b/src/MultiMaterialNonLinearIntegrator.cxx
 @@ -556,10 +556,25 @@ namespace mfem_mgis {
@@ -935,7 +935,7 @@ index 3718a09..e028507 100644
        getNumberOfOrderedStiffnessMatricesAssemblies() const noexcept {
      return this->ordered_stiffness_matrices_assemblies;
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index cfb6d02..fcd190e 100644
+index 3f3fe4e987..75de408bcd 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -61,6 +61,12 @@ namespace mfem_mgis {
@@ -1020,7 +1020,7 @@ index cfb6d02..fcd190e 100644
      this->u0 = real{0};
      this->u1 = real{0};
 diff --git a/src/QuadratureDataLayout.cxx b/src/QuadratureDataLayout.cxx
-index a6e1b06..f2c63f9 100644
+index a6e1b06677..f2c63f92e1 100644
 --- a/src/QuadratureDataLayout.cxx
 +++ b/src/QuadratureDataLayout.cxx
 @@ -10,6 +10,7 @@
@@ -1091,7 +1091,7 @@ index a6e1b06..f2c63f9 100644
        const QuadratureDataLayoutSpecification& s, const Behaviour& b) noexcept {
      // the behaviours integrated on a device which is not a GPU (debug device
 diff --git a/tests/GradientsKernelsTest.cxx b/tests/GradientsKernelsTest.cxx
-index 13a5c7f..c4eeb6a 100644
+index 13a5c7f1fd..c4eeb6a338 100644
 --- a/tests/GradientsKernelsTest.cxx
 +++ b/tests/GradientsKernelsTest.cxx
 @@ -25,7 +25,11 @@
@@ -1182,5 +1182,5 @@ index 13a5c7f..c4eeb6a 100644
      setArbitraryValues(mgis::behaviour::getThermodynamicForcesView(mat.s1),
                         [](const real x) { return std::sin(x); });
 -- 
-2.34.1
+2.43.0
 

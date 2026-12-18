@@ -5,7 +5,7 @@ why. It is meant for readers who want to understand or review these
 changes. The use of the interfaces, with their complete examples, is
 documented in the TFEL tree (see [the last section](#documentation-in-the-tfel-tree)).
 
-- Base: TFEL master `753cd76da` (20/11/2026, after the merges of the reviewed `generic-parallel` interface for material properties, PR #1088 and #1415). The branch of the prototype is rebuilt on this version as a series of patches by subject (see `patches/tfel/README.md`). It was previously based on `60a42dd12` (08/11/2026, after the merges of the corrections of the reviews of TFEL 5.2), `9b810aa15` (23/10/2026, merges of PR #1060 and #1071), `d489171ee` (merge of PR #1085), `4d50821c9` (runtime path of the libraries linked by nvcc, found by the tests of the prototype), `1dd066c7e` (merge of PR #1075), `1dc3ac594` (merge of PR #1064), `fdeb6abf8` (merge of PR #1067) and `d24a5cfe8` of 20/10/2026, and on `ff0959ece` of 12/10/2026.
+- Base: TFEL master `d99e3b759` (18/12/2026, development of the version 6.0 after the release 5.2.0). The branch of the prototype is rebuilt on this version as a series of patches by subject (see `patches/tfel/README.md`). The Kokkos and Arcane backends of the material properties, the direct conversions of the Kirchhoff stress derivatives and the CMake options of the compilers are now in this master: the series only adds what it does not have. The branch was previously based on `753cd76da` (20/11/2026, after the merges of the reviewed `generic-parallel` interface for material properties, PR #1088 and #1415), `60a42dd12` (08/11/2026, after the merges of the corrections of the reviews of TFEL 5.2), `9b810aa15` (23/10/2026, merges of PR #1060 and #1071), `d489171ee` (merge of PR #1085), `4d50821c9` (runtime path of the libraries linked by nvcc, found by the tests of the prototype), `1dd066c7e` (merge of PR #1075), `1dc3ac594` (merge of PR #1064), `fdeb6abf8` (merge of PR #1067) and `d24a5cfe8` of 20/10/2026, and on `ff0959ece` of 12/10/2026.
 - Modified sources: `tfel/` (copy of the last commit, without the history of
   TFEL). Patch series: `patches/tfel/` (`git am --keep-cr`).
 - Planned split into upstream contributions: [upstream-integration.md](upstream-integration.md).
@@ -190,7 +190,7 @@ execution policy to the three interfaces.
 
 | Backend | Primitive | Execution queue | Asynchronous | Options |
 |---|---|---|---|---|
-| `cuda`, `hip` | one thread per point, warp vote, atomic operations only when an event occurs | stream (`cudaStream_t`, `hipStream_t`) | yes | `number_of_threads_per_block` (128 by default) |
+| `cuda`, `hip` | one thread per point, atomic operations only when an event occurs | stream (`cudaStream_t`, `hipStream_t`) | yes | `number_of_threads_per_block` (128 by default) |
 | `stlpar` | `std::transform_reduce` on a counting iterator | none | no | `execution_policy`, `device_stack_size` |
 | `kokkos` | `Kokkos::parallel_for`, atomic operations only when an event occurs | instance of the execution space | yes | `execution_space` |
 | `raja` | `RAJA::forall`, atomic operations only when an event occurs | resource of camp of the execution policy | yes | `execution_policy` |
@@ -210,9 +210,8 @@ A few choices deserve an explanation:
   (invalid arguments): nothing would guarantee the order. The rule is the
   same for behaviours and material properties.
 - The number of threads per block of CUDA and HIP is rounded to the
-  multiple of the warp size, read on the GPU at run time. The warp vote
-  assumes complete warps. The same rule holds for behaviours and material
-  properties.
+  multiple of the warp size, read on the GPU at run time. The same rule
+  holds for behaviours and material properties.
 - Kokkos must be a **shared** library, compiled **without relocatable
   device code** with CUDA. The generated libraries are loaded by `dlopen`:
   the caller and they must share the same instance of Kokkos. The
@@ -267,12 +266,10 @@ A few choices deserve an explanation:
   (`RunQueue::deviceId()`, PR #2859 of Arcane) is made the current device
   of the calling thread during the call: the stack size of the threads is
   set on this device. The shared data, only read by the devices, are in
-  the unified memory of Arccore. Arcane 4.2.4.0 or later is required: it
-  is the first version with those two PRs. With HIP on an AMD GPU, the
-  PR #2871 of Arcane, merged in its main branch after this version, is
-  also required: without it, `Atomic.h` uses the atomic functions of HIP
-  before including their declarations. `scripts/build-arccore.sh` applies
-  it on the tag (`patches/arcane`).
+  the unified memory of Arccore. Arcane 4.2.5.0 (Arccore 2.9.0) or later
+  is required, as by the master of TFEL: it also has the PR #2871, which
+  includes the declarations of the atomic functions of HIP before using
+  them in `Atomic.h`.
   The loops and the kernels of
   Arccore use 32-bit indices: a batch is split in commands of at most 2^30
   points, so that the index of a thread never overflows. The main branch
@@ -285,20 +282,17 @@ A few choices deserve an explanation:
   The generated source is a C++ file (`.cxx`), as with the `kokkos` and
   `raja` backends: the extension says in what a source is written, the
   configuration file gives the compiler and its flags. The `cxx` block of
-  `config-arcane.json` holds the compiler of the accelerator mode of
-  Arccore: clang (`-x cuda`), hipcc (`-x hip`) or the SYCL compiler. With
-  CUDA and HIP,
+  `config-arcane.json` holds the compiler that built Arccore: clang
+  (`-x cuda`) or nvcc (`-x cu`) with CUDA, clang (`-x hip`) or nvcc with
+  HIP, the SYCL compiler, or the C++ compiler of TFEL for an Arccore
+  without accelerator. With clang,
   the code of the behaviours is also emitted for the host, where an
   unqualified `max` (the generated code has `using namespace std`) would
   select the device function: the device functions are excluded from the
   overloads of the host compilation
   (`-Xarch_host -fgpu-exclude-wrong-side-overloads`). The GPU
-  architectures are those of the machine, or the ones given by
-  `TFEL_ARCANE_GPU_ARCHITECTURES` (for instance `gfx90a` on a node
-  without GPU). The configuration
-  file of Arccore is not used (`find_package` would enable the CUDA
-  language in TFEL): the headers and libraries are searched in
-  `Arccore_ROOT`, the accelerator mode read in `arccore_config.h`.
+  architectures are those of Arccore, or the ones given by
+  `TFEL_ARCANE_GPU_ARCHITECTURES` (for instance `gfx90a`).
 - OpenACC targets the device chosen by the compiler: the GPU with
   `nvc++ -acc=gpu`, the cores of the host with `nvc++ -acc=multicore`. The
   memory space follows from the compilation macros
@@ -424,8 +418,11 @@ is replayed with the `generic` library of the same behaviour.
 
 **With atomic operations, error reporting costs nothing in case of
 success.** The kernels write into the statistics only if an event occurs
-at a point. On CUDA and HIP, a warp vote avoids any atomic operation in the
-warps without an event. In synchronous mode, the `cuda`, `hip`, `sycl`,
+at a point. On CUDA and HIP, the events of a warp are not combined by a
+vote and shuffles on the warp, as TFEL does: with `ptxas` 12.8 to 13.0,
+these operations only covered a part of the warp when its threads had left
+the integration by different paths, and failures were not counted. In
+synchronous mode, the `cuda`, `hip`, `sycl`,
 `kokkos`, `raja` and `arcane` backends keep the statistics in blocks
 allocated at the first call and then reused
 (`MFront/GenericParallel/StatusBlockPool.hxx`). A block
@@ -642,8 +639,9 @@ of points. The prototype extended it so that it offers the same
 possibilities as the one of behaviours. The reviewed version of this
 interface is in the master of TFEL (PR #1088 and #1415, version 1 of the
 functions, `MFRONT_GPMP_API_VERSION`, runtime of the backends in
-`MFront/GenericParallel`): the prototype is based on it, and only adds the
-`kokkos`, `raja`, `openmp`, `openacc` and `arcane` backends, the libraries
+`MFront/GenericParallel`), as well as its `kokkos` (PR #1520) and `arcane`
+(PR #1518) backends: the prototype is based on it, and only adds the
+`raja`, `openmp` and `openacc` backends, the libraries
 also containing the function of the `generic` interface (`generic_functions`
 option), the numerical type of the generic interfaces (`real_type` DSL
 option) and the material laws called in device code. The list below
@@ -919,7 +917,7 @@ the DSLs, of the bricks and of TFEL/Material (#1060).
   *(in the base)*;
 - rotations: offsets, scalars and vectors fixed; rotation of all the
   blocks of the tangent operator (arrays of variables, pairs of variables
-  without a TFEL type).
+  without a TFEL type) *(in the base)*.
 
 Models and material properties:
 
@@ -955,9 +953,9 @@ Miscellaneous:
   properties, `errno` was not restored after the reading of this file, so
   that a value setting `errno` when converted (a subnormal number) made
   the first evaluation of the `generic` interface fail with the status
-  `-3`;
+  `-3` *(in the base)*;
 - `tfel-check`: a command with the option `shall_fail` which succeeded
-  was reported as a success;
+  was reported as a success *(in the base)*;
 - test behaviour `DigitSeparatorTest`: uninitialised derivative of the flow
   rule *(in the base)*;
 - CUDA test of material properties that wrote into host memory from a
@@ -990,15 +988,15 @@ Miscellaneous:
 ## Incompatibilities
 
 The support of GPU code changes a few programming interfaces. The list is
-in the release notes of TFEL (`tfel/docs/web/release-notes/release-notes-5.2.md`, section
+in the release notes of TFEL (`tfel/docs/web/release-notes/release-notes-6.0.md`, section
 "Known incompatibilities"): `MechanicalBehaviour` without virtual
 functions, functions of `BoundsCheck`, `LogarithmicStrainHandler` defined
 in its header, slip systems built at compile time. The functions of
-`generic-parallel` material properties, new in TFEL 5.2, differ from those
-of the master (version 3, see
-[above](#generic-parallel-interface-of-material-properties)). Those of the
-behaviours and of the models, absent from the master, changed in the
-prototype on 21/10 (version 3 of `BatchData.h`). Their names are followed
+`generic-parallel` material properties are those of TFEL 5.2 (version 1,
+see [above](#generic-parallel-interface-of-material-properties)). Those of
+the behaviours and of the models, absent from the master, changed in the
+prototype on 21/10, then with the execution policies (version 4 of
+`BatchData.h`). Their names are followed
 by `_generic_parallel`. The statistics hold opaque keys:
 `mfront_gpb_BatchStatistics` becomes `mfront_gpb_Statistics`, and
 `mfront_gpb_initializeBatchStatistics` becomes
@@ -1027,7 +1025,8 @@ TFEL is built and tested with 18 configurations of the behaviour interface
 | `openmp-host-gcc` | g++ 14 | CPU |
 | `openmp-offload-nvhpc-gpu` | nvc++ 25.11 | NVIDIA GPU |
 | `openacc-nvhpc-gpu`, `openacc-nvhpc-multicore` | nvc++ 25.11 | NVIDIA GPU (unified memory), CPU |
-| `arcane` | Arcane 4.2.4.0 (with the PR #2871 for HIP): clang 20 with CUDA 12.9, AdaptiveCpp 25.10, hipcc of ROCm 10.1 | NVIDIA GPU, AMD GPU (gfx1036), CPU (`Thread` and `Sequential` queues) |
+| `arcane` | Arcane 4.2.5.0: clang 20 with CUDA 12.9 | NVIDIA GPU, CPU (`Thread` and `Sequential` queues) |
+| `arcane`, tests with Arcane 4.2.4.0 | AdaptiveCpp 25.10, hipcc of ROCm 10.1 | NVIDIA GPU, AMD GPU (gfx1036) |
 
 The `hip` backend also compiles behaviours for an AMD GPU: when MFEM is
 compiled with HIP, mfem-mgis generates them with the compiler and the
@@ -1073,7 +1072,7 @@ Each statement was checked in the code.
 - `tfel/docs/web/generic-parallel-material-property-interface.md`: use of
   the interface of material properties (prototypes, execution policies,
   asynchronous evaluation, statuses, backends).
-- `tfel/docs/web/release-notes/release-notes-5.2.md`: behaviours on GPU,
+- `tfel/docs/web/release-notes/release-notes-6.0.md`: behaviours on GPU,
   incompatibilities, new features of `TFEL/Math`, `TFEL/Utilities` and
   `TFEL/Material`, fixes.
 - Other updated pages: `generic` interface (rotations of all the blocks,
@@ -1111,5 +1110,5 @@ behaviour that is not in `double`. In `float`, the convergence criteria
 are bounded at generation time, with a warning, and MFront warns when the
 criterion of a behaviour is looser than 1e-5. In double, the generated
 code only changes by the size symbol. The choices (decisions D1 to D9) and
-the measurements are in [plan-precision.md](plan-precision.md); patches
-0109 to 0117.
+the measurements are in [plan-precision.md](plan-precision.md); patch
+0002.

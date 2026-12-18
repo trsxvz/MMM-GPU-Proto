@@ -139,6 +139,7 @@ namespace mfem_mgis {
                      std::unique_ptr<mfem::Operator> m);
     //
     void Mult(const mfem::Vector&, mfem::Vector&) const override;
+    void MultTranspose(const mfem::Vector&, mfem::Vector&) const override;
     //! \return the operator in the new numbering
     [[nodiscard]] const mfem::Operator& getOperator() const noexcept;
     //! \return the numbering

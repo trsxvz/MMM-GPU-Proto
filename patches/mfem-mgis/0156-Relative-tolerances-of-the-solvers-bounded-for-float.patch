@@ -1,4 +1,4 @@
-From 90924eb62cee8374534e1fd19071e63cb6ebd528 Mon Sep 17 00:00:00 2001
+From e0da8bdfbd2191146840750f93d0e37b34d0a2c3 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 20:54:09 +0200
 Subject: [PATCH] Relative tolerances of the solvers bounded for float
@@ -42,10 +42,10 @@ index c40166b163..c3523b312a 100644
  }  // end of namespace mfem_mgis
  
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index 1b5c8f6d53..6968a1840c 100644
+index 3e5e399dae..18cee9a7d0 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -1024,7 +1024,7 @@ namespace mfem_mgis {
+@@ -1026,7 +1026,7 @@ namespace mfem_mgis {
          if (isInvalid(otol)) {
            return {};
          }
@@ -54,7 +54,7 @@ index 1b5c8f6d53..6968a1840c 100644
        }
        if (contains(params, Problem::SolverMaximumNumberOfIterations)) {
          const auto oiterMax =
-@@ -1104,7 +1104,7 @@ namespace mfem_mgis {
+@@ -1106,7 +1106,7 @@ namespace mfem_mgis {
          if (isInvalid(otol)) {
            return {};
          }
@@ -63,7 +63,7 @@ index 1b5c8f6d53..6968a1840c 100644
        }
        if (contains(params, Krylov_Dimension)) {
          const auto odim = get<int>(ctx, params, Krylov_Dimension);
-@@ -1196,7 +1196,7 @@ namespace mfem_mgis {
+@@ -1198,7 +1198,7 @@ namespace mfem_mgis {
          if (isInvalid(otol)) {
            return {};
          }

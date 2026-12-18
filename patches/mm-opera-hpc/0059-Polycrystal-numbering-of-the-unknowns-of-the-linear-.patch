@@ -1,4 +1,4 @@
-From 5868e8367322b385c5a02a5341d0020282061478 Mon Sep 17 00:00:00 2001
+From 46ae349d0dd9748e5f42493cada0cbcccc087e8c Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 4 Dec 2026 13:03:19 +0100
 Subject: [PATCH] Polycrystal: numbering of the unknowns of the linear systems
@@ -130,5 +130,5 @@ index ab2afee..60eac5c 100644
      args.PrintOptions(std::cout);
    // behaviour library: given by --library, or else the library built with
 -- 
-2.34.1
+2.43.0
 

@@ -1,4 +1,4 @@
-From 271a08aa814160bc894dea9a957fa7034ac6fb83 Mon Sep 17 00:00:00 2001
+From dc4440f2496ddd1c244d7dfdcee10dabaa0d5fb6 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 12:46:57 +0200
 Subject: [PATCH] Option --device: MFEM device created by initialize
@@ -152,10 +152,10 @@ index 2b764badc8..9db26a9f41 100644
      static bool use_petsc = false;
      static const char* petscrc_file = "";
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index d1a1350f41..d5d63fceb7 100644
+index 9a8f68a4af..fe8b284c7d 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -770,6 +770,13 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -858,6 +858,13 @@ if(MFEM_MGIS_HAVE_TFEL)
          "$<TARGET_FILE:BehaviourTest>")
    endif()
  

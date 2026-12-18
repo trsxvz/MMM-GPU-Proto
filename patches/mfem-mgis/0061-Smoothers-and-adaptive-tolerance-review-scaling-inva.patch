@@ -1,4 +1,4 @@
-From 330d33f8ddea521a3221f318830fe8db031f4762 Mon Sep 17 00:00:00 2001
+From 9b734431d1645a3ca345d6ebf4eb14b667e1456b Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 05:36:45 +0200
 Subject: [PATCH] Smoothers and adaptive tolerance: review (scaling invariance,
@@ -128,10 +128,10 @@ index 19b07fbc61..6cc67ad671 100644
    check(areClose(*getRelativeTolerance(s), 1e-9),
          "first choice: initial tolerance not restored");
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index ee4b21b0ff..f58f453f73 100644
+index 4c2263ddd4..97d60baed9 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -905,30 +905,6 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -993,30 +993,6 @@ if(MFEM_MGIS_HAVE_TFEL)
                           PROPERTIES ENVIRONMENT OMP_NUM_THREADS=1)
    endif()
  
@@ -162,7 +162,7 @@ index ee4b21b0ff..f58f453f73 100644
    # FixedPointSolverTest executable: fixed point solver (methods,
    # accelerations, linear solvers of the elastic operator) compared to the
    # Newton solver
-@@ -1022,6 +998,31 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1110,6 +1086,31 @@ if(MFEM_MGIS_HAVE_TFEL)
  
  endif(MFEM_MGIS_HAVE_TFEL)
  

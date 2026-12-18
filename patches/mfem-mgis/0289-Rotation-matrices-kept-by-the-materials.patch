@@ -1,4 +1,4 @@
-From 8714661abbbf85ff2dca6f78c696f284a095aab9 Mon Sep 17 00:00:00 2001
+From 037a073cbd5b991737c5c936913e8390403ec63b Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 13 Nov 2026 23:14:32 +0100
 Subject: [PATCH] Rotation matrices kept by the materials
@@ -41,10 +41,10 @@ behaviours of the generic and generic-parallel interfaces.
  8 files changed, 341 insertions(+), 13 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 82561a5912..35a104320b 100644
+index b3c5391bd6..f29cc70dcf 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -59,6 +59,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -112,6 +112,10 @@ for a detailed description of this version.
    variables `MFEM_MGIS_BEHAVIOUR_INTEGRATION`, `MFEM_MGIS_*_COMPUTATION`
    and `MFEM_MGIS_TANGENT_OPERATOR_ASSEMBLY`; FBar and Faltus
    regularizations computed by kernels
@@ -77,10 +77,10 @@ index 8802066517..818d390f0b 100644
  --------------------------------------------
  
 diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-index d33e65fb77..c6ab633ca0 100644
+index 342b06504f..60aaf75570 100644
 --- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
 +++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-@@ -79,7 +79,7 @@ namespace mfem_mgis {
+@@ -87,7 +87,7 @@ namespace mfem_mgis {
       * in the material frame before the integration (except for a
       * prediction), and the tangent operator blocks in the global frame
       * after it, by the rotation functions of MGIS processing all the points
@@ -89,7 +89,7 @@ index d33e65fb77..c6ab633ca0 100644
       * For an orthotropic behaviour without functions rotating the values of
       * one point (`generic-parallel` interface), the thermodynamic forces in
       * the global frame used by the computation of the inner forces are also
-@@ -415,8 +415,6 @@ namespace mfem_mgis {
+@@ -423,8 +423,6 @@ namespace mfem_mgis {
         * the time step
         */
        std::map<std::string, QPEvaluatorResult> pqfcts_esvs_ets;
@@ -235,10 +235,10 @@ index dfc4e1fb7c..a8c16efdd6 100644
    using RotationMatrix3D = std::variant<std::monostate,
                                          std::array<real, 9u>,
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index 5944edd144..900bd565e6 100644
+index a189a469af..0f9373e57b 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -942,12 +942,11 @@ namespace mfem_mgis {
+@@ -948,12 +948,11 @@ namespace mfem_mgis {
        auto v = this->makeDeviceView(this->wks.device_inputs, tangent,
                                      orthotropic && !prediction);
        // rotation matrices, computed on the host and copied to the device
@@ -254,7 +254,7 @@ index 5944edd144..900bd565e6 100644
        }
        if (orthotropic && !prediction) {
          mgis::behaviour::rotateGradients(v.s1.gradients, this->b, matrices, l);
-@@ -1012,7 +1011,7 @@ namespace mfem_mgis {
+@@ -1018,7 +1017,7 @@ namespace mfem_mgis {
      try {
        auto matrices = mgis::FieldView<const real>{};
        if (orthotropic) {

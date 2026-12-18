@@ -38,17 +38,16 @@ namespace mfem_mgis::internals {
    * `DiscardLinearSolverFailure` is true: KINSOL then computes the tangent
    * operator again if it is not current (Newton's method), or stops.
    *
-   * KINSOL stops when the maximum norm of the residual is lower than
-   * `max(RelativeTolerance * r_ref, AbsoluteTolerance)`, where `r_ref` is
-   * the maximum norm of the initial residual, multiplied by the ratio of
-   * the reference norm of the residual, if given (prediction), to the norm
-   * of the initial residual: unlike the other non linear solvers, the
-   * absolute tolerance applies to the maximum norm. A null tolerance gives
-   * a fixed number of iterations. The resolution is stopped when the
-   * residual stagnates (three evaluations without a decrease of more than
-   * 10 %) below `StagnationRelativeTolerance` times the reference norm, and
-   * accepted, as a resolution which KINSOL stops without reaching the
-   * tolerance with a residual below this value.
+   * The resolution stops when the convergence criteria, shared by all the
+   * non linear solvers (see `NonLinearSolverBase::checkConvergence`), are
+   * satisfied. They are checked at each evaluation of the residual, the
+   * criterion of KINSOL, on the maximum norm of the residual, being not
+   * used. Null tolerances give a fixed number of iterations. The resolution
+   * is stopped when the residual stagnates (three evaluations without a
+   * decrease of more than 10 %) below `StagnationRelativeTolerance` times the
+   * reference norm, and accepted, as a resolution which KINSOL stops without
+   * satisfying the criteria with a residual below this value (see
+   * `NonLinearSolverBase::isStagnationAllowed`).
    *
    * The behaviours are integrated again at the solution returned by KINSOL
    * if their last integration was made elsewhere (a trial point of the line

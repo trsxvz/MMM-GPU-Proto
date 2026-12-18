@@ -786,7 +786,8 @@ backend is given, the `stlpar` backend is used with its default options.
 The following configuration files are installed in the
 `share/tfel/mfront/configuration-files` directory, for the configurations
 listed in the `generic-parallel-configurations` variable of `cmake` (see
-the [release notes of Version 5.2](release-notes-5.2.html)). If the file
+the release notes of Versions [5.2](release-notes-5.2.html) and
+[6.0](release-notes-6.0.html)). If the file
 given by the `--configuration-file` option is not found (relatively to the
 current directory), `MFront` searches it in the directories given by the
 `--search-path` options which precede it, then in the directories listed
@@ -841,10 +842,12 @@ behaviour (finite strain, implicit scheme) was 17% slower than with the
 ## `CUDA` and `HIP` backends
 
 One thread integrates the behaviour at one point. The kernel is launched on
-the stream of the execution policy. The summary of the batch is
-reduced by warp: the warps where no point failed, gave an unreliable result
-or decreased the time step scaling factor do nothing more (vote), the
-others use one atomic operation per member of the statistics.
+the stream of the execution policy. The threads whose point failed, gave
+an unreliable result or decreased the time step scaling factor update the
+summary of the batch by atomic operations, the others do nothing more.
+The events of a warp are not combined by operations on the warp, which
+lost events with the `ptxas` assembler of `CUDA` 12.8 to 13.0 when the
+threads of the warp had left the integration by different paths.
 
 The values of a point are copied in local arrays and the results are
 copied back after the integration, whatever the layout of the fields.
@@ -879,6 +882,9 @@ configuration files using `nvcc` (`cuda-nvcc`, and `hip-hipcc` on NVIDIA
 GPUs) turn this warning into an error. `clang` always reports an error,
 including for the `constexpr` host functions that `nvcc` accepts with the
 `--expt-relaxed-constexpr` option.
+Without this option, `nvcc` emits a third warning (number 20013) for these
+functions, with the same consequences: a configuration file written by the
+user shall keep it.
 
 The configurations using `clang` (`cuda-clang`, and `hip-clang` on NVIDIA
 GPUs) use the `CUDA` toolkit given by the `TFEL_CLANG_CUDA_PATH` variable
@@ -1071,47 +1077,44 @@ during the call, and the stack size of its threads is increased if needed,
 as for the `CUDA` and `HIP` backends.
 
 The generated sources are `C++` sources (`.cxx` files), as with the
-`kokkos` and `raja` backends. Their compiler depends on the accelerator
-mode of Arccore (`TFEL_ARCANE_CXX_COMPILER` and `TFEL_ARCANE_CXX_FLAGS`
-substitutions, see the [`TFEL/Config` page](tfel-config.html)). It
+`kokkos` and `raja` backends. They are compiled by the compiler that built
+Arccore, which depends on its accelerator mode (`TFEL_ARCANE_CXX_COMPILER`
+and `TFEL_ARCANE_CXX_FLAGS` substitutions, see the [`TFEL/Config`
+page](tfel-config.html)). This compiler
 compiles all the `C++` sources of the libraries, including the ones
 shared with the `generic` interface:
 
-- with `CUDA`, the sources are compiled by `clang++` as a `CUDA` compiler
-  (`-x cuda`), and the libraries are linked with the shared `CUDA`
+- with `CUDA`, the sources are compiled by `clang++` (`-x cuda`) or by
+  `nvcc` (`-x cu`), and the libraries are linked with the shared `CUDA`
   runtime, as Arccore;
-- with `HIP`, the sources are compiled by `hipcc` (`-x hip`) on the AMD
-  platform, `hipcc` linking the `HIP` runtime. `HIP` on the NVIDIA platform
-  is not supported: the kernels of Arccore are only compiled for `HIP` by
-  the `HIP` language of clang (`__HIP__`), which only targets AMD GPUs;
+- with `HIP`, the sources are compiled by `clang++` (`-x hip`) on the AMD
+  platform and by `nvcc` on the NVIDIA platform;
 - with `SYCL`, the sources are compiled by the
-  `SYCL` compiler that built Arccore (`TFEL_ARCANE_SYCL_COMPILER`,
-  AdaptiveCpp or the compiler of oneAPI, with `-fsycl`), the compiler
+  `SYCL` compiler that built Arccore (AdaptiveCpp or the compiler of
+  oneAPI), the compiler
   linking the `SYCL` runtime. Arccore runs the `SYCL` queues on a GPU. The
   atomic operations are those of `SYCL`, and the stack size of the threads
   is not modified, as with the `sycl` backend. The floating point
   exceptions are masked while the commands are launched on a `SYCL` queue.
   The `SYCL` runtime may then compile the kernel with the compiler of the
   driver (the PTX compiler of NVIDIA with AdaptiveCpp), which expects them
-  masked, while Arcane unmasks them at its initialization.
+  masked, while Arcane unmasks them at its initialization;
+- without accelerator, the sources are compiled by the `C++` compiler of
+  `TFEL`, and only the `Thread` and `Sequential` queues are accepted.
 
 With `CUDA` and `HIP`, the code is compiled for the GPU architectures given
-by the `TFEL_ARCANE_GPU_ARCHITECTURES` variable of `CMake` (`native` by
-default, the GPU of the machine). It must be given on a machine without GPU,
-for instance `sm_90` or `gfx90a`.
+by the `TFEL_ARCANE_GPU_ARCHITECTURES` variable of `cmake`, by default the
+ones of Arccore.
 
 The code of the behaviours is also executed on the host by the `Thread` and
-`Sequential` queues: with `CUDA` and `HIP`, the device functions are
+`Sequential` queues: with `clang++`, the device functions are
 excluded from the overloads in the compilation for the host (`-Xarch_host
 -fgpu-exclude-wrong-side-overloads`), so that an unqualified call to `max`
 or `min` in the code of a behaviour is resolved to the function of the
 standard library. The libraries are linked with the shared libraries of
 Arccore (`TFEL_ARCANE_LINKER_FLAGS` substitution). The `arcane`
-configuration requires an Arccore providing `RunQueue::deviceId()` and the
-atomic operations of the accelerators on `unsigned long long` (Arcane
-4.2.4.0 or later, with the PR #2871 of Arcane for `HIP`), built with
-`CUDA`, `HIP` or `SYCL` (`ARCCORE_ACCELERATOR_MODE`) as shared libraries, found in
-`Arccore_ROOT`.
+configuration requires Arcane 4.2.5.0 or later, which provides Arccore
+2.9.0, built as shared libraries and found in `Arccore_ROOT`.
 
 This backend has no option.
 
@@ -1384,7 +1387,7 @@ The following points are specific to device code:
 The configurations have been tested with `nvcc` 13.0, `hipcc` 5.7 and 7.2
 on top of `nvcc` (NVIDIA platform), `clang` 20 (with `CUDA` 12.9), `g++`
 14, `icpx` 2026.1, `nvc++` 25.11 (also for OpenACC), Kokkos 5.0 and 5.2,
-RAJA 2026.07, AdaptiveCpp 25.10 and Arcane 4.2.4.0 (with `clang` 20 and
+RAJA 2026.07, AdaptiveCpp 25.10 and Arcane 4.2.5.0 (with `clang` 20 and
 `CUDA` 12.9, and with AdaptiveCpp 25.10).
 Some compiler defects found during these tests are
 worked around in the generated code and the headers (see the comments of
@@ -1399,7 +1402,8 @@ the backends of the material properties).
   output: it is only performed on the host, and never with the compilers
   translating host and device code in a single pass (see the
   `TFEL_DEVICE_CODE` macro above).
-- the `HIP` backend has not been tested on AMD GPUs.
+- the `HIP` backend has been tested on an AMD GPU (MI300A) with `hipcc`
+  only.
 - the SYCL backend has been tested with AdaptiveCpp (CPU and NVIDIA GPU)
   and with Intel's `icpx` (CPU).
 
@@ -1460,3 +1464,11 @@ directory checks that the `execution_policy` option of the `raja` backend
 accepts the valid execution policies and refuses the invalid ones, the
 policy being copied in the generated code
 (`check-execution-policies.sh` script, generation of the sources only).
+
+As for the material properties, the tests of the configurations which
+integrate the behaviours on the GPUs (`cuda-nvcc`, `cuda-clang`,
+`hip-hipcc`, `hip-clang`, `stlpar-parunseq-nvhpc-gpu`,
+`openmp-offload-nvhpc-gpu` and `openacc-nvhpc-gpu`) are run only if the
+`enable-tests-execution-on-gpus` option of `cmake` is `ON`, its default
+value. Otherwise, the libraries and the comparison program are compiled,
+but not run (`test-compile-only.check`).

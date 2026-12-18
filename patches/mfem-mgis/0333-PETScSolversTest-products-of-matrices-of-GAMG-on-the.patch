@@ -1,0 +1,45 @@
+From 63e25d3d443ae7d8f0208116f1aadf1a047f8086 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Sat, 19 Dec 2026 01:44:58 +0100
+Subject: [PATCH] PETScSolversTest: products of matrices of GAMG on the host
+ with CUDA
+
+The test with 2 processes on the GPU blocked in about one run out of five.
+cusparseSpGEMM_compute (CUDA 13.0) may never return if values of a matrix
+have all their bits equal to one. PETSc 3.26 calls it, when the algebraic
+multigrid builds the structure of a coarse operator (MatPtAP), with values
+which are not initialized. The test now sets the options matptap_backend_cpu
+and matmatmult_backend_cpu of PETSc. The resolutions stay on the GPU.
+---
+ tests/PETScSolversTest.cxx | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+diff --git a/tests/PETScSolversTest.cxx b/tests/PETScSolversTest.cxx
+index bdb95dfa5c..dda1a1cfd4 100644
+--- a/tests/PETScSolversTest.cxx
++++ b/tests/PETScSolversTest.cxx
+@@ -709,6 +709,21 @@ int main(int argc, char** argv) {
+     return EXIT_FAILURE;
+   }
+   MPI_Comm_rank(MPI_COMM_WORLD, &rank);
++#ifdef PETSC_HAVE_CUDA
++  // cusparseSpGEMM_compute (CUDA 13.0) may never return if values of a matrix
++  // have all their bits equal to one, and the symbolic products of PETSc 3.26
++  // give it values which are not initialized: the products of matrices of GAMG
++  // are made on the host
++  if (mfem::Device::Allows(mfem::Backend::CUDA_MASK)) {
++    for (const auto* const o :
++         {"-matptap_backend_cpu", "-matmatmult_backend_cpu"}) {
++      if (PetscOptionsSetValue(nullptr, o, "true") != 0) {
++        std::cerr << "error: the option " << o << " can't be set\n";
++        return EXIT_FAILURE;
++      }
++    }
++  }
++#endif /* PETSC_HAVE_CUDA */
+   auto mesh =
+       mfem::Mesh::MakeCartesian3D(16, 16, 16, mfem::Element::HEXAHEDRON);
+   auto fec = mfem::H1_FECollection(1, 3);
+-- 
+2.43.0
+

@@ -1,4 +1,4 @@
-From 2874388146c93f728b0e39cce22c581ac8562252 Mon Sep 17 00:00:00 2001
+From 8eb6c70ccdb5061e3b32016d3cc351ed51e04006 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 8 Oct 2026 06:08:47 +0200
 Subject: [PATCH] Rotations of batches
@@ -20,7 +20,7 @@ given point by point, 3D material axes).
  2 files changed, 259 insertions(+)
 
 diff --git a/src/Behaviour.cxx b/src/Behaviour.cxx
-index 606720d3..3b79b4ef 100644
+index 606720d3..11fd8d8b 100644
 --- a/src/Behaviour.cxx
 +++ b/src/Behaviour.cxx
 @@ -12,7 +12,9 @@
@@ -58,7 +58,7 @@ index 606720d3..3b79b4ef 100644
 +    if (f == nullptr) {
 +      mgis::raise(std::string(m) + ": no rotation function defined");
 +    }
-+    const auto nipts = checkRotateFunctionInputs(m, dest, src, vsize);
++    const auto nipts = checkRotateFunctionInputs(m, "values", dest, src, vsize);
 +    if ((r.size() != 9) && (r.size() != 9 * nipts)) {
 +      mgis::raise(std::string(m) +
 +                  ": invalid size for the rotation matrix array");
@@ -125,7 +125,7 @@ index 606720d3..3b79b4ef 100644
 +                          const std::span<const real> &src,
 +                          const mgis::size_type vsize,
 +                          const RotationMatrix2D &r) {
-+    const auto nipts = checkRotateFunctionInputs(m, dest, src, vsize);
++    const auto nipts = checkRotateFunctionInputs(m, "values", dest, src, vsize);
 +    checkRotationMatrix2D(m, r, b, nipts);
 +    const auto uniform = r.a.size() == 2u;
 +    const auto matrices = buildBatchRotationMatrices(
@@ -154,7 +154,7 @@ index 606720d3..3b79b4ef 100644
 +                          const std::span<const real> &src,
 +                          const mgis::size_type vsize,
 +                          const RotationMatrix3D &r) {
-+    const auto nipts = checkRotateFunctionInputs(m, dest, src, vsize);
++    const auto nipts = checkRotateFunctionInputs(m, "values", dest, src, vsize);
 +    checkRotationMatrix3D(m, r, b, nipts);
 +    const auto o1 = (r.a1.a.size() == 3u) ? 0u : 3u;
 +    const auto o2 = (r.a2.a.size() == 3u) ? 0u : 3u;

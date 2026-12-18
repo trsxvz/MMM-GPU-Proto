@@ -1,4 +1,4 @@
-From ea7b7c60a94ee2ec0c51c8596d11f0dfc544b283 Mon Sep 17 00:00:00 2001
+From 48c0595238fd7913d74637c44f08de26ffa7a3c0 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 03:54:07 +0200
 Subject: [PATCH] Polycrystal: NewtonK0, iterative solver of the tangent

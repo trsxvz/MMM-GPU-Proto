@@ -278,8 +278,19 @@ namespace mfem_mgis::batch::internals {
     return nq < P ? nq : P;
   }  // end of getNumberOfPointsPerChunk
 
-  //! \brief maximum number of threads of a block (CUDA and HIP)
+  /*!
+   * \brief maximum number of threads of a block of the kernels storing the
+   * data of the points in the shared memory of their blocks. CUDA and HIP
+   * accept 1024 threads, but a block of CUDA has 65536 registers: CUDA
+   * refuses to launch a kernel whose threads use more registers than
+   * available (error 701), and a thread uses up to 256 registers (more than
+   * 200 for some kernels of the stiffness matrices in 3D).
+   */
+#ifdef MFEM_USE_CUDA
+  inline constexpr int maximum_number_of_threads_per_block = 256;
+#else  /* MFEM_USE_CUDA */
   inline constexpr int maximum_number_of_threads_per_block = 1024;
+#endif /* MFEM_USE_CUDA */
 
   /*!
    * \brief maximum number of elements processed by a block of threads: the

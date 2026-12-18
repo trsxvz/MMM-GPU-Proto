@@ -1,4 +1,4 @@
-From 1985255044a72c9c3b8d35141411b46fefaadbe6 Mon Sep 17 00:00:00 2001
+From 8eca748e9e0ebd972f7969a4720ca393a70d0578 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 18 Nov 2026 17:42:08 +0100
 Subject: [PATCH] ParaView exports: values written in single precision
@@ -29,20 +29,20 @@ precision with the parameter, at the initial time and at the end of a time
 step, on one and two processes.
 ---
  .../general_post_processings.rst              |  12 +-
- ...ewExportIntegrationPointResultsAtNodes.ixx |   7 +-
+ ...ewExportIntegrationPointResultsAtNodes.ixx |   8 +-
  include/MFEMMGIS/ParaviewExportResults.ixx    |  16 ++-
  tests/CMakeLists.txt                          |  14 +++
  tests/ParaviewExportResultsTest.cxx           | 115 ++++++++++++++++++
- 5 files changed, 159 insertions(+), 5 deletions(-)
+ 5 files changed, 160 insertions(+), 5 deletions(-)
  create mode 100644 tests/ParaviewExportResultsTest.cxx
 
 diff --git a/docs/source/user_guide/post_processings/general_post_processings.rst b/docs/source/user_guide/post_processings/general_post_processings.rst
-index 603cd14503..27d9cc39a7 100644
+index cd576e2b08..30a1a02b51 100644
 --- a/docs/source/user_guide/post_processings/general_post_processings.rst
 +++ b/docs/source/user_guide/post_processings/general_post_processings.rst
-@@ -111,6 +111,13 @@ It is also possible to extract only portions of the mesh by defining either the
+@@ -113,6 +113,13 @@ It is also possible to extract only portions of the mesh by defining either the
  +------------------------------+--------------------------------------------------------------------------------------------+
- | ExecuteInitialPostProcessing | Export the results at the initial time of the simulation (default: ``true``)               |
+ | HighOrderOutput              | Export the results using high-order elements (default: ``false``)                          |
  +------------------------------+--------------------------------------------------------------------------------------------+
 +| SinglePrecision              | Write the coordinates of the nodes and the fields in single precision (``Float32``)        |
 +|                              | instead of double precision (``Float64``), which halves the size of the files              |
@@ -54,7 +54,7 @@ index 603cd14503..27d9cc39a7 100644
  
  Export Integration Point Results At Nodes
  ==========================================
-@@ -132,7 +139,10 @@ Export Integration Point Results At Nodes
+@@ -134,7 +141,10 @@ Export Integration Point Results At Nodes
  
  The optional ``ExecuteInitialPostProcessing`` boolean parameter (``true`` by
  default) states if the results are exported at the initial time of the
@@ -64,18 +64,23 @@ index 603cd14503..27d9cc39a7 100644
 +precision (``Float32``), as the parameter of the same name of
 +``ParaviewExportResults``.
  
- The values at the nodes are computed by kernels, on the GPU if a GPU is
- used, when the post-processings are computed by kernels (environment
+ The optional ``HighOrderOutput`` boolean parameter states if the results are
+ exported using high-order elements (``false`` by default).
 diff --git a/include/MFEMMGIS/ParaviewExportIntegrationPointResultsAtNodes.ixx b/include/MFEMMGIS/ParaviewExportIntegrationPointResultsAtNodes.ixx
-index c8e232e466..080b809b59 100644
+index 2334a94812..854e36dca2 100644
 --- a/include/MFEMMGIS/ParaviewExportIntegrationPointResultsAtNodes.ixx
 +++ b/include/MFEMMGIS/ParaviewExportIntegrationPointResultsAtNodes.ixx
-@@ -31,7 +31,12 @@ namespace mfem_mgis {
+@@ -31,11 +31,17 @@ namespace mfem_mgis {
      auto or_raise = ctx.getThrowingFailureHandler();
      checkParameters(throwing, params,
                      {"OutputFileName", "Materials", "Results",
--                     "ExecuteInitialPostProcessing"});
-+                     "ExecuteInitialPostProcessing", "SinglePrecision"});
+-                     "ExecuteInitialPostProcessing", "HighOrderOutput"});
++                     "ExecuteInitialPostProcessing", "HighOrderOutput",
++                     "SinglePrecision"});
+     if (contains(params, "HighOrderOutput")) {
+       this->exporter.SetHighOrderOutput(
+           get<bool>(throwing, params, "HighOrderOutput"));
+     }
 +    // values written in single precision (Float32) instead of double
 +    // precision (Float64)
 +    if (get_if<bool>(throwing, params, "SinglePrecision", false)) {
@@ -85,15 +90,15 @@ index c8e232e466..080b809b59 100644
      this->materials_identifiers = getMaterialsIdentifiers(throwing, p, params);
      const auto all_mids = p.getAssignedMaterialsIdentifiers();
 diff --git a/include/MFEMMGIS/ParaviewExportResults.ixx b/include/MFEMMGIS/ParaviewExportResults.ixx
-index bd0494ee87..d9ea6469b3 100644
+index b0b20a871c..1a4fd7c867 100644
 --- a/include/MFEMMGIS/ParaviewExportResults.ixx
 +++ b/include/MFEMMGIS/ParaviewExportResults.ixx
-@@ -71,7 +71,11 @@ namespace mfem_mgis {
-              "printed"},
-             {"ExecuteInitialPostProcessing",
-              "boolean stating if the results shall be exported at the "
--             "initial time of the simulation (optional, true by default)"}});
-+             "initial time of the simulation (optional, true by default)"},
+@@ -74,7 +74,11 @@ namespace mfem_mgis {
+              "initial time of the simulation (optional, true by default)"},
+             {"HighOrderOutput",
+              "boolean stating if the results shall be exported using "
+-             "high-order elements (optional, false by default)"}});
++             "high-order elements (optional, false by default)"},
 +            {"SinglePrecision",
 +             "boolean stating if the values (coordinates of the nodes and "
 +             "fields) are written in single precision (Float32) instead of "
@@ -101,7 +106,7 @@ index bd0494ee87..d9ea6469b3 100644
      //
      auto or_raise = ctx.getThrowingFailureHandler();
      //
-@@ -152,7 +156,10 @@ namespace mfem_mgis {
+@@ -155,7 +159,10 @@ namespace mfem_mgis {
        }
      }
      // setting the exporter
@@ -110,10 +115,10 @@ index bd0494ee87..d9ea6469b3 100644
 +        get_if<bool>(throwing, params, "SinglePrecision", false)
 +            ? mfem::VTKFormat::BINARY32
 +            : mfem::VTKFormat::BINARY);
-     if (this->submesh.get() != nullptr) {
-       /** Update exporter */
-       this->exporter.SetMesh(this->submesh.get());
-@@ -222,7 +229,10 @@ namespace mfem_mgis {
+     if (contains(params, "HighOrderOutput")) {
+       this->exporter.SetHighOrderOutput(
+           get<bool>(throwing, params, "HighOrderOutput"));
+@@ -229,7 +236,10 @@ namespace mfem_mgis {
      } else {
        static_cast<void>(this->result.HostRead());
      }
@@ -126,10 +131,10 @@ index bd0494ee87..d9ea6469b3 100644
      return true;
    }  // end of execute
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index ded6aeb9f5..835e5d0723 100644
+index 562c901d33..b0cdf23dd4 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1659,6 +1659,20 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1747,6 +1747,20 @@ if(MFEM_MGIS_HAVE_TFEL)
      endif()
    endif()
  

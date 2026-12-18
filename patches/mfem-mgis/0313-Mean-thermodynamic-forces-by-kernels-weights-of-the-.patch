@@ -1,4 +1,4 @@
-From fa8ce2a6938fd011c44cb83686637671cb3f3092 Mon Sep 17 00:00:00 2001
+From 5db9059ca0d6c7c423520dd5ae952c662cb6cea0 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 1 Dec 2026 21:24:33 +0100
 Subject: [PATCH] Mean thermodynamic forces by kernels: weights of the points
@@ -55,10 +55,10 @@ host up to round-off errors.
  15 files changed, 350 insertions(+), 21 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index fff538e9af..af0862ff6b 100644
+index bb754cff72..006fcb9485 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -179,6 +179,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -234,6 +234,15 @@ for a detailed description of this version.
    and sum all the components by one reduction: the workspace of
    `batch::addWeightedSums` is a `batch::PointsSumsWorkspace`. The sums are
    unchanged, to the last bit.
@@ -93,10 +93,10 @@ index 9f628a469e..0cdaa7a0b2 100644
    implementation of the problem): integrals of the thermodynamic forces
    over groups of integration points of a material, for instance the grains
 diff --git a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-index 12a36d8818..a99454ecbf 100644
+index 2f5a182fdf..9833d267be 100644
 --- a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
 +++ b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-@@ -197,6 +197,24 @@ namespace mfem_mgis {
+@@ -198,6 +198,24 @@ namespace mfem_mgis {
          Context& ctx,
          const batch::UnknownsDerivativesSet& d,
          const batch::ElementsGeometrySet& g) noexcept;
@@ -154,10 +154,10 @@ index beeb8f3ff4..2c60a6512e 100644
     * \brief maximal number of sums computed by one reduction over the points
     * (see `addWeightedSums`): the sums of a field with more components are
 diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-index 1a427f9b4b..a305da4613 100644
+index 6a627bffe4..0d3a1ec326 100644
 --- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
 +++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-@@ -34,6 +34,10 @@ namespace mfem_mgis {
+@@ -36,6 +36,10 @@ namespace mfem_mgis {
                               const real t,
                               const real dt) noexcept override;
      [[nodiscard]] bool cleanup(Context& ctx) noexcept override;
@@ -202,10 +202,10 @@ index 4c3abf7bc5..e749347e00 100644
       * \brief revert the states of the materials: the state at the beginning
       * of the time step (gradients, thermodynamic forces, internal state
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index 815e8c44af..ce16be1183 100644
+index 7a0f80fa78..ae5e5580df 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -361,7 +361,18 @@ namespace mfem_mgis {
+@@ -362,7 +362,18 @@ namespace mfem_mgis {
       * contributions of the points are accumulated in double, in an order
       * which depends on the device: the integrals are the ones of a loop on
       * the points up to round-off errors. The measure is the sum of the
@@ -225,7 +225,7 @@ index 815e8c44af..ce16be1183 100644
       *
       * The thermodynamic forces are read in the layout of the arrays of the
       * material, without copy; the ones of an orthotropic behaviour are first
-@@ -776,6 +787,30 @@ namespace mfem_mgis {
+@@ -797,6 +808,30 @@ namespace mfem_mgis {
         */
        ThermodynamicForcesIntegralsWorkspace* workspace = nullptr;
      };
@@ -257,10 +257,10 @@ index 815e8c44af..ce16be1183 100644
       * \return the data read by the kernels computing integrals of the
       * thermodynamic forces of a behaviour integrator: its workspace, created
 diff --git a/src/AbstractBehaviourIntegrator.cxx b/src/AbstractBehaviourIntegrator.cxx
-index 4a3a73915d..4bea2884f8 100644
+index e4015db7e3..b80a17887d 100644
 --- a/src/AbstractBehaviourIntegrator.cxx
 +++ b/src/AbstractBehaviourIntegrator.cxx
-@@ -70,6 +70,17 @@ namespace mfem_mgis {
+@@ -71,6 +71,17 @@ namespace mfem_mgis {
          "kernels");
    }  // end of computeGradientsByKernels
  
@@ -379,10 +379,10 @@ index 053dcf5fe0..13e4332cfe 100644
    struct WeightedSumsKernelArguments {
      /*!
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index ee7577c2cf..a4c9434942 100644
+index 96bdefe293..868ec5e2e1 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -19,6 +19,7 @@
+@@ -25,6 +25,7 @@
  #include "MGIS/Behaviour/MaterialDataView.hxx"
  #include "MGIS/Behaviour/MaterialStateManager.hxx"
  #include "MFEMMGIS/Batch/MFEMFieldOperations.hxx"
@@ -390,7 +390,7 @@ index ee7577c2cf..a4c9434942 100644
  #include "MFEMMGIS/MPI.hxx"
  #include "MFEMMGIS/IntegrationType.hxx"
  #include "MFEMMGIS/MeshDiscretization.hxx"
-@@ -1243,6 +1244,24 @@ namespace mfem_mgis {
+@@ -1249,6 +1250,24 @@ namespace mfem_mgis {
      return true;
    }  // end of getKernelsData
  
@@ -455,7 +455,7 @@ index b98654f24c..962e61c300 100644
        Context& ctx, const mfem::FiniteElementSpace& fes) noexcept {
      // computed once for each integration rule (the mesh does not change)
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index ecb7d3e161..cfb6d02ef8 100644
+index d724b0df71..3f3fe4e987 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -537,6 +537,8 @@ namespace mfem_mgis {
@@ -659,5 +659,5 @@ index bc7eb415a1..f9cb0875be 100644
        }
        // integrals over the groups of points of each material, only computed
 -- 
-2.34.1
+2.43.0
 

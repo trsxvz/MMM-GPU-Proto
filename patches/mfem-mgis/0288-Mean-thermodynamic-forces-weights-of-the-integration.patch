@@ -1,4 +1,4 @@
-From fd8c0750928b4b9c0ab0bb301a2da7a90bbb8c84 Mon Sep 17 00:00:00 2001
+From ee6f2cbf0618bffa6a14a0da213391e67a8e7941 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 13 Nov 2026 22:10:45 +0100
 Subject: [PATCH] Mean thermodynamic forces: weights of the integration points
@@ -164,7 +164,7 @@ index 85438c08f4..69d198d5f8 100644
          }
        }
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index f482dfe35f..800486e1e3 100644
+index 8fe676f3ed..f5ad0a74be 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 @@ -9,7 +9,9 @@
@@ -177,7 +177,7 @@ index f482dfe35f..800486e1e3 100644
  #include <functional>
  #include <vector>
  #include "mfem/general/array.hpp"
-@@ -298,6 +300,25 @@ namespace mfem_mgis {
+@@ -299,6 +301,25 @@ namespace mfem_mgis {
          const size_type b) const noexcept override;
      OptionalReference<AbstractBehaviourIntegrator> getBehaviourIntegrator(
          Context& ctx, const Parameter& m, const size_type b) noexcept override;
@@ -203,7 +203,7 @@ index f482dfe35f..800486e1e3 100644
      std::optional<std::map<size_type, size_type>> addBehaviourIntegrator(
          Context& ctx,
          const std::string& n,
-@@ -526,6 +547,12 @@ namespace mfem_mgis {
+@@ -547,6 +568,12 @@ namespace mfem_mgis {
      std::unique_ptr<mfem::SparseMatrix> prediction_matrix;
  
     private:
@@ -217,7 +217,7 @@ index f482dfe35f..800486e1e3 100644
      mutable std::unique_ptr<MatrixFreeTangentOperator> tangent_operator;
      //! \brief tangent operator with constrained essential degrees of freedom
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index dfe8f279b9..238ba16cb1 100644
+index 471aa37fa9..92d9b1cc5c 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -9,6 +9,7 @@
@@ -296,12 +296,12 @@ index dfe8f279b9..238ba16cb1 100644
        const real dt) {
      if (this->mgis_integrator != nullptr) {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index d2db457155..adf3c45521 100644
+index 2ad323bb5b..3b266a4011 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -686,6 +686,28 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -774,6 +774,28 @@ if(MFEM_MGIS_HAVE_TFEL)
  
-   add_behaviour_integrators_selection_test()
+   add_reference_thermodynamic_force_amplitude_test()
  
 +  # IntegrationPointsWeightsTest executable: weights of the integration
 +  # points kept by the non linear evolution problems and mean values of the

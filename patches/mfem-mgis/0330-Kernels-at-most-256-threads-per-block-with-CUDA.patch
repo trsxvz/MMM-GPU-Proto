@@ -1,0 +1,44 @@
+From 95a62d08768e1f2ff04b7189560605e7fc04bcbf Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Fri, 18 Dec 2026 19:58:37 +0100
+Subject: [PATCH] Kernels: at most 256 threads per block with CUDA
+
+A block of threads of CUDA has 65536 registers. The kernels which store the
+data of the points in the shared memory of their blocks used up to 1024
+threads per block, and some kernels of the stiffness matrices in 3D use more
+than 200 registers per thread: CUDA refused to launch them (error 701, "too
+many resources requested for launch"), for instance for an orthotropic
+elastic behaviour on quadratic tetrahedra. The size of the blocks does not
+change with HIP.
+---
+ src/Batch/KernelsUtilities.hxx | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/src/Batch/KernelsUtilities.hxx b/src/Batch/KernelsUtilities.hxx
+index 099f8cfa00..ac4d87758d 100644
+--- a/src/Batch/KernelsUtilities.hxx
++++ b/src/Batch/KernelsUtilities.hxx
+@@ -278,8 +278,19 @@ namespace mfem_mgis::batch::internals {
+     return nq < P ? nq : P;
+   }  // end of getNumberOfPointsPerChunk
+ 
+-  //! \brief maximum number of threads of a block (CUDA and HIP)
++  /*!
++   * \brief maximum number of threads of a block of the kernels storing the
++   * data of the points in the shared memory of their blocks. CUDA and HIP
++   * accept 1024 threads, but a block of CUDA has 65536 registers: CUDA
++   * refuses to launch a kernel whose threads use more registers than
++   * available (error 701), and a thread uses up to 256 registers (more than
++   * 200 for some kernels of the stiffness matrices in 3D).
++   */
++#ifdef MFEM_USE_CUDA
++  inline constexpr int maximum_number_of_threads_per_block = 256;
++#else  /* MFEM_USE_CUDA */
+   inline constexpr int maximum_number_of_threads_per_block = 1024;
++#endif /* MFEM_USE_CUDA */
+ 
+   /*!
+    * \brief maximum number of elements processed by a block of threads: the
+-- 
+2.43.0
+

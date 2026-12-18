@@ -220,6 +220,62 @@ described in [docs/](docs/overview.md).
 | [2026-11-09, ArcaneFEM with the arcane backend in SYCL](#2026-11-09-arcanefem-with-the-arcane-backend-in-sycl) |
 | [2026-11-09, material properties on the primitives of the backends](#2026-11-09-material-properties-on-the-primitives-of-the-backends) |
 | [2026-11-09, TFEL onto master 60a42dd12, MGIS onto master b1afeb3](#2026-11-09-tfel-onto-master-60a42dd12-mgis-onto-master-b1afeb3) |
+| [2026-11-10, layouts of the data at the integration points: all the paths](#2026-11-10-layouts-of-the-data-at-the-integration-points-all-the-paths) |
+| [2026-11-13, polycrystal on Adastra: failures of the integration, fixed point on the lateral stresses](#2026-11-13-polycrystal-on-adastra-failures-of-the-integration-fixed-point-on-the-lateral-stresses) |
+| [2026-11-14, line search of the Newton solvers](#2026-11-14-line-search-of-the-newton-solvers) |
+| [2026-11-14, prediction by linear extrapolation, GPU tests of the line search](#2026-11-14-prediction-by-linear-extrapolation-gpu-tests-of-the-line-search) |
+| [2026-11-14, linear extrapolation: fallback on the default prediction](#2026-11-14-linear-extrapolation-fallback-on-the-default-prediction) |
+| [2026-11-14, corrections after the review of the patches of the night](#2026-11-14-corrections-after-the-review-of-the-patches-of-the-night) |
+| [2026-11-14, timed sections in the traces of the GPU profilers (roctx, rocprofv3)](#2026-11-14-timed-sections-in-the-traces-of-the-gpu-profilers-roctx-rocprofv3) |
+| [2026-11-15, polycrystal on the GPUs: allocations, global matrix, mean stresses](#2026-11-15-polycrystal-on-the-gpus-allocations-global-matrix-mean-stresses) |
+| [2026-11-15, polycrystal on the GPUs: corrections after the review](#2026-11-15-polycrystal-on-the-gpus-corrections-after-the-review) |
+| [2026-11-15, polycrystal on the GPUs: iterations of the linear solver in the messages, first assembly](#2026-11-15-polycrystal-on-the-gpus-iterations-of-the-linear-solver-in-the-messages-first-assembly) |
+| [2026-11-16, polycrystal on the GPUs: setup of the host shared between threads](#2026-11-16-polycrystal-on-the-gpus-setup-of-the-host-shared-between-threads) |
+| [2026-11-18, polycrystal on the GPUs: arrays of the materials copied by the codes which read them, ParaView exports](#2026-11-18-polycrystal-on-the-gpus-arrays-of-the-materials-copied-by-the-codes-which-read-them-paraview-exports) |
+| [2026-11-20, rebase of MGIS, mfem-mgis, the examples and mm-opera-hpc onto the official branches](#2026-11-20-rebase-of-mgis-mfem-mgis-the-examples-and-mm-opera-hpc-onto-the-official-branches) |
+| [2026-11-20 and 21 (night), TFEL on the official master, statistics of the GPU backends, behaviour of the polycrystal and assembly on the GPU](#2026-11-20-and-21-night-tfel-on-the-official-master-statistics-of-the-gpu-backends-behaviour-of-the-polycrystal-and-assembly-on-the-gpu) |
+| [2026-11-21, copy of the function object of the kernels in each thread, by backend](#2026-11-21-copy-of-the-function-object-of-the-kernels-in-each-thread-by-backend) |
+| [2026-11-21 (evening), tangent operator DPK1_DF of the behaviours: direct conversions](#2026-11-21-evening-tangent-operator-dpk1_df-of-the-behaviours-direct-conversions) |
+| [2026-11-22 (night), performance pull requests to TFEL integrated in the series](#2026-11-22-night-performance-pull-requests-to-tfel-integrated-in-the-series) |
+| [2026-11-22 (morning), runtime, LU and conversions of the tangent operators in the series](#2026-11-22-morning-runtime-lu-and-conversions-of-the-tangent-operators-in-the-series) |
+| [2026-11-22 (morning), tangent operator computed by a single call in device code (T1)](#2026-11-22-morning-tangent-operator-computed-by-a-single-call-in-device-code-t1) |
+| [2026-11-22 (midday), analyses of the law kernel: MI300A frame, warps after the Newton loop, local memory](#2026-11-22-midday-analyses-of-the-law-kernel-mi300a-frame-warps-after-the-newton-loop-local-memory) |
+| [2026-11-24, statistics of the batches signalled once to the host](#2026-11-24-statistics-of-the-batches-signalled-once-to-the-host) |
+| [2026-12-01, layouts of the data at the integration points on the MI300A: kernel of the stiffness matrices, elastic behaviour of the polycrystal](#2026-12-01-layouts-of-the-data-at-the-integration-points-on-the-mi300a-kernel-of-the-stiffness-matrices-elastic-behaviour-of-the-polycrystal) |
+| [2026-12-01, rotation matrices in the layout of the materials, post-processings of the polycrystal on the GPUs](#2026-12-01-rotation-matrices-in-the-layout-of-the-materials-post-processings-of-the-polycrystal-on-the-gpus) |
+| [2026-12-02, layouts of the data at the integration points: what the MI300A gives, law kernels, beam, fixed point](#2026-12-02-layouts-of-the-data-at-the-integration-points-what-the-mi300a-gives-law-kernels-beam-fixed-point) |
+| [2026-12-02, fixed point on the elastic operator against NewtonK0 on the beam, layouts on 8 MI300A](#2026-12-02-fixed-point-on-the-elastic-operator-against-newtonk0-on-the-beam-layouts-on-8-mi300a) |
+| [2026-12-02, fixed point on the elastic operator: accelerations audited and completed, robustness options, limited-memory BFGS, `abort` on a GPU](#2026-12-02-fixed-point-on-the-elastic-operator-accelerations-audited-and-completed-robustness-options-limited-memory-bfgs-abort-on-a-gpu) |
+| [2026-12-02, explicit dynamics: the Charpy impact test of the gallery of Manta, AoS against SoA on the MI300A, GPUs against cores](#2026-12-02-explicit-dynamics-the-charpy-impact-test-of-the-gallery-of-manta-aos-against-soa-on-the-mi300a-gpus-against-cores) |
+| [2026-12-02 (morning), private memory of the kernels of the behaviours on the MI300A: view of a point without stored addresses, Charpy impact test again](#2026-12-02-morning-private-memory-of-the-kernels-of-the-behaviours-on-the-mi300a-view-of-a-point-without-stored-addresses-charpy-impact-test-again) |
+| [2026-12-02 (morning, continued), blocks of the tangent operator given by member functions: no private memory left in the kernels of the small strain behaviours](#2026-12-02-morning-continued-blocks-of-the-tangent-operator-given-by-member-functions-no-private-memory-left-in-the-kernels-of-the-small-strain-behaviours) |
+| [2026-12-02 (morning, end), explicit dynamics: the rolling test of Manta reproduced to its reference, AoS against SoA on the MI300A](#2026-12-02-morning-end-explicit-dynamics-the-rolling-test-of-manta-reproduced-to-its-reference-aos-against-soa-on-the-mi300a) |
+| [2026-12-02 (end of the morning), explicit dynamics on the MI300A: statistics of the two cases of Manta, the slow AoS runs](#2026-12-02-end-of-the-morning-explicit-dynamics-on-the-mi300a-statistics-of-the-two-cases-of-manta-the-slow-aos-runs) |
+| [2026-12-02 (afternoon), explicit dynamics on the MI300A: whole simulations of the two cases of Manta](#2026-12-02-afternoon-explicit-dynamics-on-the-mi300a-whole-simulations-of-the-two-cases-of-manta) |
+| [2026-12-02 (afternoon, continued), whole rolling test on the GPUs of two nodes: AoS total measured, ratio in one allocation](#2026-12-02-afternoon-continued-whole-rolling-test-on-the-gpus-of-two-nodes-aos-total-measured-ratio-in-one-allocation) |
+| [2026-12-02 (evening), CI: tests of the fixed point solver and of the explicit dynamics in float, with direct solvers and in parallel; fixed point tests of the polycrystal in float; lock of the tests of mox2](#2026-12-02-evening-ci-tests-of-the-fixed-point-solver-and-of-the-explicit-dynamics-in-float-with-direct-solvers-and-in-parallel-fixed-point-tests-of-the-polycrystal-in-float-lock-of-the-tests-of-mox2) |
+| [2026-12-02 (evening), explicit dynamics on the MI300A: states of the materials updated by exchange, inverses of the jacobians in the layout of the points](#2026-12-02-evening-explicit-dynamics-on-the-mi300a-states-of-the-materials-updated-by-exchange-inverses-of-the-jacobians-in-the-layout-of-the-points) |
+| [2026-12-02 (night), explicit dynamics on the MI300A: exchange of the states against the copies on the same nodes](#2026-12-02-night-explicit-dynamics-on-the-mi300a-exchange-of-the-states-against-the-copies-on-the-same-nodes) |
+| [2026-12-03, Manta itself on the cores against the prototype: the two cases of explicit dynamics on the MI300A nodes](#2026-12-03-manta-itself-on-the-cores-against-the-prototype-the-two-cases-of-explicit-dynamics-on-the-mi300a-nodes) |
+| [2026-12-03 (night), is the GPU AoS / SoA ratio fair? Internal arrays of the kernels against the layout of the materials](#2026-12-03-night-is-the-gpu-aos--soa-ratio-fair-internal-arrays-of-the-kernels-against-the-layout-of-the-materials) |
+| [2026-12-03 (night), executables without the runtime of the GPUs for the computations on the cores](#2026-12-03-night-executables-without-the-runtime-of-the-gpus-for-the-computations-on-the-cores) |
+| [2026-12-03 (night), where the step of Manta goes](#2026-12-03-night-where-the-step-of-manta-goes) |
+| [2026-12-04, Manta's real data layout on the GPU: records of all the arrays of a point](#2026-12-04-mantas-real-data-layout-on-the-gpu-records-of-all-the-arrays-of-a-point) |
+| [2026-12-04, Manta-like everywhere, and the same configurations on two implicit cases](#2026-12-04-manta-like-everywhere-and-the-same-configurations-on-two-implicit-cases) |
+| [2026-12-04, the polycrystal with the four configurations: ordering of its unknowns](#2026-12-04-the-polycrystal-with-the-four-configurations-ordering-of-its-unknowns) |
+| [2026-12-04, the implicit beam on Manta and on the prototype, with the same solver stack](#2026-12-04-the-implicit-beam-on-manta-and-on-the-prototype-with-the-same-solver-stack) |
+| [2026-12-04 (morning), Manta's beam in the documents for Thomas](#2026-12-04-morning-mantas-beam-in-the-documents-for-thomas) |
+| [2026-12-04 (morning), the beam refined 7 times for Manta: read, but not in two nodes](#2026-12-04-morning-the-beam-refined-7-times-for-manta-read-but-not-in-two-nodes) |
+| [2026-12-04 (noon), the beam: the gap of iterations, the memory of Manta, a mesh it holds](#2026-12-04-noon-the-beam-the-gap-of-iterations-the-memory-of-manta-a-mesh-it-holds) |
+| [2026-12-04 (afternoon), the layout campaign on the cores; Manta's rolling profiled](#2026-12-04-afternoon-the-layout-campaign-on-the-cores-mantas-rolling-profiled) |
+| [2026-12-04 (afternoon), the beam: seven cells on one solver stack, PETSc on the GPUs](#2026-12-04-afternoon-the-beam-seven-cells-on-one-solver-stack-petsc-on-the-gpus) |
+| [2026-12-04 (evening), the beam: the cells on the cores again, on healthy allocations](#2026-12-04-evening-the-beam-the-cells-on-the-cores-again-on-healthy-allocations) |
+| [2026-12-04 (evening), Arcane 4.2.4.0 for the `arcane` configuration](#2026-12-04-evening-arcane-4240-for-the-arcane-configuration) |
+| [2026-12-05 (afternoon), the explicit cells on probed allocations; SoA on the cores with padding](#2026-12-05-afternoon-the-explicit-cells-on-probed-allocations-soa-on-the-cores-with-padding) |
+| [2026-12-05, the beam: SoA and AoS on the GPUs, the padding of SoA on the cores](#2026-12-05-the-beam-soa-and-aos-on-the-gpus-the-padding-of-soa-on-the-cores) |
+| [2026-12-06, CI: tests of the records and of the numbering of the linear systems in float](#2026-12-06-ci-tests-of-the-records-and-of-the-numbering-of-the-linear-systems-in-float) |
+| [2026-12-06, TFEL: C++ sources for the `arcane` backend](#2026-12-06-tfel-c-sources-for-the-arcane-backend) |
+| [2026-12-18, rebase of all the repositories onto the official branches](#2026-12-18-rebase-of-all-the-repositories-onto-the-official-branches) |
 
 ## Entries
 
@@ -11443,3 +11499,208 @@ includes) passed the material properties again in the three modes.
   comparisons pass and the same 6 runs end with a memory fault of the GPU
   (first one: `HenckyImplicitNorton`, 3D). The outputs before and after
   the change list the same runs.
+
+### 2026-12-18, rebase of all the repositories onto the official branches
+
+- Bases:
+
+| Repository | Old base | New base |
+|---|---|---|
+| TFEL | `753cd76da` | `d99e3b759` (18/12/2026, after the release 5.2.0) |
+| MGIS | `53947f1` | `b7bc2da8` (18/12/2026, after the release 3.2.0) |
+| mfem-mgis | `a00ef65480` | `0db1852b8d` (16/12/2026, after the release 1.1.0) |
+| mfem-mgis-examples | `9300394` | `61fdc40` |
+| mm-opera-hpc | `4a4f87c` | `cf2476f` |
+| Arcane (Arccore) | `arcane-v4.2.4.0` and one patch | `arcane-v4.2.5.0`, no patch |
+
+- The two last repositories of cases only changed their history: the new
+  bases have the same trees. The commit `9300394` no longer exists in the
+  official repository of the examples, hence the failures of the job
+  `patches` of the CI since 14/12.
+- TFEL. Parts of the prototype are now in the official repository, in
+  their reviewed version, which the series follows: `kokkos` (#1520) and
+  `arcane` (#1518) backends of the material properties, conversions of the
+  derivatives of the Kirchhoff stress (#1486, #1489), views (#1507,
+  #1540), options of CMake for the GPU configurations (#1525 to #1529).
+  What changed around them:
+  - MFront reads `MFRONT_C_COMPILER`, `MFRONT_CXX_COMPILER`,
+    `MFRONT_CUDA_COMPILER` and `MFRONT_HIP_COMPILER` instead of `CC`,
+    `CXX`, `CUDA_COMPILER` and `HIP_COMPILER`, which Spack and ROCm define
+    for other purposes;
+  - the configuration files have a category `optimisation_flags`, the only
+    one replaced by the environment variables (`MFRONT_CUDA_FLAGS`,
+    `MFRONT_HIP_FLAGS`); `CUDAFLAGS` and `HIPFLAGS` are no longer read;
+  - the GPU architectures come from `CMAKE_CUDA_ARCHITECTURES`: the
+    profiles of the machines with an NVIDIA GPU set it to `native`;
+  - `tfel-check` knows whether the tests can run on a GPU
+    (`enable-tests-execution-on-gpus`). The tests of the behaviours follow
+    it: without GPU, they are compiled and not run.
+- TFEL, series: the release notes of the prototype move to the ones of
+  Version 6.0, without the fixes already in Version 5.2. The `raja`
+  backend follows three changes made upstream for `kokkos`: one pool of
+  statistics per generated function, stack size of the threads read on the
+  complete kernel, reset of the statistics completed before the launch.
+- MGIS. The material properties of the `generic-parallel` interface are
+  loaded by MGIS 3.2 (#321, #431), with the version 1 of the functions.
+  Two patches of the prototype are dropped, and what it adds (`evaluate`,
+  execution policies, asynchronous evaluations) is gathered in the patch
+  0090. The views take the names of #458 and #464 (`Strided...`,
+  `Scattered...`). The owners of the external arrays (#444) are combined
+  with the layouts, the padding and the memory resources.
+- MGIS, float: the tests of the C bindings had never been run in float.
+  Ten of them failed: tolerances written for the double precision, and
+  three which did not even compile. Patch 0107: 81 tests out of 81.
+- MGIS, independent review of the series: nothing broken by the rebase.
+  Two older defects fixed (patch 0108, `MaterialStateManagerTest` and
+  `HDF5Test`): the message of a failure of the field operations was read
+  after its release; values given at each point were refused by the
+  restoration of a state holding a uniform value of a tensor.
+- mfem-mgis. The convergence criteria (#510, #513 to #517) and the
+  additional ones (#282) are now objects given to the solver. The check is
+  shared by all the solvers of the prototype
+  (`NonLinearSolverBase`). The detection of the stagnation completes the
+  default criterion only. `KINSOL` is stopped by these criteria: its
+  tolerances apply to the Euclidean norm of the residual, as for the
+  Newton solver, and no longer to its maximum norm.
+- mfem-mgis, patch 0327: the libraries of behaviours for the AMD GPUs are
+  compiled with a configuration file written by CMake, since MFront no
+  longer reads `HIP_COMPILER` and `HIPFLAGS`.
+- mfem-mgis, patch 0328: `ReferenceElementaryResidualNormTest` checks the
+  reference norms of the `ElementaryResidual` criterion against an
+  independent computation. The official function assumes stresses stored
+  point by point on the host; the one of the prototype follows the layouts,
+  the copies on the device and the material frames.
+- mfem-mgis, independent review of the solvers (patch 0329). An additional
+  criterion may change the problem during its resolution, then refuse the
+  convergence. The residual known by the solver is then outdated. The line
+  searches, `SNES` and `KINSOL` still compared it: some resolutions ended
+  without error on the solution of the problem before its change, others
+  failed or never ended. After a refusal, the residual is now evaluated
+  again at the same estimate if it was small enough. If it changed, the
+  solver forgets what it knew of the previous problem, and `SNES` and
+  `KINSOL` start a new resolution. The new test changes the macroscopic
+  gradients during the resolution and compares the unknowns with those of
+  the problem changed before it. It fails with the previous library, and
+  passes with all the solvers.
+- mfem-mgis, second independent review: the first version of this patch
+  started again after each refusal, even if nothing had changed, and
+  stopped `KINSOL` after 30 evaluations of the residual in an iteration,
+  even with an outdated tangent operator (`MaximumSetupCalls`): some
+  resolutions which converged before failed. Both are corrected, with two
+  new tests. On the case of the review, `KINSOL` now converges with 71
+  evaluations of the residual, instead of 1031 before the patch.
+- mfem-mgis, third independent review: 10244 random cases (32 solvers,
+  changes of the problem, refusals, failures of the integration). Defects
+  found in the previous correction, and fixed:
+  - memory fault of `KINSOL` with Anderson's acceleration when only one
+    iteration is left. KINSOL 7.9 fails in the same way with
+    `MaximumNumberOfIterations` equal to one, without the patch;
+  - the pairs of `LBFGS` were discarded at each change: with its line
+    search, it converged less often. They are kept;
+  - `SNES` and `KINSOL` compared the norms of the residuals. Two problems
+    may have residuals of the same norm: the vectors are compared;
+  - `KINSOL` fails if the integration fails with an old tangent operator: a
+    new one is computed.
+
+  Converged cases: 7036, instead of 6909 with the reviewed version and 5558
+  before the patch. No wrong solution, against 60 before the patch. The
+  tests now alternate between two close problems.
+- mfem-mgis, fourth independent review (about 17000 random cases, no wrong
+  solution), defects fixed:
+  - the previous correction stopped the line search of `KINSOL` after 3
+    evaluations when the residual was already accepted. With a loose
+    tolerance and a stricter additional criterion, this residual may still
+    decrease: the same iteration failed again and again. This limit now only
+    applies at the floor of the rounding errors. Large compressions of a
+    cube, 2142 settings: 1728 converge, instead of 1558;
+  - the line search `cp` of `SNES` stops the resolution by itself if the
+    product of the residual by the correction is below 1e-15, in the units
+    of the problem. Small parts (dimensions in micrometres) did not
+    converge. This tolerance is now zero, unless the options give it.
+
+  Two new tests fail with the reviewed version.
+- mfem-mgis, defect of this rebase found by the suite in float: the
+  failure of the line search at the floor of the rounding errors was
+  refused with null tolerances. It is accepted again (patch 0329).
+- TFEL, patch 0013: the statistics of the CUDA and HIP backends are no
+  longer reduced by warp. `ptxas` (CUDA 12.8 to 13.0) runs the operations
+  on a warp before all its threads arrive: `cuda-clang` counted 99693
+  failures instead of 99855. `ptxas` 13.4 is right, `__syncwarp()` does not
+  help. Each thread now updates the statistics with atomic operations, only
+  if it has an event to report. Cost with 2^20 points: none without event
+  (58.8 µs), 83.5 µs instead of 64.2 µs with an event at every point. The
+  official backends of the material properties use the same reduction: they
+  may have the same defect.
+- TFEL, tests: `stlpar-parunseq-gcc` fails at random (42 runs of 75; 36 of
+  75 with the TFEL of before the rebase). The comparison of the execution
+  policies was bit for bit. The cutting of the batch by TBB, which changes
+  from a run to another, probably changes the vectorized groups of points
+  (not measured). The comparison now uses the tolerance of the others: 80
+  runs of 80 pass.
+- TFEL, patch 0014: two single crystals failed with `openacc-nvhpc-gpu`
+  and `openmp-offload-nvhpc-gpu`, which passed on 21/11. The commit
+  `85ac63a68` of TFEL gathers the arrays of views in one class, whose policy
+  takes the pointer to the data by reference. nvc++ 25.11 then reads wrong
+  values in the kernels of OpenACC and OpenMP at `-O2` and `-O3`. The
+  pointer is passed by value. Reproducer:
+  `results/nvhpc-bugs/pointer-by-reference.cxx`.
+- mfem-mgis, three defects which this rebase did not introduce, found by the
+  whole suite on the NVIDIA GPU:
+  - patch 0330: the kernels of the stiffness matrices used up to 1024
+    threads per block. CUDA refuses to launch the largest ones (more than
+    200 registers per thread, 65536 per block). The blocks have at most 256
+    threads with CUDA;
+  - patch 0331: with a Krylov solver of PETSc and the stiffness matrices
+    computed element by element, the conversion of the tangent operator by
+    MFEM initialized the GPU although all the computations were made on the
+    host;
+  - patch 0332: with the Krylov solvers of PETSc, the tangent operator is a
+    matrix of PETSc since 04/12. Defects of this change:
+    - on the GPU, with Umpire, MFEM 4.10 multiplies this matrix with vectors
+      of the host: the result of the product was lost. The slope of the line
+      search of `SNES` was then random: one case of `SNESSolverTest` failed
+      in about 40 % of the runs, and one whole suite passed by luck. The
+      prediction (format `PETScProduct`) and `NewtonK0` failed;
+    - `FixedPoint` shared the elastic operator with the problem instead of
+      copying it, and destroyed it twice: crash, on the CPU too;
+    - the default format gave these matrices to solvers and preconditioners
+      of hypre, which aborted, also when the solver of the problem changed
+      after the assembly of the elastic operator kept by `FixedPoint`;
+    - the trust region methods and the linear solvers of PETSc in `SNES`
+      refused these matrices.
+
+    `PETScTangentOperatorTest` compares the formats of hypre and of PETSc with
+    each non linear solver, on the CPU and on the GPU, and checks the default
+    format and the products. It fails with the previous version.
+  - patch 0333: `PETScSolversTest` with 2 processes on the GPU blocked in
+    about one run out of five, before the rebase too (5 runs of 25, 4 of 25
+    after it), and on 21/11 already. `cusparseSpGEMM_compute` may never
+    return if values of a matrix have all their bits equal to one, and PETSc
+    3.26 gives it values which are not initialized. The products of matrices
+    of GAMG are made on the host in this test: 25 runs of 25. Example with
+    cuSPARSE alone: `results/cusparse-spgemm-nan-2026-12-19`.
+- Scripts: `check-mgis-gpu-headers.sh` reads the substitutions of TFEL in
+  the header generated by its build (they left the cache of CMake).
+- Checks (development machine):
+
+| Checks | Result |
+|---|---|
+| TFEL, whole suite | 7990 tests of 7990 |
+| `generic-parallel` tests at `-O3` | 22 configurations of behaviours and 21 of material properties, all green |
+| Compilation of all the laws of TFEL, nvcc and clang | 608 files each, no failure |
+| MGIS | 67 tests in double, 81 in float, 124 with all the bindings |
+| mfem-mgis, double | 487 tests of 487, 116 of them on the GPU, each one run three times |
+| mfem-mgis, float | 342 tests of 342 |
+| mfem-mgis-examples, mm-opera-hpc, `cases/` | 25, 27 and 190 tests, all green |
+
+- Three configurations failed at first: `openacc-nvhpc-gpu` and
+  `openmp-offload-nvhpc-gpu` (patch 0014), and `raja`, where one rotation
+  returned the status -7 while the suite of mfem-mgis used the GPU. The
+  same rotation did the same with HIP on 21/11. They pass when run again.
+- In the last suite of mfem-mgis, two tests of the GPU failed at first:
+  `PETScSolversTestP-gpu` (patch 0333) and
+  `TwoLayerCube-0-HyprePCGP-gpu-aware-mpi`, while other programs filled the
+  memory of the GPU (3 runs of 3 alone).
+- Not checked: the behaviours on an AMD GPU, Arccore 4.2.5.0 with HIP and
+  SYCL, and the profiles of Jean-Zay and Adastra, whose settings were
+  adapted without access to the machines.

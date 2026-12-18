@@ -1,4 +1,4 @@
-From 6dc706404e440e12376290d89e7bd2b68c22da1e Mon Sep 17 00:00:00 2001
+From e21b013c06f5b2c08afb5b23d483aad9545a5992 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 15:49:58 +0200
 Subject: [PATCH] Kernels always compiled: MFEM_MGIS_HAVE_DEVICE_SOURCES and
@@ -1040,10 +1040,10 @@ index 5ab9d8de61..8dbf6a127c 100644
  
  }  // end of namespace mfem_mgis::batch
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 6ed4464086..552e887ba8 100644
+index 6e3e7ddfe0..89166b8b19 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -172,8 +172,7 @@ if(MFEM_MGIS_HAVE_AMGX)
+@@ -176,8 +176,7 @@ if(MFEM_MGIS_HAVE_AMGX)
    list(APPEND MFEMMGIS_DEVICE_SOURCES AmgXKernels.cxx)
  endif()
  list(APPEND MFEMMGIS_SOURCES ${MFEMMGIS_DEVICE_SOURCES})
@@ -1053,7 +1053,7 @@ index 6ed4464086..552e887ba8 100644
  list(APPEND MFEMMGIS_SOURCES
    Batch/ElementsGeometry.cxx
    Batch/Gradients.cxx
-@@ -185,10 +184,7 @@ list(APPEND MFEMMGIS_SOURCES
+@@ -189,10 +188,7 @@ list(APPEND MFEMMGIS_SOURCES
    Batch/GlobalStiffnessMatrix.cxx)
  
  mfem_mgis_library(MFEMMGIS ${MFEMMGIS_SOURCES})

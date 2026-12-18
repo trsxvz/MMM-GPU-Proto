@@ -1,4 +1,4 @@
-From 2858f19da422fc083dcba7eb41de63a16d2ab2d3 Mon Sep 17 00:00:00 2001
+From 05b0b4182f1db610511d8b1f5d8fb6793b04f109 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 22:16:24 +0200
 Subject: [PATCH] Behaviours integrated on the device
@@ -30,7 +30,7 @@ cuda backend on the GPU, sequentially and on two processes, with and
 without kernels.
 ---
  .../MFEMMGIS/AbstractBehaviourIntegrator.hxx  |   7 +
- include/MFEMMGIS/BehaviourIntegratorBase.hxx  |  35 +++-
+ include/MFEMMGIS/BehaviourIntegratorBase.hxx  |  33 ++-
  include/MFEMMGIS/MaterialArrays.hxx           |  37 ++++
  .../MultiMaterialNonLinearIntegrator.hxx      |  13 +-
  src/AbstractBehaviourIntegrator.cxx           |   4 +
@@ -41,13 +41,13 @@ without kernels.
  ...onLinearEvolutionProblemImplementation.cxx |  80 +++++---
  tests/BatchIntegrationTest.cxx                |  36 +++-
  tests/CMakeLists.txt                          |  35 +++-
- 12 files changed, 447 insertions(+), 52 deletions(-)
+ 12 files changed, 445 insertions(+), 52 deletions(-)
 
 diff --git a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-index f17f4f3c0b..573aeea968 100644
+index d0802bfd48..5a0a8081c5 100644
 --- a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
 +++ b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-@@ -134,6 +134,13 @@ namespace mfem_mgis {
+@@ -135,6 +135,13 @@ namespace mfem_mgis {
       * \note the default implementation returns false
       */
      [[nodiscard]] virtual bool integrateBatch(const IntegrationType it);
@@ -62,10 +62,10 @@ index f17f4f3c0b..573aeea968 100644
       * \return true if the gradients, the inner forces and the stiffness
       * matrices of the behaviour integrator can be computed by kernels (see
 diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-index 020704759b..1f61a65702 100644
+index c67a8cb159..cf06dd4612 100644
 --- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
 +++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-@@ -88,9 +88,28 @@ namespace mfem_mgis {
+@@ -96,9 +96,28 @@ namespace mfem_mgis {
       * \param[in] it: integration type
       * \note this method shall be called after having set the gradients, the
       * arrays of the material being synchronized on the host (see
@@ -95,7 +95,7 @@ index 020704759b..1f61a65702 100644
      //! \brief destructor
      ~BehaviourIntegratorBase() override;
  
-@@ -301,6 +320,12 @@ namespace mfem_mgis {
+@@ -309,6 +328,12 @@ namespace mfem_mgis {
        std::map<std::string, QPEvaluatorResult> pqfcts_esvs_ets;
        //! \brief rotation matrices used by `integrateBatch`
        mfem::Vector rotation_matrices;
@@ -108,12 +108,10 @@ index 020704759b..1f61a65702 100644
        //! \brief see `getRotatedThermodynamicForces`
        mfem::Vector rotated_thermodynamic_forces;
        /*!
-@@ -311,6 +336,14 @@ namespace mfem_mgis {
-     } wks;  //!< workspace
-     //! \brief time increment for the given time step
-     real time_increment;
-+
-+   private:
+@@ -371,6 +396,12 @@ namespace mfem_mgis {
+      */
+     std::optional<std::map<std::string, real>>
+         reference_thermodynamic_force_amplitudes;
 +    /*!
 +     * \brief integration of the behaviour on the device (see
 +     * `integrateBatch`)
@@ -209,10 +207,10 @@ index 6f71653a6e..d83ddd0c29 100644
       * \return true if the gradients of all the behaviour integrators can be
       * computed by kernels (see
 diff --git a/src/AbstractBehaviourIntegrator.cxx b/src/AbstractBehaviourIntegrator.cxx
-index 6594b132a0..72bd7fa8d0 100644
+index d99afef7b7..a40e038bfd 100644
 --- a/src/AbstractBehaviourIntegrator.cxx
 +++ b/src/AbstractBehaviourIntegrator.cxx
-@@ -38,6 +38,10 @@ namespace mfem_mgis {
+@@ -39,6 +39,10 @@ namespace mfem_mgis {
      return false;
    }  // end of integrateBatch
  
@@ -224,27 +222,30 @@ index 6594b132a0..72bd7fa8d0 100644
      return false;
    }  // end of supportsKernels
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index 9e30dbe7b3..a6188f492d 100644
+index 0a6d7abca8..2dc2bb2dbd 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -5,13 +5,16 @@
-  * \date   13/10/2020
-  */
- 
+@@ -8,16 +8,19 @@
+ #include <algorithm>
+ #include <cmath>
+ #include <tuple>
 +#include <span>
  #include <limits>
  #include <utility>
+ #include <vector>
  #include <variant>
 +#include "mfem/general/device.hpp"
  #include "MGIS/Raise.hxx"
  #include "MGIS/Behaviour/Behaviour.hxx"
  #include "MGIS/Behaviour/Integrate.hxx"
  #include "MGIS/Behaviour/BehaviourDataView.hxx"
+ #include "MGIS/Behaviour/Variable.hxx"
+ #include "mfem/linalg/operator.hpp"
 +#include "MGIS/Behaviour/MaterialDataView.hxx"
  #include "MFEMMGIS/MPI.hxx"
  #include "MFEMMGIS/IntegrationType.hxx"
  #include "MFEMMGIS/MeshDiscretization.hxx"
-@@ -866,10 +869,187 @@ namespace mfem_mgis {
+@@ -872,10 +875,187 @@ namespace mfem_mgis {
  
    }  // end of namespace
  
@@ -432,7 +433,7 @@ index 9e30dbe7b3..a6188f492d 100644
      const auto orthotropic =
          this->b.symmetry == mgis::behaviour::Behaviour::ORTHOTROPIC;
      const auto prediction =
-@@ -945,10 +1125,11 @@ namespace mfem_mgis {
+@@ -951,10 +1131,11 @@ namespace mfem_mgis {
        return {};
      }
      if (!this->wks.has_rotated_thermodynamic_forces) {
@@ -566,7 +567,7 @@ index ab765e3abc..a43e8e4cbf 100644
        Context& ctx) const noexcept {
      for (size_type m = 0;
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index fd29bee420..03e62e77a7 100644
+index 0e6a585c73..653b29526d 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -41,6 +41,26 @@
@@ -617,7 +618,7 @@ index fd29bee420..03e62e77a7 100644
        }
      } else if (!prediction) {
        mfem::Array<int> vdofs;
-@@ -751,15 +773,20 @@ namespace mfem_mgis {
+@@ -762,15 +784,20 @@ namespace mfem_mgis {
      if (this->mgis_integrator == nullptr) {
        return true;
      }
@@ -647,7 +648,7 @@ index fd29bee420..03e62e77a7 100644
      }
      const auto dt = this->mgis_integrator->getTimeIncrement();
      if (odt.has_value()) {
-@@ -1069,15 +1096,20 @@ namespace mfem_mgis {
+@@ -1091,15 +1118,20 @@ namespace mfem_mgis {
      if (this->mgis_integrator == nullptr) {
        return true;
      }
@@ -762,10 +763,10 @@ index dde370761a..dab84d21f0 100644
        testFailure(ctx, mesh, l, "Batch", true);
      }
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 6f44ddc958..fa221c94f5 100644
+index bb4edd2e85..ef742e361b 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -788,8 +788,14 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -876,8 +876,14 @@ if(MFEM_MGIS_HAVE_TFEL)
           "${CMAKE_CURRENT_SOURCE_DIR}/${_behaviour}.mfront")
    endforeach()
    get_filename_component(_mfront_bin "${MFRONT}" DIRECTORY)
@@ -782,7 +783,7 @@ index 6f44ddc958..fa221c94f5 100644
      string(REPLACE ":" ";" _bc "${backend_configuration}")
      list(GET _bc 0 _backend)
      list(GET _bc 1 _configuration)
-@@ -811,8 +817,13 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -899,8 +905,13 @@ if(MFEM_MGIS_HAVE_TFEL)
        add_custom_target(GenericParallelBehaviour-${_backend}
                          DEPENDS "${_library}")
        add_dependencies(build-tests GenericParallelBehaviour-${_backend})
@@ -798,7 +799,7 @@ index 6f44ddc958..fa221c94f5 100644
      endif()
    endforeach()
    set(batch_integration_test_arguments
-@@ -823,16 +834,19 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -911,16 +922,19 @@ if(MFEM_MGIS_HAVE_TFEL)
    add_test(NAME BatchIntegrationTest
             COMMAND BatchIntegrationTest ${batch_integration_test_arguments}
                     ${batch_integration_test_libraries})
@@ -823,7 +824,7 @@ index 6f44ddc958..fa221c94f5 100644
    endif()
    # computations on two processes (the comparisons only), with MUMPS, one
    # thread per process
-@@ -846,7 +860,8 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -934,7 +948,8 @@ if(MFEM_MGIS_HAVE_TFEL)
      if((MFEM_USE_CUDA STREQUAL "YES") AND enable-gpu-tests)
        add_test(NAME BatchIntegrationTestP-cuda
                 COMMAND mpirun -n 2 ./BatchIntegrationTest --parallel

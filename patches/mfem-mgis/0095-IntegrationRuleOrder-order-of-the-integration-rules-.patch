@@ -1,4 +1,4 @@
-From 92f31b1c62d7ecdcb074e89fe0d5f8d29078ed42 Mon Sep 17 00:00:00 2001
+From ace80299de51469007c926892650304a7c4b797c Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 07:57:45 +0200
 Subject: [PATCH] IntegrationRuleOrder: order of the integration rules chosen
@@ -92,13 +92,13 @@ negative order. Documentation: developer guide, glossary, change log.
  create mode 100644 tests/IntegrationRuleOrderTest.cxx
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index c02cb8da01..537e48b085 100644
+index 5c5e290c70..d654d81bfa 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -22,6 +22,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-   mesh discretization, and the same functions for the default communicator
- - `synchronize` gathers the error messages of a context on all the
-   processes of a communicator or of a mesh discretization
+@@ -75,6 +75,9 @@ for a detailed description of this version.
+   declares a unique thermodynamic force, or the `Values` key, mapping
+   the name of each declared thermodynamic force to its reference
+   amplitude
 +- `IntegrationRuleOrder` parameter, to choose the order of the integration
 +  rules of the behaviour integrators (8 points instead of 27 on the
 +  hexahedra of order 1 with the order 3).
@@ -1718,10 +1718,10 @@ index e60ce11053..c8537f9f8f 100644
  
    TridimensionalMicromorphicDamageBehaviourIntegrator::RotationMatrix
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 0d3a231a04..54b73079cb 100644
+index 9a5c2fbcf1..f007d19945 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1055,6 +1055,21 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1143,6 +1143,21 @@ if(MFEM_MGIS_HAVE_TFEL)
                 COMMAND GradientsKernelsTest --device cuda
                         ${gradients_kernels_test_arguments})
      endif()

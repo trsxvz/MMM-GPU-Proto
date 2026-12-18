@@ -1,4 +1,4 @@
-From 5918b9a0bd8f47ddbe06f5461e73ab5e13395fa1 Mon Sep 17 00:00:00 2001
+From e5ccbda7e5fa4cd827d94fc26f0e1ea80ffdcc8e Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 04:10:47 +0200
 Subject: [PATCH] Newton: relative tolerance of the linear solver adapted to
@@ -34,29 +34,31 @@ norm of the linear residual of the first choice is not covered.
  include/CMakeLists.txt                        |   1 +
  .../AdaptiveLinearSolverTolerance.hxx         | 139 +++++++++++
  .../NonLinearSolvers/NewtonSolver.hxx         |  25 +-
+ .../NonLinearSolvers/NonLinearSolverBase.hxx  |   9 +
  include/MFEMMGIS/Parameters.hxx               |  13 +
  .../MFEMMGIS/Utilities/SolverUtilities.hxx    |  17 ++
  src/AdaptiveLinearSolverTolerance.cxx         | 161 +++++++++++++
  src/CMakeLists.txt                            |   1 +
- src/FixedPointSolver.cxx                      |  50 ----
- src/NewtonSolver.cxx                          |  82 ++++++-
+ src/FixedPointSolver.cxx                      |  54 +----
+ src/NewtonSolver.cxx                          |  83 ++++++-
+ src/NonLinearSolverBase.cxx                   |   8 +
  src/Parameters.cxx                            |  39 +++
  src/SolverUtilities.cxx                       |  65 +++++
  tests/AdaptiveLinearSolverToleranceTest.cxx   | 227 ++++++++++++++++++
  tests/CMakeLists.txt                          |  12 +
  tests/FixedPointSolverTest.cxx                |  48 +++-
- 14 files changed, 816 insertions(+), 64 deletions(-)
+ 16 files changed, 835 insertions(+), 67 deletions(-)
  create mode 100644 include/MFEMMGIS/NonLinearSolvers/AdaptiveLinearSolverTolerance.hxx
  create mode 100644 src/AdaptiveLinearSolverTolerance.cxx
  create mode 100644 tests/AdaptiveLinearSolverToleranceTest.cxx
 
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index 8a28d9db2c..ffa6c8aa59 100644
+index 5450f43806..cb6d99cc3b 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
-@@ -128,6 +128,7 @@ mfem_mgis_header(MFEMMGIS/NonLinearSolvers NonLinearSolverBase.hxx)
- mfem_mgis_header(MFEMMGIS/NonLinearSolvers NonLinearSolverFactory.hxx)
- mfem_mgis_header(MFEMMGIS/NonLinearSolvers NewtonSolver.hxx)
+@@ -133,6 +133,7 @@ mfem_mgis_header(MFEMMGIS/NonLinearSolvers L2ConvergenceCriterion.hxx)
+ mfem_mgis_header(MFEMMGIS/NonLinearSolvers NonLinearSolverConvergenceCriterionFactory.hxx)
+ mfem_mgis_header(MFEMMGIS/NonLinearSolvers NonLinearSolverConvergenceCriterionFactory.ixx)
  mfem_mgis_header(MFEMMGIS/NonLinearSolvers AccelerationAlgorithm.hxx)
 +mfem_mgis_header(MFEMMGIS/NonLinearSolvers AdaptiveLinearSolverTolerance.hxx)
  mfem_mgis_header(MFEMMGIS/NonLinearSolvers FixedPointSolver.hxx)
@@ -266,6 +268,26 @@ index 32c00ec51b..8c8e03ad71 100644
    };  // end of struct NewtonSolver
  
  }  // end of namespace mfem_mgis
+diff --git a/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx b/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
+index 6dfac2c73e..2f98b9f2a3 100644
+--- a/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
++++ b/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
+@@ -157,6 +157,15 @@ namespace mfem_mgis {
+      * was given (see `setContext`)
+      */
+     [[nodiscard]] Context &getExecutionContext() const;
++    /*!
++     * \return the norm of the residual under which the default convergence
++     * criterion is satisfied, from which the solvers deduce a scale of the
++     * residual at convergence (tolerance of the linear solver, thresholds of
++     * the accelerations), or zero if the convergence criteria are given by
++     * the user, whose tolerances are not known. The reference value for the
++     * norm of the residual must be set.
++     */
++    [[nodiscard]] real getResidualNormGoal() const noexcept;
+     /*!
+      * \return the state of the resolution given to the convergence criteria.
+      * The reference value for the norm of the residual must be set.
 diff --git a/include/MFEMMGIS/Parameters.hxx b/include/MFEMMGIS/Parameters.hxx
 index a710bb6929..b5b67cbd09 100644
 --- a/include/MFEMMGIS/Parameters.hxx
@@ -486,10 +508,10 @@ index 0000000000..b347cdccdb
 +
 +}  // end of namespace mfem_mgis
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 10df01ba41..4358faba84 100644
+index 38cfbad68b..057a0b10ac 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -59,6 +59,7 @@ list(APPEND MFEMMGIS_SOURCES
+@@ -63,6 +63,7 @@ list(APPEND MFEMMGIS_SOURCES
    Cast3MAccelerationAlgorithm.cxx
    SecantAccelerationAlgorithms.cxx
    FixedPointSolver.cxx
@@ -498,7 +520,7 @@ index 10df01ba41..4358faba84 100644
    IsotropicTridimensionalStandardFiniteStrainMechanicsBehaviourIntegrator.cxx
    IsotropicTridimensionalStandardSmallStrainMechanicsBehaviourIntegrator.cxx
 diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
-index 7107a926fb..4fe49eead7 100644
+index 76b1dae36f..8b2cb98d4a 100644
 --- a/src/FixedPointSolver.cxx
 +++ b/src/FixedPointSolver.cxx
 @@ -78,56 +78,6 @@ namespace mfem_mgis {
@@ -558,8 +580,19 @@ index 7107a926fb..4fe49eead7 100644
    /*!
     * \brief builds the functions of the fixed point solver which depend on
     * the type of the problem
+@@ -627,9 +577,7 @@ namespace mfem_mgis {
+     this->initial_norm = *(this->global_residual_reference_norm);
+     // scale of the residual at convergence, given to the acceleration (the
+     // convergence is checked by the convergence criteria)
+-    const auto goal =
+-        std::max(this->rel_tol * (*(this->global_residual_reference_norm)),
+-                 this->abs_tol);
++    const auto goal = this->getResidualNormGoal();
+     if (this->acceleration != nullptr) {
+       this->acceleration->initialize(
+           static_cast<size_type>(n),
 diff --git a/src/NewtonSolver.cxx b/src/NewtonSolver.cxx
-index 4a5bb4f3e8..cf130840e8 100644
+index f7760fa6b3..b3d3eac849 100644
 --- a/src/NewtonSolver.cxx
 +++ b/src/NewtonSolver.cxx
 @@ -6,7 +6,10 @@
@@ -621,7 +654,15 @@ index 4a5bb4f3e8..cf130840e8 100644
      if (!this->processNewUnknownsEstimate(x)) {
        this->converged = 0;
        return;
-@@ -129,7 +155,18 @@ namespace mfem_mgis {
+@@ -97,6 +123,7 @@ namespace mfem_mgis {
+     // this data member is not used, but we define it by
+     // consistency
+     this->initial_norm = *(this->global_residual_reference_norm);
++    const auto norm_goal = this->getResidualNormGoal();
+     auto previous_norms =
+         std::array<real, 2u>{this->initial_norm, this->initial_norm};
+     auto it = size_type{};
+@@ -125,7 +152,18 @@ namespace mfem_mgis {
          break;
        }
        //
@@ -641,7 +682,7 @@ index 4a5bb4f3e8..cf130840e8 100644
          auto iteration = Parameters{};
          add_to_iterations_information(iteration,
                                        false);  // Reaching this line means the
-@@ -205,10 +242,31 @@ namespace mfem_mgis {
+@@ -200,10 +238,31 @@ namespace mfem_mgis {
      }
    }  // end of Mult
  
@@ -676,7 +717,7 @@ index 4a5bb4f3e8..cf130840e8 100644
      auto profiler = this->ctx_ptr != nullptr
                          ? this->ctx_ptr->startNewProfiling(
                                "NS::computeNewtonCorrection",
-@@ -223,8 +281,8 @@ namespace mfem_mgis {
+@@ -218,8 +277,8 @@ namespace mfem_mgis {
      // The failures reported on all the processes, for instance by the
      // computations by kernels, make the computation of the correction fail
      // (see `callAndHandleFailures`).
@@ -687,7 +728,7 @@ index 4a5bb4f3e8..cf130840e8 100644
        {
          auto profiler_setup = this->ctx_ptr != nullptr
                                    ? this->ctx_ptr->startNewProfiling(
-@@ -239,6 +297,14 @@ namespace mfem_mgis {
+@@ -234,6 +293,14 @@ namespace mfem_mgis {
                      "MFEM::Mult(r,c)", this->ctx_ptr->isProfilingEnabled())
                : mgis::ProfilingSection{};
        this->prec->Mult(r, c);  // c = [DF(x_i)]^{-1} [F(x_i)-b]
@@ -702,6 +743,25 @@ index 4a5bb4f3e8..cf130840e8 100644
        return true;
      });
      if (!success) {
+diff --git a/src/NonLinearSolverBase.cxx b/src/NonLinearSolverBase.cxx
+index ba9c72d34a..00069f5a98 100644
+--- a/src/NonLinearSolverBase.cxx
++++ b/src/NonLinearSolverBase.cxx
+@@ -373,6 +373,14 @@ namespace mfem_mgis {
+     }
+   }  // end of processAdditionalConvergenceCriterionPrepareStep
+ 
++  real NonLinearSolverBase::getResidualNormGoal() const noexcept {
++    if (this->convergence_criteria_are_user_defined) {
++      return 0;
++    }
++    return std::max(this->rel_tol * (*(this->global_residual_reference_norm)),
++                    this->abs_tol);
++  }  // end of getResidualNormGoal
++
+   bool NonLinearSolverBase::areConvergenceCriteriaSatisfied(
+       const AbstractNonLinearSolverConvergenceCriterion::CheckArguments &s,
+       const real norm) const {
 diff --git a/src/Parameters.cxx b/src/Parameters.cxx
 index 1ce1ce832f..6e390b1a6a 100644
 --- a/src/Parameters.cxx
@@ -1060,10 +1120,10 @@ index 0000000000..1eec8e10dc
 +  return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 +}  // end of main
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 4cdab8b522..c9cdf841a2 100644
+index 6fad686350..8405504f33 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -871,6 +871,18 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -959,6 +959,18 @@ if(MFEM_MGIS_HAVE_TFEL)
      endif()
    endif()
  

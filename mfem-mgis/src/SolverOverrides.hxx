@@ -139,7 +139,9 @@ namespace mfem_mgis::internals {
    * \return the parameters given by the program to its non linear solver
    * (`setSolverParameters`), the options of the non linear solver override
    * taking precedence over the parameters of the same name (its other
-   * options were applied when it was built)
+   * options were applied when it was built). The tolerances and the
+   * convergence criteria of the program are also replaced by the ones of the
+   * options of the override when they are mutually exclusive.
    * \param[in] p: parameters of the program
    */
   [[nodiscard]] Parameters mergeNonLinearSolverOverrideOptions(
@@ -147,9 +149,10 @@ namespace mfem_mgis::internals {
   /*!
    * \return the parameters accepted by all the non linear solvers
    * (`VerbosityLevel`, `RelativeTolerance`, `AbsoluteTolerance`,
-   * `MaximumNumberOfIterations`, `DiscardLinearSolverFailure`) and the ones
-   * also given by the options of the non linear solver override, then the
-   * names of the other parameters
+   * `MaximumNumberOfIterations`, `DiscardLinearSolverFailure`,
+   * `ConvergenceCriterion`, `ConvergenceCriteria`) and the ones also given by
+   * the options of the non linear solver override, then the names of the
+   * other parameters
    * \param[in] p: parameters given by the program to its non linear solver
    */
   [[nodiscard]] std::pair<Parameters, std::vector<std::string>>

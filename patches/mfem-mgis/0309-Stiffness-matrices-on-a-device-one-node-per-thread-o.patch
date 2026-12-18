@@ -1,10 +1,11 @@
-From 0e346361131dda0176ba830a77e30a2b31f89991 Mon Sep 17 00:00:00 2001
+From c220fac64126a7b1ca5c03040753e910b1f7055b Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 21 Nov 2026 08:34:14 +0100
 Subject: [PATCH] Stiffness matrices on a device: one node per thread on AMD
  GPUs, where the kernels of MFEM have 128 registers of 32 bits per thread and
  groups of five nodes spill 296 of them in finite strain in double precision
  (gfx942), against 32 with one node
+
 ---
  docs/source/user_guide/batch_computations.rst |  2 ++
  src/Batch/StiffnessMatricesKernels.cxx        | 20 +++++++++++++------

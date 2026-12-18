@@ -1,4 +1,4 @@
-From 4b11d6806e610bc057dbb943e01baf2153c6e9d5 Mon Sep 17 00:00:00 2001
+From f66e8ce7e3f52577aa20aa2d8e2c1eaf2b9eca49 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 12:46:46 +0200
 Subject: [PATCH] CMake: several directories returned by tfel-config

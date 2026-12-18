@@ -1,4 +1,4 @@
-From f24b423a1c59f3bda3f052d8a7c30e87f385f6c2 Mon Sep 17 00:00:00 2001
+From 109f5b1bf9e4f1030363f7320c8d2fe775d52bdf Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 16 Oct 2026 16:00:36 +0200
 Subject: [PATCH] Optional libraries of MFEM: one option per library
@@ -244,7 +244,7 @@ index 0000000000..880137a565
 +message(STATUS "mfem-mgis optional libraries of MFEM: "
 +        "${_mfem_mgis_optional_libraries_summary}")
 diff --git a/docs/source/installation_guide/installation_guide.rst b/docs/source/installation_guide/installation_guide.rst
-index 84319ca391..7b6772e053 100644
+index c3f72d0367..4c8a11873d 100644
 --- a/docs/source/installation_guide/installation_guide.rst
 +++ b/docs/source/installation_guide/installation_guide.rst
 @@ -188,8 +188,70 @@ CMake options
@@ -385,10 +385,10 @@ index ad6763fa74..3058b9f5f9 100644
  (:cxx:`MKLClusterSparseSolver`, parallel, the rows of the matrix being
  distributed as the ones of the matrix of hypre) are available. They are
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index bb33cc9824..3f6168a2a2 100644
+index 1c7d4faa0e..d6c9ae5d7e 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -135,6 +135,22 @@ message. The available linear solvers and preconditioners are listed in
+@@ -180,6 +180,22 @@ message. The available linear solvers and preconditioners are listed in
  :ref:`linear_solvers`; the solvers of each library are registered by a
  module (see :ref:`linear_solver_modules`).
  
@@ -441,7 +441,7 @@ index 5695ea632d..678d928423 100644
  }  // end of namespace mfem
  
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index fa233026b9..61b9c8e158 100644
+index d1300660c1..7a3c297488 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 @@ -15,9 +15,9 @@
@@ -456,7 +456,7 @@ index fa233026b9..61b9c8e158 100644
  
  #include "MFEMMGIS/Config.hxx"
  #include "MFEMMGIS/FiniteElementDiscretization.hxx"
-@@ -396,10 +396,10 @@ namespace mfem_mgis {
+@@ -417,10 +417,10 @@ namespace mfem_mgis {
      mfem::Vector u1;
      //! \brief nonlinear solver
      std::unique_ptr<AbstractNonLinearSolver> solver;
@@ -510,10 +510,10 @@ index 4ab51a036b..e441ff7ca1 100644
    /*!
     * \brief clear the errors raised by hypre during the last linear solve
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index d1513b6fe3..788352cbca 100644
+index 6cad499460..5af43577b9 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -230,6 +230,16 @@ endif()
+@@ -234,6 +234,16 @@ endif()
  if(MFEM_USE_HIP STREQUAL "YES")
    target_link_libraries(MFEMMGIS PUBLIC hip::host)
  endif()
@@ -751,7 +751,7 @@ index 93bc78fafb..cae039a52e 100644
 -#endif /* MFEM_USE_GINKGO */
 +#endif /* MFEM_MGIS_HAVE_GINKGO */
 diff --git a/src/KINSOLSolver.cxx b/src/KINSOLSolver.cxx
-index 0c7d8c6cee..33061a6003 100644
+index beb3707b8f..1def617631 100644
 --- a/src/KINSOLSolver.cxx
 +++ b/src/KINSOLSolver.cxx
 @@ -6,7 +6,7 @@
@@ -763,14 +763,14 @@ index 0c7d8c6cee..33061a6003 100644
  
  #include <cmath>
  #include <tuple>
-@@ -740,4 +740,4 @@ namespace mfem_mgis::internals {
+@@ -761,4 +761,4 @@ namespace mfem_mgis::internals {
  
  }  // end of namespace mfem_mgis::internals
  
 -#endif /* MFEM_USE_SUNDIALS */
 +#endif /* MFEM_MGIS_HAVE_SUNDIALS */
 diff --git a/src/KINSOLSolver.hxx b/src/KINSOLSolver.hxx
-index 71f37824bd..3c64a157b9 100644
+index a0fb2bcbc1..de50a1f855 100644
 --- a/src/KINSOLSolver.hxx
 +++ b/src/KINSOLSolver.hxx
 @@ -10,7 +10,7 @@
@@ -782,7 +782,7 @@ index 71f37824bd..3c64a157b9 100644
  
  #include <limits>
  #include <memory>
-@@ -133,6 +133,6 @@ namespace mfem_mgis::internals {
+@@ -132,6 +132,6 @@ namespace mfem_mgis::internals {
  
  }  // end of namespace mfem_mgis::internals
  
@@ -1277,7 +1277,7 @@ index cf7c273a84..872341f37b 100644
  
  #endif /* LIB_MFEM_MGIS_MKLSPARSESOLVERS_HXX */
 diff --git a/src/MUMPSSolvers.cxx b/src/MUMPSSolvers.cxx
-index 88188c213b..0cc745996b 100644
+index f90c2524ce..e54e7af238 100644
 --- a/src/MUMPSSolvers.cxx
 +++ b/src/MUMPSSolvers.cxx
 @@ -8,7 +8,7 @@
@@ -1289,7 +1289,7 @@ index 88188c213b..0cc745996b 100644
  
  #include <array>
  #include <utility>
-@@ -208,4 +208,4 @@ namespace mfem_mgis::internals {
+@@ -238,4 +238,4 @@ namespace mfem_mgis::internals {
  
  }  // end of namespace mfem_mgis::internals
  
@@ -1317,7 +1317,7 @@ index 3f6dc1ece4..61e5eb240b 100644
  
  #endif /* LIB_MFEM_MGIS_SRC_MUMPSSOLVERS_HXX */
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 87aacec411..ff230e325a 100644
+index 52613a81b9..2809c12ff3 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -12,9 +12,9 @@
@@ -1354,7 +1354,7 @@ index 87aacec411..ff230e325a 100644
        this->AddDomainIntegrator(this->mgis_integrator);
      }
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 758120777f..66023150af 100644
+index 0ce01811e6..080c5bbc6b 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -504,14 +504,14 @@ namespace mfem_mgis {
@@ -1375,7 +1375,7 @@ index 758120777f..66023150af 100644
    }    // end of setSolverParameters
  
    std::vector<size_type>
-@@ -777,15 +777,15 @@ namespace mfem_mgis {
+@@ -806,15 +806,15 @@ namespace mfem_mgis {
        output.final_residual_norm = s.GetFinalNorm();
      };
      if (usePETSc()) {
@@ -1502,7 +1502,7 @@ index 109c56fe9d..196f3855de 100644
 -#endif /* defined(MFEM_USE_MPI) && defined(MFEM_USE_PETSC) */
 +#endif /* defined(MFEM_USE_MPI) && defined(MFEM_MGIS_HAVE_PETSC) */
 diff --git a/src/PETScSNESSolver.cxx b/src/PETScSNESSolver.cxx
-index 2ad71ffa43..32ea50b1bf 100644
+index 627bcde307..08157d7162 100644
 --- a/src/PETScSNESSolver.cxx
 +++ b/src/PETScSNESSolver.cxx
 @@ -6,7 +6,7 @@
@@ -1514,14 +1514,14 @@ index 2ad71ffa43..32ea50b1bf 100644
  
  #include <cmath>
  #include <tuple>
-@@ -856,4 +856,4 @@ namespace mfem_mgis::internals {
+@@ -916,4 +916,4 @@ namespace mfem_mgis::internals {
  
  }  // end of namespace mfem_mgis::internals
  
 -#endif /* defined(MFEM_USE_MPI) && defined(MFEM_USE_PETSC) */
 +#endif /* defined(MFEM_USE_MPI) && defined(MFEM_MGIS_HAVE_PETSC) */
 diff --git a/src/PETScSNESSolver.hxx b/src/PETScSNESSolver.hxx
-index e524a60f51..55fbea5a6a 100644
+index 310b7b7e05..e7fbe0ca9b 100644
 --- a/src/PETScSNESSolver.hxx
 +++ b/src/PETScSNESSolver.hxx
 @@ -10,7 +10,7 @@
@@ -1533,7 +1533,7 @@ index e524a60f51..55fbea5a6a 100644
  
  #include <limits>
  #include "MFEMMGIS/Config.hxx"
-@@ -140,6 +140,6 @@ namespace mfem_mgis::internals {
+@@ -139,6 +139,6 @@ namespace mfem_mgis::internals {
  
  }  // end of namespace mfem_mgis::internals
  
@@ -1749,7 +1749,7 @@ index 17b53c25c8..c3b0025100 100644
  
  //! \brief invalid options are refused
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index a811a833bd..c599087a8b 100644
+index 7e5b2cfce8..8050ce0ef4 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -112,9 +112,9 @@ if(MFEM_MGIS_HAVE_TFEL)
@@ -1764,7 +1764,7 @@ index a811a833bd..c599087a8b 100644
    foreach(ncase RANGE 0 5)
      foreach(solver IN LISTS TwoLayerCubeSolvers)
        add_two_layer_cube_test(${ncase} ${solver})
-@@ -578,7 +578,7 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -666,7 +666,7 @@ if(MFEM_MGIS_HAVE_TFEL)
  
    # StationaryNonLinearHeatTransferTest cases
    add_stationary_non_linear_heat_transfer_test(1)
@@ -1773,7 +1773,7 @@ index a811a833bd..c599087a8b 100644
      add_stationary_non_linear_heat_transfer_test(2)
    endif()
  
-@@ -1052,7 +1052,7 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1140,7 +1140,7 @@ if(MFEM_MGIS_HAVE_TFEL)
    endif()
    # computations on two processes (the comparisons only), with MUMPS, one
    # thread per process
@@ -1782,7 +1782,7 @@ index a811a833bd..c599087a8b 100644
      add_test(NAME BatchIntegrationTestP
               COMMAND mpirun -n 2 ./BatchIntegrationTest --parallel
                       ${batch_integration_test_arguments}
-@@ -1119,7 +1119,7 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1207,7 +1207,7 @@ if(MFEM_MGIS_HAVE_TFEL)
      set_tests_properties(HeatTransferKernelsTest-cuda
                           PROPERTIES RESOURCE_LOCK gpu)
    endif()
@@ -1791,7 +1791,7 @@ index a811a833bd..c599087a8b 100644
      add_test(NAME HeatTransferKernelsTestP
               COMMAND mpirun -n 2 ./HeatTransferKernelsTest --parallel
                       ${heat_transfer_kernels_test_arguments})
-@@ -1156,7 +1156,7 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1244,7 +1244,7 @@ if(MFEM_MGIS_HAVE_TFEL)
      set_tests_properties(MicromorphicKernelsTest-cuda
                           PROPERTIES RESOURCE_LOCK gpu)
    endif()
@@ -1800,7 +1800,7 @@ index a811a833bd..c599087a8b 100644
      add_test(NAME MicromorphicKernelsTestP
               COMMAND mpirun -n 2 ./MicromorphicKernelsTest --parallel
                       ${micromorphic_kernels_test_arguments})
-@@ -1166,13 +1166,13 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1254,13 +1254,13 @@ if(MFEM_MGIS_HAVE_TFEL)
  
    # KINSOLSolverTest executable: non linear solver based on KINSOL
    # (SUNDIALS), compared to the Newton solver
@@ -1816,7 +1816,7 @@ index a811a833bd..c599087a8b 100644
        add_test(NAME KINSOLSolverTestP
                 COMMAND mpirun -n 2 ./KINSOLSolverTest --parallel
                         --mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh
-@@ -1199,7 +1199,7 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1287,7 +1287,7 @@ if(MFEM_MGIS_HAVE_TFEL)
  
    # SNESSolverTest executable: non linear solver based on the SNES of
    # PETSc, compared to the Newton solver, in parallel
@@ -1825,7 +1825,7 @@ index a811a833bd..c599087a8b 100644
      add_test_executable(SNESSolverTest)
      add_test(NAME SNESSolverTestP
               COMMAND mpirun -n 2 ./SNESSolverTest
-@@ -1233,7 +1233,7 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1321,7 +1321,7 @@ if(MFEM_MGIS_HAVE_TFEL)
             COMMAND FixedPointSolverTest
                     --mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh
                     --library $<TARGET_FILE:BehaviourTest>)
@@ -1834,7 +1834,7 @@ index a811a833bd..c599087a8b 100644
      add_test(NAME FixedPointSolverTestP
               COMMAND mpirun -n 2 ./FixedPointSolverTest --parallel
                       --mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh
-@@ -1584,10 +1584,10 @@ endif()
+@@ -1672,10 +1672,10 @@ endif()
  # (MUMPS, cuDSS) reused for a new operator only if its pattern is the same
  # on all processes. A wrong reuse may block the solver: the tests have a
  # time limit
@@ -1847,7 +1847,7 @@ index a811a833bd..c599087a8b 100644
    add_test(NAME DirectSolverReuseAnalysisTest
             COMMAND DirectSolverReuseAnalysisTest)
    add_test(NAME DirectSolverReuseAnalysisTestP
-@@ -1609,7 +1609,7 @@ if(MFEM_USE_MPI AND MFEM_USE_MUMPS)
+@@ -1697,7 +1697,7 @@ if(MFEM_USE_MPI AND MFEM_USE_MUMPS)
                                      ENVIRONMENT OMP_NUM_THREADS=1)
    endif()
  endif()
@@ -1856,7 +1856,7 @@ index a811a833bd..c599087a8b 100644
    # cuDSS refused without a device on a CUDA GPU, even when the test suite
    # is run on a GPU (variable MFEM_MGIS_DEVICE)
    add_test(NAME DirectSolverReuseAnalysisTest-cudss-refused
-@@ -1707,7 +1707,7 @@ endif()
+@@ -1795,7 +1795,7 @@ endif()
  
  # GinkgoSolversTest executable: solvers and preconditioners of Ginkgo, on
  # the device of MFEM
@@ -1865,7 +1865,7 @@ index a811a833bd..c599087a8b 100644
    add_test_executable(GinkgoSolversTest)
    add_test(NAME GinkgoSolversTest COMMAND GinkgoSolversTest)
    set(ginkgo_tests GinkgoSolversTest)
-@@ -1768,14 +1768,14 @@ endif()
+@@ -1856,14 +1856,14 @@ endif()
  
  # MKLSolversTest executable: sparse direct solvers of oneMKL, PARDISO in
  # sequential and the Cluster Sparse Solver in parallel
@@ -1883,7 +1883,7 @@ index a811a833bd..c599087a8b 100644
      add_test_executable(MKLSolversTest)
    endif()
    add_test(NAME MKLSolversTestP COMMAND mpirun -n 2 ./MKLSolversTest -p)
-@@ -1783,8 +1783,8 @@ if(MFEM_USE_MPI AND (MFEM_USE_MKL_CPARDISO STREQUAL "YES"))
+@@ -1871,8 +1871,8 @@ if(MFEM_USE_MPI AND (MFEM_USE_MKL_CPARDISO STREQUAL "YES"))
      FAIL_REGULAR_EXPRESSION "check failed")
  endif()
  # on a GPU, the matrices and the vectors are copied on the host
@@ -1894,7 +1894,7 @@ index a811a833bd..c599087a8b 100644
     ((MFEM_USE_CUDA STREQUAL "YES") OR (MFEM_USE_HIP STREQUAL "YES")) AND
     enable-gpu-tests)
    if(MFEM_USE_CUDA STREQUAL "YES")
-@@ -1793,12 +1793,12 @@ if(((MFEM_USE_MKL_PARDISO STREQUAL "YES") OR
+@@ -1881,12 +1881,12 @@ if(((MFEM_USE_MKL_PARDISO STREQUAL "YES") OR
      set(mkl_solvers_test_device hip)
    endif()
    set(mkl_solvers_gpu_tests)
@@ -1909,7 +1909,7 @@ index a811a833bd..c599087a8b 100644
      add_test(NAME MKLSolversTestP-gpu
               COMMAND mpirun -n 2 ./MKLSolversTest -p
                       --device ${mkl_solvers_test_device})
-@@ -1904,9 +1904,9 @@ endif(MFEM_USE_MPI)
+@@ -1992,9 +1992,9 @@ endif(MFEM_USE_MPI)
  
  # SparseDirectSolversTest executable: direct solvers of MUMPS, SuperLU_DIST
  # and STRUMPACK, preconditioners of MUMPS and STRUMPACK
@@ -1922,7 +1922,7 @@ index a811a833bd..c599087a8b 100644
    add_test_executable(SparseDirectSolversTest)
    add_test(NAME SparseDirectSolversTest COMMAND SparseDirectSolversTest)
    add_test(NAME SparseDirectSolversTestP
-@@ -1917,7 +1917,7 @@ endif()
+@@ -2005,7 +2005,7 @@ endif()
  
  # PETScSolversTest executable: Krylov solver and preconditioner of PETSc
  # configured by the options of PETSc

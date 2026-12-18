@@ -1,4 +1,4 @@
-From aaa6c233231abc192be38a05bd72a58c25d86021 Mon Sep 17 00:00:00 2001
+From db7825967595f27272caf03548f43f04a429c5e6 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 14 Nov 2026 06:08:43 +0100
 Subject: [PATCH] Prediction by linear extrapolation: default prediction after
@@ -44,10 +44,10 @@ resolution fails without starting again from the default prediction.
  8 files changed, 426 insertions(+), 16 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 3764e4760e..c40b927c22 100644
+index 91f8de3b89..6ad7ec9f08 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -79,7 +79,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -132,7 +132,9 @@ for a detailed description of this version.
  - `LINEAR_EXTRAPOLATION_PREDICTION` prediction strategy: linear
    extrapolation of the increment of the unknowns of the previous time step,
    made at the first resolution of each time step, the reference of the
@@ -59,7 +59,7 @@ index 3764e4760e..c40b927c22 100644
    cuDSS (`CuDSSSolver`); parameter `ReuseAnalysis` of `MUMPSSolver`;
    `AbsoluteTolerance` of the Krylov solvers of hypre; options of
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index a92e611a63..91714d6815 100644
+index ecb15fa566..45ec60afcc 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
 @@ -211,6 +211,17 @@ regime of the behaviours changes abruptly (first plastic time step, for
@@ -81,10 +81,10 @@ index a92e611a63..91714d6815 100644
  
     This strategy is not supported when the nonlinear solver of PETSc is
 diff --git a/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx b/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx
-index c138fc49c7..7c6a271651 100644
+index 7d15ac3dea..6cff534ae1 100644
 --- a/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx
 +++ b/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx
-@@ -137,6 +137,10 @@ namespace mfem_mgis {
+@@ -138,6 +138,10 @@ namespace mfem_mgis {
       * computed, before the extrapolation, by an integration of the
       * behaviours without tangent operator and an evaluation of the residual.
       *
@@ -96,10 +96,10 @@ index c138fc49c7..7c6a271651 100644
       */
      LINEAR_EXTRAPOLATION_PREDICTION
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index feb4a3af2c..f40421cfc1 100644
+index caef40decc..7c743863f3 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -419,13 +419,57 @@ namespace mfem_mgis {
+@@ -440,13 +440,57 @@ namespace mfem_mgis {
       * step by the linear extrapolation of the increment of the last time
       * step accepted (see `previous_increment`), then apply the values
       * imposed by the Dirichlet boundary conditions at the end of the time
@@ -158,7 +158,7 @@ index feb4a3af2c..f40421cfc1 100644
      //! \brief underlying finite element discretization
      FiniteElementDiscretization fe_discretization;
      //! \brief list of Dirichlet boundary conditions
-@@ -464,6 +508,12 @@ namespace mfem_mgis {
+@@ -485,6 +529,12 @@ namespace mfem_mgis {
       * to `solve` is the first resolution of a time step
       */
      bool first_resolution_of_time_step = true;
@@ -172,10 +172,10 @@ index feb4a3af2c..f40421cfc1 100644
      std::unique_ptr<AbstractNonLinearSolver> solver;
  #ifdef MFEM_MGIS_HAVE_PETSC
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index d5dda83018..18bdb6930a 100644
+index 52f39d3e95..4cbb1449ed 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
-@@ -1519,6 +1519,7 @@ namespace mfem_mgis {
+@@ -1530,6 +1530,7 @@ namespace mfem_mgis {
        this->hasStiffnessOperatorsBeenComputed = true;
      }
      this->mgis_integrator->setTimeIncrement(dt);
@@ -183,7 +183,7 @@ index d5dda83018..18bdb6930a 100644
      return success;
    }  // end of integrate
  
-@@ -1946,6 +1947,7 @@ namespace mfem_mgis {
+@@ -1968,6 +1969,7 @@ namespace mfem_mgis {
        if (!integrateByBatches(*(this->mgis_integrator), fespace, pu, it,
                                this->gradients_kernels)) {
          this->mgis_integrator->setTimeIncrement(dt);
@@ -191,7 +191,7 @@ index d5dda83018..18bdb6930a 100644
          return false;
        }
      } else {
-@@ -1956,6 +1958,7 @@ namespace mfem_mgis {
+@@ -1978,6 +1980,7 @@ namespace mfem_mgis {
          pu.GetSubVector(vdofs, ue);
          if (!this->mgis_integrator->integrate(e, tr, ue, it)) {
            this->mgis_integrator->setTimeIncrement(dt);
@@ -199,7 +199,7 @@ index d5dda83018..18bdb6930a 100644
            return false;
          }
        }
-@@ -1964,6 +1967,7 @@ namespace mfem_mgis {
+@@ -1986,6 +1989,7 @@ namespace mfem_mgis {
        this->hasStiffnessOperatorsBeenComputed = true;
      }
      this->mgis_integrator->setTimeIncrement(dt);
@@ -208,10 +208,10 @@ index d5dda83018..18bdb6930a 100644
    }  // end of integrate
  
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index a0a8301ae2..ed5f2c5df1 100644
+index 65e3e4c990..3954c0d987 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
-@@ -863,8 +863,36 @@ namespace mfem_mgis {
+@@ -868,8 +868,36 @@ namespace mfem_mgis {
      for (const auto& bc : this->dirichlet_boundary_conditions) {
        bc->updateImposedValues(this->u1, t + dt);
      }
@@ -248,7 +248,7 @@ index a0a8301ae2..ed5f2c5df1 100644
    PredictionPolicy
    NonLinearEvolutionProblemImplementationBase::getPredictionPolicy()
        const noexcept {
-@@ -879,6 +907,8 @@ namespace mfem_mgis {
+@@ -902,6 +930,8 @@ namespace mfem_mgis {
      // time step, whatever the outcome of this one
      const auto first_resolution = this->first_resolution_of_time_step;
      this->first_resolution_of_time_step = false;
@@ -257,7 +257,7 @@ index a0a8301ae2..ed5f2c5df1 100644
      // phase of accesses on the host at the beginning of the resolution, for
      // the behaviours integrated on the host, also by the assembly of the
      // residual when PETSc is used, which does not call `integrate`; the
-@@ -965,6 +995,24 @@ namespace mfem_mgis {
+@@ -994,6 +1024,24 @@ namespace mfem_mgis {
        // their errors by exceptions (`Mult` and `GetGradient` of MFEM)
        try {
          this->solver->Mult(this->u0, this->u1);
@@ -281,12 +281,12 @@ index a0a8301ae2..ed5f2c5df1 100644
 +        }
        } catch (...) {
          this->solver->unsetContext();
-         this->solver->unsetReferenceResidualNorm();
+         this->solver->unsetGlobalResidualReferenceNorm();
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 1c1fe10cbc..ce7333c599 100644
+index 594135e073..9825c5eaa9 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1555,9 +1555,10 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1643,9 +1643,10 @@ if(MFEM_MGIS_HAVE_TFEL)
    # LinearExtrapolationPredictionTest executable: prediction by linear
    # extrapolation of the increment of the previous time step (values of the
    # prediction, reference of the relative criterion, first resolution of a

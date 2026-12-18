@@ -72,6 +72,9 @@ namespace mfem_mgis {
             {"ExecuteInitialPostProcessing",
              "boolean stating if the results shall be exported at the "
              "initial time of the simulation (optional, true by default)"},
+            {"HighOrderOutput",
+             "boolean stating if the results shall be exported using "
+             "high-order elements (optional, false by default)"},
             {"SinglePrecision",
              "boolean stating if the values (coordinates of the nodes and "
              "fields) are written in single precision (Float32) instead of "
@@ -159,6 +162,10 @@ namespace mfem_mgis {
         get_if<bool>(throwing, params, "SinglePrecision", false)
             ? mfem::VTKFormat::BINARY32
             : mfem::VTKFormat::BINARY);
+    if (contains(params, "HighOrderOutput")) {
+      this->exporter.SetHighOrderOutput(
+          get<bool>(throwing, params, "HighOrderOutput"));
+    }
     if (this->submesh.get() != nullptr) {
       /** Update exporter */
       this->exporter.SetMesh(this->submesh.get());

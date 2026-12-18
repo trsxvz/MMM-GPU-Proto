@@ -1,4 +1,4 @@
-From 1d3e6f3c5b510cd3f71c24c2cef02022d506e313 Mon Sep 17 00:00:00 2001
+From c246d62d2da109dcbaab009fc7fdb53f24328e5c Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 11:58:34 +0200
 Subject: [PATCH] Synchronize the columns of the nodal blocks of the matrix
@@ -114,10 +114,10 @@ index a01303f438..b049ba142d 100644
      } catch (...) {
        return registerExceptionInErrorBacktrace(ctx);
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 1ab5b2a60f..069ff1e027 100644
+index 560751481a..e5920d86ed 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1059,6 +1059,17 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1147,6 +1147,17 @@ if(MFEM_MGIS_HAVE_TFEL)
                       ${batch_integration_test_libraries})
      set_tests_properties(BatchIntegrationTestP
                           PROPERTIES ENVIRONMENT OMP_NUM_THREADS=1)

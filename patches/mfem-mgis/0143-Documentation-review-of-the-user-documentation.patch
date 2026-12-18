@@ -1,4 +1,4 @@
-From 7cd12ded917b73f978113a47af2182922f0be1a5 Mon Sep 17 00:00:00 2001
+From af1da79f7120c1352198697384704bd9d86b5b74 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 17:05:38 +0200
 Subject: [PATCH] Documentation: review of the user documentation
@@ -51,13 +51,13 @@ sphinx-build -W gives no warning, as before.
  docs/source/index.rst                         |  14 +-
  .../installation_guide/installation_guide.rst | 164 ++++++++++++++---
  docs/source/user_guide/batch_computations.rst | 151 ++++++++++++++--
- .../user_guide/behaviour_integrators.rst      |  57 +++++-
+ .../user_guide/behaviour_integrators.rst      |  62 ++++++-
  .../source/user_guide/boundary_conditions.rst |  61 ++++++-
  docs/source/user_guide/glossary.rst           | 168 ++++++++++++++----
  docs/source/user_guide/help.rst               |  16 ++
  docs/source/user_guide/mesh/curves.rst        |  69 ++++++-
  docs/source/user_guide/mesh/mesh-reader.rst   |  37 +++-
- .../user_guide/nonlinear_algorithms.rst       |  91 +++++++---
+ .../user_guide/nonlinear_algorithms.rst       |  92 +++++++---
  docs/source/user_guide/overview.rst           |  27 +--
  .../partial_quadrature_functions.rst          |  44 +++--
  .../partial_quadrature_spaces.rst             |   6 +
@@ -65,20 +65,20 @@ sphinx-build -W gives no warning, as before.
  .../mechanical_postprocessings.rst            |  10 +-
  .../release_notes/release_notes-1.0.0.rst     |   4 +-
  .../release_notes/release_notes-1.0.4.rst     |   6 +-
- .../release_notes/release_notes-1.1.0.rst     | 159 ++++++++---------
+ .../release_notes/release_notes-1.1.0.rst     | 119 ++++++-------
  .../simulation/simulation_class_overview.rst  |  61 ++++---
  docs/source/user_guide/tests/unit_tests.rst   |   1 +
  docs/source/user_guide/tutorial.rst           | 114 +++++++++---
- 42 files changed, 1587 insertions(+), 421 deletions(-)
+ 42 files changed, 1576 insertions(+), 398 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 846dbe258f..d92c15f242 100644
+index 0d7543bcea..22c504916a 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -22,26 +22,64 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-   mesh discretization, and the same functions for the default communicator
- - `synchronize` gathers the error messages of a context on all the
-   processes of a communicator or of a mesh discretization
+@@ -75,26 +75,64 @@ for a detailed description of this version.
+   declares a unique thermodynamic force, or the `Values` key, mapping
+   the name of each declared thermodynamic force to its reference
+   amplitude
 -- `IntegrationRuleOrder` parameter, to choose the order of the integration
 -  rules of the behaviour integrators (8 points instead of 27 on the
 -  hexahedra of order 1 with the order 3).
@@ -207,12 +207,12 @@ index 968d1db820..f633ebc0aa 100644
  <!--
  This file is merely a copy of the `CONTRIBUTING.md` file of the
 diff --git a/INSTALL.md b/INSTALL.md
-index fcc5698b19..3fd3c4c744 100644
+index c8b0b22df0..028bd7113d 100644
 --- a/INSTALL.md
 +++ b/INSTALL.md
-@@ -27,3 +27,12 @@ The last release (1.0.4) is installed by:
+@@ -27,3 +27,12 @@ by:
  ```sh
- spack install mfem-mgis
+ spack install mfem-mgis@master
  ```
 +
 +These commands install the upstream versions of `mfem-mgis`, without the
@@ -1276,7 +1276,7 @@ index 461217a40d..9f8db3e57f 100644
  The `doxygen` documentation is available on `this page <https://thelfer.github.io/mfem-mgis-doxygen/index.html>`_.
      
 diff --git a/docs/source/developer_guide/guidelines.rst b/docs/source/developer_guide/guidelines.rst
-index 3471bde8fa..efc86c2a96 100644
+index d32497f7b8..93c902aecb 100644
 --- a/docs/source/developer_guide/guidelines.rst
 +++ b/docs/source/developer_guide/guidelines.rst
 @@ -13,18 +13,25 @@ General Rules
@@ -1310,7 +1310,7 @@ index 3471bde8fa..efc86c2a96 100644
  
  4. **Includes**: Use forward declarations where possible to reduce compile-time dependencies.
     Include headers in the following order:
-@@ -103,17 +110,18 @@ Throwing Mode
+@@ -116,17 +123,18 @@ Throwing Mode
  
    .. code-block:: c++
  
@@ -1332,7 +1332,7 @@ index 3471bde8fa..efc86c2a96 100644
  
  Error Propagation
  ~~~~~~~~~~~~~~~~~
-@@ -132,8 +140,8 @@ Parameter Handling
+@@ -145,8 +153,8 @@ Parameter Handling
  For a detailed guide on using ``Parameter``, ``Parameters``, and ``ParametersValidator``,
  see the :ref:`parameter handling page <mfem_mgis_developer_guide_parameter>`.
  
@@ -1343,7 +1343,7 @@ index 3471bde8fa..efc86c2a96 100644
  
  2. **Validate Early**: Validate parameters at the beginning of functions or constructors.
  
-@@ -160,7 +168,7 @@ see the :ref:`parameter handling page <mfem_mgis_developer_guide_parameter>`.
+@@ -173,7 +181,7 @@ see the :ref:`parameter handling page <mfem_mgis_developer_guide_parameter>`.
  
       .. code-block:: c++
  
@@ -1352,7 +1352,7 @@ index 3471bde8fa..efc86c2a96 100644
  
  7. **Checking Parameter Existence**: Use the ``contains`` function:
  
-@@ -199,19 +207,19 @@ Class Design
+@@ -212,19 +220,19 @@ Class Design
  
        virtual ~MyBaseClass() noexcept = default;
  
@@ -1376,8 +1376,8 @@ index 3471bde8fa..efc86c2a96 100644
 +7. **Rule of Five**: If you define any of the copy constructor, copy assignment operator,
     move constructor, move assignment operator, or destructor, you should define all of them.
  
- Testing
-@@ -229,6 +237,33 @@ Testing
+ 7. **Explicit member names**: Data member names shall be explicit rather than abbreviated,
+@@ -256,6 +264,33 @@ Testing
  5. **Error Handling in Tests**: Tests should verify both success and failure cases,
     including error messages.
  
@@ -1593,12 +1593,12 @@ index 64a2c3367a..749ecfeb91 100644
  performance computing, adapt it to engineering needs, and evaluate
  the resulting performance.
 diff --git a/docs/source/installation_guide/installation_guide.rst b/docs/source/installation_guide/installation_guide.rst
-index e14cbec682..93da9a2b46 100644
+index 976797dbc3..32ad9de0c8 100644
 --- a/docs/source/installation_guide/installation_guide.rst
 +++ b/docs/source/installation_guide/installation_guide.rst
-@@ -34,6 +34,14 @@ The last release (1.0.4) is installed by:
+@@ -34,6 +34,14 @@ installed by:
  
-    spack install mfem-mgis
+    spack install mfem-mgis@master
  
 +.. note::
 +
@@ -1616,14 +1616,14 @@ index e14cbec682..93da9a2b46 100644
  ^^^^^^^^
  
 -This documentation is generated from the ``master`` branch, so it
--describes the ``@master`` version. Some of the features it describes are
+-describes the ``@master`` version. Some of the features it describes may
 +This documentation is generated from the ``gpu-proto`` branch, a
 +prototype based on the ``@master`` version. The computations by batches
 +and by kernels, the execution settings (option ``--execution``) and the
 +computations and the solvers on a GPU (see
 +:ref:`mfem_mgis_batch_computations`) are not available in the ``@master``
-+version nor in the releases. Some of the other features it describes are
- not available in the last release (1.0.4). They are marked as such.
++version nor in the releases. Some of the other features it describes may
+ not be available in the last release (1.1.0).
  
  Variants
 @@ -120,21 +132,81 @@ CMake builds the sources, and the ``check`` target runs the tests:
@@ -2075,10 +2075,10 @@ index 3b14092910..dfae4e9927 100644
    forces and of the tangent operator are not supported with the solvers of
    :code:`PETSc`.
 diff --git a/docs/source/user_guide/behaviour_integrators.rst b/docs/source/user_guide/behaviour_integrators.rst
-index 6785b6f375..86534e6f39 100644
+index dbd7bee998..0413c3a1ae 100644
 --- a/docs/source/user_guide/behaviour_integrators.rst
 +++ b/docs/source/user_guide/behaviour_integrators.rst
-@@ -32,6 +32,21 @@ material. Behaviour integrators are associated with:
+@@ -32,6 +32,26 @@ material. Behaviour integrators are associated with:
     declared by the nonlinear evolution problem and the material
     symmetry declared by the behaviour.
  
@@ -2088,6 +2088,11 @@ index 6785b6f375..86534e6f39 100644
 +   - :code:`Regularization`: regularization of the :code:`Mechanics`
 +     behaviour integrators (:code:`FBar` or :code:`Faltus2026`, see
 +     below);
++   - :code:`ReferenceThermodynamicForceAmplitude`: reference amplitudes of
++     the thermodynamic forces of the :code:`Mechanics` and
++     :code:`MicromorphicDamage` behaviour integrators, used by the
++     element-wise convergence criterion (see
++     :ref:`mfem_mgis_nonlinear_algorithms`);
 +   - :code:`BehaviourExecutionLocation` (:code:`cpu` or :code:`gpu`): the
 +     location where the behaviour of this material is expected to be
 +     integrated, checked against its library (see
@@ -2100,7 +2105,7 @@ index 6785b6f375..86534e6f39 100644
  Behaviour integrators based on :code:`MFront` behaviours
  ========================================================
  
-@@ -102,10 +117,13 @@ This formulation is enabled by passing an additional parameter to the
+@@ -149,10 +169,13 @@ This formulation is enabled by passing an additional parameter to the
  .. code:: c++
  
    const auto fbar_parameters = mfem_mgis::dict{
@@ -2116,7 +2121,7 @@ index 6785b6f375..86534e6f39 100644
  Faltus 2026 regularization
  ^^^^^^^^^^^^^^^^^^^^^^^^^^
  
-@@ -137,7 +155,7 @@ This regularization is enabled by passing an additional parameter to the
+@@ -184,7 +207,7 @@ This regularization is enabled by passing an additional parameter to the
        {"Regularization",
         mfem_mgis::Parameters{
             {"Faltus2026",
@@ -2125,7 +2130,7 @@ index 6785b6f375..86534e6f39 100644
    mechanics.addBehaviourIntegrator(ctx, "Mechanics", "ThirdMedium", library,
                                     behaviour2, faltus_parameters) | or_die;
  
-@@ -157,15 +175,40 @@ where:
+@@ -204,15 +227,40 @@ where:
  - :math:`\Omega_r` is the domain occupied by the material of interest in the
    reference configuration,
  - :math:`\vec{j}` is the heat flux,
@@ -2705,7 +2710,7 @@ index e7513d7ac5..7a662d0a0b 100644
  ^^^^^^^^^^
  
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index de7d00b2f4..8e555d97f1 100644
+index e58fdeda76..ce3f6f280a 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
 @@ -26,6 +26,21 @@ method, as follows:
@@ -2875,6 +2880,14 @@ index de7d00b2f4..8e555d97f1 100644
  
  When the integration of the behaviours fails at a new estimate, this
  estimate is replaced by the middle of this estimate and of the previous
+@@ -267,6 +308,7 @@ computation:
+                                    {"MaximumNumberOfIterations", 1000}}}}}};
+    // given to the problem as
+    // {"NonLinearSolver", mfem_mgis::Parameters{{"FixedPoint", newton_k0}}}
++
+ Convergence criteria
+ ====================
+ 
 diff --git a/docs/source/user_guide/overview.rst b/docs/source/user_guide/overview.rst
 index 4de66edd2b..8f3de35258 100644
 --- a/docs/source/user_guide/overview.rst
@@ -3047,7 +3060,7 @@ index 3fecf86900..1aa2c331f9 100644
  ====================================================
  
 diff --git a/docs/source/user_guide/post_processings/general_post_processings.rst b/docs/source/user_guide/post_processings/general_post_processings.rst
-index f78099b586..d66d530faa 100644
+index b923a98488..03b6731ad4 100644
 --- a/docs/source/user_guide/post_processings/general_post_processings.rst
 +++ b/docs/source/user_guide/post_processings/general_post_processings.rst
 @@ -15,8 +15,16 @@ MFEM-MGIS.
@@ -3069,9 +3082,9 @@ index f78099b586..d66d530faa 100644
  
  This post-processing allows exporting the unknowns of a nonlinear
  evolution problem for visualization in :code:`paraview`:
-@@ -124,6 +132,12 @@ The optional ``ExecuteInitialPostProcessing`` boolean parameter (``true`` by
- default) states if the results are exported at the initial time of the
- simulation.
+@@ -129,6 +137,12 @@ simulation.
+ The optional ``HighOrderOutput`` boolean parameter states if the results are
+ exported using high-order elements (``false`` by default).
  
 +The values at the nodes are computed by kernels, on the GPU if a GPU is
 +used, when the post-processings are computed by kernels (environment
@@ -3082,7 +3095,7 @@ index f78099b586..d66d530faa 100644
  **Results**
  
  .. figure:: img/SatohTestStress.png
-@@ -190,6 +204,39 @@ Compute dissipated Energy
+@@ -195,6 +209,39 @@ Compute dissipated Energy
                              {{"OutputFileName", "dissipated_energy.txt"}}) |
        or_die;
  
@@ -3201,30 +3214,10 @@ index 3ebd973169..1575cbe65b 100644
  - Issue 152: [post-processing] Add support for projecting ip fields at
    nodes using L2 projection
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index 7a06290938..fe794dbd22 100644
+index edf988a5cc..a52ef78de4 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -26,7 +26,7 @@ Highlights
-   for finite strain behaviours to handle nearly incompressible materials.
- - The regularization proposed by Faltus et al. in the context of the
-   third medium contact has been implemented for plane strain, plane
--  stress and tridmensional hypotheses.
-+  stress and tridimensional hypotheses.
- - `MGIS`'s contexts now handle gathering computation time information to
-   create the performance table instead of the previously used
-   `CatchTimeSection`.
-@@ -38,8 +38,8 @@ Highlights
- - The name of the materials and boundaries are automatically retrieved
-   from |MFEM|'s mesh.
- 
--Known incompatibilites
--======================
-+Known incompatibilities
-+=======================
- 
- - In previous versions, the failure of Hypre's linear iterative solvers
-   were discarded by `MFEM/MGIS`'s Newton solver due to the lack of
-@@ -159,9 +159,9 @@ by solving the following linear system:
+@@ -204,9 +204,9 @@ by solving the following linear system:
  
  where:
  
@@ -3237,7 +3230,7 @@ index 7a06290938..fe794dbd22 100644
  - :math:`\bts{\mathbb{F}_{i}}` denotes the inner forces at the beginning
    of the time step.
  - :math:`\Delta\,\mathbb{u}` is submitted to the increment of the
-@@ -177,12 +177,12 @@ The following prediction operators can be chosen:
+@@ -222,12 +222,12 @@ The following prediction operators can be chosen:
  - :cxx:`PredictionOperator::ELASTIC`: the elastic operator
  - :cxx:`PredictionOperator::SECANT`: the secant operator is typically
    defined by the elastic operator
@@ -3254,7 +3247,7 @@ index 7a06290938..fe794dbd22 100644
  
  Prediction based on a behaviour integration with constant gradients (:cxx:`PredictionStrategy::CONSTANT_GRADIENTS_INTEGRATION_PREDICTION`)
  """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-@@ -200,8 +200,8 @@ where:
+@@ -245,8 +245,8 @@ where:
       
  - :math:`\tilde{\mathbb{K}}` denotes the operator computed at the end of
    the behaviour integration.
@@ -3265,7 +3258,7 @@ index 7a06290938..fe794dbd22 100644
  - :math:`\ets{\tilde{\mathbb{F}}_{i}}` denotes an approximation inner
    forces at the end of the time step computed by assuming that the
    gradients are constant over the time (and thus equal to their values at
-@@ -232,73 +232,73 @@ The following operators are available:
+@@ -277,73 +277,73 @@ The following operators are available:
  FBar formulation
  ----------------
  
@@ -3387,7 +3380,7 @@ index 7a06290938..fe794dbd22 100644
  
  The :cxx:`info` function
  ------------------------
-@@ -328,7 +328,6 @@ relevant information about a partial quadrature space:
+@@ -373,7 +373,6 @@ relevant information about a partial quadrature space:
    boundary, including its name, if defined,
  - the total number of elements,
  - the total number of integration points,
@@ -3395,7 +3388,7 @@ index 7a06290938..fe794dbd22 100644
  - the number of quadrature points per geometric type.
  
  This structure is created by:
-@@ -346,20 +345,10 @@ Example of usage
+@@ -391,8 +390,8 @@ Example of usage
  
  .. code:: c++
  
@@ -3405,89 +3398,7 @@ index 7a06290938..fe794dbd22 100644
 +   const auto& qspace = bi.getPartialQuadratureSpace();
     const auto success = mfem_mgis::info(ctx, std::cout, qspace);
  
--Evaluators of quantities at integration points
------------------------------------------------
--
--Overview
--^^^^^^^^
--
--The :cxx:`setMaterialProperty` and :cxx:`setExternalStateVariable` methods of behaviour integrators
--^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
--
--
- Resolution of dependencies of a nonlinear evolution problem using another
- -------------------------------------------------------------------------
- 
-@@ -377,12 +366,16 @@ finite element spaces manager of the other.
- The :cxx:`Simulation` class
- ---------------------------
- 
--Physical system, coupling schemes and models
----------------------------------------------
-+The :cxx:`Simulation` class manages the time steps of a simulation over
-+several temporal sequences (see :ref:`simulation_class_overview`).
- 
- Line-search-like handling of behaviour integration failures
- -----------------------------------------------------------
- 
-+When a new estimate of the Newton solver leads to an integration failure,
-+the amplitude of the correction is divided by two (see
-+:ref:`mfem_mgis_nonlinear_algorithms`).
-+
- Profiling Toolkit
- -----------------
- 
-@@ -486,26 +479,26 @@ Issues fixed
-   `ParaviewExportIntegrationPointResultsAtNodesBase::getPartialQuadratureFunctionViews`
-   and `ParaviewExportIntegrationPointResultsAtNodesBase::getResultDescription`
- - Issue 290: Add support for partial quadratures spaces on boundaries
--- Issue 288: ￼master doesnt build without MPI
-+- Issue 288: master doesnt build without MPI
- - Issue 286: updateGridFunction dilutes interface values when the
-   functions do not cover all the materials of the mesh
- - Issue 284: NonLinearModel does not export the initial state
--- Issue 281:￼ Nodal export of integration point results uses the node
-+- Issue 281: Nodal export of integration point results uses the node
-   index as an integration point index
- - Issue 279: ParaviewExportResults silently ignores unknown parameters
- - Issue 277: NonLinearModel calls the deprecated solve and loses the
-   caller's context
- - Issue 275: UniformHeatSourceBoundaryCondition: only the last
--  integration point contributes to the residual ￼
-+  integration point contributes to the residual
- - Issue 273: Fix forgotten change while parallel execution bug in
--  behaviour integration ￼
-+  behaviour integration
- - Issue 270: FirstIterationConvergenceCriterion never triggers coupling
-   iterations + wrong post-processing time
- - Issue 268: Parallel execution bug in behaviour integration
- - Issue 264: Installation from the doc fails on a fresh setup
- - Issue 262: Refactor creation of submeshes and associated finite
-   element spaces to handle it through MeshDiscretization and
--  FiniteElementSpacesManager enhancement ￼
-+  FiniteElementSpacesManager enhancement
- - Issue 260: Refactor commented examples documentation
- - Issue 257: Allow NewtonSolver to discard linear solver failures
- - Issue 254: Missing parameter option for GMRESSolver
-@@ -517,15 +510,15 @@ Issues fixed
- - Issue 237: [cmake] Add a build-tests target
- - Issue 218: [performance] synchronize success of the setup methods at a
-   higher level to minimize collective communications enhancement
--- Issue 213: ￼ Add a simple way to resolve dependencies (material
-+- Issue 213: Add a simple way to resolve dependencies (material
-   properties, external state variables) of a :cxx:`NonLinearEvolutionProblem`
-   using the gradients, thermodynamic forces and internal state variables
-   of another one.
- - Issue 211: Add coupling schemes and models
--- Issue 209: Introduce the :cxx:`Simulation` class￼
-+- Issue 209: Introduce the :cxx:`Simulation` class
- - Issue 206: Line-search-like handling of behaviour integration failures
- - Issue 200: automatically assign materials and boundaries's names from
--  |mfem|'s attributes ￼
-+  |mfem|'s attributes
- - Issue 198: Add the ability to define multiple behaviour integrators on
-   the same material
- - Issue 193: Add support for other types of search operators for
+ Evaluators of quantities at integration points
 diff --git a/docs/source/user_guide/simulation/simulation_class_overview.rst b/docs/source/user_guide/simulation/simulation_class_overview.rst
 index c4ff4a50f8..b8cc54a0a0 100644
 --- a/docs/source/user_guide/simulation/simulation_class_overview.rst

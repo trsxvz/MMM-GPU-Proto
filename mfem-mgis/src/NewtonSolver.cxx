@@ -5,7 +5,9 @@
  * \date   29/03/2021
  */
 
+#include <cmath>
 #include <array>
+#include <limits>
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -104,8 +106,9 @@ namespace mfem_mgis {
       }
       return this->Norm(r);
     };
-    // trial of the line search: integration of the behaviours and norm of
-    // the residual at an estimate, nothing if the integration fails
+    // integration of the behaviours and norm of the residual at an estimate
+    // (trial of the line search, new evaluation), nothing if the integration
+    // fails
     const auto evaluate =
         [this, &r](const mfem::Vector &u) -> std::optional<real> {
       if (!this->processNewUnknownsEstimate(u)) {
@@ -145,17 +148,15 @@ namespace mfem_mgis {
       return;
     }
     auto norm = updateResidual();
-    if (!this->reference_residual_norm.has_value()) {
-      this->reference_residual_norm = norm;
+    if (!isValid(this->global_residual_reference_norm)) {
+      this->global_residual_reference_norm = norm;
     }
     // this data member is not used, but we define it by
     // consistency
-    this->initial_norm = *(this->reference_residual_norm);
+    this->initial_norm = *(this->global_residual_reference_norm);
+    const auto norm_goal = this->getResidualNormGoal();
     auto previous_norms =
         std::array<real, 2u>{this->initial_norm, this->initial_norm};
-
-    const auto norm_goal =
-        std::max(rel_tol * (*(this->reference_residual_norm)), abs_tol);
     auto it = size_type{};
     // detection of a stagnation of the residual: residual at the beginning
     // of the current window of iterations, number of iterations of this
@@ -171,6 +172,32 @@ namespace mfem_mgis {
     best_x.UseDevice(true);
     best_x = x;
     auto converged_by_stagnation = false;
+    // evaluates the residual again at the current estimate, when an
+    // additional criterion which was not satisfied may have changed the
+    // problem. If it did, the detection of the stagnation starts again, the
+    // residuals already computed being the ones of another problem.
+    // Returns true if the problem changed, nothing on failure
+    const auto evaluate_again =
+        [this, &x, &r, &c, &norm, &evaluate, &window_norm,
+         &iterations_without_decrease]() -> std::optional<bool> {
+      // the vector of the correction is available
+      c = r;
+      const auto n = evaluate(x);
+      if ((!n.has_value()) || (!std::isfinite(*n))) {
+        return {};
+      }
+      c -= r;
+      const auto changed = this->hasResidualChanged(this->Norm(c), norm);
+      norm = *n;
+      if (changed) {
+        window_norm = norm;
+        iterations_without_decrease = 0;
+      }
+      return changed;
+    };
+    // if true, the residual at the current estimate is accepted, and the
+    // convergence only refused by an additional criterion
+    auto refused = false;
 
     this->converged = 0;
     while (true) {
@@ -182,16 +209,11 @@ namespace mfem_mgis {
       MFEM_ASSERT(mfem::IsFinite(norm), "norm = " << norm);
       if (shall_print) {
         log << "Newton iteration " << std::setw(2) << it
-            << " : ||r|| = " << norm
-            << ", ||r||/||r_0|| = " << norm / (*(this->reference_residual_norm))
-            << '\n';
+            << " : ||r|| = " << norm << ", ||r||/||r_0|| = "
+            << norm / (*(this->global_residual_reference_norm)) << '\n';
       }
       this->Monitor(it, norm, r, x);
       //
-      if (norm <= norm_goal) {
-        this->converged = 1;
-        break;
-      }
       // the residual has not decreased by more than 10 % during the last two
       // iterations, at a level of the order of the rounding errors: the
       // floor of the residual is reached, whereas a slow convergence (even
@@ -209,21 +231,25 @@ namespace mfem_mgis {
         smallest_norm = norm;
         best_x = x;
       }
-      if ((iterations_without_decrease >= 2) &&
-          (norm <= this->stagnation_relative_tolerance *
-                       (*(this->reference_residual_norm)))) {
-        if (shall_print) {
+      const auto stagnation =
+          (iterations_without_decrease >= 2) &&
+          this->isStagnationAllowed(norm, this->stagnation_relative_tolerance);
+      this->converged = this->checkConvergence(r, norm, x, it, stagnation);
+      if (this->converged) {
+        converged_by_stagnation = stagnation && (norm > norm_goal);
+        if (converged_by_stagnation && shall_print) {
           log << "Newton iteration " << std::setw(2) << it
               << " : stagnation of the residual below the relative "
                  "tolerance "
               << this->stagnation_relative_tolerance
               << ", accepted as convergence\n";
         }
-        if (norm > smallest_norm) {
+        if (converged_by_stagnation && (norm > smallest_norm)) {
           // the best iterate is restored, the behaviours being integrated
           // again
           x = best_x;
           if (!this->processNewUnknownsEstimate(x)) {
+            this->converged = 0;
             break;
           }
           norm = updateResidual();
@@ -232,9 +258,26 @@ namespace mfem_mgis {
                 << " : best iterate restored, ||r|| = " << norm << '\n';
           }
         }
-        this->converged = 1;
-        converged_by_stagnation = true;
         break;
+      }
+      //
+      refused = false;
+      if (this->mayResidualBeOutdated()) {
+        // an estimate refused by an additional criterion is not restored
+        smallest_norm = std::numeric_limits<real>::max();
+        // the residual is evaluated again if it was accepted, or if it is
+        // compared to the next ones (line search, detection of the
+        // stagnation)
+        const auto accepted = this->isConvergenceRefused();
+        if (accepted || this->line_search.isEnabled() ||
+            this->isStagnationAllowed(norm,
+                                      this->stagnation_relative_tolerance)) {
+          const auto changed = evaluate_again();
+          if (!changed.has_value()) {
+            break;
+          }
+          refused = accepted && (!*changed);
+        }
       }
       //
       if (it >= this->max_iter) {
@@ -296,11 +339,23 @@ namespace mfem_mgis {
           // at the floor of the rounding errors, no step decreases the
           // residual: the current estimate, the best one (the norms
           // decrease), is accepted. The behaviours, integrated at the last
-          // trial, are integrated again.
-          if ((norm <= this->stagnation_relative_tolerance *
-                           (*(this->reference_residual_norm))) &&
-              (this->processNewUnknownsEstimate(x))) {
-            norm = updateResidual();
+          // trial, are integrated again. The same holds for a residual
+          // already accepted, if an additional criterion refused the
+          // convergence.
+          if ((!refused) && (!this->isResidualAtFloor(
+                                norm, this->stagnation_relative_tolerance))) {
+            break;
+          }
+          const auto n = evaluate(x);
+          if (!n.has_value()) {
+            break;
+          }
+          norm = *n;
+          // the additional convergence criteria must be satisfied too
+          if (this->checkConvergence(
+                  r, norm, x, it,
+                  this->isResidualAtFloor(
+                      norm, this->stagnation_relative_tolerance))) {
             if (shall_print) {
               log << "Newton iteration " << std::setw(2) << it
                   << " : stagnation of the residual below the relative "
@@ -310,8 +365,21 @@ namespace mfem_mgis {
             }
             this->converged = 1;
             converged_by_stagnation = true;
+            break;
           }
-          break;
+          // another iteration is made from the current estimate if an
+          // additional criterion refused the convergence or changed the
+          // problem
+          const auto accepted = this->isConvergenceRefused();
+          if (!this->mayResidualBeOutdated()) {
+            break;
+          }
+          const auto changed = evaluate_again();
+          if ((!changed.has_value()) || (!(accepted || *changed))) {
+            break;
+          }
+          ++it;
+          continue;
         }
         if (ls.reductions != 0) {
           if (shall_print) {
@@ -373,7 +441,6 @@ namespace mfem_mgis {
           break;
         }
       }
-
       updateResidual();
       previous_norms[0] = previous_norms[1];
       previous_norms[1] = norm;
@@ -429,6 +496,9 @@ namespace mfem_mgis {
         return false;
       }
       l = *ol;
+    }
+    if (!this->checkStagnationOption(ctx, params)) {
+      return false;
     }
     const auto ostagnation = get_if<double>(
         ctx, params, "StagnationRelativeTolerance",

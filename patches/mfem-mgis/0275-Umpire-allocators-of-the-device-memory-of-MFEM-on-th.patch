@@ -1,4 +1,4 @@
-From 6db8a2328413b44680789c607777930c1b8369ff Mon Sep 17 00:00:00 2001
+From 051244868f4f9c09a9df6e48773d941b0c579723 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 25 Oct 2026 20:28:04 +0100
 Subject: [PATCH] Umpire: allocators of the device memory of MFEM on the GPU of
@@ -12,11 +12,11 @@ MFEM 4.10 creates them on the resource DEVICE of Umpire, the GPU 0, whatever the
  3 files changed, 43 insertions(+), 1 deletion(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 2dbe7cce66..4874f0b0d7 100644
+index 523899e0b9..89ae934138 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -117,6 +117,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
- 
+@@ -173,6 +173,8 @@ for a detailed description of this version.
+ - see the list of the issues fixed in the release notes
  - the message of a failed time step described its first sub-step instead
    of the failed time step
 +- with Umpire, the processes of a node allocated the device memory of MFEM

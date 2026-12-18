@@ -1,4 +1,4 @@
-From b2a98d4378677ad601fbbca6c3533f2523d24051 Mon Sep 17 00:00:00 2001
+From a82f0849ba9295990ca9b563ca08ef157b735dc1 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 23:28:12 +0200
 Subject: [PATCH] Kernels: second review of the computations on the device
@@ -28,10 +28,10 @@ Subject: [PATCH] Kernels: second review of the computations on the device
  8 files changed, 75 insertions(+), 33 deletions(-)
 
 diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-index 1f61a65702..ad451f5402 100644
+index cf06dd4612..6d38c59436 100644
 --- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
 +++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-@@ -229,6 +229,14 @@ namespace mfem_mgis {
+@@ -237,6 +237,14 @@ namespace mfem_mgis {
       * material is not detected.
       */
      std::span<const real> getRotatedThermodynamicForces();
@@ -93,10 +93,10 @@ index 46739c8c28..cd4b5b5672 100644
          }
          const auto s = std::span<const real>(
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index a6188f492d..a4d9ccdc18 100644
+index 2dc2bb2dbd..07b1b85946 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -1119,10 +1119,9 @@ namespace mfem_mgis {
+@@ -1125,10 +1125,9 @@ namespace mfem_mgis {
      this->wks.has_rotated_thermodynamic_forces = true;
    }  // end of computeRotatedThermodynamicForces
  
@@ -109,7 +109,7 @@ index a6188f492d..a4d9ccdc18 100644
      }
      if (!this->wks.has_rotated_thermodynamic_forces) {
        // on the host, or on the device if the computations of the behaviour
-@@ -1131,6 +1130,14 @@ namespace mfem_mgis {
+@@ -1137,6 +1136,14 @@ namespace mfem_mgis {
            this->wks.rotated_thermodynamic_forces);
        this->wks.has_rotated_thermodynamic_forces = true;
      }
@@ -125,7 +125,7 @@ index a6188f492d..a4d9ccdc18 100644
      if (v.Size() == 0) {
        return {};
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 2a9c94fdd8..2a122d3488 100644
+index 44c8652c4f..0231ee75ed 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -164,6 +164,25 @@ namespace mfem_mgis {
@@ -229,10 +229,10 @@ index 2a9c94fdd8..2a122d3488 100644
          auto values = mfem::Vector{};
          X.GetSubVector(edofs_list, values);
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 9b7fc104ef..ef515eb393 100644
+index 2b8cf4ac99..3317d334b0 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
-@@ -583,10 +583,11 @@ namespace mfem_mgis {
+@@ -606,10 +606,11 @@ namespace mfem_mgis {
        Context& ctx, const real t, const real dt) noexcept {
      CatchTimeSection(ctx, "NLEPIB::solve");
      NonLinearResolutionOutput output;

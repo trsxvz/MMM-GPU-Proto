@@ -46,6 +46,7 @@
 #include "mfem/fem/pfespace.hpp"
 #include "MGIS/Raise.hxx"
 #include "MFEMMGIS/Parameters.hxx"
+#include "MFEMMGIS/LinearSystemNumbering.hxx"
 #include "MFEMMGIS/LinearSolverConvergenceReport.hxx"
 #include "MFEMMGIS/Utilities/SolverUtilities.hxx"
 #include "MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx"
@@ -104,6 +105,10 @@ namespace mfem_mgis::internals {
             "PETScKrylovSolver::SetPreconditioner: the shell preconditioner "
             "can't be set");
       }
+    }
+    //! \return if the solver has a preconditioner which is not one of PETSc
+    [[nodiscard]] bool hasShellPreconditioner() const noexcept {
+      return this->shell_preconditioner != nullptr;
     }
     void SetOperator(const mfem::Operator& op) override {
       // unlike the Krylov solvers of MFEM, the solver of PETSc does not give
@@ -268,6 +273,16 @@ namespace mfem_mgis::internals {
     //! \brief fields given to a field split preconditioner of PETSc
     PETScComponentFields component_fields;
   };  // end of struct PETScKrylovSolver
+
+  bool usesPETScMatrices(const mfem::Solver& s) noexcept {
+    const auto& ls = getUnnumberedLinearSolver(s);
+    if (const auto* const k = dynamic_cast<const PETScKrylovSolver*>(&ls);
+        k != nullptr) {
+      return !k->hasShellPreconditioner();
+    }
+    // solver of MFEM built by the program
+    return dynamic_cast<const mfem::PetscLinearSolver*>(&ls) != nullptr;
+  }  // end of usesPETScMatrices
 
   //! \brief preconditioner of PETSc (`PC`) configured by the options database
   struct PETScPreconditioner final : public PETScOptions,

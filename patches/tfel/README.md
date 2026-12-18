@@ -1,11 +1,11 @@
 # Patches
 
-Series of patches giving this tree from TFEL master, commit `753cd76da`
-(20/11/2026):
+Series of patches giving this tree from TFEL master, commit `d99e3b759`
+(18/12/2026):
 
 ```bash
 git clone <official TFEL repository> tfel && cd tfel
-git checkout 753cd76da
+git checkout d99e3b759
 git am --keep-cr /path/to/patches/*.patch
 ```
 
@@ -73,9 +73,10 @@ in device code.
    4), output status, statistics and execution policies of the interface
    for material properties, report function exported by each library,
    errors of the batch `-5`, `-6` and `-7`.
-5. Kokkos backend: `Kokkos::parallel_for` in the execution space given as
-   an option, statistics in the memory space of the execution space,
-   `kokkos` and `kokkos-host` configurations.
+5. Kokkos backend for the behaviours (the one of the material properties
+   is in the master of TFEL): data owned by the runtime of a behaviour
+   given to the primitive of the backend, shared data copied in the memory
+   space of the execution space, one copy per device.
 6. RAJA backend: execution policy given as an option and checked before
    being copied in the generated code, resource of camp as queue,
    statistics in device memory, `raja` and `raja-host` configurations.
@@ -85,17 +86,16 @@ in device code.
 8. OpenACC backend: `parallel loop` with reductions, memory space deduced
    from the compilation macros, stack size set through the CUDA driver,
    `openacc-nvhpc-gpu` and `openacc-nvhpc-multicore` configurations.
-9. Arcane backend: accelerator API of Arccore, the core component of the
-   Arcane framework, with a queue selecting the GPU or the cores of the
-   host at runtime, atomic operations of Arccore, statistics in the memory
-   of the device of the queue, made the current device during the call,
-   `arcane` configuration (Arccore of the main branch of Arcane from its
-   commit `51b90b8`, built with CUDA, clang as a CUDA compiler).
+9. Arcane backend for the behaviours (the one of the material properties
+   is in the master of TFEL): same primitive, shared data in the unified
+   memory of Arccore.
 10. CMake, configurations of the `generic-parallel` interfaces: detection
-    of the compilers and of the libraries (Kokkos, RAJA, Arccore, nvc++,
-    path of CUDA for clang), flags of the configuration files (`nvc++
-    -stdpar=gpu` without relocatable device code, optimisation flags,
-    precise floating point model of `icpx`), components of `tfel-check`.
+    of RAJA, flags of the `raja`, `openmp-host-gcc`,
+    `openmp-offload-nvhpc-gpu`, `openacc-nvhpc-gpu` and
+    `openacc-nvhpc-multicore` configurations, flags of the existing
+    configurations required by the behaviours (`nvc++ -stdpar=gpu` without
+    relocatable device code, optimisation flags, precise floating point
+    model of `icpx`), components of `tfel-check`.
 11. Tests of the `generic-parallel` interfaces against the `generic`
     interface for all the configurations (behaviours, models, TDLS,
     isotropic DSLs, parameters changed at run time, static variables,
@@ -106,3 +106,12 @@ in device code.
     additional backends and options of the interface for material
     properties, pages of the keywords and of the DSL options, release
     notes.
+13. CUDA and HIP backends: statistics updated by each thread with atomic
+    operations, instead of a reduction by warp. `ptxas` (CUDA 12.8 to
+    13.0) runs the operations on a warp before all its threads arrive,
+    and loses statistics with clang. The official backends of the material
+    properties use the same reduction.
+14. Arrays of contiguous views: pointer passed by value to the policy of
+    the official class. With the reference, the kernels of the `openacc`
+    and `openmp` backends compiled by nvc++ 25.11 read wrong values
+    (`results/nvhpc-bugs/pointer-by-reference.cxx`).

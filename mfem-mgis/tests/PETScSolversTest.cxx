@@ -709,6 +709,21 @@ int main(int argc, char** argv) {
     return EXIT_FAILURE;
   }
   MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+#ifdef PETSC_HAVE_CUDA
+  // cusparseSpGEMM_compute (CUDA 13.0) may never return if values of a matrix
+  // have all their bits equal to one, and the symbolic products of PETSc 3.26
+  // give it values which are not initialized: the products of matrices of GAMG
+  // are made on the host
+  if (mfem::Device::Allows(mfem::Backend::CUDA_MASK)) {
+    for (const auto* const o :
+         {"-matptap_backend_cpu", "-matmatmult_backend_cpu"}) {
+      if (PetscOptionsSetValue(nullptr, o, "true") != 0) {
+        std::cerr << "error: the option " << o << " can't be set\n";
+        return EXIT_FAILURE;
+      }
+    }
+  }
+#endif /* PETSC_HAVE_CUDA */
   auto mesh =
       mfem::Mesh::MakeCartesian3D(16, 16, 16, mfem::Element::HEXAHEDRON);
   auto fec = mfem::H1_FECollection(1, 3);

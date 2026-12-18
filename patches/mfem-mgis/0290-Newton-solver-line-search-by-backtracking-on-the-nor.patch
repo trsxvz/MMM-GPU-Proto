@@ -1,4 +1,4 @@
-From 3b4c05ab99b5335773dbf8e61d728434c47772dd Mon Sep 17 00:00:00 2001
+From d949c800aeec6bf73870cae48fb724ff170325c9 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 14 Nov 2026 02:34:58 +0100
 Subject: [PATCH] Newton solver: line search by backtracking on the norm of the
@@ -42,7 +42,7 @@ by the search; plastic cube; stagnation.
  CHANGELOG.md                                  |   2 +
  docs/source/bibliography.bib                  |  33 +
  docs/source/user_guide/glossary.rst           |  39 +
- .../user_guide/nonlinear_algorithms.rst       |  82 ++
+ .../user_guide/nonlinear_algorithms.rst       |  84 ++
  include/CMakeLists.txt                        |   1 +
  .../AdaptiveLinearSolverTolerance.hxx         |  37 +-
  .../MFEMMGIS/NonLinearSolvers/LineSearch.hxx  | 114 +++
@@ -50,13 +50,13 @@ by the search; plastic cube; stagnation.
  src/AdaptiveLinearSolverTolerance.cxx         |  26 +
  src/CMakeLists.txt                            |   1 +
  src/LineSearch.cxx                            |  93 ++
- src/NewtonSolver.cxx                          | 108 ++-
+ src/NewtonSolver.cxx                          | 112 ++-
  tests/AdaptiveLinearSolverToleranceTest.cxx   |  93 +-
  tests/CMakeLists.txt                          |  38 +-
  tests/LineSearchTest.cxx                      | 340 +++++++
  tests/NewtonLineSearchTest.cxx                | 850 ++++++++++++++++++
  tests/SaturatingElasticity.mfront             |  54 ++
- 17 files changed, 1931 insertions(+), 9 deletions(-)
+ 17 files changed, 1937 insertions(+), 9 deletions(-)
  create mode 100644 include/MFEMMGIS/NonLinearSolvers/LineSearch.hxx
  create mode 100644 src/LineSearch.cxx
  create mode 100644 tests/LineSearchTest.cxx
@@ -64,10 +64,10 @@ by the search; plastic cube; stagnation.
  create mode 100644 tests/SaturatingElasticity.mfront
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 35a104320b..d27f229499 100644
+index f29cc70dcf..845bdc79e9 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -73,6 +73,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -126,6 +126,8 @@ for a detailed description of this version.
    `Steffensen`, `Cast3M`...)
  - `AdaptiveLinearSolverTolerance` option (Eisenstat-Walker) of the Newton
    solver and of the `NewtonK0` method
@@ -168,10 +168,10 @@ index 2d7795625b..d939820dad 100644
  --------------------------------------------------------
  
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index 5c29e2cb4f..0bc70b5b5d 100644
+index 40e7b7fa50..2b7d8e354a 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
-@@ -197,6 +197,88 @@ solution that does not lead to an integration failure is found, or until
+@@ -197,6 +197,90 @@ solution that does not lead to an integration failure is found, or until
  the maximum number of iterations is reached (each reduction counts as an
  iteration).
  
@@ -205,7 +205,8 @@ index 5c29e2cb4f..0bc70b5b5d 100644
 +where:
 +
 +- :math:`\mathbb{r}` denotes the residual, whose euclidean norm is the one
-+  of the convergence criterion;
++  of the default convergence criterion (see `Convergence criteria`_); the
++  line search uses this norm whatever the convergence criteria;
 +- :math:`t` is the option :cxx:`SufficientDecrease`
 +  (:math:`10^{-4}` by default);
 +- :math:`\eta` is the relative tolerance of the linear solve of the
@@ -224,7 +225,8 @@ index 5c29e2cb4f..0bc70b5b5d 100644
 +  fails: the behaviours were integrated at the last trial, and the time
 +  step shall be reverted, as after any failed resolution. A search which
 +  fails at the floor of the rounding errors (see below) is accepted as
-+  convergence.
++  convergence, if the additional convergence criteria are satisfied (see
++  `Additional convergence criteria`_).
 +- The behaviours are integrated with the consistent tangent operator at
 +  each trial. When the full step is accepted, which is the case of most
 +  iterations, the line search requires no other integration and no other
@@ -261,11 +263,11 @@ index 5c29e2cb4f..0bc70b5b5d 100644
  --------------------------
  
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index e9bb5e4d8e..52face33a0 100644
+index 8ce6c7f25b..590816a1be 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
-@@ -136,6 +136,7 @@ mfem_mgis_header(MFEMMGIS/NonLinearSolvers NonLinearSolverFactory.ixx)
- mfem_mgis_header(MFEMMGIS/NonLinearSolvers NewtonSolver.hxx)
+@@ -141,6 +141,7 @@ mfem_mgis_header(MFEMMGIS/NonLinearSolvers NonLinearSolverConvergenceCriterionFa
+ mfem_mgis_header(MFEMMGIS/NonLinearSolvers NonLinearSolverConvergenceCriterionFactory.ixx)
  mfem_mgis_header(MFEMMGIS/NonLinearSolvers AccelerationAlgorithm.hxx)
  mfem_mgis_header(MFEMMGIS/NonLinearSolvers AdaptiveLinearSolverTolerance.hxx)
 +mfem_mgis_header(MFEMMGIS/NonLinearSolvers LineSearch.hxx)
@@ -562,10 +564,10 @@ index 8a6d09662b..d5753554bb 100644
    AdaptiveLinearSolverToleranceUpdater::getLinearResidualNorm() const noexcept {
      return this->linear_residual_norm;
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index db4ea3f30a..d47c03d4f7 100644
+index 254e1ec805..fddd9ee8f3 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -85,6 +85,7 @@ list(APPEND MFEMMGIS_SOURCES
+@@ -89,6 +89,7 @@ list(APPEND MFEMMGIS_SOURCES
    KINSOLSolver.cxx
    PETScSNESSolver.cxx
    AdaptiveLinearSolverTolerance.cxx
@@ -673,7 +675,7 @@ index 0000000000..7540594e6e
 +
 +}  // end of namespace mfem_mgis
 diff --git a/src/NewtonSolver.cxx b/src/NewtonSolver.cxx
-index f1a6009f30..ffa61511ad 100644
+index 233fd95517..95920e8b7e 100644
 --- a/src/NewtonSolver.cxx
 +++ b/src/NewtonSolver.cxx
 @@ -88,6 +88,12 @@ namespace mfem_mgis {
@@ -711,7 +713,7 @@ index f1a6009f30..ffa61511ad 100644
  
      this->final_iter = size_type{};
      this->final_norm = std::numeric_limits<real>::max();
-@@ -243,6 +264,75 @@ namespace mfem_mgis {
+@@ -238,6 +259,79 @@ namespace mfem_mgis {
          break;
        }
        //
@@ -740,10 +742,14 @@ index f1a6009f30..ffa61511ad 100644
 +          // residual: the current estimate, the best one (the norms
 +          // decrease), is accepted. The behaviours, integrated at the last
 +          // trial, are integrated again.
-+          if ((norm <= this->stagnation_relative_tolerance *
-+                           (*(this->reference_residual_norm))) &&
++          if (this->isStagnationAllowed(norm,
++                                        this->stagnation_relative_tolerance) &&
 +              (this->processNewUnknownsEstimate(x))) {
 +            norm = updateResidual();
++            // the additional convergence criteria must be satisfied too
++            if (!this->checkConvergence(r, norm, x, it, true)) {
++              break;
++            }
 +            if (shall_print) {
 +              log << "Newton iteration " << std::setw(2) << it
 +                  << " : stagnation of the residual below the relative "
@@ -787,7 +793,7 @@ index f1a6009f30..ffa61511ad 100644
        // x_{i+1} = x_i - c * [DF(x_i)]^{-1} [F(x_i)-b]
        //      add(x, -1, c, x);
        x -= c;
-@@ -324,6 +414,14 @@ namespace mfem_mgis {
+@@ -318,6 +412,14 @@ namespace mfem_mgis {
        }
        t = *ot;
      }
@@ -799,10 +805,10 @@ index f1a6009f30..ffa61511ad 100644
 +      }
 +      l = *ol;
 +    }
-     const auto ostagnation = get_if<double>(
-         ctx, params, "StagnationRelativeTolerance",
-         static_cast<double>(this->stagnation_relative_tolerance));
-@@ -337,11 +435,13 @@ namespace mfem_mgis {
+     if (!this->checkStagnationOption(ctx, params)) {
+       return false;
+     }
+@@ -334,11 +436,13 @@ namespace mfem_mgis {
      }
      const auto others =
          remove(params, std::vector<std::string>{"AdaptiveLinearSolverTolerance",
@@ -816,7 +822,7 @@ index f1a6009f30..ffa61511ad 100644
      this->stagnation_relative_tolerance = static_cast<real>(*ostagnation);
      return true;
    }  // end of setSolverParameters
-@@ -387,7 +487,13 @@ namespace mfem_mgis {
+@@ -384,7 +488,13 @@ namespace mfem_mgis {
          lr.UseDevice(true);
          J.Mult(c, lr);
          lr -= r;
@@ -956,7 +962,7 @@ index c3b0025100..4125542dc9 100644
    checkRefusals();
    std::cout << (failures == 0 ? "success" : "failure") << '\n';
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index adf3c45521..5542bdb49f 100644
+index 3b266a4011..59cdbcb6b6 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -79,7 +79,8 @@ if(MFEM_MGIS_HAVE_TFEL)
@@ -969,7 +975,7 @@ index adf3c45521..5542bdb49f 100644
  
    # TwoLayerCube executable
    add_test_executable(TwoLayerCube)
-@@ -1513,6 +1514,36 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1601,6 +1602,36 @@ if(MFEM_MGIS_HAVE_TFEL)
      endif()
    endforeach()
  
@@ -1006,7 +1012,7 @@ index adf3c45521..5542bdb49f 100644
    # MaterialArraysTest executable: arrays of the materials in the memory of
    # MFEM, on the host, on the debug device of MFEM and on the GPU. The
    # point-wise model is also integrated by batches with the library
-@@ -1923,6 +1954,11 @@ if(MFEM_USE_MPI)
+@@ -2011,6 +2042,11 @@ if(MFEM_USE_MPI)
                         PROPERTIES ENVIRONMENT OMP_NUM_THREADS=1)
  endif()
  

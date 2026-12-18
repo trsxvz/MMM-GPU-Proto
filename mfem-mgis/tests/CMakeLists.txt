@@ -687,6 +687,128 @@ if(MFEM_MGIS_HAVE_TFEL)
 
   add_behaviour_integrators_selection_test()
 
+  # ElementaryResidualConvergenceCriterionTest executable
+  add_tfel_test_executable(ElementaryResidualConvergenceCriterionTest)
+
+  # Helper function for ElementaryResidualConvergenceCriterionTest
+  function(add_elementary_residual_convergence_criterion_test)
+    set(test "ElementaryResidualConvergenceCriterionTest")
+    set(params "--mesh" "${CMAKE_CURRENT_SOURCE_DIR}/beam-tet.mesh"
+               "--library" "$<TARGET_FILE:BehaviourTest>"
+               "--behaviour" "SaintVenantKirchhoffElasticityV2")
+    add_test(NAME ${test} COMMAND ./ElementaryResidualConvergenceCriterionTest
+                                  ${params} "--parallel" "0")
+    set_property(TEST ${test} PROPERTY DEPENDS BehaviourTest)
+    if(MFEM_USE_MPI)
+      add_test(NAME ${test}P
+               COMMAND mpirun -n 2 ./ElementaryResidualConvergenceCriterionTest
+                       ${params} "--parallel" "1")
+      set_property(TEST ${test}P PROPERTY DEPENDS BehaviourTest)
+    endif(MFEM_USE_MPI)
+  endfunction()
+
+  add_elementary_residual_convergence_criterion_test()
+
+  # AdditionalConvergenceCriterionTest executable
+  add_tfel_test_executable(AdditionalConvergenceCriterionTest)
+
+  # Helper function for AdditionalConvergenceCriterionTest
+  function(add_additional_convergence_criterion_test)
+    set(test "AdditionalConvergenceCriterionTest")
+    set(params "--mesh" "${CMAKE_CURRENT_SOURCE_DIR}/beam-tet.mesh"
+               "--library" "$<TARGET_FILE:BehaviourTest>"
+               "--behaviour" "SaintVenantKirchhoffElasticityV2")
+    add_test(NAME ${test} COMMAND ./AdditionalConvergenceCriterionTest
+                                  ${params} "--parallel" "0")
+    set_property(TEST ${test} PROPERTY DEPENDS BehaviourTest)
+    if(MFEM_USE_MPI)
+      add_test(NAME ${test}P
+               COMMAND mpirun -n 2 ./AdditionalConvergenceCriterionTest
+                       ${params} "--parallel" "1")
+      set_property(TEST ${test}P PROPERTY DEPENDS BehaviourTest)
+    endif(MFEM_USE_MPI)
+  endfunction()
+
+  add_additional_convergence_criterion_test()
+
+  # ConvergenceCriteriaTest executable
+  add_tfel_test_executable(ConvergenceCriteriaTest)
+
+  # Helper function for ConvergenceCriteriaTest
+  function(add_convergence_criteria_test)
+    set(test "ConvergenceCriteriaTest")
+    set(params "--mesh" "${CMAKE_CURRENT_SOURCE_DIR}/beam-tet.mesh"
+               "--library" "$<TARGET_FILE:BehaviourTest>"
+               "--behaviour" "SaintVenantKirchhoffElasticityV2")
+    add_test(NAME ${test} COMMAND ./ConvergenceCriteriaTest
+                                  ${params} "--parallel" "0")
+    set_property(TEST ${test} PROPERTY DEPENDS BehaviourTest)
+    if(MFEM_USE_MPI)
+      add_test(NAME ${test}P
+               COMMAND mpirun -n 2 ./ConvergenceCriteriaTest
+                       ${params} "--parallel" "1")
+      set_property(TEST ${test}P PROPERTY DEPENDS BehaviourTest)
+    endif(MFEM_USE_MPI)
+  endfunction()
+
+  add_convergence_criteria_test()
+
+  # ReferenceThermodynamicForceAmplitudeTest executable
+  add_tfel_test_executable(ReferenceThermodynamicForceAmplitudeTest)
+
+  # Helper function for ReferenceThermodynamicForceAmplitudeTest
+  function(add_reference_thermodynamic_force_amplitude_test)
+    set(test "ReferenceThermodynamicForceAmplitudeTest")
+    set(params "--mesh" "${CMAKE_CURRENT_SOURCE_DIR}/bar.msh"
+               "--library" "$<TARGET_FILE:BehaviourTest>"
+               "--behaviour" "MicromorphicDamageII")
+    add_test(NAME ${test} COMMAND ./ReferenceThermodynamicForceAmplitudeTest
+                                  ${params} "--parallel" "0")
+    set_property(TEST ${test} PROPERTY DEPENDS BehaviourTest)
+    if(MFEM_USE_MPI)
+      add_test(NAME ${test}P
+               COMMAND mpirun -n 2 ./ReferenceThermodynamicForceAmplitudeTest
+                       ${params} "--parallel" "1")
+      set_property(TEST ${test}P PROPERTY DEPENDS BehaviourTest)
+    endif(MFEM_USE_MPI)
+  endfunction()
+
+  add_reference_thermodynamic_force_amplitude_test()
+
+  # ReferenceElementaryResidualNormTest executable: reference norms of the
+  # elements used by the ElementaryResidual convergence criterion, compared
+  # with an independent computation in all the layouts, in small and finite
+  # strain, for isotropic and orthotropic behaviours, on the host and on the
+  # debug device of MFEM
+  add_test_executable(ReferenceElementaryResidualNormTest)
+
+  # Helper function for ReferenceElementaryResidualNormTest
+  function(add_reference_elementary_residual_norm_test suffix)
+    set(test "ReferenceElementaryResidualNormTest${suffix}")
+    set(params "--mesh" "${CMAKE_CURRENT_SOURCE_DIR}/cube-two-materials.mesh"
+               "--library" "$<TARGET_FILE:BehaviourTest>" ${ARGN})
+    add_test(NAME ${test}
+             COMMAND ./ReferenceElementaryResidualNormTest ${params})
+    set_property(TEST ${test} PROPERTY DEPENDS BehaviourTest)
+    if(MFEM_USE_MPI)
+      add_test(NAME ${test}P
+               COMMAND mpirun -n 2 ./ReferenceElementaryResidualNormTest
+                       ${params} "--parallel")
+      set_property(TEST ${test}P PROPERTY DEPENDS BehaviourTest)
+    endif(MFEM_USE_MPI)
+  endfunction()
+
+  add_reference_elementary_residual_norm_test("")
+  add_reference_elementary_residual_norm_test(
+    "-orthotropic" --behaviour OrthotropicElasticity)
+  add_reference_elementary_residual_norm_test(
+    "-orthotropic-debug" --behaviour OrthotropicElasticity --device debug)
+  add_reference_elementary_residual_norm_test(
+    "-finite-strain" --behaviour SaintVenantKirchhoffElasticityV2)
+  add_reference_elementary_residual_norm_test(
+    "-orthotropic-finite-strain"
+    --behaviour OrthotropicSaintVenantKirchhoffElasticity)
+
   # IntegrationPointsWeightsTest executable: weights of the integration
   # points kept by the non linear evolution problems and mean values of the
   # thermodynamic forces, which use them, computed element by element and
@@ -1506,6 +1628,71 @@ if(MFEM_MGIS_HAVE_TFEL)
         RESOURCE_LOCK gpu TIMEOUT 600)
     endif()
   endif()
+
+  # Tests of the convergence criteria with the other non linear solvers,
+  # given by the variable MFEM_MGIS_NON_LINEAR_SOLVER_OVERRIDE: the check of
+  # the criteria is shared by all the solvers (`NonLinearSolverBase`)
+  if(MFEM_MGIS_HAVE_TFEL_UTILITIES)
+    function(add_convergence_criteria_tests_with_solver name parallel override)
+      foreach(_test ConvergenceCriteriaTest AdditionalConvergenceCriterionTest
+                    ElementaryResidualConvergenceCriterionTest)
+        set(test "${_test}-${name}")
+        set(command ./${_test})
+        if(parallel)
+          set(test "${test}P")
+          set(command mpirun -n 2 ./${_test})
+        endif()
+        add_test(NAME ${test}
+                 COMMAND ${command}
+                         --mesh ${CMAKE_CURRENT_SOURCE_DIR}/beam-tet.mesh
+                         --library $<TARGET_FILE:BehaviourTest>
+                         --behaviour SaintVenantKirchhoffElasticityV2
+                         --parallel ${parallel})
+        set_tests_properties(${test} PROPERTIES
+          DEPENDS BehaviourTest
+          ENVIRONMENT "MFEM_MGIS_NON_LINEAR_SOLVER_OVERRIDE=${override}"
+          PASS_REGULAR_EXPRESSION
+          "replaces the non linear solver 'Newton'.*End of Test Suite[^\n]*SUCCESS"
+          FAIL_REGULAR_EXPRESSION "FAILED")
+      endforeach()
+    endfunction()
+    set(_parallel_values 0)
+    if(MFEM_USE_MPI)
+      list(APPEND _parallel_values 1)
+    endif()
+    foreach(_parallel ${_parallel_values})
+      foreach(_method ElasticOperator ModifiedNewton LBFGS)
+        add_convergence_criteria_tests_with_solver(${_method} ${_parallel}
+          "{Name: \"FixedPoint\", Options: {Method: \"${_method}\"}}")
+      endforeach()
+      add_convergence_criteria_tests_with_solver(NewtonLineSearch ${_parallel}
+        "{Name: \"Newton\", Options: {LineSearch: \"Backtracking\"}}")
+      add_convergence_criteria_tests_with_solver(LBFGSLineSearch ${_parallel}
+        "{Name: \"FixedPoint\", Options: {Method: \"LBFGS\", LineSearch: \"Backtracking\"}}")
+      if(MFEM_MGIS_HAVE_SUNDIALS)
+        add_convergence_criteria_tests_with_solver(KINSOL ${_parallel}
+          "{Name: \"KINSOL\"}")
+      endif()
+    endforeach()
+    # the method NewtonK0 requires a linear solver of the elastic
+    # operator
+    set(_newton_k0_begin
+        "{Name: \"FixedPoint\", Options: {Method: \"NewtonK0\", ElasticOperatorLinearSolver:")
+    if(MFEM_MGIS_HAVE_SUITESPARSE)
+      add_convergence_criteria_tests_with_solver(NewtonK0 0
+        "${_newton_k0_begin} {UMFPackSolver: {}}}}")
+    endif()
+    if(MFEM_USE_MPI AND MFEM_MGIS_HAVE_MUMPS)
+      add_convergence_criteria_tests_with_solver(NewtonK0 1
+        "${_newton_k0_begin} {MUMPSSolver: {}}}}")
+    endif()
+    # SNES is only available in parallel
+    if(MFEM_USE_MPI AND MFEM_MGIS_HAVE_PETSC)
+      add_convergence_criteria_tests_with_solver(SNES 1 "{Name: \"SNES\"}")
+      add_convergence_criteria_tests_with_solver(SNESTrustRegion 1
+        "{Name: \"SNES\", Options: {Options: {snes_type: \"newtontr\"}}}")
+    endif()
+  endif(MFEM_MGIS_HAVE_TFEL_UTILITIES)
 
   # FixedPointSolverTest executable: fixed point solver (methods,
   # accelerations, linear solvers of the elastic operator) compared to the
@@ -2498,6 +2685,34 @@ if(MFEM_USE_MPI AND MFEM_MGIS_HAVE_PETSC)
     set_tests_properties(PETScSolversTest-gpu PETScSolversTestP-gpu
       PROPERTIES FAIL_REGULAR_EXPRESSION "check failed" RESOURCE_LOCK gpu
                  TIMEOUT 600)
+  endif()
+endif()
+
+# PETScTangentOperatorTest executable: tangent operator in the format of
+# PETSc with each non linear solver, compared to the matrices of hypre
+if(MFEM_USE_MPI AND MFEM_MGIS_HAVE_PETSC)
+  add_test_executable(PETScTangentOperatorTest)
+  add_test(NAME PETScTangentOperatorTestP
+           COMMAND mpirun -n 2 ./PETScTangentOperatorTest
+                   --mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh
+                   --library $<TARGET_FILE:BehaviourTest>)
+  set_tests_properties(PETScTangentOperatorTestP PROPERTIES
+    ENVIRONMENT OMP_NUM_THREADS=1 FAIL_REGULAR_EXPRESSION "check failed")
+  if(((MFEM_USE_CUDA STREQUAL "YES") OR (MFEM_USE_HIP STREQUAL "YES")) AND
+     enable-gpu-tests)
+    if(MFEM_USE_CUDA STREQUAL "YES")
+      set(petsc_tangent_operator_test_device cuda)
+    else()
+      set(petsc_tangent_operator_test_device hip)
+    endif()
+    add_test(NAME PETScTangentOperatorTestP-gpu
+             COMMAND mpirun -n 2 ./PETScTangentOperatorTest
+                     --device ${petsc_tangent_operator_test_device}
+                     --mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh
+                     --library $<TARGET_FILE:BehaviourTest>)
+    set_tests_properties(PETScTangentOperatorTestP-gpu PROPERTIES
+      ENVIRONMENT OMP_NUM_THREADS=1 FAIL_REGULAR_EXPRESSION "check failed"
+      RESOURCE_LOCK gpu TIMEOUT 600)
   endif()
 endif()
 

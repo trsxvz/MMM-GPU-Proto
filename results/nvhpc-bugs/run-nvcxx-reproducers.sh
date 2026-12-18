@@ -40,6 +40,8 @@ for o in -O0 -O1 -O2 -O3; do
   check aggregate-zero-init aggregate-zero-init.cxx "$o -stdpar=gpu -gpu=mem:managed" '^2 '
   check omp-array-value-init omp-array-value-init.cxx "$o -mp=gpu" '^2 4 6 8 10 12 14 16 18 '
   check omp-lambda-pointer-array omp-lambda-pointer-array.cxx "$o -mp=gpu -gpu=mem:managed" ' OK$'
+  check pointer-by-reference pointer-by-reference.cxx "$o -acc=gpu -gpu=mem:unified" '^OK'
+  check pointer-by-reference pointer-by-reference.cxx "$o -mp=gpu -gpu=mem:managed" '^OK'
   check member-function-pointer member-function-pointer.cxx "$o -stdpar=gpu -gpu=mem:managed" '^2 '
   check std-variant-visit std-variant-visit.cxx "$o -stdpar=gpu -gpu=mem:managed" '^5 '
   # device link of two files: the library must be built

@@ -1,4 +1,4 @@
-From ebddb847cf66245a19b56ac8edeb5dc63cef22d1 Mon Sep 17 00:00:00 2001
+From 33e47496aaa1848b9f5207f496221bf6ec3b49e0 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:51 +0100
 Subject: [PATCH] Tests of the generic-parallel interfaces
@@ -59,42 +59,57 @@ backends.
  .../generic-parallel/compare-all.sh           |  228 ++
  .../generic-parallel/compare-functions.sh     |   26 +
  .../generic-parallel/compare-tdls.sh          |   12 +
- .../behaviours/generic-parallel/compare.cxx   | 2162 +++++++++++++++++
- .../cuda-clang/tdls/test.check                |   11 +
- .../generic-parallel/cuda-clang/test.check    |   18 +
- .../cuda-nvcc/tdls/test.check                 |   11 +
- .../generic-parallel/cuda-nvcc/test.check     |   18 +
- .../hip-clang-nvidia-platform/tdls/test.check |   11 +
- .../hip-clang-nvidia-platform/test.check      |   18 +
- .../hip-hipcc/tdls/test.check                 |   11 +
- .../generic-parallel/hip-hipcc/test.check     |   18 +
+ .../behaviours/generic-parallel/compare.cxx   | 2185 +++++++++++++++++
+ .../cuda-clang/tdls/test-compile-only.check   |   14 +
+ .../cuda-clang/tdls/test.check                |   12 +
+ .../cuda-clang/test-compile-only.check        |   14 +
+ .../generic-parallel/cuda-clang/test.check    |   19 +
+ .../cuda-nvcc/tdls/test-compile-only.check    |   14 +
+ .../cuda-nvcc/tdls/test.check                 |   12 +
+ .../cuda-nvcc/test-compile-only.check         |   14 +
+ .../generic-parallel/cuda-nvcc/test.check     |   19 +
+ .../tdls/test-compile-only.check              |   14 +
+ .../hip-clang-nvidia-platform/tdls/test.check |   12 +
+ .../test-compile-only.check                   |   14 +
+ .../hip-clang-nvidia-platform/test.check      |   19 +
+ .../hip-hipcc/tdls/test-compile-only.check    |   14 +
+ .../hip-hipcc/tdls/test.check                 |   12 +
+ .../hip-hipcc/test-compile-only.check         |   14 +
+ .../generic-parallel/hip-hipcc/test.check     |   19 +
  .../kokkos-host/tdls/test.check               |   11 +
  .../generic-parallel/kokkos-host/test.check   |   18 +
  .../generic-parallel/kokkos/tdls/test.check   |   11 +
  .../generic-parallel/kokkos/test.check        |   18 +
- .../openacc-nvhpc-gpu/tdls/test.check         |   11 +
- .../openacc-nvhpc-gpu/test.check              |   18 +
+ .../tdls/test-compile-only.check              |   14 +
+ .../openacc-nvhpc-gpu/tdls/test.check         |   12 +
+ .../openacc-nvhpc-gpu/test-compile-only.check |   14 +
+ .../openacc-nvhpc-gpu/test.check              |   19 +
  .../openacc-nvhpc-multicore/tdls/test.check   |   11 +
  .../openacc-nvhpc-multicore/test.check        |   18 +
  .../openmp-host-gcc/tdls/test.check           |   11 +
  .../openmp-host-gcc/test.check                |   18 +
- .../openmp-offload-nvhpc-gpu/tdls/test.check  |   11 +
- .../openmp-offload-nvhpc-gpu/test.check       |   18 +
+ .../tdls/test-compile-only.check              |   14 +
+ .../openmp-offload-nvhpc-gpu/tdls/test.check  |   12 +
+ .../test-compile-only.check                   |   14 +
+ .../openmp-offload-nvhpc-gpu/test.check       |   19 +
  .../raja-host/tdls/test.check                 |   11 +
  .../generic-parallel/raja-host/test.check     |   18 +
  .../raja-options/check-execution-policies.sh  |   69 +
  .../generic-parallel/raja-options/test.check  |    8 +
  .../generic-parallel/raja/tdls/test.check     |   11 +
  .../generic-parallel/raja/test.check          |   18 +
- .../behaviours/generic-parallel/runtime.hxx   |  575 +++++
+ .../generic-parallel/run-command.sh           |    8 +
+ .../behaviours/generic-parallel/runtime.hxx   |  588 +++++
  .../stlpar-parunseq-clang/tdls/test.check     |   11 +
  .../stlpar-parunseq-clang/test.check          |   18 +
  .../stlpar-parunseq-gcc/tdls/test.check       |   11 +
  .../stlpar-parunseq-gcc/test.check            |   18 +
  .../stlpar-parunseq-icpx/tdls/test.check      |   11 +
  .../stlpar-parunseq-icpx/test.check           |   18 +
- .../stlpar-parunseq-nvhpc-gpu/tdls/test.check |   11 +
- .../stlpar-parunseq-nvhpc-gpu/test.check      |   18 +
+ .../tdls/test-compile-only.check              |   14 +
+ .../stlpar-parunseq-nvhpc-gpu/tdls/test.check |   12 +
+ .../test-compile-only.check                   |   14 +
+ .../stlpar-parunseq-nvhpc-gpu/test.check      |   19 +
  .../sycl-default-acpp-2/test.check            |   20 +
  .../sycl-default-acpp-omp/tdls/test.check     |   12 +
  .../sycl-default-acpp-omp/test.check          |   27 +
@@ -104,44 +119,54 @@ backends.
  .../sycl-default-icpx/test.check              |   25 +
  .../InvalidNameTest_generic_parallel.mfront   |   12 +
  .../MaterialLawCallTest.mfront                |   20 +
- .../generic-parallel/arcane/test.check        |   29 +
+ .../generic-parallel/arcane/test.check        |    5 +-
  .../generic-parallel/build-libraries.sh       |    3 +-
  .../check-generic-functions.sh                |   94 +
  .../generic-parallel/check-refused-name.sh    |   43 +
  .../generic-parallel/compare-all.sh           |    6 +
- .../generic-parallel/compare.cxx              |   98 +-
- .../generic-parallel/cuda-clang/test.check    |    9 +-
+ .../generic-parallel/compare.cxx              |   96 +-
+ .../cuda-clang/test-compile-only.check        |    1 +
+ .../generic-parallel/cuda-clang/test.check    |    5 +-
+ .../cuda-nvcc/test-compile-only.check         |    1 +
  .../generic-parallel/cuda-nvcc/test.check     |    5 +-
- .../hip-clang-nvidia-platform/test.check      |    9 +-
+ .../test-compile-only.check                   |    1 +
+ .../hip-clang-nvidia-platform/test.check      |    5 +-
+ .../hip-hipcc/test-compile-only.check         |    1 +
  .../generic-parallel/hip-hipcc/test.check     |    5 +-
- .../generic-parallel/kokkos-host/test.check   |   23 +
- .../generic-parallel/kokkos/test.check        |   23 +
- .../openacc-nvhpc-gpu/test.check              |   23 +
+ .../generic-parallel/kokkos-host/test.check   |    5 +-
+ .../generic-parallel/kokkos/test.check        |    5 +-
+ .../openacc-nvhpc-gpu/test-compile-only.check |   23 +
+ .../openacc-nvhpc-gpu/test.check              |   24 +
  .../openacc-nvhpc-multicore/test.check        |   28 +
  .../openmp-host-gcc/test.check                |   28 +
- .../openmp-offload-nvhpc-gpu/test.check       |   23 +
+ .../test-compile-only.check                   |   23 +
+ .../openmp-offload-nvhpc-gpu/test.check       |   24 +
  .../generic-parallel/raja-host/test.check     |   23 +
  .../generic-parallel/raja/test.check          |   23 +
- .../generic-parallel/runtime.hxx              |  243 +-
+ .../generic-parallel/runtime.hxx              |   30 +-
  .../stlpar-parunseq-clang/test.check          |    5 +-
  .../stlpar-parunseq-gcc/test.check            |   13 +-
  .../stlpar-parunseq-icpx/test.check           |    5 +-
+ .../test-compile-only.check                   |    1 +
  .../stlpar-parunseq-nvhpc-gpu/test.check      |    5 +-
  .../sycl-default-acpp/test.check              |    5 +-
  .../sycl-default-icpx/test.check              |    5 +-
+ .../sycl-gpu-acpp-2/test-compile-only.check   |    1 +
  .../sycl-gpu-acpp-2/test.check                |    9 +-
+ .../sycl-gpu-acpp/test-compile-only.check     |    1 +
  .../generic-parallel/sycl-gpu-acpp/test.check |    5 +-
+ .../generic-parallel/test-arcane.cxx          |    1 +
  .../generic-parallel/test-cuda.cu             |    1 +
- .../generic-parallel/test-cxx.cxx             |  509 +++-
+ .../generic-parallel/test-cxx.cxx             |  227 +-
  .../generic-parallel/test-hip.hip             |    1 +
  .../test-invalid-parameters.cxx               |    3 +
- .../test-no-runtime-checks.cxx                |    4 +-
+ .../generic-parallel/test-kokkos.cxx          |    1 +
  .../test-parameters-errno.cxx                 |   81 +
  .../generic-parallel/test-sycl-device.cxx     |   13 +
  .../generic-parallel/test-sycl-usm.cxx        |    1 +
  .../generic-parallel/test-sycl.cxx            |    1 +
  .../generic-parallel/tests.hxx                |   55 +
- 132 files changed, 8035 insertions(+), 43 deletions(-)
+ 157 files changed, 7790 insertions(+), 30 deletions(-)
  create mode 100644 test-suite/behaviours/generic-parallel/BehaviourVariableTest.mfront
  create mode 100644 test-suite/behaviours/generic-parallel/BehaviourVariableTestPlasticity.mfront
  create mode 100644 test-suite/behaviours/generic-parallel/CubicSplineHardeningTest.mfront
@@ -193,25 +218,37 @@ backends.
  create mode 100644 test-suite/behaviours/generic-parallel/compare-functions.sh
  create mode 100644 test-suite/behaviours/generic-parallel/compare-tdls.sh
  create mode 100644 test-suite/behaviours/generic-parallel/compare.cxx
+ create mode 100644 test-suite/behaviours/generic-parallel/cuda-clang/tdls/test-compile-only.check
  create mode 100644 test-suite/behaviours/generic-parallel/cuda-clang/tdls/test.check
+ create mode 100644 test-suite/behaviours/generic-parallel/cuda-clang/test-compile-only.check
  create mode 100644 test-suite/behaviours/generic-parallel/cuda-clang/test.check
+ create mode 100644 test-suite/behaviours/generic-parallel/cuda-nvcc/tdls/test-compile-only.check
  create mode 100644 test-suite/behaviours/generic-parallel/cuda-nvcc/tdls/test.check
+ create mode 100644 test-suite/behaviours/generic-parallel/cuda-nvcc/test-compile-only.check
  create mode 100644 test-suite/behaviours/generic-parallel/cuda-nvcc/test.check
+ create mode 100644 test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/tdls/test-compile-only.check
  create mode 100644 test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/tdls/test.check
+ create mode 100644 test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/test-compile-only.check
  create mode 100644 test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/test.check
+ create mode 100644 test-suite/behaviours/generic-parallel/hip-hipcc/tdls/test-compile-only.check
  create mode 100644 test-suite/behaviours/generic-parallel/hip-hipcc/tdls/test.check
+ create mode 100644 test-suite/behaviours/generic-parallel/hip-hipcc/test-compile-only.check
  create mode 100644 test-suite/behaviours/generic-parallel/hip-hipcc/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/kokkos-host/tdls/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/kokkos-host/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/kokkos/tdls/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/kokkos/test.check
+ create mode 100644 test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/tdls/test-compile-only.check
  create mode 100644 test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/tdls/test.check
+ create mode 100644 test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/test-compile-only.check
  create mode 100644 test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/openacc-nvhpc-multicore/tdls/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/openacc-nvhpc-multicore/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/openmp-host-gcc/tdls/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/openmp-host-gcc/test.check
+ create mode 100644 test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/tdls/test-compile-only.check
  create mode 100644 test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/tdls/test.check
+ create mode 100644 test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/test-compile-only.check
  create mode 100644 test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/raja-host/tdls/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/raja-host/test.check
@@ -219,6 +256,7 @@ backends.
  create mode 100644 test-suite/behaviours/generic-parallel/raja-options/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/raja/tdls/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/raja/test.check
+ create mode 100644 test-suite/behaviours/generic-parallel/run-command.sh
  create mode 100644 test-suite/behaviours/generic-parallel/runtime.hxx
  create mode 100644 test-suite/behaviours/generic-parallel/stlpar-parunseq-clang/tdls/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/stlpar-parunseq-clang/test.check
@@ -226,7 +264,9 @@ backends.
  create mode 100644 test-suite/behaviours/generic-parallel/stlpar-parunseq-gcc/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/stlpar-parunseq-icpx/tdls/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/stlpar-parunseq-icpx/test.check
+ create mode 100644 test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/tdls/test-compile-only.check
  create mode 100644 test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/tdls/test.check
+ create mode 100644 test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/test-compile-only.check
  create mode 100644 test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/sycl-default-acpp-2/test.check
  create mode 100644 test-suite/behaviours/generic-parallel/sycl-default-acpp-omp/tdls/test.check
@@ -237,14 +277,13 @@ backends.
  create mode 100644 test-suite/behaviours/generic-parallel/sycl-default-icpx/test.check
  create mode 100644 test-suite/material-properties/generic-parallel/InvalidNameTest_generic_parallel.mfront
  create mode 100644 test-suite/material-properties/generic-parallel/MaterialLawCallTest.mfront
- create mode 100644 test-suite/material-properties/generic-parallel/arcane/test.check
  create mode 100644 test-suite/material-properties/generic-parallel/check-generic-functions.sh
  create mode 100644 test-suite/material-properties/generic-parallel/check-refused-name.sh
- create mode 100644 test-suite/material-properties/generic-parallel/kokkos-host/test.check
- create mode 100644 test-suite/material-properties/generic-parallel/kokkos/test.check
+ create mode 100644 test-suite/material-properties/generic-parallel/openacc-nvhpc-gpu/test-compile-only.check
  create mode 100644 test-suite/material-properties/generic-parallel/openacc-nvhpc-gpu/test.check
  create mode 100644 test-suite/material-properties/generic-parallel/openacc-nvhpc-multicore/test.check
  create mode 100644 test-suite/material-properties/generic-parallel/openmp-host-gcc/test.check
+ create mode 100644 test-suite/material-properties/generic-parallel/openmp-offload-nvhpc-gpu/test-compile-only.check
  create mode 100644 test-suite/material-properties/generic-parallel/openmp-offload-nvhpc-gpu/test.check
  create mode 100644 test-suite/material-properties/generic-parallel/raja-host/test.check
  create mode 100644 test-suite/material-properties/generic-parallel/raja/test.check
@@ -3174,7 +3213,7 @@ index 000000000..86d0551f8
 +  '^(ImplicitNorton_Tridimensional|PolyCrystalSharedDataTest|OrthotropicElastic_Tridimensional_rotateGradients|InitializeFunctionTest_Tridimensional|ImplicitNorton_PlaneStress_PostProcessing)'
 diff --git a/test-suite/behaviours/generic-parallel/arcane/tdls/test.check b/test-suite/behaviours/generic-parallel/arcane/tdls/test.check
 new file mode 100644
-index 000000000..39d449e8c
+index 000000000..f87eab71c
 --- /dev/null
 +++ b/test-suite/behaviours/generic-parallel/arcane/tdls/test.check
 @@ -0,0 +1,13 @@
@@ -3185,7 +3224,7 @@ index 000000000..39d449e8c
 +// behaviours using the TDLS linear system solver, on the queue of the GPU
 +// (default) and on a `Thread` queue
 +@Command "sh ../../build-libraries.sh @mfront@ config-arcane.json ImplicitNortonTDLS";
-+@Command "@TFEL_ARCANE_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_ARCANE_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_ARCANE -I@TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_ARCANE_LINKER_FLAGS@";
++@Command "@TFEL_ARCANE_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_ARCANE_CXX_FLAGS@ -DMFRONT_GPB_ARCANE_THREADS=@TFEL_ARCANE_TEST_THREADS@ -DMFRONT_GPB_COMPARE_USE_ARCANE -I@TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_ARCANE_LINKER_FLAGS@";
 +@Command "sh ../../compare-tdls.sh ./compare src/libGenericParallelBehaviour-arcane.so";
 +@Command "env MFRONT_GPB_COMPARE_ARCANE_QUEUE=thread sh ../../compare-tdls.sh ./compare src/libGenericParallelBehaviour-arcane.so";
 +
@@ -3193,7 +3232,7 @@ index 000000000..39d449e8c
 +@CleanDirectories {"include", "src", "reference"};
 diff --git a/test-suite/behaviours/generic-parallel/arcane/test.check b/test-suite/behaviours/generic-parallel/arcane/test.check
 new file mode 100644
-index 000000000..f3d27373f
+index 000000000..78576013a
 --- /dev/null
 +++ b/test-suite/behaviours/generic-parallel/arcane/test.check
 @@ -0,0 +1,25 @@
@@ -3203,7 +3242,7 @@ index 000000000..f3d27373f
 +// libraries of the reference (`generic` interface, host compiler) and of the
 +// tested configuration (see build-libraries.sh)
 +@Command "sh ../build-libraries.sh @mfront@ config-arcane.json";
-+@Command "@TFEL_ARCANE_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_ARCANE_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_ARCANE -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_ARCANE_LINKER_FLAGS@";
++@Command "@TFEL_ARCANE_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_ARCANE_CXX_FLAGS@ -DMFRONT_GPB_ARCANE_THREADS=@TFEL_ARCANE_TEST_THREADS@ -DMFRONT_GPB_COMPARE_USE_ARCANE -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_ARCANE_LINKER_FLAGS@";
 +// comparisons with the `generic` interface (see compare-all.sh). The
 +// library computes on the GPU or on the cores of the host, as selected by
 +// the queue of the execution policy: queue of the GPU (CUDA, HIP or SYCL, default),
@@ -3730,10 +3769,10 @@ index 000000000..8e266f888
 +exit $status
 diff --git a/test-suite/behaviours/generic-parallel/compare.cxx b/test-suite/behaviours/generic-parallel/compare.cxx
 new file mode 100644
-index 000000000..3c15576ad
+index 000000000..3587ad371
 --- /dev/null
 +++ b/test-suite/behaviours/generic-parallel/compare.cxx
-@@ -0,0 +1,2162 @@
+@@ -0,0 +1,2185 @@
 +/*!
 + * \file   test-suite/behaviours/generic-parallel/compare.cxx
 + * \brief  This program compares the results of a behaviour integrated over a
@@ -3832,6 +3871,7 @@ index 000000000..3c15576ad
 +#include <cstdlib>
 +#include <optional>
 +#include <random>
++#include <limits>
 +#include <string>
 +#include <string_view>
 +#include <vector>
@@ -4533,6 +4573,23 @@ index 000000000..3c15576ad
 +  return r == 0 ? m : m / r;
 +}
 +
++/*!
++ * \return the relative difference of two arrays of the same size, infinity if
++ * one of them contains a value which is not finite
++ */
++static double relativeDifference(const std::vector<double>& a,
++                                 const std::vector<double>& b) {
++  auto m = 0., r = 0.;
++  for (std::size_t i = 0; i != a.size(); ++i) {
++    if ((!std::isfinite(a[i])) || (!std::isfinite(b[i]))) {
++      return std::numeric_limits<double>::infinity();
++    }
++    m = std::max(m, std::abs(a[i] - b[i]));
++    r = std::max(r, std::abs(a[i]));
++  }
++  return r == 0 ? m : m / r;
++}
++
 +//! \return the values of a comma separated list, `-` denoting an empty list
 +static std::vector<double> parseList(const std::string& l) {
 +  auto r = std::vector<double>{};
@@ -5134,8 +5191,11 @@ index 000000000..3c15576ad
 + * a synchronous computation with statistics returns once the computations are
 + * completed (checked with CUDA and HIP, see `isQueueIdle`; the test does not
 + * synchronise the device before reading the results), its output status
-+ * reporting no error of the batch, its report and its values being the ones
-+ * of the default execution policy of the tests.
++ * reporting no error of the batch, its report being the one of the default
++ * execution policy of the tests, and its values the same up to round-off
++ * errors: a backend vectorizing the loop on the points may compute the last
++ * bit of the values of a point differently according to the block of points
++ * which contains it, and the blocks depend on the threads.
 + * \param[in] t: test
 + * \param[in] what: name of the function in the output
 + * \param[in] call: function calling the function of the library on a new
@@ -5162,6 +5222,9 @@ index 000000000..3c15576ad
 +  auto has = [](const mfront_gpb_OutputStatus& o, const char* const m) {
 +    return std::string_view{o.msg}.find(m) != std::string_view::npos;
 +  };
++  const auto difference = (r3.values.size() == r0.values.size())
++                              ? relativeDifference(r0.values, r3.values)
++                              : std::numeric_limits<double>::infinity();
 +  const auto pass =
 +      (r1.status.status == -5) &&
 +      has(r1.status, "the execution policy is not the one of the backend") &&
@@ -5172,13 +5235,12 @@ index 000000000..3c15576ad
 +      (o3.first_failure_index == r0.status.first_failure_index) &&
 +      (o3.number_of_unreliable_results ==
 +       r0.status.number_of_unreliable_results) &&
-+      (r3.values == r0.values);
++      (difference < tolerance);
 +  std::printf(
-+      "%-12s %-12s status=%2d/%2d/%2d, report %2d | idle %d, same values %d "
-+      "| %s\n",
++      "%-12s %-12s status=%2d/%2d/%2d, report %2d | idle %d, relative "
++      "difference %.1e | %s\n",
 +      what, "policies", r1.status.status, r2.status.status, r3.status.status,
-+      o3.status, static_cast<int>(r3.idle),
-+      static_cast<int>(r3.values == r0.values), pass ? "OK" : "FAILED");
++      o3.status, static_cast<int>(r3.idle), difference, pass ? "OK" : "FAILED");
 +  return pass;
 +}  // end of checkExecutionPolicies
 +
@@ -5896,36 +5958,78 @@ index 000000000..3c15576ad
 +  }
 +  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 +}
-diff --git a/test-suite/behaviours/generic-parallel/cuda-clang/tdls/test.check b/test-suite/behaviours/generic-parallel/cuda-clang/tdls/test.check
+diff --git a/test-suite/behaviours/generic-parallel/cuda-clang/tdls/test-compile-only.check b/test-suite/behaviours/generic-parallel/cuda-clang/tdls/test-compile-only.check
 new file mode 100644
-index 000000000..c900d5cc4
+index 000000000..4a96ebe28
 --- /dev/null
-+++ b/test-suite/behaviours/generic-parallel/cuda-clang/tdls/test.check
-@@ -0,0 +1,11 @@
++++ b/test-suite/behaviours/generic-parallel/cuda-clang/tdls/test-compile-only.check
+@@ -0,0 +1,14 @@
++// Compilation of the tests of the cuda-clang configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::cuda-clang",
 +            "mfront::linear_system_solver::tdls"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// behaviours using the TDLS linear system solver
 +@Command "sh ../../build-libraries.sh @mfront@ config-cuda-clang.json ImplicitNortonTDLS";
-+@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda --cuda-gpu-arch=native --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
++@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda @TFEL_CLANG_CUDA_FLAGS@ --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
++
++@CleanFiles {"compare"};
++@CleanDirectories {"include", "src", "reference"};
+diff --git a/test-suite/behaviours/generic-parallel/cuda-clang/tdls/test.check b/test-suite/behaviours/generic-parallel/cuda-clang/tdls/test.check
+new file mode 100644
+index 000000000..f70982f5a
+--- /dev/null
++++ b/test-suite/behaviours/generic-parallel/cuda-clang/tdls/test.check
+@@ -0,0 +1,12 @@
++@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::cuda-clang",
++            "mfront::linear_system_solver::tdls"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
++// behaviours using the TDLS linear system solver
++@Command "sh ../../build-libraries.sh @mfront@ config-cuda-clang.json ImplicitNortonTDLS";
++@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda @TFEL_CLANG_CUDA_FLAGS@ --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
 +@Command "sh ../../compare-tdls.sh ./compare src/libGenericParallelBehaviour-cuda.so";
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference"};
-diff --git a/test-suite/behaviours/generic-parallel/cuda-clang/test.check b/test-suite/behaviours/generic-parallel/cuda-clang/test.check
+diff --git a/test-suite/behaviours/generic-parallel/cuda-clang/test-compile-only.check b/test-suite/behaviours/generic-parallel/cuda-clang/test-compile-only.check
 new file mode 100644
-index 000000000..5fc048122
+index 000000000..5af27405a
 --- /dev/null
-+++ b/test-suite/behaviours/generic-parallel/cuda-clang/test.check
-@@ -0,0 +1,18 @@
++++ b/test-suite/behaviours/generic-parallel/cuda-clang/test-compile-only.check
+@@ -0,0 +1,14 @@
++// Compilation of the tests of the cuda-clang configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::cuda-clang"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// libraries of the reference (`generic` interface, host compiler) and of the
 +// tested configuration (see build-libraries.sh)
 +@Command "sh ../build-libraries.sh @mfront@ config-cuda-clang.json";
-+@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda --cuda-gpu-arch=native --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
++@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda @TFEL_CLANG_CUDA_FLAGS@ --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
++
++@CleanFiles {"compare"};
++@CleanDirectories {"include", "src", "reference"};
+diff --git a/test-suite/behaviours/generic-parallel/cuda-clang/test.check b/test-suite/behaviours/generic-parallel/cuda-clang/test.check
+new file mode 100644
+index 000000000..1e8e0a862
+--- /dev/null
++++ b/test-suite/behaviours/generic-parallel/cuda-clang/test.check
+@@ -0,0 +1,19 @@
++@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::cuda-clang"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
++// libraries of the reference (`generic` interface, host compiler) and of the
++// tested configuration (see build-libraries.sh)
++@Command "sh ../build-libraries.sh @mfront@ config-cuda-clang.json";
++@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda @TFEL_CLANG_CUDA_FLAGS@ --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
 +// comparisons with the `generic` interface, which gives the reference
 +// results (see compare-all.sh)
 +@Command "sh ../compare-all.sh ./compare src/libGenericParallelBehaviour-cuda.so";
@@ -5937,36 +6041,78 @@ index 000000000..5fc048122
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference", "refused-name", "generic-functions"};
-diff --git a/test-suite/behaviours/generic-parallel/cuda-nvcc/tdls/test.check b/test-suite/behaviours/generic-parallel/cuda-nvcc/tdls/test.check
+diff --git a/test-suite/behaviours/generic-parallel/cuda-nvcc/tdls/test-compile-only.check b/test-suite/behaviours/generic-parallel/cuda-nvcc/tdls/test-compile-only.check
 new file mode 100644
-index 000000000..7162b772f
+index 000000000..de2f5ba14
 --- /dev/null
-+++ b/test-suite/behaviours/generic-parallel/cuda-nvcc/tdls/test.check
-@@ -0,0 +1,11 @@
++++ b/test-suite/behaviours/generic-parallel/cuda-nvcc/tdls/test-compile-only.check
+@@ -0,0 +1,14 @@
++// Compilation of the tests of the cuda-nvcc configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::cuda-nvcc",
 +            "mfront::linear_system_solver::tdls"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// behaviours using the TDLS linear system solver
 +@Command "sh ../../build-libraries.sh @mfront@ config-cuda-nvcc.json ImplicitNortonTDLS";
-+@Command "@TFEL_NVCC_COMPILER@ -O2 --std=c++@TFEL_CXX_STANDARD@ -arch=native -x cu -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
++@Command "@TFEL_NVCC_COMPILER@ @TFEL_NVCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -x cu -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
++
++@CleanFiles {"compare"};
++@CleanDirectories {"include", "src", "reference"};
+diff --git a/test-suite/behaviours/generic-parallel/cuda-nvcc/tdls/test.check b/test-suite/behaviours/generic-parallel/cuda-nvcc/tdls/test.check
+new file mode 100644
+index 000000000..6f53f86af
+--- /dev/null
++++ b/test-suite/behaviours/generic-parallel/cuda-nvcc/tdls/test.check
+@@ -0,0 +1,12 @@
++@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::cuda-nvcc",
++            "mfront::linear_system_solver::tdls"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
++// behaviours using the TDLS linear system solver
++@Command "sh ../../build-libraries.sh @mfront@ config-cuda-nvcc.json ImplicitNortonTDLS";
++@Command "@TFEL_NVCC_COMPILER@ @TFEL_NVCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -x cu -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
 +@Command "sh ../../compare-tdls.sh ./compare src/libGenericParallelBehaviour-cuda.so";
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference"};
-diff --git a/test-suite/behaviours/generic-parallel/cuda-nvcc/test.check b/test-suite/behaviours/generic-parallel/cuda-nvcc/test.check
+diff --git a/test-suite/behaviours/generic-parallel/cuda-nvcc/test-compile-only.check b/test-suite/behaviours/generic-parallel/cuda-nvcc/test-compile-only.check
 new file mode 100644
-index 000000000..f2e35fc78
+index 000000000..72b90bdbb
 --- /dev/null
-+++ b/test-suite/behaviours/generic-parallel/cuda-nvcc/test.check
-@@ -0,0 +1,18 @@
++++ b/test-suite/behaviours/generic-parallel/cuda-nvcc/test-compile-only.check
+@@ -0,0 +1,14 @@
++// Compilation of the tests of the cuda-nvcc configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::cuda-nvcc"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// libraries of the reference (`generic` interface, host compiler) and of the
 +// tested configuration (see build-libraries.sh)
 +@Command "sh ../build-libraries.sh @mfront@ config-cuda-nvcc.json";
-+@Command "@TFEL_NVCC_COMPILER@ -O2 --std=c++@TFEL_CXX_STANDARD@ -arch=native -x cu -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
++@Command "@TFEL_NVCC_COMPILER@ @TFEL_NVCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -x cu -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
++
++@CleanFiles {"compare"};
++@CleanDirectories {"include", "src", "reference"};
+diff --git a/test-suite/behaviours/generic-parallel/cuda-nvcc/test.check b/test-suite/behaviours/generic-parallel/cuda-nvcc/test.check
+new file mode 100644
+index 000000000..c8db92f1a
+--- /dev/null
++++ b/test-suite/behaviours/generic-parallel/cuda-nvcc/test.check
+@@ -0,0 +1,19 @@
++@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::cuda-nvcc"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
++// libraries of the reference (`generic` interface, host compiler) and of the
++// tested configuration (see build-libraries.sh)
++@Command "sh ../build-libraries.sh @mfront@ config-cuda-nvcc.json";
++@Command "@TFEL_NVCC_COMPILER@ @TFEL_NVCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -x cu -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
 +// comparisons with the `generic` interface, which gives the reference
 +// results (see compare-all.sh)
 +@Command "sh ../compare-all.sh ./compare src/libGenericParallelBehaviour-cuda.so";
@@ -5978,36 +6124,78 @@ index 000000000..f2e35fc78
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference", "refused-name", "generic-functions"};
-diff --git a/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/tdls/test.check b/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/tdls/test.check
+diff --git a/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/tdls/test-compile-only.check b/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/tdls/test-compile-only.check
 new file mode 100644
-index 000000000..825af49cb
+index 000000000..48ec44c68
 --- /dev/null
-+++ b/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/tdls/test.check
-@@ -0,0 +1,11 @@
++++ b/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/tdls/test-compile-only.check
+@@ -0,0 +1,14 @@
++// Compilation of the tests of the hip-clang-nvidia-platform configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::hip-clang-nvidia-platform",
 +            "mfront::linear_system_solver::tdls"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// behaviours using the TDLS linear system solver
 +@Command "sh ../../build-libraries.sh @mfront@ config-hip-clang-nvidia-platform.json ImplicitNortonTDLS";
-+@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda --cuda-gpu-arch=native --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I@TFEL_HIP_INCLUDE_DIR@ -D__HIP_PLATFORM_NVIDIA__ -DMFRONT_GPB_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
++@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda @TFEL_CLANG_CUDA_FLAGS@ --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I@TFEL_HIP_INCLUDE_DIR@ -D__HIP_PLATFORM_NVIDIA__ -DMFRONT_GPB_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
++
++@CleanFiles {"compare"};
++@CleanDirectories {"include", "src", "reference"};
+diff --git a/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/tdls/test.check b/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/tdls/test.check
+new file mode 100644
+index 000000000..dd3fc4bc3
+--- /dev/null
++++ b/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/tdls/test.check
+@@ -0,0 +1,12 @@
++@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::hip-clang-nvidia-platform",
++            "mfront::linear_system_solver::tdls"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
++// behaviours using the TDLS linear system solver
++@Command "sh ../../build-libraries.sh @mfront@ config-hip-clang-nvidia-platform.json ImplicitNortonTDLS";
++@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda @TFEL_CLANG_CUDA_FLAGS@ --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I@TFEL_HIP_INCLUDE_DIR@ -D__HIP_PLATFORM_NVIDIA__ -DMFRONT_GPB_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
 +@Command "sh ../../compare-tdls.sh ./compare src/libGenericParallelBehaviour-hip.so";
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference"};
-diff --git a/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/test.check b/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/test.check
+diff --git a/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/test-compile-only.check b/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/test-compile-only.check
 new file mode 100644
-index 000000000..c3f970108
+index 000000000..74566e5ac
 --- /dev/null
-+++ b/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/test.check
-@@ -0,0 +1,18 @@
++++ b/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/test-compile-only.check
+@@ -0,0 +1,14 @@
++// Compilation of the tests of the hip-clang-nvidia-platform configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::hip-clang-nvidia-platform"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// libraries of the reference (`generic` interface, host compiler) and of the
 +// tested configuration (see build-libraries.sh)
 +@Command "sh ../build-libraries.sh @mfront@ config-hip-clang-nvidia-platform.json";
-+@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda --cuda-gpu-arch=native --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I@TFEL_HIP_INCLUDE_DIR@ -D__HIP_PLATFORM_NVIDIA__ -DMFRONT_GPB_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
++@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda @TFEL_CLANG_CUDA_FLAGS@ --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I@TFEL_HIP_INCLUDE_DIR@ -D__HIP_PLATFORM_NVIDIA__ -DMFRONT_GPB_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
++
++@CleanFiles {"compare"};
++@CleanDirectories {"include", "src", "reference"};
+diff --git a/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/test.check b/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/test.check
+new file mode 100644
+index 000000000..d261aa92f
+--- /dev/null
++++ b/test-suite/behaviours/generic-parallel/hip-clang-nvidia-platform/test.check
+@@ -0,0 +1,19 @@
++@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::hip-clang-nvidia-platform"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
++// libraries of the reference (`generic` interface, host compiler) and of the
++// tested configuration (see build-libraries.sh)
++@Command "sh ../build-libraries.sh @mfront@ config-hip-clang-nvidia-platform.json";
++@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda @TFEL_CLANG_CUDA_FLAGS@ --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I@TFEL_HIP_INCLUDE_DIR@ -D__HIP_PLATFORM_NVIDIA__ -DMFRONT_GPB_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
 +// comparisons with the `generic` interface, which gives the reference
 +// results (see compare-all.sh)
 +@Command "sh ../compare-all.sh ./compare src/libGenericParallelBehaviour-hip.so";
@@ -6019,36 +6207,78 @@ index 000000000..c3f970108
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference", "refused-name", "generic-functions"};
-diff --git a/test-suite/behaviours/generic-parallel/hip-hipcc/tdls/test.check b/test-suite/behaviours/generic-parallel/hip-hipcc/tdls/test.check
+diff --git a/test-suite/behaviours/generic-parallel/hip-hipcc/tdls/test-compile-only.check b/test-suite/behaviours/generic-parallel/hip-hipcc/tdls/test-compile-only.check
 new file mode 100644
-index 000000000..8bf265b7a
+index 000000000..65f0b7617
 --- /dev/null
-+++ b/test-suite/behaviours/generic-parallel/hip-hipcc/tdls/test.check
-@@ -0,0 +1,11 @@
++++ b/test-suite/behaviours/generic-parallel/hip-hipcc/tdls/test-compile-only.check
+@@ -0,0 +1,14 @@
++// Compilation of the tests of the hip-hipcc configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::hip-hipcc",
 +            "mfront::linear_system_solver::tdls"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// behaviours using the TDLS linear system solver
 +@Command "sh ../../build-libraries.sh @mfront@ config-hip-hipcc.json ImplicitNortonTDLS";
-+@Command "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPB_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
++@Command "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_NVCC_FLAGS@ @TFEL_HIPCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPB_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_HIPCC_LINKER_FLAGS@";
++
++@CleanFiles {"compare"};
++@CleanDirectories {"include", "src", "reference"};
+diff --git a/test-suite/behaviours/generic-parallel/hip-hipcc/tdls/test.check b/test-suite/behaviours/generic-parallel/hip-hipcc/tdls/test.check
+new file mode 100644
+index 000000000..968c23c11
+--- /dev/null
++++ b/test-suite/behaviours/generic-parallel/hip-hipcc/tdls/test.check
+@@ -0,0 +1,12 @@
++@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::hip-hipcc",
++            "mfront::linear_system_solver::tdls"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
++// behaviours using the TDLS linear system solver
++@Command "sh ../../build-libraries.sh @mfront@ config-hip-hipcc.json ImplicitNortonTDLS";
++@Command "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_NVCC_FLAGS@ @TFEL_HIPCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPB_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_HIPCC_LINKER_FLAGS@";
 +@Command "sh ../../compare-tdls.sh ./compare src/libGenericParallelBehaviour-hip.so";
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference"};
-diff --git a/test-suite/behaviours/generic-parallel/hip-hipcc/test.check b/test-suite/behaviours/generic-parallel/hip-hipcc/test.check
+diff --git a/test-suite/behaviours/generic-parallel/hip-hipcc/test-compile-only.check b/test-suite/behaviours/generic-parallel/hip-hipcc/test-compile-only.check
 new file mode 100644
-index 000000000..7f1a5f11e
+index 000000000..ea4019285
 --- /dev/null
-+++ b/test-suite/behaviours/generic-parallel/hip-hipcc/test.check
-@@ -0,0 +1,18 @@
++++ b/test-suite/behaviours/generic-parallel/hip-hipcc/test-compile-only.check
+@@ -0,0 +1,14 @@
++// Compilation of the tests of the hip-hipcc configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::hip-hipcc"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// libraries of the reference (`generic` interface, host compiler) and of the
 +// tested configuration (see build-libraries.sh)
 +@Command "sh ../build-libraries.sh @mfront@ config-hip-hipcc.json";
-+@Command "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPB_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
++@Command "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_NVCC_FLAGS@ @TFEL_HIPCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPB_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_HIPCC_LINKER_FLAGS@";
++
++@CleanFiles {"compare"};
++@CleanDirectories {"include", "src", "reference"};
+diff --git a/test-suite/behaviours/generic-parallel/hip-hipcc/test.check b/test-suite/behaviours/generic-parallel/hip-hipcc/test.check
+new file mode 100644
+index 000000000..4203a2c37
+--- /dev/null
++++ b/test-suite/behaviours/generic-parallel/hip-hipcc/test.check
+@@ -0,0 +1,19 @@
++@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::hip-hipcc"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
++// libraries of the reference (`generic` interface, host compiler) and of the
++// tested configuration (see build-libraries.sh)
++@Command "sh ../build-libraries.sh @mfront@ config-hip-hipcc.json";
++@Command "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_NVCC_FLAGS@ @TFEL_HIPCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPB_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_HIPCC_LINKER_FLAGS@";
 +// comparisons with the `generic` interface, which gives the reference
 +// results (see compare-all.sh)
 +@Command "sh ../compare-all.sh ./compare src/libGenericParallelBehaviour-hip.so";
@@ -6062,7 +6292,7 @@ index 000000000..7f1a5f11e
 +@CleanDirectories {"include", "src", "reference", "refused-name", "generic-functions"};
 diff --git a/test-suite/behaviours/generic-parallel/kokkos-host/tdls/test.check b/test-suite/behaviours/generic-parallel/kokkos-host/tdls/test.check
 new file mode 100644
-index 000000000..0ea5e314f
+index 000000000..e35deb9ef
 --- /dev/null
 +++ b/test-suite/behaviours/generic-parallel/kokkos-host/tdls/test.check
 @@ -0,0 +1,11 @@
@@ -6072,14 +6302,14 @@ index 000000000..0ea5e314f
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// behaviours using the TDLS linear system solver
 +@Command "sh ../../build-libraries.sh @mfront@ config-kokkos-host.json ImplicitNortonTDLS";
-+@Command "@TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
++@Command "sh ../../run-command.sh @TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
 +@Command "sh ../../compare-tdls.sh ./compare src/libGenericParallelBehaviour-kokkos.so";
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference"};
 diff --git a/test-suite/behaviours/generic-parallel/kokkos-host/test.check b/test-suite/behaviours/generic-parallel/kokkos-host/test.check
 new file mode 100644
-index 000000000..c912e5336
+index 000000000..96e232c31
 --- /dev/null
 +++ b/test-suite/behaviours/generic-parallel/kokkos-host/test.check
 @@ -0,0 +1,18 @@
@@ -6089,7 +6319,7 @@ index 000000000..c912e5336
 +// libraries of the reference (`generic` interface, host compiler) and of the
 +// tested configuration (see build-libraries.sh)
 +@Command "sh ../build-libraries.sh @mfront@ config-kokkos-host.json";
-+@Command "@TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
++@Command "sh ../run-command.sh @TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
 +// comparisons with the `generic` interface, which gives the reference
 +// results (see compare-all.sh)
 +@Command "sh ../compare-all.sh ./compare src/libGenericParallelBehaviour-kokkos.so";
@@ -6103,7 +6333,7 @@ index 000000000..c912e5336
 +@CleanDirectories {"include", "src", "reference", "refused-name", "generic-functions"};
 diff --git a/test-suite/behaviours/generic-parallel/kokkos/tdls/test.check b/test-suite/behaviours/generic-parallel/kokkos/tdls/test.check
 new file mode 100644
-index 000000000..b907e728a
+index 000000000..6fa4e8f6f
 --- /dev/null
 +++ b/test-suite/behaviours/generic-parallel/kokkos/tdls/test.check
 @@ -0,0 +1,11 @@
@@ -6113,14 +6343,14 @@ index 000000000..b907e728a
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// behaviours using the TDLS linear system solver
 +@Command "sh ../../build-libraries.sh @mfront@ config-kokkos.json ImplicitNortonTDLS";
-+@Command "@TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
++@Command "sh ../../run-command.sh @TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
 +@Command "sh ../../compare-tdls.sh ./compare src/libGenericParallelBehaviour-kokkos.so";
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference"};
 diff --git a/test-suite/behaviours/generic-parallel/kokkos/test.check b/test-suite/behaviours/generic-parallel/kokkos/test.check
 new file mode 100644
-index 000000000..0e372a9ec
+index 000000000..2f0ce851e
 --- /dev/null
 +++ b/test-suite/behaviours/generic-parallel/kokkos/test.check
 @@ -0,0 +1,18 @@
@@ -6130,7 +6360,7 @@ index 000000000..0e372a9ec
 +// libraries of the reference (`generic` interface, host compiler) and of the
 +// tested configuration (see build-libraries.sh)
 +@Command "sh ../build-libraries.sh @mfront@ config-kokkos.json";
-+@Command "@TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
++@Command "sh ../run-command.sh @TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
 +// comparisons with the `generic` interface, which gives the reference
 +// results (see compare-all.sh)
 +@Command "sh ../compare-all.sh ./compare src/libGenericParallelBehaviour-kokkos.so";
@@ -6142,36 +6372,78 @@ index 000000000..0e372a9ec
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference", "refused-name", "generic-functions"};
-diff --git a/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/tdls/test.check b/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/tdls/test.check
+diff --git a/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/tdls/test-compile-only.check b/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/tdls/test-compile-only.check
 new file mode 100644
-index 000000000..7bb3aeac1
+index 000000000..d0e9cf1a4
 --- /dev/null
-+++ b/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/tdls/test.check
-@@ -0,0 +1,11 @@
++++ b/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/tdls/test-compile-only.check
+@@ -0,0 +1,14 @@
++// Compilation of the tests of the openacc-nvhpc-gpu configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::openacc-nvhpc-gpu",
 +            "mfront::linear_system_solver::tdls"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// behaviours using the TDLS linear system solver
 +@Command "sh ../../build-libraries.sh @mfront@ config-openacc-nvhpc-gpu.json ImplicitNortonTDLS";
-+@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -acc=gpu -gpu=mem:unified --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -acc=gpu -gpu=mem:unified @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
++
++@CleanFiles {"compare"};
++@CleanDirectories {"include", "src", "reference"};
+diff --git a/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/tdls/test.check b/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/tdls/test.check
+new file mode 100644
+index 000000000..877fc109c
+--- /dev/null
++++ b/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/tdls/test.check
+@@ -0,0 +1,12 @@
++@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::openacc-nvhpc-gpu",
++            "mfront::linear_system_solver::tdls"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
++// behaviours using the TDLS linear system solver
++@Command "sh ../../build-libraries.sh @mfront@ config-openacc-nvhpc-gpu.json ImplicitNortonTDLS";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -acc=gpu -gpu=mem:unified @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
 +@Command "sh ../../compare-tdls.sh ./compare src/libGenericParallelBehaviour-openacc.so";
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference"};
-diff --git a/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/test.check b/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/test.check
+diff --git a/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/test-compile-only.check b/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/test-compile-only.check
 new file mode 100644
-index 000000000..7e0d1b204
+index 000000000..626b69ede
 --- /dev/null
-+++ b/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/test.check
-@@ -0,0 +1,18 @@
++++ b/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/test-compile-only.check
+@@ -0,0 +1,14 @@
++// Compilation of the tests of the openacc-nvhpc-gpu configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::openacc-nvhpc-gpu"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// libraries of the reference (`generic` interface, host compiler) and of the
 +// tested configuration (see build-libraries.sh)
 +@Command "sh ../build-libraries.sh @mfront@ config-openacc-nvhpc-gpu.json";
-+@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -acc=gpu -gpu=mem:unified --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl -lnvhpcmanaux";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -acc=gpu -gpu=mem:unified @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl -lnvhpcmanaux";
++
++@CleanFiles {"compare"};
++@CleanDirectories {"include", "src", "reference"};
+diff --git a/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/test.check b/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/test.check
+new file mode 100644
+index 000000000..99d598d84
+--- /dev/null
++++ b/test-suite/behaviours/generic-parallel/openacc-nvhpc-gpu/test.check
+@@ -0,0 +1,19 @@
++@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::openacc-nvhpc-gpu"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
++// libraries of the reference (`generic` interface, host compiler) and of the
++// tested configuration (see build-libraries.sh)
++@Command "sh ../build-libraries.sh @mfront@ config-openacc-nvhpc-gpu.json";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -acc=gpu -gpu=mem:unified @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl -lnvhpcmanaux";
 +// comparisons with the `generic` interface, which gives the reference
 +// results (see compare-all.sh)
 +@Command "sh ../compare-all.sh ./compare src/libGenericParallelBehaviour-openacc.so";
@@ -6265,36 +6537,78 @@ index 000000000..506753165
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference", "refused-name", "generic-functions"};
-diff --git a/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/tdls/test.check b/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/tdls/test.check
+diff --git a/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/tdls/test-compile-only.check b/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/tdls/test-compile-only.check
 new file mode 100644
-index 000000000..003b1bb4f
+index 000000000..052255d85
 --- /dev/null
-+++ b/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/tdls/test.check
-@@ -0,0 +1,11 @@
++++ b/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/tdls/test-compile-only.check
+@@ -0,0 +1,14 @@
++// Compilation of the tests of the openmp-offload-nvhpc-gpu configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::openmp-offload-nvhpc-gpu",
 +            "mfront::linear_system_solver::tdls"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// behaviours using the TDLS linear system solver
 +@Command "sh ../../build-libraries.sh @mfront@ config-openmp-offload-nvhpc-gpu.json ImplicitNortonTDLS";
-+@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -mp=gpu -gpu=mem:managed --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -mp=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
++
++@CleanFiles {"compare"};
++@CleanDirectories {"include", "src", "reference"};
+diff --git a/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/tdls/test.check b/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/tdls/test.check
+new file mode 100644
+index 000000000..4f9a7b618
+--- /dev/null
++++ b/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/tdls/test.check
+@@ -0,0 +1,12 @@
++@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::openmp-offload-nvhpc-gpu",
++            "mfront::linear_system_solver::tdls"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
++// behaviours using the TDLS linear system solver
++@Command "sh ../../build-libraries.sh @mfront@ config-openmp-offload-nvhpc-gpu.json ImplicitNortonTDLS";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -mp=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
 +@Command "sh ../../compare-tdls.sh ./compare src/libGenericParallelBehaviour-openmp.so";
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference"};
-diff --git a/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/test.check b/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/test.check
+diff --git a/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/test-compile-only.check b/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/test-compile-only.check
 new file mode 100644
-index 000000000..db3a58374
+index 000000000..0bc640ddb
 --- /dev/null
-+++ b/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/test.check
-@@ -0,0 +1,18 @@
++++ b/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/test-compile-only.check
+@@ -0,0 +1,14 @@
++// Compilation of the tests of the openmp-offload-nvhpc-gpu configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::openmp-offload-nvhpc-gpu"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// libraries of the reference (`generic` interface, host compiler) and of the
 +// tested configuration (see build-libraries.sh)
 +@Command "sh ../build-libraries.sh @mfront@ config-openmp-offload-nvhpc-gpu.json";
-+@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -mp=gpu -gpu=mem:managed --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl -lnvhpcmanaux";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -mp=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl -lnvhpcmanaux";
++
++@CleanFiles {"compare"};
++@CleanDirectories {"include", "src", "reference"};
+diff --git a/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/test.check b/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/test.check
+new file mode 100644
+index 000000000..3ee5df66c
+--- /dev/null
++++ b/test-suite/behaviours/generic-parallel/openmp-offload-nvhpc-gpu/test.check
+@@ -0,0 +1,19 @@
++@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::openmp-offload-nvhpc-gpu"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
++// libraries of the reference (`generic` interface, host compiler) and of the
++// tested configuration (see build-libraries.sh)
++@Command "sh ../build-libraries.sh @mfront@ config-openmp-offload-nvhpc-gpu.json";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -mp=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl -lnvhpcmanaux";
 +// comparisons with the `generic` interface, which gives the reference
 +// results (see compare-all.sh)
 +@Command "sh ../compare-all.sh ./compare src/libGenericParallelBehaviour-openmp.so";
@@ -6308,7 +6622,7 @@ index 000000000..db3a58374
 +@CleanDirectories {"include", "src", "reference", "refused-name", "generic-functions"};
 diff --git a/test-suite/behaviours/generic-parallel/raja-host/tdls/test.check b/test-suite/behaviours/generic-parallel/raja-host/tdls/test.check
 new file mode 100644
-index 000000000..d15e97ee3
+index 000000000..aaa42c1dd
 --- /dev/null
 +++ b/test-suite/behaviours/generic-parallel/raja-host/tdls/test.check
 @@ -0,0 +1,11 @@
@@ -6318,14 +6632,14 @@ index 000000000..d15e97ee3
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// behaviours using the TDLS linear system solver
 +@Command "sh ../../build-libraries.sh @mfront@ config-raja-host.json ImplicitNortonTDLS";
-+@Command "@TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_RAJA -I@TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_RAJA_LINKER_FLAGS@";
++@Command "sh ../../run-command.sh @TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_RAJA -I@TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_RAJA_LINKER_FLAGS@";
 +@Command "sh ../../compare-tdls.sh ./compare src/libGenericParallelBehaviour-raja.so";
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference"};
 diff --git a/test-suite/behaviours/generic-parallel/raja-host/test.check b/test-suite/behaviours/generic-parallel/raja-host/test.check
 new file mode 100644
-index 000000000..ddc58134a
+index 000000000..adfcf2115
 --- /dev/null
 +++ b/test-suite/behaviours/generic-parallel/raja-host/test.check
 @@ -0,0 +1,18 @@
@@ -6335,7 +6649,7 @@ index 000000000..ddc58134a
 +// libraries of the reference (`generic` interface, host compiler) and of the
 +// tested configuration (see build-libraries.sh)
 +@Command "sh ../build-libraries.sh @mfront@ config-raja-host.json";
-+@Command "@TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_RAJA -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_RAJA_LINKER_FLAGS@";
++@Command "sh ../run-command.sh @TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_RAJA -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_RAJA_LINKER_FLAGS@";
 +// comparisons with the `generic` interface, which gives the reference
 +// results (see compare-all.sh)
 +@Command "sh ../compare-all.sh ./compare src/libGenericParallelBehaviour-raja.so";
@@ -6438,7 +6752,7 @@ index 000000000..afc3ae62b
 +@CleanDirectories {"include", "src"};
 diff --git a/test-suite/behaviours/generic-parallel/raja/tdls/test.check b/test-suite/behaviours/generic-parallel/raja/tdls/test.check
 new file mode 100644
-index 000000000..ea3509e33
+index 000000000..265c804a9
 --- /dev/null
 +++ b/test-suite/behaviours/generic-parallel/raja/tdls/test.check
 @@ -0,0 +1,11 @@
@@ -6448,14 +6762,14 @@ index 000000000..ea3509e33
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// behaviours using the TDLS linear system solver
 +@Command "sh ../../build-libraries.sh @mfront@ config-raja.json ImplicitNortonTDLS";
-+@Command "@TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_RAJA -I@TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_RAJA_LINKER_FLAGS@";
++@Command "sh ../../run-command.sh @TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_RAJA -I@TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_RAJA_LINKER_FLAGS@";
 +@Command "sh ../../compare-tdls.sh ./compare src/libGenericParallelBehaviour-raja.so";
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference"};
 diff --git a/test-suite/behaviours/generic-parallel/raja/test.check b/test-suite/behaviours/generic-parallel/raja/test.check
 new file mode 100644
-index 000000000..6bd6623b8
+index 000000000..07aded893
 --- /dev/null
 +++ b/test-suite/behaviours/generic-parallel/raja/test.check
 @@ -0,0 +1,18 @@
@@ -6465,7 +6779,7 @@ index 000000000..6bd6623b8
 +// libraries of the reference (`generic` interface, host compiler) and of the
 +// tested configuration (see build-libraries.sh)
 +@Command "sh ../build-libraries.sh @mfront@ config-raja.json";
-+@Command "@TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_RAJA -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_RAJA_LINKER_FLAGS@";
++@Command "sh ../run-command.sh @TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPB_COMPARE_USE_RAJA -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_RAJA_LINKER_FLAGS@";
 +// comparisons with the `generic` interface, which gives the reference
 +// results (see compare-all.sh)
 +@Command "sh ../compare-all.sh ./compare src/libGenericParallelBehaviour-raja.so";
@@ -6477,12 +6791,26 @@ index 000000000..6bd6623b8
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference", "refused-name", "generic-functions"};
+diff --git a/test-suite/behaviours/generic-parallel/run-command.sh b/test-suite/behaviours/generic-parallel/run-command.sh
+new file mode 100644
+index 000000000..f6b8cabf2
+--- /dev/null
++++ b/test-suite/behaviours/generic-parallel/run-command.sh
+@@ -0,0 +1,8 @@
++# Runs a command, read again by the shell.
++#
++# usage: sh ../run-command.sh command
++#
++# `tfel-check` splits its commands at the blanks: an argument holding a
++# blank, quoted for the shell, would be given in several pieces (see the
++# flags of the `kokkos` configuration).
++eval "$*"
 diff --git a/test-suite/behaviours/generic-parallel/runtime.hxx b/test-suite/behaviours/generic-parallel/runtime.hxx
 new file mode 100644
-index 000000000..a58260a54
+index 000000000..5e17cebea
 --- /dev/null
 +++ b/test-suite/behaviours/generic-parallel/runtime.hxx
-@@ -0,0 +1,575 @@
+@@ -0,0 +1,588 @@
 +/*!
 + * \file   test-suite/behaviours/generic-parallel/runtime.hxx
 + * \brief  This file selects the runtime of the comparisons of the
@@ -6732,14 +7060,26 @@ index 000000000..a58260a54
 +}
 +
 +/*!
-+ * \brief initialization of the accelerator runtime of Arccore (4 threads
-+ * for the `Thread` queues), runner and queue of the tests, and execution
-+ * policy on this queue. The members are destroyed before the runtime is
-+ * finalized.
++ * \brief runtime of Arccore (accelerator runtime for the queue of the
++ * accelerator, 1 or 4 threads for a `Thread` queue), runner, queue of the
++ * tests, and execution policy on this queue. The members are destroyed
++ * before the runtime is finalized.
 + */
 +struct Runtime {
-+  Runtime()
-+      : runner(getArcaneExecutionPolicy()),
++  Runtime() : Runtime(getArcaneExecutionPolicy()) {}
++  /*!
++   * \brief initialize the runtime of Arccore for a queue of the given
++   * execution policy. The accelerator runtime, which requires a device, and
++   * the multi-threaded one, which requires TBB, are only initialized for the
++   * queues using them.
++   * \param[in] p: execution policy
++   */
++  explicit Runtime(const Arcane::Accelerator::eExecutionPolicy p)
++      : initializer(Arcane::Accelerator::isAcceleratorPolicy(p),
++                    p == Arcane::Accelerator::eExecutionPolicy::Thread
++                        ? MFRONT_GPB_ARCANE_THREADS
++                        : 1),
++        runner(p),
 +        queue(Arcane::Accelerator::makeQueue(this->runner)),
 +        policy(this->queue) {
 +    Runtime::current = this;
@@ -6749,7 +7089,7 @@ index 000000000..a58260a54
 +  Runtime& operator=(Runtime&&) = delete;
 +  Runtime& operator=(const Runtime&) = delete;
 +  ~Runtime() { Runtime::current = nullptr; }
-+  Arcane::Accelerator::AcceleratorInitializer initializer{true, 4};
++  Arcane::Accelerator::AcceleratorInitializer initializer;
 +  Arcane::Accelerator::Runner runner;
 +  Arcane::Accelerator::RunQueue queue;
 +  mfront::generic_parallel::ArcaneBackendExecutionPolicy policy;
@@ -6765,7 +7105,8 @@ index 000000000..a58260a54
 +  return Runtime::current->queue;
 +}
 +
-+//! \return the allocator of the unified memory of Arccore
++//! \return the allocator of the unified memory of Arccore (of host memory
++//! if its accelerator runtime is not initialized)
 +static Arcane::IMemoryAllocator* getUnifiedMemoryAllocator() {
 +  return Arcane::MemoryUtils::getAllocator(
 +      Arcane::eMemoryResource::UnifiedMemory);
@@ -7181,36 +7522,78 @@ index 000000000..bab71ea73
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference", "refused-name", "generic-functions"};
-diff --git a/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/tdls/test.check b/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/tdls/test.check
+diff --git a/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/tdls/test-compile-only.check b/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/tdls/test-compile-only.check
 new file mode 100644
-index 000000000..e5e13c835
+index 000000000..761dcf50d
 --- /dev/null
-+++ b/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/tdls/test.check
-@@ -0,0 +1,11 @@
++++ b/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/tdls/test-compile-only.check
+@@ -0,0 +1,14 @@
++// Compilation of the tests of the stlpar-parunseq-nvhpc-gpu configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::stlpar-parunseq-nvhpc-gpu",
 +            "mfront::linear_system_solver::tdls"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// behaviours using the TDLS linear system solver
 +@Command "sh ../../build-libraries.sh @mfront@ config-stlpar-parunseq-nvhpc-gpu.json ImplicitNortonTDLS";
-+@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -stdpar=gpu -gpu=mem:managed --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -stdpar=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
++
++@CleanFiles {"compare"};
++@CleanDirectories {"include", "src", "reference"};
+diff --git a/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/tdls/test.check b/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/tdls/test.check
+new file mode 100644
+index 000000000..0ea5c7fdb
+--- /dev/null
++++ b/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/tdls/test.check
+@@ -0,0 +1,12 @@
++@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::stlpar-parunseq-nvhpc-gpu",
++            "mfront::linear_system_solver::tdls"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
++// behaviours using the TDLS linear system solver
++@Command "sh ../../build-libraries.sh @mfront@ config-stlpar-parunseq-nvhpc-gpu.json ImplicitNortonTDLS";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -stdpar=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
 +@Command "sh ../../compare-tdls.sh ./compare src/libGenericParallelBehaviour-stlpar.so";
 +
 +@CleanFiles {"compare"};
 +@CleanDirectories {"include", "src", "reference"};
-diff --git a/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/test.check b/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/test.check
+diff --git a/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/test-compile-only.check b/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/test-compile-only.check
 new file mode 100644
-index 000000000..4f84d3684
+index 000000000..ed0007509
 --- /dev/null
-+++ b/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/test.check
-@@ -0,0 +1,18 @@
++++ b/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/test-compile-only.check
+@@ -0,0 +1,14 @@
++// Compilation of the tests of the stlpar-parunseq-nvhpc-gpu configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::stlpar-parunseq-nvhpc-gpu"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
 +// libraries of the reference (`generic` interface, host compiler) and of the
 +// tested configuration (see build-libraries.sh)
 +@Command "sh ../build-libraries.sh @mfront@ config-stlpar-parunseq-nvhpc-gpu.json";
-+@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -stdpar=gpu -gpu=mem:managed --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -stdpar=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
++
++@CleanFiles {"compare"};
++@CleanDirectories {"include", "src", "reference"};
+diff --git a/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/test.check b/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/test.check
+new file mode 100644
+index 000000000..28a0b0273
+--- /dev/null
++++ b/test-suite/behaviours/generic-parallel/stlpar-parunseq-nvhpc-gpu/test.check
+@@ -0,0 +1,19 @@
++@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::stlpar-parunseq-nvhpc-gpu"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
++// libraries of the reference (`generic` interface, host compiler) and of the
++// tested configuration (see build-libraries.sh)
++@Command "sh ../build-libraries.sh @mfront@ config-stlpar-parunseq-nvhpc-gpu.json";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -stdpar=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
 +// comparisons with the `generic` interface, which gives the reference
 +// results (see compare-all.sh)
 +@Command "sh ../compare-all.sh ./compare src/libGenericParallelBehaviour-stlpar.so";
@@ -7440,39 +7823,31 @@ index 000000000..6f51942a0
 +  G = E / (2 * (1 + 0.3));
 +}
 diff --git a/test-suite/material-properties/generic-parallel/arcane/test.check b/test-suite/material-properties/generic-parallel/arcane/test.check
-new file mode 100644
-index 000000000..31a9413c0
---- /dev/null
+index 4866011c9..3882cc596 100644
+--- a/test-suite/material-properties/generic-parallel/arcane/test.check
 +++ b/test-suite/material-properties/generic-parallel/arcane/test.check
-@@ -0,0 +1,29 @@
-+@Requires {"mfront::material_property::generic-parallel_interface::supported_configuration::arcane"};
-+
-+@Environment {"LD_LIBRARY_PATH": "src"};
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../PoissonRatioTest.mfront";
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../BoundsOrderTest.mfront";
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../Inconel600_YoungModulus.mfront";
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../Inconel600_YoungModulus-qt.mfront";
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../UO2_YoungModulus_Martin1989.mfront";
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../LinearDataInterpolationTest.mfront";
+@@ -7,6 +7,7 @@
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../Inconel600_YoungModulus-qt.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../UO2_YoungModulus_Martin1989.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-arcane.json ../LinearDataInterpolationTest.mfront";
 +@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-arcane.json ../MaterialLawCallTest.mfront";
-+@Command "@mfront@ --obuild --configuration-file=config-arcane.json";
-+@Command "@TFEL_ARCANE_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_ARCANE_CXX_FLAGS@ -DMFRONT_GPMP_TEST_BACKEND=arcane -DMFRONT_GPMP_TEST_USE_ARCANE -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-cxx.cxx -o test-arcane -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelUO2-arcane -lGenericParallelInconel600-arcane -lGenericParallelMaterialLaw-arcane @TFEL_ARCANE_LINKER_FLAGS@";
-+// queue of the GPU (default), `Thread` and `Sequential` queues (see the
-+// `ArcaneTestRuntime` structure of test-cxx.cxx)
-+@Command "./test-arcane test-arcane-arcane";
-+@Command "env MFRONT_GPMP_TEST_ARCANE_QUEUE=thread ./test-arcane test-arcane-arcane-thread";
-+@Command "env MFRONT_GPMP_TEST_ARCANE_QUEUE=sequential ./test-arcane test-arcane-arcane-sequential";
-+
-+// comparison with the `generic` interface (see compare.cxx)
-+@Command "sh ../build-libraries.sh @mfront@ config-arcane.json";
-+@Command "@TFEL_ARCANE_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_ARCANE_CXX_FLAGS@ -DMFRONT_GPMP_COMPARE_USE_ARCANE -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_ARCANE_LINKER_FLAGS@";
-+@Command "sh ../compare-all.sh ./compare arcane --tolerance=1e-13";
-+@Command "env MFRONT_GPMP_COMPARE_ARCANE_QUEUE=thread sh ../compare-all.sh ./compare arcane --tolerance=1e-13";
-+@Command "env MFRONT_GPMP_COMPARE_ARCANE_QUEUE=sequential sh ../compare-all.sh ./compare arcane --tolerance=1e-13";
+ @Command "@mfront@ --obuild --configuration-file=config-arcane.json";
+ @Command "@TFEL_ARCANE_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_ARCANE_CXX_FLAGS@ -DMFRONT_GPMP_ARCANE_THREADS=@TFEL_ARCANE_TEST_THREADS@ -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-arcane.cxx -o test-arcane -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelUO2-arcane -lGenericParallelInconel600-arcane -lGenericParallelMaterialLaw-arcane @TFEL_ARCANE_LINKER_FLAGS@";
+ // queue of the accelerator of Arccore (default: a `Thread` queue if
+@@ -22,6 +23,8 @@
+ @Command "sh ../compare-all.sh ./compare arcane --tolerance=1e-13";
+ @Command "env MFRONT_GPMP_COMPARE_ARCANE_QUEUE=thread sh ../compare-all.sh ./compare arcane --tolerance=1e-13";
+ @Command "env MFRONT_GPMP_COMPARE_ARCANE_QUEUE=sequential sh ../compare-all.sh ./compare arcane --tolerance=1e-13";
 +// library also containing the functions of the `generic` interface
 +@Command "sh ../check-generic-functions.sh @mfront@ config-arcane.json ./compare arcane --tolerance=1e-13";
-+
-+@CleanFiles {"test-arcane", "compare"};
+ 
+ // compilation with the runtime checks disabled
+ @Command "sh ../build-no-runtime-checks.sh @mfront@ config-arcane.json";
+@@ -31,4 +34,4 @@
+ @Command "env MFRONT_GPMP_COMPARE_ARCANE_QUEUE=sequential ./test-no-runtime-checks test-no-runtime-checks-arcane-sequential";
+ 
+ @CleanFiles {"test-arcane", "compare", "test-no-runtime-checks", "no-runtime-checks.json"};
+-@CleanDirectories {"include", "src"};
 +@CleanDirectories {"include", "src", "generic-functions"};
 diff --git a/test-suite/material-properties/generic-parallel/build-libraries.sh b/test-suite/material-properties/generic-parallel/build-libraries.sh
 index 5d9f343b8..64e04fe44 100644
@@ -7652,7 +8027,7 @@ index b07e03d5b..5969ab00a 100644
 +# material property
 +run MaterialLaw MaterialLawCallTest --domain=0:1e300
 diff --git a/test-suite/material-properties/generic-parallel/compare.cxx b/test-suite/material-properties/generic-parallel/compare.cxx
-index a4cebb56e..9e02b19df 100644
+index c9ad700e9..9e02b19df 100644
 --- a/test-suite/material-properties/generic-parallel/compare.cxx
 +++ b/test-suite/material-properties/generic-parallel/compare.cxx
 @@ -28,7 +28,16 @@
@@ -7694,15 +8069,6 @@ index a4cebb56e..9e02b19df 100644
  //! \brief layout of the data of a batch
  enum struct Layout { CONTIGUOUS, STRIDED, UNIFORM_ARGUMENT, ONE_POINT };
  
-@@ -102,7 +125,7 @@ struct Array {
-   Array(const Array&) = delete;
-   Array& operator=(Array&&) = delete;
-   Array& operator=(const Array&) = delete;
--  ~Array() { deallocate(this->values); }
-+  ~Array() { deallocate(this->values, this->size); }
-   T* values;
-   std::size_t size;
- };
 @@ -110,6 +133,8 @@ struct Array {
  //! \brief functions compared
  struct Functions {
@@ -7831,24 +8197,33 @@ index a4cebb56e..9e02b19df 100644
 +  }
    return ok ? EXIT_SUCCESS : EXIT_FAILURE;
  }  // end of main
-diff --git a/test-suite/material-properties/generic-parallel/cuda-clang/test.check b/test-suite/material-properties/generic-parallel/cuda-clang/test.check
-index bb3fa1d1a..68b9b9af3 100644
---- a/test-suite/material-properties/generic-parallel/cuda-clang/test.check
-+++ b/test-suite/material-properties/generic-parallel/cuda-clang/test.check
-@@ -7,14 +7,17 @@
+diff --git a/test-suite/material-properties/generic-parallel/cuda-clang/test-compile-only.check b/test-suite/material-properties/generic-parallel/cuda-clang/test-compile-only.check
+index 3edc263a2..833f13073 100644
+--- a/test-suite/material-properties/generic-parallel/cuda-clang/test-compile-only.check
++++ b/test-suite/material-properties/generic-parallel/cuda-clang/test-compile-only.check
+@@ -11,6 +11,7 @@
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-clang.json ../Inconel600_YoungModulus-qt.mfront";
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-clang.json ../UO2_YoungModulus_Martin1989.mfront";
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-clang.json ../LinearDataInterpolationTest.mfront";
 +@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-cuda-clang.json ../MaterialLawCallTest.mfront";
  @Command "@mfront@ --obuild --configuration-file=config-cuda-clang.json";
--@Command "@TFEL_CLANGXX_COMPILER@ -O2 --std=c++@TFEL_CXX_STANDARD@ -march=native -x cuda --cuda-compile-host-device --cuda-gpu-arch=native --cuda-path=@TFEL_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ -I include ../test-cuda.cu -o test-cuda -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-cuda -lGenericParallelInconel600-cuda -lGenericParallelMaterialLaw-cuda -L@TFEL_CUDA_LIBRARY_DIR@ -lcudart -ldl -lrt -pthread";
-+@Command "@TFEL_CLANGXX_COMPILER@ -O2 --std=c++@TFEL_CXX_STANDARD@ -march=native -x cuda --cuda-compile-host-device --cuda-gpu-arch=native --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ -I include ../test-cuda.cu -o test-cuda -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-cuda -lGenericParallelInconel600-cuda -lGenericParallelMaterialLaw-cuda -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl -lrt -pthread";
- @Command "./test-cuda test-cuda-clang";
+ @Command "@TFEL_CLANGXX_COMPILER@ -O2 --std=c++@TFEL_CXX_STANDARD@ -march=native -x cuda --cuda-compile-host-device @TFEL_CLANG_CUDA_FLAGS@ --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ -I include ../test-cuda.cu -o test-cuda -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-cuda -lGenericParallelInconel600-cuda -lGenericParallelMaterialLaw-cuda -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl -lrt -pthread";
  
- // comparison with the `generic` interface (see compare.cxx)
+diff --git a/test-suite/material-properties/generic-parallel/cuda-clang/test.check b/test-suite/material-properties/generic-parallel/cuda-clang/test.check
+index 7b25eb5fa..9c8dd3cc5 100644
+--- a/test-suite/material-properties/generic-parallel/cuda-clang/test.check
++++ b/test-suite/material-properties/generic-parallel/cuda-clang/test.check
+@@ -8,6 +8,7 @@
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-clang.json ../Inconel600_YoungModulus-qt.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-clang.json ../UO2_YoungModulus_Martin1989.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-clang.json ../LinearDataInterpolationTest.mfront";
++@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-cuda-clang.json ../MaterialLawCallTest.mfront";
+ @Command "@mfront@ --obuild --configuration-file=config-cuda-clang.json";
+ @Command "@TFEL_CLANGXX_COMPILER@ -O2 --std=c++@TFEL_CXX_STANDARD@ -march=native -x cuda --cuda-compile-host-device @TFEL_CLANG_CUDA_FLAGS@ --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ -I include ../test-cuda.cu -o test-cuda -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-cuda -lGenericParallelInconel600-cuda -lGenericParallelMaterialLaw-cuda -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl -lrt -pthread";
+ @Command "./test-cuda test-cuda-clang";
+@@ -16,6 +17,8 @@
  @Command "sh ../build-libraries.sh @mfront@ config-cuda-clang.json";
--@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda --cuda-gpu-arch=native --cuda-path=@TFEL_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CUDA_LIBRARY_DIR@ -lcudart -ldl";
-+@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda --cuda-gpu-arch=native --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
+ @Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda @TFEL_CLANG_CUDA_FLAGS@ --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
  @Command "sh ../compare-all.sh ./compare cuda --tolerance=1e-13";
 +// library also containing the functions of the `generic` interface
 +@Command "sh ../check-generic-functions.sh @mfront@ config-cuda-clang.json ./compare cuda --tolerance=1e-13";
@@ -7858,28 +8233,40 @@ index bb3fa1d1a..68b9b9af3 100644
 \ No newline at end of file
 +@CleanDirectories {"include", "src", "generic-functions"};
 \ No newline at end of file
-diff --git a/test-suite/material-properties/generic-parallel/cuda-nvcc/test.check b/test-suite/material-properties/generic-parallel/cuda-nvcc/test.check
-index f484762d7..ca002e4c0 100644
---- a/test-suite/material-properties/generic-parallel/cuda-nvcc/test.check
-+++ b/test-suite/material-properties/generic-parallel/cuda-nvcc/test.check
-@@ -7,6 +7,7 @@
+diff --git a/test-suite/material-properties/generic-parallel/cuda-nvcc/test-compile-only.check b/test-suite/material-properties/generic-parallel/cuda-nvcc/test-compile-only.check
+index 10f43b2dd..897ea653f 100644
+--- a/test-suite/material-properties/generic-parallel/cuda-nvcc/test-compile-only.check
++++ b/test-suite/material-properties/generic-parallel/cuda-nvcc/test-compile-only.check
+@@ -11,6 +11,7 @@
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-nvcc.json ../Inconel600_YoungModulus-qt.mfront";
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-nvcc.json ../UO2_YoungModulus_Martin1989.mfront";
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-nvcc.json ../LinearDataInterpolationTest.mfront";
 +@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-cuda-nvcc.json ../MaterialLawCallTest.mfront";
  @Command "@mfront@ --obuild --configuration-file=config-cuda-nvcc.json";
- @Command "@TFEL_NVCC_COMPILER@ -O3 --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ -I include ../test-cuda.cu -o test-cuda -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-cuda -lGenericParallelInconel600-cuda -lGenericParallelMaterialLaw-cuda";
+ @Command "@TFEL_NVCC_COMPILER@ @TFEL_NVCC_FLAGS@ -O3 --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ -I include ../test-cuda.cu -o test-cuda -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-cuda -lGenericParallelInconel600-cuda -lGenericParallelMaterialLaw-cuda";
+ 
+diff --git a/test-suite/material-properties/generic-parallel/cuda-nvcc/test.check b/test-suite/material-properties/generic-parallel/cuda-nvcc/test.check
+index afad6bdb3..ee4f3490a 100644
+--- a/test-suite/material-properties/generic-parallel/cuda-nvcc/test.check
++++ b/test-suite/material-properties/generic-parallel/cuda-nvcc/test.check
+@@ -8,6 +8,7 @@
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-nvcc.json ../Inconel600_YoungModulus-qt.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-nvcc.json ../UO2_YoungModulus_Martin1989.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-cuda-nvcc.json ../LinearDataInterpolationTest.mfront";
++@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-cuda-nvcc.json ../MaterialLawCallTest.mfront";
+ @Command "@mfront@ --obuild --configuration-file=config-cuda-nvcc.json";
+ @Command "@TFEL_NVCC_COMPILER@ @TFEL_NVCC_FLAGS@ -O3 --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ -I include ../test-cuda.cu -o test-cuda -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-cuda -lGenericParallelInconel600-cuda -lGenericParallelMaterialLaw-cuda";
  @Command "./test-cuda test-cuda-nvcc";
-@@ -15,6 +16,8 @@
+@@ -16,6 +17,8 @@
  @Command "sh ../build-libraries.sh @mfront@ config-cuda-nvcc.json";
- @Command "@TFEL_NVCC_COMPILER@ -O2 --std=c++@TFEL_CXX_STANDARD@ -arch=native -x cu -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
+ @Command "@TFEL_NVCC_COMPILER@ @TFEL_NVCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -arch=native -x cu -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
  @Command "sh ../compare-all.sh ./compare cuda --tolerance=1e-13";
 +// library also containing the functions of the `generic` interface
 +@Command "sh ../check-generic-functions.sh @mfront@ config-cuda-nvcc.json ./compare cuda --tolerance=1e-13";
  
  // compilation with the runtime checks disabled
  @Command "sh ../build-no-runtime-checks.sh @mfront@ config-cuda-nvcc.json";
-@@ -22,4 +25,4 @@
+@@ -23,4 +26,4 @@
  @Command "./test-no-runtime-checks test-no-runtime-checks-cuda-nvcc";
  
  @CleanFiles {"compare", "test-no-runtime-checks", "no-runtime-checks.json"};
@@ -7887,24 +8274,33 @@ index f484762d7..ca002e4c0 100644
 \ No newline at end of file
 +@CleanDirectories {"include", "src", "generic-functions"};
 \ No newline at end of file
-diff --git a/test-suite/material-properties/generic-parallel/hip-clang-nvidia-platform/test.check b/test-suite/material-properties/generic-parallel/hip-clang-nvidia-platform/test.check
-index 9ed55386c..2e9c935f1 100644
---- a/test-suite/material-properties/generic-parallel/hip-clang-nvidia-platform/test.check
-+++ b/test-suite/material-properties/generic-parallel/hip-clang-nvidia-platform/test.check
-@@ -8,14 +8,17 @@
+diff --git a/test-suite/material-properties/generic-parallel/hip-clang-nvidia-platform/test-compile-only.check b/test-suite/material-properties/generic-parallel/hip-clang-nvidia-platform/test-compile-only.check
+index 998709163..ef6618777 100644
+--- a/test-suite/material-properties/generic-parallel/hip-clang-nvidia-platform/test-compile-only.check
++++ b/test-suite/material-properties/generic-parallel/hip-clang-nvidia-platform/test-compile-only.check
+@@ -12,6 +12,7 @@
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-clang-nvidia-platform.json ../Inconel600_YoungModulus-qt.mfront";
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-clang-nvidia-platform.json ../UO2_YoungModulus_Martin1989.mfront";
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-clang-nvidia-platform.json ../LinearDataInterpolationTest.mfront";
 +@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-hip-clang-nvidia-platform.json ../MaterialLawCallTest.mfront";
  @Command "@mfront@ --obuild --configuration-file=config-hip-clang-nvidia-platform.json";
--@Command "@TFEL_CLANGXX_COMPILER@ -D__HIP_PLATFORM_NVIDIA__ -O3 --std=c++@TFEL_CXX_STANDARD@ -march=native -x cuda --cuda-path=@TFEL_CUDA_PATH@ -Wno-unknown-cuda-version --cuda-compile-host-device --cuda-gpu-arch=native -I@TFEL_HIP_INCLUDE_DIR@ -I @TFEL_INCLUDE_DIR@ -I include ../test-hip.hip -o test-hip -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-hip -lGenericParallelInconel600-hip -lGenericParallelMaterialLaw-hip -L@TFEL_CUDA_LIBRARY_DIR@ -lcudart -ldl -lrt -pthread";
-+@Command "@TFEL_CLANGXX_COMPILER@ -D__HIP_PLATFORM_NVIDIA__ -O3 --std=c++@TFEL_CXX_STANDARD@ -march=native -x cuda --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version --cuda-compile-host-device --cuda-gpu-arch=native -I@TFEL_HIP_INCLUDE_DIR@ -I @TFEL_INCLUDE_DIR@ -I include ../test-hip.hip -o test-hip -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-hip -lGenericParallelInconel600-hip -lGenericParallelMaterialLaw-hip -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl -lrt -pthread";
- @Command "./test-hip test-hip-hipcc";
+ @Command "@TFEL_CLANGXX_COMPILER@ -D__HIP_PLATFORM_NVIDIA__ -O3 --std=c++@TFEL_CXX_STANDARD@ -march=native -x cuda --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version --cuda-compile-host-device @TFEL_CLANG_CUDA_FLAGS@ -I@TFEL_HIP_INCLUDE_DIR@ -I @TFEL_INCLUDE_DIR@ -I include ../test-hip.hip -o test-hip -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-hip -lGenericParallelInconel600-hip -lGenericParallelMaterialLaw-hip -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl -lrt -pthread";
  
- // comparison with the `generic` interface (see compare.cxx)
+diff --git a/test-suite/material-properties/generic-parallel/hip-clang-nvidia-platform/test.check b/test-suite/material-properties/generic-parallel/hip-clang-nvidia-platform/test.check
+index 63596f7e5..ae3e73be4 100644
+--- a/test-suite/material-properties/generic-parallel/hip-clang-nvidia-platform/test.check
++++ b/test-suite/material-properties/generic-parallel/hip-clang-nvidia-platform/test.check
+@@ -9,6 +9,7 @@
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-clang-nvidia-platform.json ../Inconel600_YoungModulus-qt.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-clang-nvidia-platform.json ../UO2_YoungModulus_Martin1989.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-clang-nvidia-platform.json ../LinearDataInterpolationTest.mfront";
++@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-hip-clang-nvidia-platform.json ../MaterialLawCallTest.mfront";
+ @Command "@mfront@ --obuild --configuration-file=config-hip-clang-nvidia-platform.json";
+ @Command "@TFEL_CLANGXX_COMPILER@ -D__HIP_PLATFORM_NVIDIA__ -O3 --std=c++@TFEL_CXX_STANDARD@ -march=native -x cuda --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version --cuda-compile-host-device @TFEL_CLANG_CUDA_FLAGS@ -I@TFEL_HIP_INCLUDE_DIR@ -I @TFEL_INCLUDE_DIR@ -I include ../test-hip.hip -o test-hip -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-hip -lGenericParallelInconel600-hip -lGenericParallelMaterialLaw-hip -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl -lrt -pthread";
+ @Command "./test-hip test-hip-hipcc";
+@@ -17,6 +18,8 @@
  @Command "sh ../build-libraries.sh @mfront@ config-hip-clang-nvidia-platform.json";
--@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda --cuda-gpu-arch=native --cuda-path=@TFEL_CUDA_PATH@ -Wno-unknown-cuda-version -I@TFEL_HIP_INCLUDE_DIR@ -D__HIP_PLATFORM_NVIDIA__ -DMFRONT_GPMP_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CUDA_LIBRARY_DIR@ -lcudart -ldl";
-+@Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda --cuda-gpu-arch=native --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I@TFEL_HIP_INCLUDE_DIR@ -D__HIP_PLATFORM_NVIDIA__ -DMFRONT_GPMP_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
+ @Command "@TFEL_CLANGXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ -x cuda @TFEL_CLANG_CUDA_FLAGS@ --cuda-path=@TFEL_CLANG_CUDA_PATH@ -Wno-unknown-cuda-version -I@TFEL_HIP_INCLUDE_DIR@ -D__HIP_PLATFORM_NVIDIA__ -DMFRONT_GPMP_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -L@TFEL_CLANG_CUDA_LIBRARY_DIR@ -Xlinker -rpath -Xlinker @TFEL_CLANG_CUDA_LIBRARY_DIR@ -lcudart -ldl";
  @Command "sh ../compare-all.sh ./compare hip --tolerance=1e-13";
 +// library also containing the functions of the `generic` interface
 +@Command "sh ../check-generic-functions.sh @mfront@ config-hip-clang-nvidia-platform.json ./compare hip --tolerance=1e-13";
@@ -7914,28 +8310,40 @@ index 9ed55386c..2e9c935f1 100644
 \ No newline at end of file
 +@CleanDirectories {"include", "src", "generic-functions"};
 \ No newline at end of file
-diff --git a/test-suite/material-properties/generic-parallel/hip-hipcc/test.check b/test-suite/material-properties/generic-parallel/hip-hipcc/test.check
-index 54c4d9244..8bffc074b 100644
---- a/test-suite/material-properties/generic-parallel/hip-hipcc/test.check
-+++ b/test-suite/material-properties/generic-parallel/hip-hipcc/test.check
-@@ -7,6 +7,7 @@
+diff --git a/test-suite/material-properties/generic-parallel/hip-hipcc/test-compile-only.check b/test-suite/material-properties/generic-parallel/hip-hipcc/test-compile-only.check
+index e9de4c2fc..9f8972b17 100644
+--- a/test-suite/material-properties/generic-parallel/hip-hipcc/test-compile-only.check
++++ b/test-suite/material-properties/generic-parallel/hip-hipcc/test-compile-only.check
+@@ -11,6 +11,7 @@
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-hipcc.json ../Inconel600_YoungModulus-qt.mfront";
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-hipcc.json ../UO2_YoungModulus_Martin1989.mfront";
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-hipcc.json ../LinearDataInterpolationTest.mfront";
 +@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-hip-hipcc.json ../MaterialLawCallTest.mfront";
  @Command "@mfront@ --obuild --configuration-file=config-hip-hipcc.json";
- @Command "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_FLAGS@ -O3 --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ -I include ../test-hip.hip -o test-hip -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-hip -lGenericParallelInconel600-hip -lGenericParallelMaterialLaw-hip";
+ @Command "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_NVCC_FLAGS@ @TFEL_HIPCC_FLAGS@ -O3 --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ -I include ../test-hip.hip -o test-hip -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-hip -lGenericParallelInconel600-hip -lGenericParallelMaterialLaw-hip @TFEL_HIPCC_LINKER_FLAGS@";
+ 
+diff --git a/test-suite/material-properties/generic-parallel/hip-hipcc/test.check b/test-suite/material-properties/generic-parallel/hip-hipcc/test.check
+index 6101bbad0..6c7c7f166 100644
+--- a/test-suite/material-properties/generic-parallel/hip-hipcc/test.check
++++ b/test-suite/material-properties/generic-parallel/hip-hipcc/test.check
+@@ -8,6 +8,7 @@
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-hipcc.json ../Inconel600_YoungModulus-qt.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-hipcc.json ../UO2_YoungModulus_Martin1989.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-hip-hipcc.json ../LinearDataInterpolationTest.mfront";
++@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-hip-hipcc.json ../MaterialLawCallTest.mfront";
+ @Command "@mfront@ --obuild --configuration-file=config-hip-hipcc.json";
+ @Command "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_NVCC_FLAGS@ @TFEL_HIPCC_FLAGS@ -O3 --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ -I include ../test-hip.hip -o test-hip -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-hip -lGenericParallelInconel600-hip -lGenericParallelMaterialLaw-hip @TFEL_HIPCC_LINKER_FLAGS@";
  @Command "./test-hip test-hip-hipcc";
-@@ -15,6 +16,8 @@
+@@ -16,6 +17,8 @@
  @Command "sh ../build-libraries.sh @mfront@ config-hip-hipcc.json";
- @Command "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
+ @Command "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_NVCC_FLAGS@ @TFEL_HIPCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_COMPARE_USE_HIP -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_HIPCC_LINKER_FLAGS@";
  @Command "sh ../compare-all.sh ./compare hip --tolerance=1e-13";
 +// library also containing the functions of the `generic` interface
 +@Command "sh ../check-generic-functions.sh @mfront@ config-hip-hipcc.json ./compare hip --tolerance=1e-13";
  
  // compilation with the runtime checks disabled
  @Command "sh ../build-no-runtime-checks.sh @mfront@ config-hip-hipcc.json";
-@@ -22,4 +25,4 @@
+@@ -23,4 +26,4 @@
  @Command "./test-no-runtime-checks test-no-runtime-checks-hip-hipcc";
  
  @CleanFiles {"compare", "test-no-runtime-checks", "no-runtime-checks.json"};
@@ -7944,70 +8352,70 @@ index 54c4d9244..8bffc074b 100644
 +@CleanDirectories {"include", "src", "generic-functions"};
 \ No newline at end of file
 diff --git a/test-suite/material-properties/generic-parallel/kokkos-host/test.check b/test-suite/material-properties/generic-parallel/kokkos-host/test.check
-new file mode 100644
-index 000000000..aed855136
---- /dev/null
+index 997ecbb86..41af3ad54 100644
+--- a/test-suite/material-properties/generic-parallel/kokkos-host/test.check
 +++ b/test-suite/material-properties/generic-parallel/kokkos-host/test.check
-@@ -0,0 +1,23 @@
-+@Requires {"mfront::material_property::generic-parallel_interface::supported_configuration::kokkos"};
-+
-+@Environment {"LD_LIBRARY_PATH": "src"};
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos-host.json ../PoissonRatioTest.mfront";
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos-host.json ../BoundsOrderTest.mfront";
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos-host.json ../Inconel600_YoungModulus.mfront";
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos-host.json ../Inconel600_YoungModulus-qt.mfront";
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos-host.json ../UO2_YoungModulus_Martin1989.mfront";
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos-host.json ../LinearDataInterpolationTest.mfront";
+@@ -7,6 +7,7 @@
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos-host.json ../Inconel600_YoungModulus-qt.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos-host.json ../UO2_YoungModulus_Martin1989.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos-host.json ../LinearDataInterpolationTest.mfront";
 +@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-kokkos-host.json ../MaterialLawCallTest.mfront";
-+@Command "@mfront@ --obuild --configuration-file=config-kokkos-host.json";
-+@Command "@TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPMP_TEST_BACKEND=kokkos -DMFRONT_GPMP_TEST_USE_KOKKOS -DMFRONT_GPMP_TEST_KOKKOS_EXECUTION_SPACE=Kokkos::DefaultHostExecutionSpace -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-cxx.cxx -o test-kokkos -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelUO2-kokkos -lGenericParallelInconel600-kokkos -lGenericParallelMaterialLaw-kokkos @TFEL_KOKKOS_LINKER_FLAGS@";
-+@Command "./test-kokkos test-kokkos-kokkos-host";
-+
-+// comparison with the `generic` interface (see compare.cxx)
-+@Command "sh ../build-libraries.sh @mfront@ config-kokkos-host.json";
-+@Command "@TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPMP_COMPARE_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
-+@Command "sh ../compare-all.sh ./compare kokkos";
+ @Command "@mfront@ --obuild --configuration-file=config-kokkos-host.json";
+ @Command "sh ../run-command.sh @TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPMP_TEST_KOKKOS_EXECUTION_SPACE=Kokkos::DefaultHostExecutionSpace -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-kokkos.cxx -o test-kokkos -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelUO2-kokkos -lGenericParallelInconel600-kokkos -lGenericParallelMaterialLaw-kokkos @TFEL_KOKKOS_LINKER_FLAGS@";
+ // default execution space of the host (see the `kokkos-host` configuration)
+@@ -16,6 +17,8 @@
+ @Command "sh ../build-libraries.sh @mfront@ config-kokkos-host.json";
+ @Command "sh ../run-command.sh @TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPMP_COMPARE_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
+ @Command "sh ../compare-all.sh ./compare kokkos --tolerance=1e-13";
 +// library also containing the functions of the `generic` interface
-+@Command "sh ../check-generic-functions.sh @mfront@ config-kokkos-host.json ./compare kokkos";
-+
-+@CleanFiles {"test-kokkos", "compare"};
++@Command "sh ../check-generic-functions.sh @mfront@ config-kokkos-host.json ./compare kokkos --tolerance=1e-13";
+ 
+ // compilation with the runtime checks disabled
+ @Command "sh ../build-no-runtime-checks.sh @mfront@ config-kokkos-host.json";
+@@ -23,4 +26,4 @@
+ @Command "./test-no-runtime-checks test-no-runtime-checks-kokkos-host";
+ 
+ @CleanFiles {"test-kokkos", "compare", "test-no-runtime-checks", "no-runtime-checks.json"};
+-@CleanDirectories {"include", "src"};
 +@CleanDirectories {"include", "src", "generic-functions"};
 diff --git a/test-suite/material-properties/generic-parallel/kokkos/test.check b/test-suite/material-properties/generic-parallel/kokkos/test.check
-new file mode 100644
-index 000000000..030671f19
---- /dev/null
+index 60cb224a2..f6fa9e27b 100644
+--- a/test-suite/material-properties/generic-parallel/kokkos/test.check
 +++ b/test-suite/material-properties/generic-parallel/kokkos/test.check
-@@ -0,0 +1,23 @@
-+@Requires {"mfront::material_property::generic-parallel_interface::supported_configuration::kokkos"};
-+
-+@Environment {"LD_LIBRARY_PATH": "src"};
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos.json ../PoissonRatioTest.mfront";
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos.json ../BoundsOrderTest.mfront";
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos.json ../Inconel600_YoungModulus.mfront";
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos.json ../Inconel600_YoungModulus-qt.mfront";
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos.json ../UO2_YoungModulus_Martin1989.mfront";
-+@Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos.json ../LinearDataInterpolationTest.mfront";
+@@ -7,6 +7,7 @@
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos.json ../Inconel600_YoungModulus-qt.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos.json ../UO2_YoungModulus_Martin1989.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-kokkos.json ../LinearDataInterpolationTest.mfront";
 +@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-kokkos.json ../MaterialLawCallTest.mfront";
-+@Command "@mfront@ --obuild --configuration-file=config-kokkos.json";
-+@Command "@TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPMP_TEST_BACKEND=kokkos -DMFRONT_GPMP_TEST_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-cxx.cxx -o test-kokkos -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelUO2-kokkos -lGenericParallelInconel600-kokkos -lGenericParallelMaterialLaw-kokkos @TFEL_KOKKOS_LINKER_FLAGS@";
-+@Command "./test-kokkos test-kokkos-kokkos";
-+
-+// comparison with the `generic` interface (see compare.cxx)
-+@Command "sh ../build-libraries.sh @mfront@ config-kokkos.json";
-+@Command "@TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPMP_COMPARE_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
-+@Command "sh ../compare-all.sh ./compare kokkos --tolerance=1e-13";
+ @Command "@mfront@ --obuild --configuration-file=config-kokkos.json";
+ @Command "sh ../run-command.sh @TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-kokkos.cxx -o test-kokkos -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelUO2-kokkos -lGenericParallelInconel600-kokkos -lGenericParallelMaterialLaw-kokkos @TFEL_KOKKOS_LINKER_FLAGS@";
+ // default execution space (see the `kokkos` configuration)
+@@ -16,6 +17,8 @@
+ @Command "sh ../build-libraries.sh @mfront@ config-kokkos.json";
+ @Command "sh ../run-command.sh @TFEL_KOKKOS_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_KOKKOS_CXX_FLAGS@ -DMFRONT_GPMP_COMPARE_USE_KOKKOS -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_KOKKOS_LINKER_FLAGS@";
+ @Command "sh ../compare-all.sh ./compare kokkos --tolerance=1e-13";
 +// library also containing the functions of the `generic` interface
 +@Command "sh ../check-generic-functions.sh @mfront@ config-kokkos.json ./compare kokkos --tolerance=1e-13";
-+
-+@CleanFiles {"test-kokkos", "compare"};
+ 
+ // compilation with the runtime checks disabled
+ @Command "sh ../build-no-runtime-checks.sh @mfront@ config-kokkos.json";
+@@ -23,4 +26,4 @@
+ @Command "./test-no-runtime-checks test-no-runtime-checks-kokkos";
+ 
+ @CleanFiles {"test-kokkos", "compare", "test-no-runtime-checks", "no-runtime-checks.json"};
+-@CleanDirectories {"include", "src"};
 +@CleanDirectories {"include", "src", "generic-functions"};
-diff --git a/test-suite/material-properties/generic-parallel/openacc-nvhpc-gpu/test.check b/test-suite/material-properties/generic-parallel/openacc-nvhpc-gpu/test.check
+diff --git a/test-suite/material-properties/generic-parallel/openacc-nvhpc-gpu/test-compile-only.check b/test-suite/material-properties/generic-parallel/openacc-nvhpc-gpu/test-compile-only.check
 new file mode 100644
-index 000000000..8a5e813e1
+index 000000000..74aa54b8d
 --- /dev/null
-+++ b/test-suite/material-properties/generic-parallel/openacc-nvhpc-gpu/test.check
++++ b/test-suite/material-properties/generic-parallel/openacc-nvhpc-gpu/test-compile-only.check
 @@ -0,0 +1,23 @@
++// Compilation of the tests of the openacc-nvhpc-gpu configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::material_property::generic-parallel_interface::supported_configuration::openacc-nvhpc-gpu"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src"};
 +@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openacc-nvhpc-gpu.json ../PoissonRatioTest.mfront";
@@ -8018,12 +8426,38 @@ index 000000000..8a5e813e1
 +@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openacc-nvhpc-gpu.json ../LinearDataInterpolationTest.mfront";
 +@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-openacc-nvhpc-gpu.json ../MaterialLawCallTest.mfront";
 +@Command "@mfront@ --obuild --configuration-file=config-openacc-nvhpc-gpu.json";
-+@Command "@TFEL_NVHPC_COMPILER@ -I @TFEL_INCLUDE_DIR@ -I include -O2 -march=native -acc=gpu -gpu=mem:unified --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_TEST_BACKEND=openacc ../test-cxx.cxx -o test-openacc -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-openacc -lGenericParallelInconel600-openacc -lGenericParallelMaterialLaw-openacc";
++@Command "@TFEL_NVHPC_COMPILER@ -I @TFEL_INCLUDE_DIR@ -I include -O2 -march=native -acc=gpu -gpu=mem:unified @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_TEST_BACKEND=openacc ../test-cxx.cxx -o test-openacc -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-openacc -lGenericParallelInconel600-openacc -lGenericParallelMaterialLaw-openacc";
++
++// comparison with the `generic` interface (see compare.cxx)
++@Command "sh ../build-libraries.sh @mfront@ config-openacc-nvhpc-gpu.json";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -acc=gpu -gpu=mem:unified @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl -lnvhpcmanaux";
++
++@CleanFiles {"test-openacc", "compare"};
++@CleanDirectories {"include", "src"};
+diff --git a/test-suite/material-properties/generic-parallel/openacc-nvhpc-gpu/test.check b/test-suite/material-properties/generic-parallel/openacc-nvhpc-gpu/test.check
+new file mode 100644
+index 000000000..11b85bf6b
+--- /dev/null
++++ b/test-suite/material-properties/generic-parallel/openacc-nvhpc-gpu/test.check
+@@ -0,0 +1,24 @@
++@Requires {"mfront::material_property::generic-parallel_interface::supported_configuration::openacc-nvhpc-gpu"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src"};
++@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openacc-nvhpc-gpu.json ../PoissonRatioTest.mfront";
++@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openacc-nvhpc-gpu.json ../BoundsOrderTest.mfront";
++@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openacc-nvhpc-gpu.json ../Inconel600_YoungModulus.mfront";
++@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openacc-nvhpc-gpu.json ../Inconel600_YoungModulus-qt.mfront";
++@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openacc-nvhpc-gpu.json ../UO2_YoungModulus_Martin1989.mfront";
++@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openacc-nvhpc-gpu.json ../LinearDataInterpolationTest.mfront";
++@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-openacc-nvhpc-gpu.json ../MaterialLawCallTest.mfront";
++@Command "@mfront@ --obuild --configuration-file=config-openacc-nvhpc-gpu.json";
++@Command "@TFEL_NVHPC_COMPILER@ -I @TFEL_INCLUDE_DIR@ -I include -O2 -march=native -acc=gpu -gpu=mem:unified @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_TEST_BACKEND=openacc ../test-cxx.cxx -o test-openacc -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-openacc -lGenericParallelInconel600-openacc -lGenericParallelMaterialLaw-openacc";
 +@Command "./test-openacc test-openacc-openacc-nvhpc-gpu";
 +
 +// comparison with the `generic` interface (see compare.cxx)
 +@Command "sh ../build-libraries.sh @mfront@ config-openacc-nvhpc-gpu.json";
-+@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -acc=gpu -gpu=mem:unified --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl -lnvhpcmanaux";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -acc=gpu -gpu=mem:unified @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl -lnvhpcmanaux";
 +@Command "sh ../compare-all.sh ./compare openacc --tolerance=1e-13";
 +// library also containing the functions of the `generic` interface
 +@Command "sh ../check-generic-functions.sh @mfront@ config-openacc-nvhpc-gpu.json ./compare openacc --tolerance=1e-13";
@@ -8098,13 +8532,17 @@ index 000000000..e3c8a3f47
 +
 +@CleanFiles {"test-openmp", "test-no-runtime-checks", "compare"};
 +@CleanDirectories {"include", "src", "generic-functions"};
-diff --git a/test-suite/material-properties/generic-parallel/openmp-offload-nvhpc-gpu/test.check b/test-suite/material-properties/generic-parallel/openmp-offload-nvhpc-gpu/test.check
+diff --git a/test-suite/material-properties/generic-parallel/openmp-offload-nvhpc-gpu/test-compile-only.check b/test-suite/material-properties/generic-parallel/openmp-offload-nvhpc-gpu/test-compile-only.check
 new file mode 100644
-index 000000000..5fb32863c
+index 000000000..49d8b90cb
 --- /dev/null
-+++ b/test-suite/material-properties/generic-parallel/openmp-offload-nvhpc-gpu/test.check
++++ b/test-suite/material-properties/generic-parallel/openmp-offload-nvhpc-gpu/test-compile-only.check
 @@ -0,0 +1,23 @@
++// Compilation of the tests of the openmp-offload-nvhpc-gpu configuration: the
++// libraries and the comparison program are compiled, but not run, since the
++// execution of the tests on the GPUs is disabled (see test.check).
 +@Requires {"mfront::material_property::generic-parallel_interface::supported_configuration::openmp-offload-nvhpc-gpu"};
++@Requires {"tfel::material_environment::no_gpu_runner"};
 +
 +@Environment {"LD_LIBRARY_PATH": "src"};
 +@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openmp-offload-nvhpc-gpu.json ../PoissonRatioTest.mfront";
@@ -8115,12 +8553,38 @@ index 000000000..5fb32863c
 +@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openmp-offload-nvhpc-gpu.json ../LinearDataInterpolationTest.mfront";
 +@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-openmp-offload-nvhpc-gpu.json ../MaterialLawCallTest.mfront";
 +@Command "@mfront@ --obuild --configuration-file=config-openmp-offload-nvhpc-gpu.json";
-+@Command "@TFEL_NVHPC_COMPILER@ -I @TFEL_INCLUDE_DIR@ -I include -O2 -march=native -mp=gpu -gpu=mem:managed --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_TEST_BACKEND=openmp ../test-cxx.cxx -o test-openmp -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-openmp -lGenericParallelInconel600-openmp -lGenericParallelMaterialLaw-openmp";
++@Command "@TFEL_NVHPC_COMPILER@ -I @TFEL_INCLUDE_DIR@ -I include -O2 -march=native -mp=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_TEST_BACKEND=openmp ../test-cxx.cxx -o test-openmp -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-openmp -lGenericParallelInconel600-openmp -lGenericParallelMaterialLaw-openmp";
++
++// comparison with the `generic` interface (see compare.cxx)
++@Command "sh ../build-libraries.sh @mfront@ config-openmp-offload-nvhpc-gpu.json";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -mp=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl -lnvhpcmanaux";
++
++@CleanFiles {"test-openmp", "compare"};
++@CleanDirectories {"include", "src"};
+diff --git a/test-suite/material-properties/generic-parallel/openmp-offload-nvhpc-gpu/test.check b/test-suite/material-properties/generic-parallel/openmp-offload-nvhpc-gpu/test.check
+new file mode 100644
+index 000000000..1e67148b8
+--- /dev/null
++++ b/test-suite/material-properties/generic-parallel/openmp-offload-nvhpc-gpu/test.check
+@@ -0,0 +1,24 @@
++@Requires {"mfront::material_property::generic-parallel_interface::supported_configuration::openmp-offload-nvhpc-gpu"};
++@Requires {"tfel::material_environment::gpu_runner"};
++
++@Environment {"LD_LIBRARY_PATH": "src"};
++@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openmp-offload-nvhpc-gpu.json ../PoissonRatioTest.mfront";
++@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openmp-offload-nvhpc-gpu.json ../BoundsOrderTest.mfront";
++@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openmp-offload-nvhpc-gpu.json ../Inconel600_YoungModulus.mfront";
++@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openmp-offload-nvhpc-gpu.json ../Inconel600_YoungModulus-qt.mfront";
++@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openmp-offload-nvhpc-gpu.json ../UO2_YoungModulus_Martin1989.mfront";
++@Command "@mfront@ --interface=generic-parallel --configuration-file=config-openmp-offload-nvhpc-gpu.json ../LinearDataInterpolationTest.mfront";
++@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-openmp-offload-nvhpc-gpu.json ../MaterialLawCallTest.mfront";
++@Command "@mfront@ --obuild --configuration-file=config-openmp-offload-nvhpc-gpu.json";
++@Command "@TFEL_NVHPC_COMPILER@ -I @TFEL_INCLUDE_DIR@ -I include -O2 -march=native -mp=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_TEST_BACKEND=openmp ../test-cxx.cxx -o test-openmp -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-openmp -lGenericParallelInconel600-openmp -lGenericParallelMaterialLaw-openmp";
 +@Command "./test-openmp test-openmp-openmp-offload-nvhpc-gpu";
 +
 +// comparison with the `generic` interface (see compare.cxx)
 +@Command "sh ../build-libraries.sh @mfront@ config-openmp-offload-nvhpc-gpu.json";
-+@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -mp=gpu -gpu=mem:managed --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl -lnvhpcmanaux";
++@Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -mp=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl -lnvhpcmanaux";
 +@Command "sh ../compare-all.sh ./compare openmp --tolerance=1e-13";
 +// library also containing the functions of the `generic` interface
 +@Command "sh ../check-generic-functions.sh @mfront@ config-openmp-offload-nvhpc-gpu.json ./compare openmp --tolerance=1e-13";
@@ -8129,7 +8593,7 @@ index 000000000..5fb32863c
 +@CleanDirectories {"include", "src", "generic-functions"};
 diff --git a/test-suite/material-properties/generic-parallel/raja-host/test.check b/test-suite/material-properties/generic-parallel/raja-host/test.check
 new file mode 100644
-index 000000000..1cb1d4ca3
+index 000000000..ee33936a4
 --- /dev/null
 +++ b/test-suite/material-properties/generic-parallel/raja-host/test.check
 @@ -0,0 +1,23 @@
@@ -8144,12 +8608,12 @@ index 000000000..1cb1d4ca3
 +@Command "@mfront@ --interface=generic-parallel --configuration-file=config-raja-host.json ../LinearDataInterpolationTest.mfront";
 +@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-raja-host.json ../MaterialLawCallTest.mfront";
 +@Command "@mfront@ --obuild --configuration-file=config-raja-host.json";
-+@Command "@TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPMP_TEST_BACKEND=raja -DMFRONT_GPMP_TEST_USE_RAJA -DMFRONT_GPMP_TEST_RAJA_EXECUTION_POLICY=mfront::generic_parallel::raja::DefaultHostExecutionPolicy -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-cxx.cxx -o test-raja -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelUO2-raja -lGenericParallelInconel600-raja -lGenericParallelMaterialLaw-raja @TFEL_RAJA_LINKER_FLAGS@";
++@Command "sh ../run-command.sh @TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPMP_TEST_BACKEND=raja -DMFRONT_GPMP_TEST_USE_RAJA -DMFRONT_GPMP_TEST_RAJA_EXECUTION_POLICY=mfront::generic_parallel::raja::DefaultHostExecutionPolicy -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-cxx.cxx -o test-raja -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelUO2-raja -lGenericParallelInconel600-raja -lGenericParallelMaterialLaw-raja @TFEL_RAJA_LINKER_FLAGS@";
 +@Command "./test-raja test-raja-raja-host";
 +
 +// comparison with the `generic` interface (see compare.cxx)
 +@Command "sh ../build-libraries.sh @mfront@ config-raja-host.json";
-+@Command "@TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPMP_COMPARE_USE_RAJA -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_RAJA_LINKER_FLAGS@";
++@Command "sh ../run-command.sh @TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPMP_COMPARE_USE_RAJA -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_RAJA_LINKER_FLAGS@";
 +@Command "sh ../compare-all.sh ./compare raja";
 +// library also containing the functions of the `generic` interface
 +@Command "sh ../check-generic-functions.sh @mfront@ config-raja-host.json ./compare raja";
@@ -8158,7 +8622,7 @@ index 000000000..1cb1d4ca3
 +@CleanDirectories {"include", "src", "generic-functions"};
 diff --git a/test-suite/material-properties/generic-parallel/raja/test.check b/test-suite/material-properties/generic-parallel/raja/test.check
 new file mode 100644
-index 000000000..348ee5238
+index 000000000..2519dcfbd
 --- /dev/null
 +++ b/test-suite/material-properties/generic-parallel/raja/test.check
 @@ -0,0 +1,23 @@
@@ -8173,12 +8637,12 @@ index 000000000..348ee5238
 +@Command "@mfront@ --interface=generic-parallel --configuration-file=config-raja.json ../LinearDataInterpolationTest.mfront";
 +@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-raja.json ../MaterialLawCallTest.mfront";
 +@Command "@mfront@ --obuild --configuration-file=config-raja.json";
-+@Command "@TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPMP_TEST_BACKEND=raja -DMFRONT_GPMP_TEST_USE_RAJA -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-cxx.cxx -o test-raja -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelUO2-raja -lGenericParallelInconel600-raja -lGenericParallelMaterialLaw-raja @TFEL_RAJA_LINKER_FLAGS@";
++@Command "sh ../run-command.sh @TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPMP_TEST_BACKEND=raja -DMFRONT_GPMP_TEST_USE_RAJA -I@TFEL_INCLUDE_DIR@ -Iinclude ../test-cxx.cxx -o test-raja -L@TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -Lsrc -lGenericParallelUO2-raja -lGenericParallelInconel600-raja -lGenericParallelMaterialLaw-raja @TFEL_RAJA_LINKER_FLAGS@";
 +@Command "./test-raja test-raja-raja";
 +
 +// comparison with the `generic` interface (see compare.cxx)
 +@Command "sh ../build-libraries.sh @mfront@ config-raja.json";
-+@Command "@TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPMP_COMPARE_USE_RAJA -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_RAJA_LINKER_FLAGS@";
++@Command "sh ../run-command.sh @TFEL_RAJA_CXX_COMPILER@ -O2 -std=c++@TFEL_CXX_STANDARD@ @TFEL_RAJA_CXX_FLAGS@ -DMFRONT_GPMP_COMPARE_USE_RAJA -I@TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl @TFEL_RAJA_LINKER_FLAGS@";
 +@Command "sh ../compare-all.sh ./compare raja --tolerance=1e-13";
 +// library also containing the functions of the `generic` interface
 +@Command "sh ../check-generic-functions.sh @mfront@ config-raja.json ./compare raja --tolerance=1e-13";
@@ -8186,52 +8650,21 @@ index 000000000..348ee5238
 +@CleanFiles {"test-raja", "compare"};
 +@CleanDirectories {"include", "src", "generic-functions"};
 diff --git a/test-suite/material-properties/generic-parallel/runtime.hxx b/test-suite/material-properties/generic-parallel/runtime.hxx
-index 1f7ec9988..5dd376691 100644
+index 1c9bd333b..8dcc72f42 100644
 --- a/test-suite/material-properties/generic-parallel/runtime.hxx
 +++ b/test-suite/material-properties/generic-parallel/runtime.hxx
-@@ -13,7 +13,16 @@
-  * macro is defined, the data are allocated in shared USM memory (or in host
-  * memory if the `MFRONT_GPMP_COMPARE_USE_HOST_MEMORY` macro is defined) and
-  * the computations are performed on the device selected by the default SYCL
-- * selector. Otherwise, the data are allocated in host memory.
-+ * selector. If the `MFRONT_GPMP_COMPARE_USE_KOKKOS` macro is defined,
-+ * Kokkos is initialized and the data are allocated in its shared memory
-+ * space (if any). If the `MFRONT_GPMP_COMPARE_USE_ARCANE` macro is
-+ * defined, the accelerator runtime of Arccore is initialized, the
-+ * computations are launched on a queue whose execution policy is given by
-+ * the `MFRONT_GPMP_COMPARE_ARCANE_QUEUE` environment variable (see
-+ * `getArcaneExecutionPolicy`) and the data are allocated in the unified
-+ * memory of Arccore. The `MFRONT_GPMP_COMPARE_USE_RAJA` macro makes the
-+ * execution policies of the `raja` backend available (see
-+ * `makeExecutionPolicy`). Otherwise, the data are allocated in host memory.
+@@ -22,7 +22,9 @@
+  * initialized). If the `MFRONT_GPMP_COMPARE_USE_KOKKOS` macro is
+  * defined, Kokkos is initialized, the computations are launched on the
+  * default instance of the execution space of the tested library and the data
+- * are allocated in the shared memory space of Kokkos. Otherwise, the data
++ * are allocated in the shared memory space of Kokkos. The
++ * `MFRONT_GPMP_COMPARE_USE_RAJA` macro makes the execution policies of the
++ * `raja` backend available (see `makeExecutionPolicy`). Otherwise, the data
+  * are allocated in host memory.
   *
   * \date   20/10/2026
-  */
-@@ -27,9 +36,22 @@
- #include <memory>
- #include <string>
- #include <algorithm>
--#if defined(MFRONT_GPMP_COMPARE_USE_SYCL)
-+#include <type_traits>
-+#if defined(MFRONT_GPMP_COMPARE_USE_KOKKOS)
-+#include <Kokkos_Core.hpp>
-+#include "MFront/GenericParallel/KokkosBackendExecutionPolicy.hxx"
-+#elif defined(MFRONT_GPMP_COMPARE_USE_SYCL)
- #include <sycl/sycl.hpp>
- #include "MFront/GenericParallel/SyclBackendExecutionPolicy.hxx"
-+#elif defined(MFRONT_GPMP_COMPARE_USE_ARCANE)
-+#include <string_view>
-+#include <arccore/common/accelerator/Runner.h>
-+#include <arccore/accelerator/AcceleratorInitializer.h>
-+#include <arccore/common/MemoryUtils.h>
-+#include <arccore/common/IMemoryAllocator.h>
-+#include <arccore/common/AllocatedMemoryInfo.h>
-+#include <arccore/common/MemoryAllocationArgs.h>
-+#include "MFront/GenericParallel/ArcaneBackendExecutionPolicy.hxx"
- #elif defined(__HIP__) || defined(MFRONT_GPMP_COMPARE_USE_HIP)
- #include <hip/hip_runtime.h>
- #include "MFront/GenericParallel/HIPBackendExecutionPolicy.hxx"
-@@ -39,15 +61,53 @@
+@@ -61,8 +63,13 @@
  #include "MFront/GenericParallel/CUDABackendExecutionPolicy.hxx"
  #define GPU_API(f) cuda##f
  #endif
@@ -8245,262 +8678,20 @@ index 1f7ec9988..5dd376691 100644
  
  [[noreturn]] static void fail(const std::string& msg) {
    std::fprintf(stderr, "%s\n", msg.c_str());
-   std::exit(EXIT_FAILURE);
- }
- 
--#if defined(MFRONT_GPMP_COMPARE_USE_SYCL)
-+#if defined(MFRONT_GPMP_COMPARE_USE_KOKKOS)
-+
-+//! \brief initialization of Kokkos
-+struct Runtime {
-+  Kokkos::ScopeGuard guard;
-+};
-+
-+//! \brief memory space of the data
-+using MemorySpace = std::conditional_t<Kokkos::has_shared_space,
-+                                       Kokkos::SharedSpace,
-+                                       Kokkos::HostSpace>;
-+
-+template <typename T>
-+static T* allocate(const std::size_t n) {
-+  return static_cast<T*>(Kokkos::kokkos_malloc<MemorySpace>(
-+      std::max<std::size_t>(n, 1) * sizeof(T)));
-+}
-+
-+template <typename T>
-+static void deallocate(T* const p, const std::size_t) {
-+  Kokkos::kokkos_free<MemorySpace>(p);
-+}
-+
-+static void synchronize() { Kokkos::fence(); }
-+
-+/*!
-+ * \return the execution policy of the synchronous computations: the default
-+ * policy (default instance of the execution space)
-+ */
-+static const mfront_gp_AbstractBackendExecutionPolicy* executionPolicy() {
-+  return nullptr;
-+}
-+
-+#elif defined(MFRONT_GPMP_COMPARE_USE_SYCL)
- 
- //! \brief nothing to initialize
- struct Runtime {};
-@@ -83,7 +143,10 @@ static T* allocate(const std::size_t n) {
-   return p;
- }
- 
--static void deallocate(void* const p) { std::free(p); }
-+template <typename T>
-+static void deallocate(T* const p, const std::size_t) {
-+  std::free(p);
-+}
- 
- #else /* defined(MFRONT_GPMP_COMPARE_USE_HOST_MEMORY) */
- 
-@@ -97,7 +160,10 @@ static T* allocate(const std::size_t n) {
-   return p;
- }
- 
--static void deallocate(void* const p) { ::sycl::free(p, getQueue()); }
-+template <typename T>
-+static void deallocate(T* const p, const std::size_t) {
-+  ::sycl::free(p, getQueue());
-+}
- 
- #endif /* defined(MFRONT_GPMP_COMPARE_USE_HOST_MEMORY) */
- 
-@@ -113,6 +179,121 @@ static const mfront_gp_AbstractBackendExecutionPolicy* executionPolicy() {
-   return &p;
- }
- 
-+#elif defined(MFRONT_GPMP_COMPARE_USE_ARCANE)
-+
-+/*!
-+ * \return the execution policy of the queue of the tests, given by the
-+ * `MFRONT_GPMP_COMPARE_ARCANE_QUEUE` environment variable: `cuda`, `hip` or
-+ * `sycl` (queue of the GPU, the default, if Arccore is built with CUDA, HIP
-+ * or SYCL), `thread` (the default otherwise) or `sequential`
-+ */
-+static Arcane::Accelerator::eExecutionPolicy getArcaneExecutionPolicy() {
-+  using Arcane::Accelerator::eExecutionPolicy;
-+  const auto* const e = std::getenv("MFRONT_GPMP_COMPARE_ARCANE_QUEUE");
-+#if defined(ARCCORE_HAS_CUDA)
-+  const auto q = std::string_view{e == nullptr ? "cuda" : e};
-+#elif defined(ARCCORE_HAS_HIP)
-+  const auto q = std::string_view{e == nullptr ? "hip" : e};
-+#elif defined(ARCCORE_HAS_SYCL)
-+  const auto q = std::string_view{e == nullptr ? "sycl" : e};
-+#else
-+  const auto q = std::string_view{e == nullptr ? "thread" : e};
-+#endif
-+  if (q == "cuda") {
-+    return eExecutionPolicy::CUDA;
-+  }
-+  if (q == "hip") {
-+    return eExecutionPolicy::HIP;
-+  }
-+  if (q == "sycl") {
-+    return eExecutionPolicy::SYCL;
-+  }
-+  if (q == "thread") {
-+    return eExecutionPolicy::Thread;
-+  }
-+  if (q == "sequential") {
-+    return eExecutionPolicy::Sequential;
-+  }
-+  fail("invalid queue '" + std::string{q} + "'");
-+}
-+
-+/*!
-+ * \brief initialization of the accelerator runtime of Arccore (4 threads
-+ * for the `Thread` queues), runner and queue of the tests, and execution
-+ * policy on this queue. The members are destroyed before the runtime is
-+ * finalized.
-+ */
-+struct Runtime {
-+  Runtime()
-+      : runner(getArcaneExecutionPolicy()),
-+        queue(Arcane::Accelerator::makeQueue(this->runner)),
-+        policy(this->queue) {
-+    Runtime::current = this;
-+  }
-+  Runtime(Runtime&&) = delete;
-+  Runtime(const Runtime&) = delete;
-+  Runtime& operator=(Runtime&&) = delete;
-+  Runtime& operator=(const Runtime&) = delete;
-+  ~Runtime() { Runtime::current = nullptr; }
-+  Arcane::Accelerator::AcceleratorInitializer initializer{true, 4};
-+  Arcane::Accelerator::Runner runner;
-+  Arcane::Accelerator::RunQueue queue;
-+  mfront::generic_parallel::ArcaneBackendExecutionPolicy policy;
-+  //! \brief runtime of the program
-+  static inline Runtime* current = nullptr;
-+};
-+
-+//! \return the queue of the tests
-+static Arcane::Accelerator::RunQueue& getQueue() {
-+  if (Runtime::current == nullptr) {
-+    fail("the runtime of Arccore is not initialized");
-+  }
-+  return Runtime::current->queue;
-+}
-+
-+//! \return the allocator of the unified memory of Arccore
-+static Arcane::IMemoryAllocator* getUnifiedMemoryAllocator() {
-+  return Arcane::MemoryUtils::getAllocator(
-+      Arcane::eMemoryResource::UnifiedMemory);
-+}
-+
-+//! \return the size in bytes of a block of `n` values (at least one)
-+template <typename T>
-+static Arcane::Int64 getAllocationSize(const std::size_t n) {
-+  return static_cast<Arcane::Int64>(std::max<std::size_t>(n, 1) * sizeof(T));
-+}
-+
-+//! \brief data in the unified memory of Arccore, accessible by all the queues
-+template <typename T>
-+static T* allocate(const std::size_t n) {
-+  auto* const p = static_cast<T*>(
-+      getUnifiedMemoryAllocator()
-+          ->allocate(Arcane::MemoryAllocationArgs{}, getAllocationSize<T>(n))
-+          .baseAddress());
-+  if (p == nullptr) {
-+    fail("allocation failed");
-+  }
-+  return p;
-+}
-+
-+//! \brief the allocators of Arccore take the size of the block to free it
-+template <typename T>
-+static void deallocate(T* const p, const std::size_t n) {
-+  getUnifiedMemoryAllocator()->deallocate(
-+      Arcane::MemoryAllocationArgs{},
-+      Arcane::AllocatedMemoryInfo(p, getAllocationSize<T>(n)));
-+}
-+
-+static void synchronize() { getQueue().barrier(); }
-+
-+/*!
-+ * \return the execution policy of the synchronous computations, on the
-+ * queue of the tests (the `arcane` backend has no default policy)
-+ */
-+static const mfront_gp_AbstractBackendExecutionPolicy* executionPolicy() {
-+  return &(Runtime::current->policy);
-+}
-+
- #elif defined(GPU_API)
- 
- //! \brief nothing to initialize
-@@ -131,7 +312,10 @@ static T* allocate(const std::size_t n) {
-   return p;
- }
- 
--static void deallocate(void* const p) { check(GPU_API(Free)(p)); }
-+template <typename T>
-+static void deallocate(T* const p, const std::size_t) {
-+  check(GPU_API(Free)(p));
-+}
- 
- static void synchronize() { check(GPU_API(DeviceSynchronize)()); }
- 
-@@ -158,7 +342,10 @@ static T* allocate(const std::size_t n) {
-   return p;
- }
- 
--static void deallocate(void* const p) { std::free(p); }
-+template <typename T>
-+static void deallocate(T* const p, const std::size_t) {
-+  std::free(p);
-+}
- 
- static void synchronize() {}
- 
-@@ -175,8 +362,8 @@ static const mfront_gp_AbstractBackendExecutionPolicy* executionPolicy() {
- /*!
-  * \return an execution policy whose identifier is the one expected by the
-  * tested library (`<name>_generic_parallel_execution_policy` symbol), with
-- * the given common options, on the queue of the tests with SYCL and on the
-- * default queue otherwise. The program fails if the identifier is
-+ * the given common options, on the queue of the tests with SYCL and Arcane
-+ * and on the default queue otherwise. The program fails if the identifier is
-  * not the one of a policy available in this program.
-  * \param[in] identifier: identifier of the policy
-  * \param[in] o: common options
-@@ -189,10 +376,31 @@ makeExecutionPolicy(
+@@ -387,6 +394,12 @@ makeExecutionPolicy(
    if (identifier == mgp::ParallelSTLBackendExecutionPolicy::identifier()) {
      return std::make_unique<mgp::ParallelSTLBackendExecutionPolicy>(o);
    }
--#if defined(MFRONT_GPMP_COMPARE_USE_SYCL)
 +  if (identifier == mgp::OpenMPBackendExecutionPolicy::identifier()) {
 +    return std::make_unique<mgp::OpenMPBackendExecutionPolicy>(o);
 +  }
 +  if (identifier == mgp::OpenACCBackendExecutionPolicy::identifier()) {
 +    return std::make_unique<mgp::OpenACCBackendExecutionPolicy>(o);
 +  }
-+#if defined(MFRONT_GPMP_COMPARE_USE_KOKKOS)
-+  using Default = Kokkos::DefaultExecutionSpace;
-+  using Host = Kokkos::DefaultHostExecutionSpace;
-+  if (identifier == mgp::KokkosBackendExecutionPolicy<Default>::identifier()) {
-+    return std::make_unique<mgp::KokkosBackendExecutionPolicy<Default>>(
-+        mgp::KokkosBackendExecutionOptions<Default>{.common_options = o});
-+  }
-+  if (identifier == mgp::KokkosBackendExecutionPolicy<Host>::identifier()) {
-+    return std::make_unique<mgp::KokkosBackendExecutionPolicy<Host>>(
-+        mgp::KokkosBackendExecutionOptions<Host>{.common_options = o});
-+  }
-+#elif defined(MFRONT_GPMP_COMPARE_USE_SYCL)
+ #if defined(MFRONT_GPMP_COMPARE_USE_SYCL)
    if (identifier == mgp::SyclBackendExecutionPolicy::identifier()) {
      return std::make_unique<mgp::SyclBackendExecutionPolicy>(getQueue(), o);
-   }
-+#elif defined(MFRONT_GPMP_COMPARE_USE_ARCANE)
-+  if (identifier == mgp::ArcaneBackendExecutionPolicy::identifier()) {
-+    return std::make_unique<mgp::ArcaneBackendExecutionPolicy>(getQueue(), o);
-+  }
- #elif defined(__HIP__) || defined(MFRONT_GPMP_COMPARE_USE_HIP)
-   if (identifier == mgp::HIPBackendExecutionPolicy::identifier()) {
-     return std::make_unique<mgp::HIPBackendExecutionPolicy>(
-@@ -203,6 +411,21 @@ makeExecutionPolicy(
+@@ -416,6 +429,21 @@ makeExecutionPolicy(
      return std::make_unique<mgp::CUDABackendExecutionPolicy>(
          mgp::CUDABackendExecutionOptions{.common_options = o});
    }
@@ -8607,21 +8798,33 @@ index 88cee232b..e5898aff0 100644
 \ No newline at end of file
 +@CleanDirectories {"include", "src", "generic-functions"};
 \ No newline at end of file
-diff --git a/test-suite/material-properties/generic-parallel/stlpar-parunseq-nvhpc-gpu/test.check b/test-suite/material-properties/generic-parallel/stlpar-parunseq-nvhpc-gpu/test.check
-index 57f4cafa0..c69ae41e1 100644
---- a/test-suite/material-properties/generic-parallel/stlpar-parunseq-nvhpc-gpu/test.check
-+++ b/test-suite/material-properties/generic-parallel/stlpar-parunseq-nvhpc-gpu/test.check
-@@ -7,6 +7,7 @@
+diff --git a/test-suite/material-properties/generic-parallel/stlpar-parunseq-nvhpc-gpu/test-compile-only.check b/test-suite/material-properties/generic-parallel/stlpar-parunseq-nvhpc-gpu/test-compile-only.check
+index 5c0ec7f09..810171502 100644
+--- a/test-suite/material-properties/generic-parallel/stlpar-parunseq-nvhpc-gpu/test-compile-only.check
++++ b/test-suite/material-properties/generic-parallel/stlpar-parunseq-nvhpc-gpu/test-compile-only.check
+@@ -11,6 +11,7 @@
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-stlpar-parunseq-nvhpc-gpu.json ../Inconel600_YoungModulus-qt.mfront";
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-stlpar-parunseq-nvhpc-gpu.json ../UO2_YoungModulus_Martin1989.mfront";
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-stlpar-parunseq-nvhpc-gpu.json ../LinearDataInterpolationTest.mfront";
 +@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-stlpar-parunseq-nvhpc-gpu.json ../MaterialLawCallTest.mfront";
  @Command "@mfront@ --obuild --configuration-file=config-stlpar-parunseq-nvhpc-gpu.json";
- @Command "@TFEL_NVHPC_COMPILER@ -I @TFEL_INCLUDE_DIR@ -I include -O2 -march=native -stdpar=gpu -gpu=mem:managed --std=c++@TFEL_CXX_STANDARD@ ../test-cxx.cxx -o test-stlpar -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-stlpar -lGenericParallelInconel600-stlpar -lGenericParallelMaterialLaw-stlpar";
+ @Command "@TFEL_NVHPC_COMPILER@ -I @TFEL_INCLUDE_DIR@ -I include -O2 -march=native -stdpar=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ ../test-cxx.cxx -o test-stlpar -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-stlpar -lGenericParallelInconel600-stlpar -lGenericParallelMaterialLaw-stlpar";
+ 
+diff --git a/test-suite/material-properties/generic-parallel/stlpar-parunseq-nvhpc-gpu/test.check b/test-suite/material-properties/generic-parallel/stlpar-parunseq-nvhpc-gpu/test.check
+index d0bc5ce13..95e4287a9 100644
+--- a/test-suite/material-properties/generic-parallel/stlpar-parunseq-nvhpc-gpu/test.check
++++ b/test-suite/material-properties/generic-parallel/stlpar-parunseq-nvhpc-gpu/test.check
+@@ -8,6 +8,7 @@
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-stlpar-parunseq-nvhpc-gpu.json ../Inconel600_YoungModulus-qt.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-stlpar-parunseq-nvhpc-gpu.json ../UO2_YoungModulus_Martin1989.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-stlpar-parunseq-nvhpc-gpu.json ../LinearDataInterpolationTest.mfront";
++@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-stlpar-parunseq-nvhpc-gpu.json ../MaterialLawCallTest.mfront";
+ @Command "@mfront@ --obuild --configuration-file=config-stlpar-parunseq-nvhpc-gpu.json";
+ @Command "@TFEL_NVHPC_COMPILER@ -I @TFEL_INCLUDE_DIR@ -I include -O2 -march=native -stdpar=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ ../test-cxx.cxx -o test-stlpar -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-stlpar -lGenericParallelInconel600-stlpar -lGenericParallelMaterialLaw-stlpar";
  @Command "./test-stlpar test-stlpar-parunseq-nvhpc";
-@@ -15,6 +16,8 @@
+@@ -16,6 +17,8 @@
  @Command "sh ../build-libraries.sh @mfront@ config-stlpar-parunseq-nvhpc-gpu.json";
- @Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -stdpar=gpu -gpu=mem:managed --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
+ @Command "@TFEL_NVHPC_COMPILER@ -O2 -march=native -stdpar=gpu -gpu=mem:managed @TFEL_NVHPC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@ -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
  @Command "sh ../compare-all.sh ./compare stlpar --tolerance=1e-13";
 +// library also containing the functions of the `generic` interface
 +@Command "sh ../check-generic-functions.sh @mfront@ config-stlpar-parunseq-nvhpc-gpu.json ./compare stlpar --tolerance=1e-13";
@@ -8689,11 +8892,11 @@ index dee860566..dbfbd4677 100644
 \ No newline at end of file
 +@CleanDirectories {"include", "src", "generic-functions"};
 \ No newline at end of file
-diff --git a/test-suite/material-properties/generic-parallel/sycl-gpu-acpp-2/test.check b/test-suite/material-properties/generic-parallel/sycl-gpu-acpp-2/test.check
-index 085dee0d3..15673e4fb 100644
---- a/test-suite/material-properties/generic-parallel/sycl-gpu-acpp-2/test.check
-+++ b/test-suite/material-properties/generic-parallel/sycl-gpu-acpp-2/test.check
-@@ -7,6 +7,7 @@
+diff --git a/test-suite/material-properties/generic-parallel/sycl-gpu-acpp-2/test-compile-only.check b/test-suite/material-properties/generic-parallel/sycl-gpu-acpp-2/test-compile-only.check
+index 918d41960..2bd1154ff 100644
+--- a/test-suite/material-properties/generic-parallel/sycl-gpu-acpp-2/test-compile-only.check
++++ b/test-suite/material-properties/generic-parallel/sycl-gpu-acpp-2/test-compile-only.check
+@@ -12,6 +12,7 @@
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp-2.json ../Inconel600_YoungModulus-qt.mfront";
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp-2.json ../UO2_YoungModulus_Martin1989.mfront";
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp-2.json ../LinearDataInterpolationTest.mfront";
@@ -8701,7 +8904,19 @@ index 085dee0d3..15673e4fb 100644
  @Command "@mfront@ --obuild --configuration-file=config-sycl-default-acpp-2.json";
  
  @Command "@TFEL_ACPP_COMPILER@ -I @TFEL_INCLUDE_DIR@ -DTFEL_SYCL_DEVICE=1 -DTFEL_SYCL_USM_ALLOCATOR=1 -I include -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ ../test-sycl-usm.cxx -o test-sycl-usm-1-1 -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-sycl -lGenericParallelInconel600-sycl -lGenericParallelMaterialLaw-sycl";
-@@ -19,6 +20,10 @@
+diff --git a/test-suite/material-properties/generic-parallel/sycl-gpu-acpp-2/test.check b/test-suite/material-properties/generic-parallel/sycl-gpu-acpp-2/test.check
+index 450a94871..bedf2c588 100644
+--- a/test-suite/material-properties/generic-parallel/sycl-gpu-acpp-2/test.check
++++ b/test-suite/material-properties/generic-parallel/sycl-gpu-acpp-2/test.check
+@@ -8,6 +8,7 @@
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp-2.json ../Inconel600_YoungModulus-qt.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp-2.json ../UO2_YoungModulus_Martin1989.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp-2.json ../LinearDataInterpolationTest.mfront";
++@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-sycl-default-acpp-2.json ../MaterialLawCallTest.mfront";
+ @Command "@mfront@ --obuild --configuration-file=config-sycl-default-acpp-2.json";
+ 
+ @Command "@TFEL_ACPP_COMPILER@ -I @TFEL_INCLUDE_DIR@ -DTFEL_SYCL_DEVICE=1 -DTFEL_SYCL_USM_ALLOCATOR=1 -I include -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ ../test-sycl-usm.cxx -o test-sycl-usm-1-1 -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-sycl -lGenericParallelInconel600-sycl -lGenericParallelMaterialLaw-sycl";
+@@ -20,6 +21,10 @@
  @Command "sh ../build-libraries.sh @mfront@ config-sycl-default-acpp-2.json";
  @Command "@TFEL_ACPP_COMPILER@ -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_COMPARE_USE_SYCL -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
  @Command "sh ../compare-all.sh ./compare sycl --tolerance=1e-13";
@@ -8716,11 +8931,11 @@ index 085dee0d3..15673e4fb 100644
 +@CleanFiles {"test-sycl-device", "test-sycl-usm-1-1", "compare", "compare-host"};
 +@CleanDirectories {"include", "src", "generic-functions"};
 \ No newline at end of file
-diff --git a/test-suite/material-properties/generic-parallel/sycl-gpu-acpp/test.check b/test-suite/material-properties/generic-parallel/sycl-gpu-acpp/test.check
-index 7c1402b3d..014b4fb5b 100644
---- a/test-suite/material-properties/generic-parallel/sycl-gpu-acpp/test.check
-+++ b/test-suite/material-properties/generic-parallel/sycl-gpu-acpp/test.check
-@@ -7,6 +7,7 @@
+diff --git a/test-suite/material-properties/generic-parallel/sycl-gpu-acpp/test-compile-only.check b/test-suite/material-properties/generic-parallel/sycl-gpu-acpp/test-compile-only.check
+index fc36c51a9..c1445dcbc 100644
+--- a/test-suite/material-properties/generic-parallel/sycl-gpu-acpp/test-compile-only.check
++++ b/test-suite/material-properties/generic-parallel/sycl-gpu-acpp/test-compile-only.check
+@@ -11,6 +11,7 @@
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp.json ../Inconel600_YoungModulus-qt.mfront";
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp.json ../UO2_YoungModulus_Martin1989.mfront";
  @Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp.json ../LinearDataInterpolationTest.mfront";
@@ -8728,7 +8943,19 @@ index 7c1402b3d..014b4fb5b 100644
  @Command "@mfront@ --obuild --configuration-file=config-sycl-default-acpp.json";
  
  @Command "@TFEL_ACPP_COMPILER@ -DTFEL_SYCL_DEVICE=1 -I @TFEL_INCLUDE_DIR@ -I include -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ ../test-sycl.cxx -o test-sycl -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-sycl -lGenericParallelInconel600-sycl -lGenericParallelMaterialLaw-sycl";
-@@ -25,8 +26,10 @@
+diff --git a/test-suite/material-properties/generic-parallel/sycl-gpu-acpp/test.check b/test-suite/material-properties/generic-parallel/sycl-gpu-acpp/test.check
+index dcd66c532..222fccde9 100644
+--- a/test-suite/material-properties/generic-parallel/sycl-gpu-acpp/test.check
++++ b/test-suite/material-properties/generic-parallel/sycl-gpu-acpp/test.check
+@@ -8,6 +8,7 @@
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp.json ../Inconel600_YoungModulus-qt.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp.json ../UO2_YoungModulus_Martin1989.mfront";
+ @Command "@mfront@ --interface=generic-parallel --configuration-file=config-sycl-default-acpp.json ../LinearDataInterpolationTest.mfront";
++@Command "@mfront@ --search-path=.. --interface=generic-parallel --configuration-file=config-sycl-default-acpp.json ../MaterialLawCallTest.mfront";
+ @Command "@mfront@ --obuild --configuration-file=config-sycl-default-acpp.json";
+ 
+ @Command "@TFEL_ACPP_COMPILER@ -DTFEL_SYCL_DEVICE=1 -I @TFEL_INCLUDE_DIR@ -I include -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ ../test-sycl.cxx -o test-sycl -L @TFEL_LIBRARY_DIR@ -lTFELTests -lMFrontGenericParallelRuntime -L src -lGenericParallelUO2-sycl -lGenericParallelInconel600-sycl -lGenericParallelMaterialLaw-sycl";
+@@ -26,8 +27,10 @@
  @Command "sh ../build-libraries.sh @mfront@ config-sycl-default-acpp.json";
  @Command "@TFEL_ACPP_COMPILER@ -O2 -march=native --std=c++@TFEL_CXX_STANDARD@ -DMFRONT_GPMP_COMPARE_USE_SYCL -I @TFEL_INCLUDE_DIR@ ../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
  @Command "sh ../compare-all.sh ./compare sycl --tolerance=1e-13";
@@ -8742,6 +8969,18 @@ index 7c1402b3d..014b4fb5b 100644
 \ No newline at end of file
 +@CleanDirectories {"include", "src", "generic-functions"};
 \ No newline at end of file
+diff --git a/test-suite/material-properties/generic-parallel/test-arcane.cxx b/test-suite/material-properties/generic-parallel/test-arcane.cxx
+index e71fb296c..010ea566e 100644
+--- a/test-suite/material-properties/generic-parallel/test-arcane.cxx
++++ b/test-suite/material-properties/generic-parallel/test-arcane.cxx
+@@ -50,6 +50,7 @@
+ #include "Inconel600_YoungModulus_qt-generic-parallel-arcane.hxx"
+ #include "UO2_YoungModulus_Martin1989-generic-parallel-arcane.hxx"
+ #include "LinearDataInterpolationTest-generic-parallel-arcane.hxx"
++#include "MaterialLawCallTest-generic-parallel-arcane.hxx"
+ 
+ //! \brief name of the backend
+ #define MFRONT_GPMP_TEST_BACKEND_NAME "arcane"
 diff --git a/test-suite/material-properties/generic-parallel/test-cuda.cu b/test-suite/material-properties/generic-parallel/test-cuda.cu
 index 424b02e20..da21904df 100644
 --- a/test-suite/material-properties/generic-parallel/test-cuda.cu
@@ -8755,44 +8994,19 @@ index 424b02e20..da21904df 100644
  /*!
   * \brief kernel writing the given values after a delay, so that the
 diff --git a/test-suite/material-properties/generic-parallel/test-cxx.cxx b/test-suite/material-properties/generic-parallel/test-cxx.cxx
-index 1b543ea6e..e998240ff 100644
+index 1b543ea6e..df56946cf 100644
 --- a/test-suite/material-properties/generic-parallel/test-cxx.cxx
 +++ b/test-suite/material-properties/generic-parallel/test-cxx.cxx
-@@ -18,7 +18,45 @@
+@@ -18,7 +18,20 @@
  #include <iostream>
  #include <string>
  #include <string_view>
 +#include <stdexcept>
 +#include <type_traits>
-+#ifdef MFRONT_GPMP_TEST_USE_KOKKOS
-+#include <Kokkos_Core.hpp>
-+#ifdef KOKKOS_ENABLE_CUDA
-+#include <cuda_runtime.h>
-+#endif /* KOKKOS_ENABLE_CUDA */
-+#include "MFront/GenericParallel/KokkosBackendExecutionPolicy.hxx"
-+#endif /* MFRONT_GPMP_TEST_USE_KOKKOS */
 +#ifdef MFRONT_GPMP_TEST_USE_RAJA
 +#include "MFront/GenericParallel/RAJAExecutionPolicy.hxx"
 +#include "MFront/GenericParallel/RAJABackendExecutionPolicy.hxx"
 +#endif /* MFRONT_GPMP_TEST_USE_RAJA */
-+#ifdef MFRONT_GPMP_TEST_USE_ARCANE
-+#include <cstdlib>
-+#include <arccore/common/accelerator/Runner.h>
-+#include <arccore/accelerator/AcceleratorInitializer.h>
-+#include <arccore/common/MemoryUtils.h>
-+#include <arccore/common/IMemoryAllocator.h>
-+#include <arccore/common/AllocatedMemoryInfo.h>
-+#include <arccore/common/MemoryAllocationArgs.h>
-+#include "MFront/GenericParallel/ArcaneBackendExecutionPolicy.hxx"
-+// runtime of the GPU of Arccore (stack size of the threads)
-+#if defined(ARCCORE_HAS_CUDA)
-+#include <cuda_runtime.h>
-+#define MFRONT_GPMP_TEST_ARCANE_GPU_API(f) cuda##f
-+#elif defined(ARCCORE_HAS_HIP)
-+#include <hip/hip_runtime.h>
-+#define MFRONT_GPMP_TEST_ARCANE_GPU_API(f) hip##f
-+#endif
-+#endif /* MFRONT_GPMP_TEST_USE_ARCANE */
  #include "MFront/GenericParallel/ParallelSTLBackendExecutionPolicy.hxx"
 +#include "MFront/GenericParallel/OpenMPBackendExecutionPolicy.hxx"
 +#include "MFront/GenericParallel/OpenACCBackendExecutionPolicy.hxx"
@@ -8804,7 +9018,7 @@ index 1b543ea6e..e998240ff 100644
  
  #include "TFEL/Tests/TestCase.hxx"
  #include "TFEL/Tests/TestProxy.hxx"
-@@ -26,10 +64,18 @@
+@@ -26,10 +39,14 @@
  
  #include "MFront/GenericMaterialProperty/MaterialProperty.h"
  
@@ -8813,52 +9027,23 @@ index 1b543ea6e..e998240ff 100644
 -// The arrays are allocated by `std::vector` (on the host, or in managed
 -// memory with `nvc++ -gpu=mem:managed`).
 +// This test is shared by the backends based on the C++ programming model
-+// (`stlpar`, `openmp`, `openacc`, `kokkos`, `raja`, `arcane`), selected by
-+// the `MFRONT_GPMP_TEST_BACKEND` macro (`stlpar` by default). The arrays are
++// (`stlpar`, `openmp`, `openacc` and `raja`), selected by the
++// `MFRONT_GPMP_TEST_BACKEND` macro (`stlpar` by default). The arrays are
 +// allocated by `std::vector` (on the host, or in managed memory with
-+// `nvc++ -gpu=mem:managed`), in the shared memory space of Kokkos if the
-+// `MFRONT_GPMP_TEST_USE_KOKKOS` macro is defined, in the managed memory
-+// of the resource of camp of the execution policy of RAJA if the
-+// `MFRONT_GPMP_TEST_USE_RAJA` macro is defined, or in managed memory if the
-+// `MFRONT_GPMP_TEST_USE_ARCANE` macro is defined and Arccore is built with
-+// CUDA. With Arcane, the execution policy of the queue of the tests is given
-+// by the `MFRONT_GPMP_TEST_ARCANE_QUEUE` environment variable (see
-+// `ArcaneTestRuntime`).
++// `nvc++ -gpu=mem:managed`), or in the managed memory of the resource of
++// camp of the execution policy of RAJA if the `MFRONT_GPMP_TEST_USE_RAJA`
++// macro is defined. The `kokkos` and `arcane` backends have their own tests
++// (see `test-kokkos.cxx` and `test-arcane.cxx`).
  #ifndef MFRONT_GPMP_TEST_BACKEND
  #define MFRONT_GPMP_TEST_BACKEND stlpar
  #endif /* MFRONT_GPMP_TEST_BACKEND */
-@@ -48,34 +94,286 @@
+@@ -48,14 +65,114 @@
  #include MFRONT_GPMP_TEST_HEADER(Inconel600_YoungModulus_qt)
  #include MFRONT_GPMP_TEST_HEADER(UO2_YoungModulus_Martin1989)
  #include MFRONT_GPMP_TEST_HEADER(LinearDataInterpolationTest)
 +#include MFRONT_GPMP_TEST_HEADER(MaterialLawCallTest)
  
-+#ifdef MFRONT_GPMP_TEST_USE_KOKKOS
-+// execution space of the material properties (`execution_space` option of
-+// the backend)
-+#ifndef MFRONT_GPMP_TEST_KOKKOS_EXECUTION_SPACE
-+#define MFRONT_GPMP_TEST_KOKKOS_EXECUTION_SPACE Kokkos::DefaultExecutionSpace
-+#endif /* MFRONT_GPMP_TEST_KOKKOS_EXECUTION_SPACE */
-+//! \brief allocator in the shared memory space of Kokkos
-+template <typename T>
-+struct TestAllocator {
-+  using value_type = T;
-+  TestAllocator() = default;
-+  template <typename T2>
-+  TestAllocator(const TestAllocator<T2>&) noexcept {}
-+  T* allocate(const std::size_t n) {
-+    return static_cast<T*>(
-+        Kokkos::kokkos_malloc<Kokkos::SharedSpace>(n * sizeof(T)));
-+  }
-+  void deallocate(T* const p, const std::size_t) noexcept {
-+    Kokkos::kokkos_free<Kokkos::SharedSpace>(p);
-+  }
-+  template <typename T2>
-+  bool operator==(const TestAllocator<T2>&) const noexcept {
-+    return true;
-+  }
-+};
-+#elif defined(MFRONT_GPMP_TEST_USE_RAJA)
++#if defined(MFRONT_GPMP_TEST_USE_RAJA)
 +// execution policy of the material properties (`execution_policy` option of
 +// the backend)
 +#ifndef MFRONT_GPMP_TEST_RAJA_EXECUTION_POLICY
@@ -8909,106 +9094,10 @@ index 1b543ea6e..e998240ff 100644
 +    return true;
 +  }
 +};
-+#elif defined(MFRONT_GPMP_TEST_USE_ARCANE)
-+/*!
-+ * \brief accelerator runtime of Arccore (4 threads for the `Thread` queues),
-+ * runner and queue of the tests, and execution policy on this queue. The
-+ * execution policy of the queue is given by the
-+ * `MFRONT_GPMP_TEST_ARCANE_QUEUE` environment variable: `cuda`, `hip`,
-+ * `sycl`, `thread` or `sequential` (`cuda`, `hip` or `sycl` by default if
-+ * Arccore is built with CUDA, HIP or SYCL, `thread`
-+ * otherwise). The members are destroyed before the runtime is finalized.
-+ */
-+struct ArcaneTestRuntime {
-+  //! \return the execution policy of the queue of the tests
-+  static Arcane::Accelerator::eExecutionPolicy getExecutionPolicy() {
-+    using Arcane::Accelerator::eExecutionPolicy;
-+    const auto* const e = std::getenv("MFRONT_GPMP_TEST_ARCANE_QUEUE");
-+#if defined(ARCCORE_HAS_CUDA)
-+    const auto q = std::string_view{e == nullptr ? "cuda" : e};
-+#elif defined(ARCCORE_HAS_HIP)
-+    const auto q = std::string_view{e == nullptr ? "hip" : e};
-+#elif defined(ARCCORE_HAS_SYCL)
-+    const auto q = std::string_view{e == nullptr ? "sycl" : e};
 +#else
-+    const auto q = std::string_view{e == nullptr ? "thread" : e};
-+#endif
-+    if (q == "cuda") {
-+      return eExecutionPolicy::CUDA;
-+    }
-+    if (q == "hip") {
-+      return eExecutionPolicy::HIP;
-+    }
-+    if (q == "sycl") {
-+      return eExecutionPolicy::SYCL;
-+    }
-+    if (q == "sequential") {
-+      return eExecutionPolicy::Sequential;
-+    }
-+    if (q != "thread") {
-+      throw std::runtime_error("invalid queue '" + std::string{q} + "'");
-+    }
-+    return eExecutionPolicy::Thread;
-+  }
-+  ArcaneTestRuntime()
-+      : runner(getExecutionPolicy()),
-+        queue(Arcane::Accelerator::makeQueue(this->runner)),
-+        policy(this->queue) {
-+    ArcaneTestRuntime::current = this;
-+  }
-+  ArcaneTestRuntime(ArcaneTestRuntime&&) = delete;
-+  ArcaneTestRuntime(const ArcaneTestRuntime&) = delete;
-+  ArcaneTestRuntime& operator=(ArcaneTestRuntime&&) = delete;
-+  ArcaneTestRuntime& operator=(const ArcaneTestRuntime&) = delete;
-+  ~ArcaneTestRuntime() { ArcaneTestRuntime::current = nullptr; }
-+  Arcane::Accelerator::AcceleratorInitializer initializer{true, 4};
-+  Arcane::Accelerator::Runner runner;
-+  Arcane::Accelerator::RunQueue queue;
-+  mfront::generic_parallel::ArcaneBackendExecutionPolicy policy;
-+  //! \brief runtime of the tests, created by `main`
-+  static inline ArcaneTestRuntime* current = nullptr;
-+};
-+//! \brief allocator in the unified memory of Arccore, accessible by all
-+//! the queues
-+template <typename T>
-+struct TestAllocator {
-+  using value_type = T;
-+  TestAllocator() = default;
-+  template <typename T2>
-+  TestAllocator(const TestAllocator<T2>&) noexcept {}
-+  T* allocate(const std::size_t n) {
-+    auto* const p = static_cast<T*>(
-+        getAllocator()
-+            ->allocate(Arcane::MemoryAllocationArgs{},
-+                       static_cast<Arcane::Int64>(n * sizeof(T)))
-+            .baseAddress());
-+    if (p == nullptr) {
-+      throw std::bad_alloc();
-+    }
-+    return p;
-+  }
-+  void deallocate(T* const p, const std::size_t n) noexcept {
-+    // the allocators of Arccore take the size of the block to free it
-+    getAllocator()->deallocate(
-+        Arcane::MemoryAllocationArgs{},
-+        Arcane::AllocatedMemoryInfo(p,
-+                                    static_cast<Arcane::Int64>(n * sizeof(T))));
-+  }
-+  template <typename T2>
-+  bool operator==(const TestAllocator<T2>&) const noexcept {
-+    return true;
-+  }
-+
-+ private:
-+  static Arcane::IMemoryAllocator* getAllocator() {
-+    return Arcane::MemoryUtils::getAllocator(
-+        Arcane::eMemoryResource::UnifiedMemory);
-+  }
-+};
-+#else  /* MFRONT_GPMP_TEST_USE_KOKKOS */
  template <typename T>
  using TestAllocator = std::allocator<T>;
-+#endif /* MFRONT_GPMP_TEST_USE_KOKKOS */
++#endif
  
  //! \brief array of values given to the material properties
  template <typename T>
@@ -9063,46 +9152,24 @@ index 1b543ea6e..e998240ff 100644
  //! \brief name of the backend
  #define MFRONT_GPMP_TEST_BACKEND_NAME \
    MFRONT_GPMP_TEST_STRINGIFY(MFRONT_GPMP_TEST_BACKEND)
- 
- #include "batch.hxx"
- 
--//! \return the execution of a synchronous evaluation: default policy
-+/*!
-+ * \return the execution of a synchronous evaluation: default policy, or
-+ * policy on the queue of the tests with Arcane (the `arcane` backend has no
-+ * default policy)
-+ */
- static TestExecution testExecution() {
-+#if defined(MFRONT_GPMP_TEST_USE_ARCANE)
-+  return TestExecution{.policy = &(ArcaneTestRuntime::current->policy)};
-+#else
-   return TestExecution{};
-+#endif
+@@ -68,14 +185,29 @@ static TestExecution testExecution() {
  }  // end of testExecution
  
  /*!
 - * \return an execution policy of the tested backend
-+ * \return an execution policy of the tested backend: instance of the
-+ * execution space with Kokkos, resource of the tests with RAJA, queue of the
-+ * tests with Arcane, common options only otherwise
++ * \return an execution policy of the tested backend: resource of the tests
++ * with RAJA, common options only otherwise
   * \param[in] o: common options
   */
  static std::unique_ptr<mfront::generic_parallel::AbstractBackendExecutionPolicy>
  makeTestPolicy(
      const mfront::generic_parallel::BackendExecutionCommonPolicy& o) {
    using namespace mfront::generic_parallel;
-+#if defined(MFRONT_GPMP_TEST_USE_KOKKOS)
-+  using ExecutionSpace = MFRONT_GPMP_TEST_KOKKOS_EXECUTION_SPACE;
-+  return std::make_unique<KokkosBackendExecutionPolicy<ExecutionSpace>>(
-+      KokkosBackendExecutionOptions<ExecutionSpace>{.common_options = o});
-+#elif defined(MFRONT_GPMP_TEST_USE_RAJA)
++#if defined(MFRONT_GPMP_TEST_USE_RAJA)
 +  using Resource = decltype(getTestResource());
 +  return std::make_unique<RAJABackendExecutionPolicy<Resource>>(
 +      RAJABackendExecutionOptions<Resource>{.common_options = o,
 +                                            .resource = getTestResource()});
-+#elif defined(MFRONT_GPMP_TEST_USE_ARCANE)
-+  return std::make_unique<ArcaneBackendExecutionPolicy>(
-+      ArcaneTestRuntime::current->queue, o);
 +#else
 +  const auto backend = std::string_view{MFRONT_GPMP_TEST_BACKEND_NAME};
 +  if (backend == "openmp") {
@@ -9116,42 +9183,20 @@ index 1b543ea6e..e998240ff 100644
  }  // end of makeTestPolicy
  
  #include "tests.hxx"
-@@ -90,6 +388,9 @@ struct BackendTest : public tfel::tests::TestCase {
-     this->test1();
-     this->test2();
-     this->test3();
-+#if defined(MFRONT_GPMP_TEST_USE_ARCANE)
-+    this->test4();
-+#endif
-     return this->result;
-   }  // end of execute
- 
-@@ -100,10 +401,31 @@ struct BackendTest : public tfel::tests::TestCase {
+@@ -100,10 +232,19 @@ struct BackendTest : public tfel::tests::TestCase {
    }  // end of fct
  
    void test1() {
 -    // execution policy given explicitly
-+    // execution policy given explicitly: instance of the execution space
-+    // with Kokkos, resource of camp with RAJA (on a stream created by the
-+    // test with CUDA), queue created by the test with Arcane, common options
-+    // only otherwise
++    // execution policy given explicitly: resource of camp with RAJA (on a
++    // stream created by the test with CUDA), common options only otherwise
      constexpr auto eps = double{1e-2};
-+#if defined(MFRONT_GPMP_TEST_USE_KOKKOS)
-+    using ExecutionSpace = MFRONT_GPMP_TEST_KOKKOS_EXECUTION_SPACE;
-+    const auto execution_policy =
-+        mfront::generic_parallel::makeKokkosBackendExecutionPolicy(
-+            mfront::generic_parallel::KokkosBackendExecutionOptions<
-+                ExecutionSpace>{.execution_space = ExecutionSpace {}});
-+#elif defined(MFRONT_GPMP_TEST_USE_RAJA)
++#if defined(MFRONT_GPMP_TEST_USE_RAJA)
 +    auto resource = makeExplicitTestResource();
 +    const auto execution_policy =
 +        mfront::generic_parallel::makeRAJABackendExecutionPolicy(
 +            mfront::generic_parallel::RAJABackendExecutionOptions<
 +                decltype(resource)>{.resource = resource});
-+#elif defined(MFRONT_GPMP_TEST_USE_ARCANE)
-+    const auto execution_policy =
-+        mfront::generic_parallel::makeArcaneBackendExecutionPolicy(
-+            Arcane::Accelerator::makeQueue(ArcaneTestRuntime::current->runner));
 +#else
      const auto execution_policy_holder = makeTestPolicy({});
      const auto& execution_policy = *execution_policy_holder;
@@ -9159,7 +9204,7 @@ index 1b543ea6e..e998240ff 100644
      const auto execution = TestExecution{.policy = &execution_policy};
      auto output = mfront_gpmp_OutputStatus{};
      auto E = test_vector<double>(4);
-@@ -117,6 +439,17 @@ struct BackendTest : public tfel::tests::TestCase {
+@@ -117,6 +258,17 @@ struct BackendTest : public tfel::tests::TestCase {
      for (std::size_t i = 0; i != E.size(); ++i) {
        TFEL_TESTS_ASSERT(std::abs(E[i] - fct(T[i])) < eps);
      }
@@ -9177,30 +9222,17 @@ index 1b543ea6e..e998240ff 100644
    }
  
    void test2() {
-@@ -128,8 +461,30 @@ struct BackendTest : public tfel::tests::TestCase {
+@@ -128,8 +280,17 @@ struct BackendTest : public tfel::tests::TestCase {
      constexpr auto eps = double{1e-2};
      auto statistics = test_vector<mfront_gpmp_Statistics>(1);
      mfront_gpmp_initializeStatistics(statistics.data());
-+#if defined(MFRONT_GPMP_TEST_USE_KOKKOS)
-+    auto space = MFRONT_GPMP_TEST_KOKKOS_EXECUTION_SPACE{};
-+    const auto execution_policy =
-+        mfront::generic_parallel::makeKokkosBackendExecutionPolicy(
-+            mfront::generic_parallel::KokkosBackendExecutionOptions<
-+                MFRONT_GPMP_TEST_KOKKOS_EXECUTION_SPACE>{
-+                .common_options = {.asynchronous = true},
-+                .execution_space = space});
-+#elif defined(MFRONT_GPMP_TEST_USE_RAJA)
++#if defined(MFRONT_GPMP_TEST_USE_RAJA)
 +    auto resource = getTestResource();
 +    const auto execution_policy =
 +        mfront::generic_parallel::makeRAJABackendExecutionPolicy(
 +            mfront::generic_parallel::RAJABackendExecutionOptions<
 +                decltype(resource)>{.common_options = {.asynchronous = true},
 +                                    .resource = resource});
-+#elif defined(MFRONT_GPMP_TEST_USE_ARCANE)
-+    auto queue = ArcaneTestRuntime::current->queue;
-+    const auto execution_policy =
-+        mfront::generic_parallel::makeArcaneBackendExecutionPolicy(
-+            queue, {.asynchronous = true});
 +#else
      const auto execution_policy_holder = makeTestPolicy({.asynchronous = true});
      const auto& execution_policy = *execution_policy_holder;
@@ -9208,57 +9240,31 @@ index 1b543ea6e..e998240ff 100644
      const auto execution = TestExecution{.statistics = statistics.data(),
                                           .policy = &execution_policy};
      auto output = mfront_gpmp_OutputStatus{};
-@@ -141,6 +496,13 @@ struct BackendTest : public tfel::tests::TestCase {
+@@ -141,6 +302,9 @@ struct BackendTest : public tfel::tests::TestCase {
                              mfront_gmp_OutOfBoundsPolicy{}, execution);
      TFEL_TESTS_CHECK_EQUAL(r, 0);
      TFEL_TESTS_CHECK_EQUAL(output.status, 0);
-+#if defined(MFRONT_GPMP_TEST_USE_KOKKOS)
-+    space.fence();
-+#elif defined(MFRONT_GPMP_TEST_USE_RAJA)
++#if defined(MFRONT_GPMP_TEST_USE_RAJA)
 +    resource.wait();
-+#elif defined(MFRONT_GPMP_TEST_USE_ARCANE)
-+    queue.barrier();
 +#endif
      const auto r2 = Inconel600_YoungModulus_generic_parallel_report(
          &output, statistics.data());
      TFEL_TESTS_CHECK_EQUAL(r2, -1);
-@@ -156,7 +518,10 @@ struct BackendTest : public tfel::tests::TestCase {
+@@ -156,7 +320,9 @@ struct BackendTest : public tfel::tests::TestCase {
  
    void test3() {
      // stack size of the threads of the device preserved by the execution
 -    // policy. On the host, the option has no effect.
-+    // policy. With a CUDA execution space of Kokkos, an execution policy of
-+    // RAJA for CUDA or OpenACC on an NVIDIA GPU, a runtime error is reported
-+    // if it is too small for the kernel. On the host, the option has no
-+    // effect.
++    // policy. With an execution policy of RAJA for CUDA or OpenACC on an
++    // NVIDIA GPU, a runtime error is reported if it is too small for the
++    // kernel. On the host, the option has no effect.
      constexpr auto eps = double{1e-2};
      auto output = mfront_gpmp_OutputStatus{};
      auto E = test_vector<double>(2);
-@@ -166,6 +531,99 @@ struct BackendTest : public tfel::tests::TestCase {
+@@ -166,6 +332,52 @@ struct BackendTest : public tfel::tests::TestCase {
      const auto preserve_policy = makeTestPolicy({.preserve_stack_size = true});
      const auto preserve = TestExecution{.policy = preserve_policy.get()};
      const auto f = Inconel600_YoungModulus_generic_parallel;
-+#if defined(MFRONT_GPMP_TEST_USE_KOKKOS) && defined(KOKKOS_ENABLE_CUDA)
-+    if constexpr (std::is_same_v<MFRONT_GPMP_TEST_KOKKOS_EXECUTION_SPACE,
-+                                 Kokkos::Cuda>) {
-+      auto initial_stack_size = std::size_t{};
-+      TFEL_TESTS_ASSERT(cudaDeviceGetLimit(&initial_stack_size,
-+                                           cudaLimitStackSize) == cudaSuccess);
-+      // the kernels require at least 1024 bytes (see
-+      // mfront::generic_parallel::gpu::ensureStackSize)
-+      TFEL_TESTS_ASSERT(cudaDeviceSetLimit(cudaLimitStackSize, 256) ==
-+                        cudaSuccess);
-+      TFEL_TESTS_CHECK_EQUAL(evaluate(f, output, E.data(), 1, args,
-+                                      contiguous<1>(), 2, policy, preserve),
-+                             -7);
-+      TFEL_TESTS_ASSERT(std::string(output.msg)
-+                            .starts_with("the stack size of the threads of the "
-+                                         "device must be at least"));
-+      TFEL_TESTS_ASSERT(cudaDeviceSetLimit(cudaLimitStackSize,
-+                                           initial_stack_size) == cudaSuccess);
-+    }
-+#endif /* defined(MFRONT_GPMP_TEST_USE_KOKKOS) && \
-+          defined(KOKKOS_ENABLE_CUDA) */
 +#if defined(MFRONT_GPMP_TEST_USE_RAJA) && defined(RAJA_CUDA_ACTIVE)
 +    if constexpr (mfront::generic_parallel::raja::isDeviceExecutionPolicy<
 +                      MFRONT_GPMP_TEST_RAJA_EXECUTION_POLICY>) {
@@ -9279,32 +9285,6 @@ index 1b543ea6e..e998240ff 100644
 +                                           initial_stack_size) == cudaSuccess);
 +    }
 +#endif /* defined(MFRONT_GPMP_TEST_USE_RAJA) && defined(RAJA_CUDA_ACTIVE) */
-+#if defined(MFRONT_GPMP_TEST_USE_ARCANE) && \
-+    defined(MFRONT_GPMP_TEST_ARCANE_GPU_API)
-+    if (ArcaneTestRuntime::current->queue.isAcceleratorPolicy()) {
-+      auto initial_stack_size = std::size_t{};
-+      TFEL_TESTS_ASSERT(MFRONT_GPMP_TEST_ARCANE_GPU_API(DeviceGetLimit)(
-+                            &initial_stack_size,
-+                            MFRONT_GPMP_TEST_ARCANE_GPU_API(LimitStackSize)) ==
-+                        MFRONT_GPMP_TEST_ARCANE_GPU_API(Success));
-+      // the kernels require at least 1024 bytes (see
-+      // mfront::generic_parallel::gpu::ensureStackSize)
-+      TFEL_TESTS_ASSERT(MFRONT_GPMP_TEST_ARCANE_GPU_API(DeviceSetLimit)(
-+                            MFRONT_GPMP_TEST_ARCANE_GPU_API(LimitStackSize),
-+                            256) == MFRONT_GPMP_TEST_ARCANE_GPU_API(Success));
-+      TFEL_TESTS_CHECK_EQUAL(evaluate(f, output, E.data(), 1, args,
-+                                      contiguous<1>(), 2, policy, preserve),
-+                             -7);
-+      TFEL_TESTS_ASSERT(std::string(output.msg)
-+                            .starts_with("the stack size of the threads of the "
-+                                         "device must be at least"));
-+      TFEL_TESTS_ASSERT(MFRONT_GPMP_TEST_ARCANE_GPU_API(DeviceSetLimit)(
-+                            MFRONT_GPMP_TEST_ARCANE_GPU_API(LimitStackSize),
-+                            initial_stack_size) ==
-+                        MFRONT_GPMP_TEST_ARCANE_GPU_API(Success));
-+    }
-+#endif /* defined(MFRONT_GPMP_TEST_USE_ARCANE) && \
-+          defined(MFRONT_GPMP_TEST_ARCANE_GPU_API) */
 +#ifdef __NVCOMPILER_OPENACC_GPU
 +    // stack size of the threads of the GPU of OpenACC, set through the CUDA
 +    // driver on the context of OpenACC (see `OpenACCStackSize.hxx`)
@@ -9334,55 +9314,14 @@ index 1b543ea6e..e998240ff 100644
      const auto r = evaluate(f, output, E.data(), 1, args, contiguous<1>(), 2,
                              policy, preserve);
      TFEL_TESTS_CHECK_EQUAL(r, 0);
-@@ -174,6 +632,35 @@ struct BackendTest : public tfel::tests::TestCase {
+@@ -174,6 +386,7 @@ struct BackendTest : public tfel::tests::TestCase {
        TFEL_TESTS_ASSERT(std::abs(E[i] - fct(T[i])) < eps);
      }
    }
 +
-+#if defined(MFRONT_GPMP_TEST_USE_ARCANE)
-+  void test4() {
-+    // the `arcane` backend has no default policy: a null policy and a policy
-+    // holding a null queue are invalid arguments
-+    auto output = mfront_gpmp_OutputStatus{};
-+    auto E = test_vector<double>(2);
-+    const auto T = test_vector<double>{300, 500};
-+    const auto args = std::array<const double*, 1u>{T.data()};
-+    const auto policy = mfront_gmp_OutOfBoundsPolicy{};
-+    const auto f = Inconel600_YoungModulus_generic_parallel;
-+    TFEL_TESTS_CHECK_EQUAL(
-+        evaluate(f, output, E.data(), 1, args, contiguous<1>(), 2, policy,
-+                 TestExecution{}),
-+        -5);
-+    TFEL_TESTS_ASSERT(std::string_view(output.msg)
-+                          .ends_with("the arcane backend requires a queue"));
-+    const auto null_queue =
-+        mfront::generic_parallel::makeArcaneBackendExecutionPolicy(
-+            Arcane::Accelerator::RunQueue{});
-+    TFEL_TESTS_CHECK_EQUAL(
-+        evaluate(f, output, E.data(), 1, args, contiguous<1>(), 2, policy,
-+                 TestExecution{.policy = &null_queue}),
-+        -5);
-+    TFEL_TESTS_ASSERT(
-+        std::string_view(output.msg)
-+            .ends_with("the queue of the execution policy is null"));
-+  }
-+#endif /* defined(MFRONT_GPMP_TEST_USE_ARCANE) */
  };
  
  TFEL_TESTS_GENERATE_PROXY(BackendTest, "BackendTest");
-@@ -185,6 +672,12 @@ int main(const int argc, const char* const* argv) {
-               << ")";
-     return EXIT_FAILURE;
-   }
-+#ifdef MFRONT_GPMP_TEST_USE_KOKKOS
-+  auto kokkos = Kokkos::ScopeGuard{};
-+#endif /* MFRONT_GPMP_TEST_USE_KOKKOS */
-+#ifdef MFRONT_GPMP_TEST_USE_ARCANE
-+  const auto arcane = ArcaneTestRuntime{};
-+#endif /* MFRONT_GPMP_TEST_USE_ARCANE */
-   auto& m = tfel::tests::TestManager::getTestManager();
-   m.addTestOutput(std::cout);
-   m.addXMLTestOutput(std::string{argv[1]} + ".xml");
 diff --git a/test-suite/material-properties/generic-parallel/test-hip.hip b/test-suite/material-properties/generic-parallel/test-hip.hip
 index 5a8db327a..86c8be056 100644
 --- a/test-suite/material-properties/generic-parallel/test-hip.hip
@@ -9409,21 +9348,18 @@ index 1e9aa2f19..9632b93cd 100644
      for (std::size_t i = 0; i != E.size(); ++i) {
        TFEL_TESTS_CHECK_EQUAL(E[i], 3.);
        TFEL_TESTS_CHECK_EQUAL(statuses[i], 12);
-diff --git a/test-suite/material-properties/generic-parallel/test-no-runtime-checks.cxx b/test-suite/material-properties/generic-parallel/test-no-runtime-checks.cxx
-index fe0e0bd64..6b45f3e50 100644
---- a/test-suite/material-properties/generic-parallel/test-no-runtime-checks.cxx
-+++ b/test-suite/material-properties/generic-parallel/test-no-runtime-checks.cxx
-@@ -47,7 +47,9 @@ struct RuntimeAllocator {
-   template <typename T2>
-   RuntimeAllocator(const RuntimeAllocator<T2>&) noexcept {}
-   T* allocate(const std::size_t n) { return ::allocate<T>(n); }
--  void deallocate(T* const p, const std::size_t) noexcept { ::deallocate(p); }
-+  void deallocate(T* const p, const std::size_t n) noexcept {
-+    ::deallocate(p, n);
-+  }
-   template <typename T2>
-   bool operator==(const RuntimeAllocator<T2>&) const noexcept {
-     return true;
+diff --git a/test-suite/material-properties/generic-parallel/test-kokkos.cxx b/test-suite/material-properties/generic-parallel/test-kokkos.cxx
+index d214fbda4..f930561d9 100644
+--- a/test-suite/material-properties/generic-parallel/test-kokkos.cxx
++++ b/test-suite/material-properties/generic-parallel/test-kokkos.cxx
+@@ -44,6 +44,7 @@
+ #include "Inconel600_YoungModulus_qt-generic-parallel-kokkos.hxx"
+ #include "UO2_YoungModulus_Martin1989-generic-parallel-kokkos.hxx"
+ #include "LinearDataInterpolationTest-generic-parallel-kokkos.hxx"
++#include "MaterialLawCallTest-generic-parallel-kokkos.hxx"
+ 
+ //! \brief name of the backend
+ #define MFRONT_GPMP_TEST_BACKEND_NAME "kokkos"
 diff --git a/test-suite/material-properties/generic-parallel/test-parameters-errno.cxx b/test-suite/material-properties/generic-parallel/test-parameters-errno.cxx
 new file mode 100644
 index 000000000..689ff6929

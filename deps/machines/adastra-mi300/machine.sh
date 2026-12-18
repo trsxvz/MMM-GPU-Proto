@@ -106,9 +106,8 @@ export PROTO_TFEL_BUILD=$P/build/tfel PROTO_TFEL_INSTALL=$P/install/tfel
 export PROTO_AMGX=OFF
 # parallel jobs of the builds: the cores of the job on the node
 export PROTO_JOBS=${PROTO_JOBS:-${SLURM_CPUS_ON_NODE:-8}}
-# HIP for the MI300A. The module of ROCm sets HIP_COMPILER=clang, which
-# MFront reads to choose the compiler of the libraries of behaviours of the
-# hip-hipcc configuration (instead of hipcc): `clang` is not in the PATH
+# HIP for the MI300A. HIP_COMPILER=clang, set by the module of ROCm, is not
+# used
 export HIP_PLATFORM=amd ROCM_PATH HIP_PATH=$ROCM_PATH
 unset HIP_COMPILER
 export PROTO_HIP_ARCH=gfx942
@@ -116,9 +115,8 @@ export PROTO_HIP_ARCH=gfx942
 # itself, here the one of gcc-toolset-12 (no <format> of C++20), and not the
 # one of the gcc 14 of the modules: the installation of this gcc is given to
 # hipcc and to the HIP compiler of CMake (PROTO_CMAKE_OPTIONS, read by
-# build-mfem-mgis.sh). The variable HIPFLAGS, which CMake would read, is not
-# used: MFront also reads it, instead of the flags of its hip-hipcc
-# configuration (-fPIC), and the libraries of behaviours could not be linked
+# build-mfem-mgis.sh). The variable HIPFLAGS, which CMake would also read, is
+# not used
 _hipflags="--gcc-install-dir=$(dirname "$(g++ -print-libgcc-file-name)")"
 unset HIPFLAGS
 PROTO_CMAKE_OPTIONS=(-DCMAKE_HIP_FLAGS="$_hipflags")

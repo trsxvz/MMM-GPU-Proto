@@ -1,4 +1,4 @@
-From 0ad951e5294e0381cbf8c9587796ed05e7280087 Mon Sep 17 00:00:00 2001
+From db552203b41b1b2e65fa6ad0332d5d32e5bafdf4 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 22:31:22 +0200
 Subject: [PATCH] Tolerance.hxx installed with the examples 1 and 3
@@ -11,10 +11,10 @@ examples built from the installation did not compile.
  1 file changed, 3 insertions(+), 2 deletions(-)
 
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 356c49e7ef..516cf9c060 100644
+index bf2cae5624..a8b7d9f54e 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1741,7 +1741,8 @@ endif()
+@@ -1829,7 +1829,8 @@ endif()
  # Install the example 1, based on UniaxialTensileTest
  
  set(EX1_DIR "share/mfem-mgis/examples/ex1")
@@ -24,7 +24,7 @@ index 356c49e7ef..516cf9c060 100644
                cube.mesh references/IsotropicLinearHardeningPlasticity.ref
          DESTINATION ${EX1_DIR})
  
-@@ -1751,7 +1752,7 @@ install(
+@@ -1839,7 +1840,7 @@ install(
    RENAME CMakeLists.txt)
  
  set(EX3_DIR "share/mfem-mgis/examples/ex3")

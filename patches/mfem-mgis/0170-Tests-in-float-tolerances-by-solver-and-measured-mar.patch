@@ -1,4 +1,4 @@
-From b76ec4aae187fd06ea6d14691b073a903cc62b90 Mon Sep 17 00:00:00 2001
+From d0e6d7b31b56dd37f3da40440d96cdee8e566df1 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 14 Oct 2026 04:01:39 +0200
 Subject: [PATCH] Tests in float: tolerances by solver and measured margins

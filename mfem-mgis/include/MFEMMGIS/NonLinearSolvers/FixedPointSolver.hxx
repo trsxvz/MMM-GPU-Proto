@@ -129,8 +129,9 @@ namespace mfem_mgis {
    * Convergence criterion on the correction (options
    * `CorrectionRelativeTolerance` and `CorrectionAbsoluteTolerance`, both
    * null by default: no criterion): if one of them is not null, the
-   * iterations stop when the criterion on the residual is satisfied and
-   * the norm of the correction `S r(x_i)` (the fixed point residual
+   * iterations stop when the convergence criteria of the solver (on the
+   * residual, by default) are satisfied and the norm of the correction
+   * `S r(x_i)` (the fixed point residual
    * `G(x_i) - x_i` of the fixed point map, at an estimate which may be an
    * accelerated one) is lower than the maximum of the absolute tolerance
    * and of the relative tolerance times the norm of the first correction of
@@ -215,8 +216,11 @@ namespace mfem_mgis {
      * \param[in, out] x: initial guess, then solution
      */
     void Mult(const mfem::Vector& b, mfem::Vector& x) const override;
+    void setLinearSolver(LinearSolver& s) noexcept override;
     [[nodiscard]] LinearSolver* getElasticPredictionLinearSolver() noexcept
         override;
+    [[nodiscard]] const LinearSolver* getTangentOperatorLinearSolver()
+        const noexcept override;
     //! \brief destructor
     ~FixedPointSolver() noexcept override;
 

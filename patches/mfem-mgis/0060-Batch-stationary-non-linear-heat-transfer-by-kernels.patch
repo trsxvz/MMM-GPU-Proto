@@ -1,4 +1,4 @@
-From d2e68db2b81121c1347a8b5705bb29dbdf2b558c Mon Sep 17 00:00:00 2001
+From 181fce3062b7a41fb9fde55a0560c6fc18f3c729 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 05:31:53 +0200
 Subject: [PATCH] Batch: stationary non linear heat transfer by kernels
@@ -120,10 +120,10 @@ index 347604dd89..0a2b8e8bb2 100644
    if (d.isotropic) {
      os << d.name << "::RotationMatrix\n"
 diff --git a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-index 09b727824b..c54d5541f8 100644
+index 5e7c5878af..30e74f11df 100644
 --- a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
 +++ b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-@@ -149,6 +149,15 @@ namespace mfem_mgis {
+@@ -150,6 +150,15 @@ namespace mfem_mgis {
       * false.
       */
      [[nodiscard]] virtual bool supportsKernels() const noexcept;
@@ -566,10 +566,10 @@ index 1d92954e39..70d8aeaadd 100644
  
    template <typename Child>
 diff --git a/src/AbstractBehaviourIntegrator.cxx b/src/AbstractBehaviourIntegrator.cxx
-index 7be39e0498..c0d333162c 100644
+index b942c6d6da..0f7b55ece0 100644
 --- a/src/AbstractBehaviourIntegrator.cxx
 +++ b/src/AbstractBehaviourIntegrator.cxx
-@@ -46,6 +46,11 @@ namespace mfem_mgis {
+@@ -47,6 +47,11 @@ namespace mfem_mgis {
      return false;
    }  // end of supportsKernels
  
@@ -1731,10 +1731,10 @@ index 6fb887ff8a..47b9f7faec 100644
        RotationMatrix
        OrthotropicTridimensionalStationaryNonLinearHeatTransferBehaviourIntegrator::
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index ca732f0b3b..ee4b21b0ff 100644
+index 6a6312ee8a..4c2263ddd4 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -786,7 +786,8 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -874,7 +874,8 @@ if(MFEM_MGIS_HAVE_TFEL)
                       IsotropicLinearElasticity
                       FailingIsotropicLinearElasticity
                       OrthotropicElasticity
@@ -1744,7 +1744,7 @@ index ca732f0b3b..ee4b21b0ff 100644
      list(APPEND batch_integration_test_behaviours
           "${CMAKE_CURRENT_SOURCE_DIR}/${_behaviour}.mfront")
    endforeach()
-@@ -871,6 +872,39 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -959,6 +960,39 @@ if(MFEM_MGIS_HAVE_TFEL)
      endif()
    endif()
  

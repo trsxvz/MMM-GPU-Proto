@@ -1,4 +1,4 @@
-From 3bd4a14c883772b6ae8105964f59ee3ef68c3b12 Mon Sep 17 00:00:00 2001
+From c97a2f02b42c1a7bc5e7ebe3488ba139638512b8 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 11:04:53 +0200
 Subject: [PATCH] Kernels: global tangent operator with the pattern and the
@@ -38,7 +38,7 @@ mechanics, 1.7 ms instead of 36.8 ms in heat transfer, same matrices.
  create mode 100644 tests/GlobalStiffnessMatrixTest.cxx
 
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index b3d6382cd3..2a0d1b07d2 100644
+index f9416a4bab..c5cd82d833 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
 @@ -42,6 +42,7 @@ mfem_mgis_header(MFEMMGIS/Batch ElementsGeometry.hxx)
@@ -612,10 +612,10 @@ index 0000000000..b00ab5518c
 +
 +#endif /* MFEM_USE_MPI */
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 05eb8fc721..cad17d35ce 100644
+index 0e0ac1ea76..133cc3f0c3 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -180,7 +180,8 @@ list(APPEND MFEMMGIS_SOURCES
+@@ -184,7 +184,8 @@ list(APPEND MFEMMGIS_SOURCES
    Batch/InnerForces.cxx
    Batch/StiffnessMatrices.cxx
    Batch/FBar.cxx
@@ -626,10 +626,10 @@ index 05eb8fc721..cad17d35ce 100644
  mfem_mgis_library(MFEMMGIS ${MFEMMGIS_SOURCES})
  if(MFEMMGIS_DEVICE_SOURCES)
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 7306c6156c..0ad3dc63c6 100644
+index b8bad6e5cb..89a6d8a6ff 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
-@@ -777,6 +777,30 @@ namespace mfem_mgis {
+@@ -788,6 +788,30 @@ namespace mfem_mgis {
                                       *(this->mgis_integrator),
                                       this->getFiniteElementSpace(), this->Grad);
      auto* const pfes = this->ParFESpace();
@@ -661,10 +661,10 @@ index 7306c6156c..0ad3dc63c6 100644
      mfem::OperatorHandle dA(this->pGrad.Type());
      mfem::OperatorHandle Ph(this->pGrad.Type());
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 54b73079cb..a48a742f13 100644
+index f007d19945..f46affe9fd 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1055,6 +1055,20 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1143,6 +1143,20 @@ if(MFEM_MGIS_HAVE_TFEL)
                 COMMAND GradientsKernelsTest --device cuda
                         ${gradients_kernels_test_arguments})
      endif()

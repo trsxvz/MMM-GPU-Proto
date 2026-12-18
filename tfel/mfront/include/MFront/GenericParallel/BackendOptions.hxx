@@ -49,20 +49,6 @@ namespace mfront::generic_parallel {
   MFRONT_VISIBILITY_EXPORT int getDeviceStackSize(
       const tfel::utilities::DataMap&);
   /*!
-   * \brief declare the `execution_space` option of the Kokkos backends
-   * \param[in,out] v: validator of the options of a backend
-   */
-  MFRONT_VISIBILITY_EXPORT void declareKokkosExecutionSpaceOption(
-      tfel::utilities::DataMapValidator&);
-  /*!
-   * \return the Kokkos execution space given by the `execution_space`
-   * option (`Kokkos::DefaultExecutionSpace` by default), which must be a
-   * qualified C++ identifier
-   * \param[in] opts: options of a backend
-   */
-  MFRONT_VISIBILITY_EXPORT std::string getKokkosExecutionSpace(
-      const tfel::utilities::DataMap&);
-  /*!
    * \brief declare the `execution_policy` option of the RAJA backends
    * \param[in,out] v: validator of the options of a backend
    */
@@ -89,6 +75,21 @@ namespace mfront::generic_parallel {
    * \param[in] opts: options of a backend
    */
   MFRONT_VISIBILITY_EXPORT bool areDataTransfersAutomatic(
+      const tfel::utilities::DataMap&);
+  /*!
+   * \brief declare the `execution_space` option of the `kokkos` backend
+   * \param[in,out] v: validator of the options of a backend
+   */
+  MFRONT_VISIBILITY_EXPORT void declareKokkosExecutionSpaceOption(
+      tfel::utilities::DataMapValidator&);
+  /*!
+   * \return the execution space of Kokkos given by the `execution_space`
+   * option (`Kokkos::DefaultExecutionSpace` by default). The execution space
+   * is written in the generated code: it must be the name of a type, made of
+   * identifiers separated by `::`.
+   * \param[in] opts: options of a backend
+   */
+  MFRONT_VISIBILITY_EXPORT std::string getKokkosExecutionSpace(
       const tfel::utilities::DataMap&);
 
 }  // end of namespace mfront::generic_parallel

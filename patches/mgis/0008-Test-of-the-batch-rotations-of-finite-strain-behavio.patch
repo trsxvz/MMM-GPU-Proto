@@ -1,4 +1,4 @@
-From 244c01a31de2401ddfac4f465dbc282d407ad04d Mon Sep 17 00:00:00 2001
+From 124e38f7640a7ecb58c69f3c97f094c43c64d2ae Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 8 Oct 2026 06:21:18 +0200
 Subject: [PATCH] Test of the batch rotations of finite strain behaviours
@@ -16,10 +16,10 @@ interface.
  create mode 100644 tests/OrthotropicFiniteStrainElasticity.mfront
 
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 9df78ed6..efd4d140 100644
+index b5ec1478..ebc83753 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -117,6 +117,7 @@ if(MGIS_HAVE_MFRONT_SUPPORT)
+@@ -139,6 +139,7 @@ if(MGIS_HAVE_MFRONT_SUPPORT)
      BehaviourTest
      Elasticity
      OrthotropicElasticity
@@ -27,7 +27,7 @@ index 9df78ed6..efd4d140 100644
      Norton
      NortonFailure
      Plasticity
-@@ -142,6 +143,7 @@ if(MGIS_HAVE_MFRONT_SUPPORT)
+@@ -164,6 +165,7 @@ if(MGIS_HAVE_MFRONT_SUPPORT)
    mfront_generic_parallel_behaviours_check_library(
      GenericParallelBehaviourTest stlpar
      Elasticity

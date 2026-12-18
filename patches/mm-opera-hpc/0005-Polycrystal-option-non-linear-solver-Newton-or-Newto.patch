@@ -1,4 +1,4 @@
-From e3186707c87c70019cd358f0d8669749735273ce Mon Sep 17 00:00:00 2001
+From dfacec882c8b616ee67429808a3a80191f65578d Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 03:37:29 +0200
 Subject: [PATCH] Polycrystal: option --non-linear-solver (Newton or NewtonK0)

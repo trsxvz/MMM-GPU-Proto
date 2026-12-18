@@ -1,4 +1,4 @@
-From 73d7b14f3f30bc6ee7e64466b1f9315e38e9a015 Mon Sep 17 00:00:00 2001
+From 32b0115a89bf8c7e5a464829ee2864b4a52eb76b Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 1 Dec 2026 20:10:52 +0100
 Subject: [PATCH] Stiffness matrices on a device: data of the points read once,
@@ -75,7 +75,7 @@ Subject: [PATCH] Stiffness matrices on a device: data of the points read once,
  4 files changed, 556 insertions(+), 129 deletions(-)
 
 diff --git a/docs/source/user_guide/batch_computations.rst b/docs/source/user_guide/batch_computations.rst
-index 6d875a8..0f60a75 100644
+index 6d875a87d4..0f60a757bf 100644
 --- a/docs/source/user_guide/batch_computations.rst
 +++ b/docs/source/user_guide/batch_computations.rst
 @@ -189,8 +189,13 @@ on a GPU). The kernels of the finite elements (gradients, inner forces,
@@ -108,7 +108,7 @@ index 6d875a8..0f60a75 100644
    :math:`a`, so that the product of the tangent operator by the operator
    :math:`B` of the node :math:`b` is computed once for these five blocks.
 diff --git a/src/Batch/KernelsUtilities.hxx b/src/Batch/KernelsUtilities.hxx
-index 4231451..705b5ae 100644
+index 42314510cd..705b5ae554 100644
 --- a/src/Batch/KernelsUtilities.hxx
 +++ b/src/Batch/KernelsUtilities.hxx
 @@ -131,6 +131,23 @@ namespace mfem_mgis::batch::internals {
@@ -298,7 +298,7 @@ index 4231451..705b5ae 100644
     * \brief reads the inverse of the jacobian at a point, computed once by the
     * kernel of the geometric data (see `ElementsJacobians::invJ`)
 diff --git a/src/Batch/StiffnessMatricesKernels.cxx b/src/Batch/StiffnessMatricesKernels.cxx
-index 759bf12..1741e74 100644
+index 759bf12974..1741e7414c 100644
 --- a/src/Batch/StiffnessMatricesKernels.cxx
 +++ b/src/Batch/StiffnessMatricesKernels.cxx
 @@ -420,14 +420,15 @@ namespace mfem_mgis::batch::internals {
@@ -816,7 +816,7 @@ index 759bf12..1741e74 100644
  
    /*!
 diff --git a/tests/GradientsKernelsTest.cxx b/tests/GradientsKernelsTest.cxx
-index 6a745f9..13a5c7f 100644
+index 6a745f91a2..13a5c7f1fd 100644
 --- a/tests/GradientsKernelsTest.cxx
 +++ b/tests/GradientsKernelsTest.cxx
 @@ -22,6 +22,10 @@
@@ -901,5 +901,5 @@ index 6a745f9..13a5c7f 100644
                     .mesh = two_materials,
                     .hypothesis = "Tridimensional",
 -- 
-2.34.1
+2.43.0
 

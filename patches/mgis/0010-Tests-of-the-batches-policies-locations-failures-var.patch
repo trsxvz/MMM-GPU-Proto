@@ -1,4 +1,4 @@
-From 2977cafb843389ae325b16c7667b171299d48c59 Mon Sep 17 00:00:00 2001
+From c5e74159090fec66fca2995989b0f1a1c30b7736 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 8 Oct 2026 13:55:03 +0200
 Subject: [PATCH] Tests of the batches: policies, locations, failures,
@@ -27,10 +27,10 @@ Subject: [PATCH] Tests of the batches: policies, locations, failures,
  4 files changed, 785 insertions(+), 24 deletions(-)
 
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index efd4d140..41941f8c 100644
+index ebc83753..ce10840b 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -149,7 +149,10 @@ if(MGIS_HAVE_MFRONT_SUPPORT)
+@@ -171,7 +171,10 @@ if(MGIS_HAVE_MFRONT_SUPPORT)
      Plasticity
      OrthotropicElasticity
      InitializeFunctionTest
@@ -42,7 +42,7 @@ index efd4d140..41941f8c 100644
    add_executable(GenericParallelLoadTest EXCLUDE_FROM_ALL
      GenericParallelLoadTest.cxx)
    target_link_libraries(GenericParallelLoadTest PRIVATE MFrontGenericInterface)
-@@ -186,7 +189,10 @@ if(MGIS_HAVE_MFRONT_SUPPORT)
+@@ -208,7 +211,10 @@ if(MGIS_HAVE_MFRONT_SUPPORT)
      mfront_generic_parallel_behaviours_check_library(
        GenericParallelBehaviourTestCUDA cuda
        Elasticity
@@ -946,7 +946,7 @@ index 18ce6c9e..4cd49bdb 100644
    } catch (std::exception& e) {
      std::cerr << e.what() << '\n';
 diff --git a/tests/GenericParallelLoadTest.cxx b/tests/GenericParallelLoadTest.cxx
-index 22fd6149..13e84170 100644
+index 0e94c3b9..f708dfa0 100644
 --- a/tests/GenericParallelLoadTest.cxx
 +++ b/tests/GenericParallelLoadTest.cxx
 @@ -4,7 +4,7 @@

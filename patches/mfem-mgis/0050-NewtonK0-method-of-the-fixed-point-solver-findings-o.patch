@@ -1,4 +1,4 @@
-From ad5f41e60a0abc14deb7d6fe1c2375e96cb8a618 Mon Sep 17 00:00:00 2001
+From 5ce38ea4cf2282c9b88ab4aaa6926b9358d2a2fe Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 03:28:48 +0200
 Subject: [PATCH] NewtonK0 method of the fixed point solver; findings of the
@@ -130,10 +130,10 @@ index f4b25f14c6..117adb0021 100644
      std::unique_ptr<mfem::IterativeSolver> prediction_linear_solver;
      /*!
 diff --git a/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx b/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
-index 1a9d8cfef7..274e8b59f1 100644
+index f139ec8d1f..6dfac2c73e 100644
 --- a/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
 +++ b/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
-@@ -98,7 +98,7 @@ namespace mfem_mgis {
+@@ -144,7 +144,7 @@ namespace mfem_mgis {
       * fails. In a parallel computation, any other exception, possibly thrown
       * by a single process, can't be handled without blocking the other
       * processes in their collective operations: its message is printed on the
@@ -168,7 +168,7 @@ index be979f8930..433221c3be 100644
          x.Add(-gamma(l), this->dg[this->slot(l)]);
        }
 diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
-index eee47ca0e2..bd3b491755 100644
+index 965fb3f77a..c227f5d0d0 100644
 --- a/src/FixedPointSolver.cxx
 +++ b/src/FixedPointSolver.cxx
 @@ -184,7 +184,8 @@ namespace mfem_mgis {
@@ -426,7 +426,7 @@ index eee47ca0e2..bd3b491755 100644
        }
        if (!this->integrate(
                x, IntegrationType::INTEGRATION_CONSISTENT_TANGENT_OPERATOR)) {
-@@ -550,7 +636,19 @@ namespace mfem_mgis {
+@@ -552,7 +638,19 @@ namespace mfem_mgis {
          break;
        }
        // correction
@@ -447,7 +447,7 @@ index eee47ca0e2..bd3b491755 100644
          auto profiler_solve =
              this->ctx_ptr != nullptr
                  ? this->ctx_ptr->startNewProfiling(
-@@ -583,8 +681,7 @@ namespace mfem_mgis {
+@@ -585,8 +683,7 @@ namespace mfem_mgis {
        }
        // integration at the new estimate: on failure, the estimate is moved
        // towards the previous one
@@ -457,7 +457,7 @@ index eee47ca0e2..bd3b491755 100644
        for (int i = 0; (!integrated) && (i != 10); ++i) {
          if (shall_print) {
            log << "Fixed point iteration " << std::setw(2) << it
-@@ -593,8 +690,7 @@ namespace mfem_mgis {
+@@ -595,8 +692,7 @@ namespace mfem_mgis {
          }
          xn += x;
          xn *= real{1} / 2;
@@ -468,10 +468,10 @@ index eee47ca0e2..bd3b491755 100644
        if (!integrated) {
          break;
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 9784fdf470..0c8ff90ea9 100644
+index 5aaecc7caa..736b795ce3 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
-@@ -704,10 +704,13 @@ namespace mfem_mgis {
+@@ -712,10 +712,13 @@ namespace mfem_mgis {
                              .inner_forces = &(this->inner_forces_by_kernels)};
      }
      // the non linear solver may provide the linear solver of an elastic
@@ -489,7 +489,7 @@ index 9784fdf470..0c8ff90ea9 100644
                           ? this->solver->getElasticPredictionLinearSolver()
                           : nullptr;
      const auto oresult = ::mfem_mgis::computePrediction<true>(
-@@ -1062,10 +1065,13 @@ namespace mfem_mgis {
+@@ -1081,10 +1084,13 @@ namespace mfem_mgis {
                              .inner_forces = &(this->inner_forces_by_kernels)};
      }
      // the non linear solver may provide the linear solver of an elastic
@@ -508,19 +508,19 @@ index 9784fdf470..0c8ff90ea9 100644
                           : nullptr;
      const auto oresult = ::mfem_mgis::computePrediction<false>(
 diff --git a/src/NonLinearSolverBase.cxx b/src/NonLinearSolverBase.cxx
-index 0eaadc03fe..3dbbc32bdf 100644
+index aafddfb2f8..ba9c72d34a 100644
 --- a/src/NonLinearSolverBase.cxx
 +++ b/src/NonLinearSolverBase.cxx
-@@ -6,6 +6,8 @@
-  */
+@@ -7,6 +7,8 @@
  
  #include <array>
+ #include <memory>
 +#include <iostream>
 +#include <cstdlib>
  #include <functional>
  #include <exception>
  #include <tuple>
-@@ -203,12 +205,16 @@ namespace mfem_mgis {
+@@ -443,12 +445,16 @@ namespace mfem_mgis {
      } catch (...) {
  #ifdef MFEM_USE_MPI
        if (this->GetComm() != MPI_COMM_NULL) {

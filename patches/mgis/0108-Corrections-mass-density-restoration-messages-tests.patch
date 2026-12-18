@@ -1,0 +1,349 @@
+From f0aa1e69b00acfa1af6dca5769e2ada02bd6869f Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Fri, 18 Dec 2026 17:35:24 +0100
+Subject: [PATCH] Corrections: mass density, restoration, messages, tests
+
+- updateValues: the message of a failure of the field operations was kept
+  by its address, which is no longer valid once the exception is
+  destroyed.
+- restore (HDF5): values given at each integration point are restored in a
+  state whose array, stored by the state, holds a uniform value.
+- isMassDensityUniform: a mass density given by an array of one value is
+  uniform, as for the material properties and the external state
+  variables. The functions of the C bindings follow.
+- FindTFEL: the library of the execution policies is searched first in the
+  directory given by tfel-config.
+- tests: new test MaterialStateManagerTest, restoration over uniform values
+  in HDF5Test, layout of the output status of the material properties
+  compared with the one of TFEL, tolerance of RotateFunctionsTest unchanged
+  in double; a warning is printed if the tests on a GPU are required and
+  can't be built.
+---
+ bindings/c/src/MaterialStateManager.cxx |  14 +++-
+ bindings/python/src/Behaviour.cxx       |   2 +-
+ cmake/modules/FindTFEL.cmake            |   2 +-
+ docs/web/install.md                     |   1 +
+ src/MaterialStateManager.cxx            |  17 ++--
+ tests/CMakeLists.txt                    |   7 ++
+ tests/GenericParallelLoadTest.cxx       |   8 ++
+ tests/HDF5Test.cxx                      |  23 ++++++
+ tests/MaterialStateManagerTest.cxx      | 103 ++++++++++++++++++++++++
+ tests/RotateFunctionsTest.cxx           |   2 +-
+ 10 files changed, 169 insertions(+), 10 deletions(-)
+ create mode 100644 tests/MaterialStateManagerTest.cxx
+
+diff --git a/bindings/c/src/MaterialStateManager.cxx b/bindings/c/src/MaterialStateManager.cxx
+index 6aca8b66..6588ee0c 100644
+--- a/bindings/c/src/MaterialStateManager.cxx
++++ b/bindings/c/src/MaterialStateManager.cxx
+@@ -559,7 +559,14 @@ mgis_status mgis_bv_material_state_manager_get_uniform_mass_density(
+     if (!isMassDensityUniform(*m)) {
+       return mgis_report_failure("the mass density is not uniform");
+     }
+-    *v = std::get<mgis::real>(m->mass_density->value);
++    const auto& values = m->mass_density->value;
++    if (std::holds_alternative<mgis::real>(values)) {
++      *v = std::get<mgis::real>(values);
++    } else if (std::holds_alternative<std::span<mgis::real>>(values)) {
++      *v = std::get<std::span<mgis::real>>(values)[0];
++    } else {
++      *v = std::get<std::vector<mgis::real>>(values)[0];
++    }
+   } catch (...) {
+     return mgis_handle_cxx_exception();
+   }
+@@ -573,7 +580,10 @@ mgis_status mgis_bv_material_state_manager_get_non_uniform_mass_density(
+     return mgis_report_failure("null state manager");
+   }
+   try {
+-    if (isMassDensityUniform(*m)) {
++    // with one integration point, an array of one value is accepted
++    if ((isMassDensityUniform(*m)) &&
++        ((m->n != 1) ||
++         (std::holds_alternative<mgis::real>(m->mass_density->value)))) {
+       return mgis_report_failure("the mass density is uniform");
+     }
+     auto& values = m->mass_density->value;
+diff --git a/bindings/python/src/Behaviour.cxx b/bindings/python/src/Behaviour.cxx
+index a66a5dd4..30d62a78 100644
+--- a/bindings/python/src/Behaviour.cxx
++++ b/bindings/python/src/Behaviour.cxx
+@@ -342,7 +342,7 @@ void declareBehaviour(pybind11::module_ &m) {
+         "return true if the gradients of the behaviour are the displacement "
+         "gradient");
+   m.def("getAxialDeformationGradientOffset",
+-        mgis::behaviour::getAxialDeformationGradientOffset,
++        mgis::behaviour::getAxialDeformationGradientOffset, "behaviour"_a,
+         "return the offset of the AxialDeformationGradient internal state "
+         "variable of a finite strain behaviour in plane stress, or None");
+   m.def("loadFromDatabase", Behaviour_loadFromDatabase, "name"_a,
+diff --git a/cmake/modules/FindTFEL.cmake b/cmake/modules/FindTFEL.cmake
+index 0ecb85ed..03d3b97b 100644
+--- a/cmake/modules/FindTFEL.cmake
++++ b/cmake/modules/FindTFEL.cmake
+@@ -122,7 +122,7 @@ IF(TFEL_CONFIG AND MFRONT AND MFRONT_QUERY)
+   # itself does not depend on it
+   find_library(MFrontGenericParallelRuntime_LIBRARY
+                MFrontGenericParallelRuntime
+-               HINTS ${TFELHOME} PATH_SUFFIXES bin lib)
++               HINTS ${TFEL_LIBRARY_PATH} ${TFELHOME} PATH_SUFFIXES bin lib)
+    
+   include(FindPackageHandleStandardArgs)
+   find_package_handle_standard_args(TFEL DEFAULT_MSG
+diff --git a/docs/web/install.md b/docs/web/install.md
+index 07fb2d54..e8ce4429 100644
+--- a/docs/web/install.md
++++ b/docs/web/install.md
+@@ -73,6 +73,7 @@ The simplest way to compile this package is:
+   `MGIS/Function` algorithms taking an execution policy of the standard
+   library (default=ON). With `libstdc++`, this requires `TBB`: if `TBB`
+   is not available, configure with `-Denable-parallel-stl-algorithms=OFF`.
++- `enable-openmp`: links the `MGIS` library with `OpenMP` (default=OFF).
+ - `enable-cuda-algorithms`: add support for algorithms expressed in
+   `CUDA` programming model.
+ - `enable-hdf5-support`: enable HDF5 support for save/restore
+diff --git a/src/MaterialStateManager.cxx b/src/MaterialStateManager.cxx
+index 999382e7..41df7d81 100644
+--- a/src/MaterialStateManager.cxx
++++ b/src/MaterialStateManager.cxx
+@@ -580,7 +580,15 @@ namespace mgis::behaviour {
+     if (!isMassDensityDefined(m)) {
+       return ctx.registerErrorMessage("the mass density is undefined");
+     }
+-    return std::holds_alternative<real>(m.mass_density->value);
++    // a uniform value may be given by an array (see setMassDensity)
++    const auto& v = m.mass_density->value;
++    if (std::holds_alternative<std::span<real>>(v)) {
++      return std::get<std::span<real>>(v).size() == 1u;
++    }
++    if (std::holds_alternative<std::vector<real>>(v)) {
++      return std::get<std::vector<real>>(v).size() == 1u;
++    }
++    return true;
+   }  // end of isMassDensityUniform
+ 
+   void setExternalStateVariable(MaterialStateManager& m,
+@@ -959,7 +967,7 @@ namespace mgis::behaviour {
+           u.ops.fill(FieldView<real>(to_v, 1, nv, nv, 1),
+                      std::get<mgis::real>(from));
+         } catch (std::exception& e) {
+-          return u.ctx.registerErrorMessage(e.what());
++          return u.ctx.registerErrorMessage(std::string{e.what()});
+         } catch (...) {
+           return u.ctx.registerErrorMessage("unknown exception");
+         }
+@@ -1935,9 +1943,8 @@ namespace mgis::behaviour {
+         values = std::get<std::span<real>>(f.value);
+       } else {
+         auto& v = std::get<std::vector<real>>(f.value);
+-        if (v.empty()) {
+-          v.resize(ng * vsize);
+-        }
++        // this array may hold a uniform value
++        v.resize(ng * vsize);
+         values = v;
+       }
+       if (values.size() != ng * vsize) {
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index a7ba3604..dd86d7b0 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -532,6 +532,11 @@ if(MGIS_HAVE_MFRONT_SUPPORT)
+         GenericParallelMaterialPropertyTestNVHPCGPU MaterialPropertyTest)
+       set_test_environment(FieldOperationsParallelSTLNVHPCGPUTest)
+     endif(enable-generic-parallel-stlpar-nvhpc-gpu-tests)
++  elseif(enable-generic-parallel-cuda-tests OR
++         enable-generic-parallel-stlpar-nvhpc-gpu-tests)
++    message(WARNING "the tests of the generic-parallel interface, those on a "
++      "GPU included, are not built: they require a TFEL providing this "
++      "interface and the option enable-parallel-stl-algorithms")
+   endif()
+ 
+   # finite strain behaviours given the displacement gradient, if TFEL
+@@ -606,6 +611,8 @@ if(MGIS_HAVE_MFRONT_SUPPORT)
+     FiniteStrainPostProcessingTest.cxx BehaviourTest)
+   add_library_test(FiniteStrainConversionTest
+     FiniteStrainConversionTest.cxx BehaviourTest)
++  add_library_test(MaterialStateManagerTest
++    MaterialStateManagerTest.cxx BehaviourTest)
+   add_tfel_version_test(ExternalStateVariableTest ExternalStateVariableTest.cxx
+     BehaviourTest TensorialExternalStateVariableTest)
+   add_tfel_version_test(InitializeFunctionTest InitializeFunctionTest.cxx
+diff --git a/tests/GenericParallelLoadTest.cxx b/tests/GenericParallelLoadTest.cxx
+index 54f6592f..d086f0ce 100644
+--- a/tests/GenericParallelLoadTest.cxx
++++ b/tests/GenericParallelLoadTest.cxx
+@@ -124,6 +124,14 @@ MGIS_CHECK_MEMBER(BatchOutputStatus,
+                   first_unreliable_result_index);
+ MGIS_CHECK_MEMBER(BatchOutputStatus, OutputStatus, rdt);
+ MGIS_CHECK_MEMBER(BatchOutputStatus, OutputStatus, msg);
++// output status of the material properties evaluated point by point (the
++// structures of the batches are compared in
++// LoadGenericParallelMaterialPropertyTest)
++static_assert(sizeof(mgis_mp_OutputStatus) == sizeof(mfront_gmp_OutputStatus));
++static_assert(offsetof(mgis_mp_OutputStatus, bounds_status) ==
++              offsetof(mfront_gmp_OutputStatus, bounds_status));
++static_assert(offsetof(mgis_mp_OutputStatus, msg) ==
++              offsetof(mfront_gmp_OutputStatus, msg));
+ 
+ static bool success = true;
+ 
+diff --git a/tests/HDF5Test.cxx b/tests/HDF5Test.cxx
+index 9a663536..2498c7d9 100644
+--- a/tests/HDF5Test.cxx
++++ b/tests/HDF5Test.cxx
+@@ -180,6 +180,29 @@ int main(const int argc, const char* const* argv) {
+       return EXIT_FAILURE;
+     }
+   }
++  // values given at each integration point, restored in a state holding
++  // uniform values
++  auto m7 = MaterialDataManager{b2, 2};
++  for (const auto& mp : b2.mps) {
++    setMaterialProperty(m7.s1, mp.name, 1);
++  }
++  for (const auto& v : b2.esvs) {
++    auto uniform = std::vector<real>(getVariableSize(v, b2.hypothesis), real{});
++    setExternalStateVariable(m7.s1, v.name, uniform);
++  }
++  if (!restore(ctx, m7.s1, *og, {.restore_mass_densities = false})) {
++    std::cerr << ctx.getErrorMessage() << '\n';
++    return EXIT_FAILURE;
++  }
++  for (const auto& [n, w] : values) {
++    const auto& esv = std::get<MaterialStateManager::MutableFieldHolder>(
++        m7.s1.external_state_variables.at(n));
++    if (std::get<std::vector<real>>(esv.value) != w) {
++      std::cerr << "invalid values for the external state variable '" << n
++                << "', uniform before the restoration\n";
++      return EXIT_FAILURE;
++    }
++  }
+   // a model has neither gradients nor thermodynamic forces
+   const auto model =
+       mgis::model::load(argv[2], "ode_rk54", Hypothesis::TRIDIMENSIONAL);
+diff --git a/tests/MaterialStateManagerTest.cxx b/tests/MaterialStateManagerTest.cxx
+new file mode 100644
+index 00000000..139e6ef2
+--- /dev/null
++++ b/tests/MaterialStateManagerTest.cxx
+@@ -0,0 +1,103 @@
++/*!
++ * \file   tests/MaterialStateManagerTest.cxx
++ * \brief  Tests of the `MaterialStateManager` class: mass density given by
++ * arrays, errors of the field operations
++ * \date   18/12/2026
++ * \copyright Use, modification and distribution are subject
++ * to one of the following licences:
++ * - GNU Lesser General Public License (LGPL), Version 3.0. (See accompanying
++ *   file LGPL-3.0.txt)
++ * - CECILL-C,  Version 1.0 (See accompanying files
++ *   CeCILL-C_V1-en.txt and CeCILL-C_V1-fr.txt).
++ */
++
++#include <span>
++#include <string>
++#include <vector>
++#include <cstdlib>
++#include <iostream>
++#include <stdexcept>
++#include <string_view>
++#include "MGIS/FieldOperations.hxx"
++#include "MGIS/Behaviour/Behaviour.hxx"
++#include "MGIS/Behaviour/MaterialDataManager.hxx"
++#include "MGIS/Behaviour/MaterialStateManager.hxx"
++
++static bool success = true;
++
++static bool check(const bool b, const std::string_view msg) {
++  if (!b) {
++    success = false;
++    std::cerr << msg << '\n';
++  }
++  return b;
++}  // end of check
++
++//! \brief a mass density is uniform if one value is given, in any storage
++static void testUniformMassDensity(const mgis::behaviour::Behaviour& b) {
++  using namespace mgis;
++  using namespace mgis::behaviour;
++  auto one = std::vector<real>(1, real{7800});
++  auto values = std::vector<real>(5, real{7800});
++  auto m = MaterialStateManager{b, 5};
++  setMassDensity(m, real{7800});
++  check(isMassDensityUniform(m), "one value: the mass density is uniform");
++  for (const auto s : {MaterialStateManager::LOCAL_STORAGE,
++                       MaterialStateManager::EXTERNAL_STORAGE}) {
++    setMassDensity(m, std::span<real>(one), s);
++    check(isMassDensityUniform(m),
++          "array of one value: the mass density is uniform");
++    setMassDensity(m, std::span<real>(values), s);
++    check(!isMassDensityUniform(m),
++          "one value per integration point: the mass density is not uniform");
++  }
++}  // end of testUniformMassDensity
++
++#ifndef MGIS_USE_EXCEPTIONS_FOR_ERROR_REPORTING
++
++//! \brief operations whose fills fail
++struct FailingOperations final : mgis::FieldOperations {
++  void do_copy(const mgis::FieldView<mgis::real>& d,
++               const mgis::FieldView<const mgis::real>& o) override {
++    this->host.copy(d, o);
++  }
++  void do_fill(const mgis::FieldView<mgis::real>&, const mgis::real) override {
++    // long enough to be allocated
++    throw std::runtime_error("failure of the fill, " + std::string(64, 'x'));
++  }
++
++ private:
++  mgis::HostFieldOperations host;
++};  // end of struct FailingOperations
++
++//! \brief the message of a failure of the operations is kept
++static void testErrorsOfTheOperations(const mgis::behaviour::Behaviour& b) {
++  using namespace mgis;
++  using namespace mgis::behaviour;
++  auto temperatures = std::vector<real>(5, real{293.15});
++  auto m = MaterialDataManager{b, 5};
++  setExternalStateVariable(m.s0, "Temperature", std::span<real>(temperatures),
++                           MaterialStateManager::EXTERNAL_STORAGE);
++  setExternalStateVariable(m.s1, "Temperature", real{300});
++  auto ops = FailingOperations{};
++  auto ctx = Context{};
++  check(!updateValues(ctx, m.s0, m.s1, ops), "the failure is not reported");
++  check(ctx.getErrorMessage().find("failure of the fill, " +
++                                   std::string(64, 'x')) != std::string::npos,
++        "the message of the failure is lost");
++}  // end of testErrorsOfTheOperations
++
++#endif /* MGIS_USE_EXCEPTIONS_FOR_ERROR_REPORTING */
++
++int main(const int argc, const char* const* argv) {
++  using namespace mgis::behaviour;
++  if (!check(argc == 2, "expected one argument")) {
++    return EXIT_FAILURE;
++  }
++  const auto b = load(argv[1], "Norton", Hypothesis::TRIDIMENSIONAL);
++  testUniformMassDensity(b);
++#ifndef MGIS_USE_EXCEPTIONS_FOR_ERROR_REPORTING
++  testErrorsOfTheOperations(b);
++#endif /* MGIS_USE_EXCEPTIONS_FOR_ERROR_REPORTING */
++  return success ? EXIT_SUCCESS : EXIT_FAILURE;
++}  // end of main
+diff --git a/tests/RotateFunctionsTest.cxx b/tests/RotateFunctionsTest.cxx
+index 03df9d20..496b9569 100644
+--- a/tests/RotateFunctionsTest.cxx
++++ b/tests/RotateFunctionsTest.cxx
+@@ -18,7 +18,7 @@ int main(const int argc, const char* const* argv) {
+   using namespace mgis::behaviour;
+   bool success = true;
+   auto assert_equal = [&success](const real& a, const real b) {
+-    const auto e = mgis::tests::tolerance(1.e-14) * (1 + std::abs(b));
++    const auto e = mgis::tests::tolerance(1.e-14, 1.2e-6 * (1 + std::abs(b)));
+     if (std::abs(a - b) > e) {
+       success = false;
+     }
+-- 
+2.43.0
+

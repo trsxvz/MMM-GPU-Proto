@@ -1,4 +1,4 @@
-From fd884e8f6bbbc2e2c41f42b267d22cfa60716a4f Mon Sep 17 00:00:00 2001
+From 21a241a43977bbfa6afea152e7f7d154e4b8abda Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 16:33:19 +0200
 Subject: [PATCH] Material arrays: review of lot L1
@@ -65,12 +65,12 @@ test fail (debug device, and cuda device where values are compared).
  src/MaterialArrays.cxx                        | 138 +++++--
  src/MultiMaterialNonLinearIntegrator.cxx      |  21 +-
  ...onLinearEvolutionProblemImplementation.cxx |  32 +-
- ...nearEvolutionProblemImplementationBase.cxx |  25 +-
+ ...nearEvolutionProblemImplementationBase.cxx |  26 +-
  src/PartialQuadratureSpace.cxx                |  72 ++--
  src/PointWiseModel.cxx                        |  20 +-
  tests/MFEMFieldOperationsTest.cxx             |  54 ++-
  tests/MaterialArraysTest.cxx                  | 355 ++++++++++++++----
- 22 files changed, 902 insertions(+), 258 deletions(-)
+ 22 files changed, 902 insertions(+), 259 deletions(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
 index 8297edbfb4..104f2c82f1 100644
@@ -659,10 +659,10 @@ index 1add5a43da..5837b3e942 100644
    }  // end of do_fill
  
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index e4bba49cba..a371cbaca4 100644
+index 66664ce52c..f22c877378 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -143,13 +143,28 @@ if(MGIS_FUNCTION_SUPPORT AND MGIS_HAVE_TFEL)
+@@ -147,13 +147,28 @@ if(MGIS_FUNCTION_SUPPORT AND MGIS_HAVE_TFEL)
         PartialQuadratureFunctionsSet.cxx)
  endif(MGIS_FUNCTION_SUPPORT AND MGIS_HAVE_TFEL)
  
@@ -1152,10 +1152,10 @@ index a179f5975e..c65c121ceb 100644
        for (auto& bi : bis) {
          bi->update();
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 1749871da8..a6b23a2486 100644
+index 5629ae768b..74faf3bddc 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
-@@ -444,9 +444,13 @@ namespace mfem_mgis {
+@@ -455,9 +455,13 @@ namespace mfem_mgis {
    bool
    NonLinearEvolutionProblemImplementation<true>::executeInitialPostProcessings(
        Context& ctx, const real t) noexcept {
@@ -1171,7 +1171,7 @@ index 1749871da8..a6b23a2486 100644
      }
      for (auto& p : this->postprocessings) {
        if (!p->hasExecuteInitialPostProcessingAlreadyBeenCalled()) {
-@@ -460,9 +464,13 @@ namespace mfem_mgis {
+@@ -471,9 +475,13 @@ namespace mfem_mgis {
  
    bool NonLinearEvolutionProblemImplementation<true>::executePostProcessings(
        Context& ctx, const real t, const real dt) noexcept {
@@ -1187,7 +1187,7 @@ index 1749871da8..a6b23a2486 100644
      }
      auto success = true;
      for (auto& p : this->postprocessings) {
-@@ -661,9 +669,13 @@ namespace mfem_mgis {
+@@ -683,9 +691,13 @@ namespace mfem_mgis {
    bool
    NonLinearEvolutionProblemImplementation<false>::executeInitialPostProcessings(
        Context& ctx, const real t) noexcept {
@@ -1203,7 +1203,7 @@ index 1749871da8..a6b23a2486 100644
      }
      for (auto& p : this->postprocessings) {
        if (!p->hasExecuteInitialPostProcessingAlreadyBeenCalled()) {
-@@ -677,9 +689,13 @@ namespace mfem_mgis {
+@@ -699,9 +711,13 @@ namespace mfem_mgis {
  
    bool NonLinearEvolutionProblemImplementation<false>::executePostProcessings(
        Context& ctx, const real t, const real dt) noexcept {
@@ -1220,7 +1220,7 @@ index 1749871da8..a6b23a2486 100644
      auto success = true;
      for (auto& p : this->postprocessings) {
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index fe5d384f2f..f42ccbb1fa 100644
+index e19b3b5cac..ddaa8e478f 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -95,7 +95,11 @@ namespace mfem_mgis {
@@ -1249,10 +1249,11 @@ index fe5d384f2f..f42ccbb1fa 100644
      }
      return true;
    }  // end of update
-@@ -440,6 +448,19 @@ namespace mfem_mgis {
+@@ -463,7 +471,19 @@ namespace mfem_mgis {
        Context& ctx, const real t, const real dt) noexcept {
      CatchTimeSection(ctx, "NLEPIB::solve");
      NonLinearResolutionOutput output;
+-
 +    // the behaviours are integrated on the host, also by the assembly of the
 +    // residual when PETSc is used (which does not call `integrate`): nothing
 +    // may access the arrays of the materials on the device during the

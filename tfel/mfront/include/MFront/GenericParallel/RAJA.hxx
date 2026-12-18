@@ -123,13 +123,21 @@ namespace mfront::generic_parallel::raja {
 
     /*!
      * \return the pool of blocks holding the statistics of the synchronous
-     * computations with the resources of the given type (see
-     * `StatisticsBlock`), by device, shared by all the functions of the
-     * library. The blocks are kept until the end of the process.
+     * computations of a function of the generated library with the resources
+     * of the given type (see `StatisticsBlock`). The blocks are identified by
+     * the device of the resource (see `getDevice`).
      * \tparam Statistics: statistics updated by the devices
+     * \tparam PointFunction: function applied at the points, which is
+     * specific to a generated function
      * \tparam Resource: resource of camp
+     *
+     * As for the `cuda`, `hip` and `kokkos` backends, each generated
+     * function, and thus each generated library, has its own pool: a pool
+     * shared by several libraries through the dynamic linker would be
+     * destroyed when the library which initialized it is unloaded, even if
+     * another library still uses it.
      */
-    template <typename Statistics, typename Resource>
+    template <typename Statistics, typename PointFunction, typename Resource>
     auto& getStatisticsBlocks() noexcept {
       using Pool = StatusBlockPool<StatisticsBlock<Statistics>, int>;
       static auto pool = Pool{};
@@ -188,8 +196,8 @@ namespace mfront::generic_parallel::raja {
     if (p.error != nullptr) {
       return report(s, -5, p.error);
     }
-    const auto error = ensureStackSize<ExecutionPolicy>(
-        f, p.common_options.preserve_stack_size);
+    const auto error = ensureStackSize<Update, ExecutionPolicy>(
+        p.common_options.preserve_stack_size);
     if (!error.empty()) {
       return report(s, -7, error);
     }
@@ -219,19 +227,22 @@ namespace mfront::generic_parallel::raja {
       resource.wait();
     } else {
       const auto block =
-          internals::getStatisticsBlocks<Statistics, ResourceType>().acquire(
-              getDevice(resource), [&resource] {
+          internals::getStatisticsBlocks<Statistics, PointFunction,
+                                         ResourceType>()
+              .acquire(getDevice(resource), [&resource] {
                 return internals::allocateStatisticsBlock<Statistics>(resource);
               });
       auto* const b = block.get();
       if (b == nullptr) {
         return report(s, -7, "unable to allocate the statistics of the batch");
       }
-      // reset, after an event or at the first use, by a copy performed
-      // before the computations, whose source is kept until the wait
-      const auto neutral = getNeutralStatistics(statistics);
       if (!b->neutral) {
+        // reset, after an event or at the first use. The copy is completed
+        // before the kernels are launched: its source would not outlive an
+        // exception thrown by their launch
+        const auto neutral = getNeutralStatistics(statistics);
         resource.memcpy(b->device, &neutral, sizeof(neutral));
+        resource.wait();
       }
       b->neutral = false;
       b->events = 0;

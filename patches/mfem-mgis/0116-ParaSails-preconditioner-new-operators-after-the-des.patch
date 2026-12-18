@@ -1,4 +1,4 @@
-From 94d8f42c852fe8b200b0c633dd6a216a6b6dd235 Mon Sep 17 00:00:00 2001
+From 7bee0af313b6b3a29e394c286675b5d0f67ad39b Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 22:07:25 +0200
 Subject: [PATCH] ParaSails preconditioner: new operators after the destruction
@@ -42,10 +42,10 @@ index 2dfc088fe6..f88988a66d 100644
  
  +--------------------+------------------------------------------------+
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index a45f9d56ab..a028c4665c 100644
+index 6c76603e84..1de833a805 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -103,6 +103,26 @@ namespace mfem_mgis::internals {
+@@ -105,6 +105,26 @@ namespace mfem_mgis::internals {
  
  #endif /* MFEM_HYPRE_VERSION >= 21900 */
  
@@ -72,7 +72,7 @@ index a45f9d56ab..a028c4665c 100644
  }  // end of namespace mfem_mgis::internals
  
  #endif /* MFEM_USE_MPI */
-@@ -347,7 +367,15 @@ namespace mfem_mgis {
+@@ -349,7 +369,15 @@ namespace mfem_mgis {
      if (!checkParameters(ctx, opts, {Problem::SolverVerbosityLevel})) {
        return {};
      }
@@ -90,10 +90,10 @@ index a45f9d56ab..a028c4665c 100644
  
    [[nodiscard]] static std::unique_ptr<LinearSolverPreconditioner>
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 412cd81085..d708327802 100644
+index 98d811241b..a4acc6261d 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1186,6 +1186,15 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1274,6 +1274,15 @@ if(MFEM_MGIS_HAVE_TFEL)
      add_test_executable(HypreILUTest)
      add_test(NAME HypreILUTest COMMAND HypreILUTest)
      add_test(NAME HypreILUTestP COMMAND mpirun -n 2 ./HypreILUTest)

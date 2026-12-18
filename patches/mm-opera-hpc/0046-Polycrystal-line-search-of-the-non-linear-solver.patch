@@ -1,4 +1,4 @@
-From 84d4a40761a804bf4e68a62c27713e1fc3f1e73f Mon Sep 17 00:00:00 2001
+From 4865e87df2fee94b28902fc2b8d83149cf73defa Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 14 Nov 2026 03:12:11 +0100
 Subject: [PATCH] Polycrystal: line search of the non linear solver

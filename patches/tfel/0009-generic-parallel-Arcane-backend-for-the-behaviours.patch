@@ -1,0 +1,220 @@
+From fcf9b3495d38519e9a3aedf0d2bedc55f103d3b5 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Tue, 24 Nov 2026 15:44:50 +0100
+Subject: [PATCH] generic-parallel: Arcane backend for the behaviours
+
+Accelerator API of Arccore, the core component of the Arcane framework,
+on the queue given by the execution policy, with the primitive of the
+material properties. The shared data are stored in the unified memory of
+Arccore.
+---
+ mfront/include/CMakeLists.txt                 |  2 +
+ .../include/MFront/GenericParallel/Arcane.hxx |  5 +-
+ .../MFront/GenericParallel/ArcaneBackend.hxx  |  4 +-
+ .../GenericParallel/ArcaneUtilities.hxx       | 16 +++++
+ .../GenericParallelBehaviour/Arcane.hxx       | 64 +++++++++++++++++++
+ mfront/src/CMakeLists.txt                     |  2 +-
+ mfront/src/GenericParallel/ArcaneBackend.cxx  | 13 +++-
+ 7 files changed, 101 insertions(+), 5 deletions(-)
+ create mode 100644 mfront/include/MFront/GenericParallelBehaviour/Arcane.hxx
+
+diff --git a/mfront/include/CMakeLists.txt b/mfront/include/CMakeLists.txt
+index 797954727..2bcb59033 100644
+--- a/mfront/include/CMakeLists.txt
++++ b/mfront/include/CMakeLists.txt
+@@ -186,6 +186,8 @@ install_mfront_header(MFront/GenericParallel OpenACCBackendExecutionPolicy.hxx)
+ install_mfront_header(MFront/GenericParallel OpenACCBackend.hxx)
+ install_mfront_header(MFront/GenericParallelBehaviour OpenACC.hxx)
+ install_mfront_header(MFront/GenericParallel OpenACC.hxx)
++# Arcane backend, behaviours and models
++install_mfront_header(MFront/GenericParallelBehaviour Arcane.hxx)
+ install_mfront_header(MFront GenericBehaviourInterface.hxx)
+ install_mfront_header(MFront GenericBehaviourSymbolsGenerator.hxx)
+ install_mfront_header(MFront GenericModelInterface.hxx)
+diff --git a/mfront/include/MFront/GenericParallel/Arcane.hxx b/mfront/include/MFront/GenericParallel/Arcane.hxx
+index 100a7b69c..9dcb5fff7 100644
+--- a/mfront/include/MFront/GenericParallel/Arcane.hxx
++++ b/mfront/include/MFront/GenericParallel/Arcane.hxx
+@@ -247,7 +247,7 @@ namespace mfront::generic_parallel::arcane {
+     auto* const b = block.get();
+     if (b == nullptr) {
+       return report(s, -7,
+-                    "unable to allocate the statistics of the evaluation");
++                    "unable to allocate the statistics of the batch");
+     }
+     // the copies of Arccore are synchronous
+     using ::Arcane::Accelerator::MemoryCopyArgs;
+@@ -275,7 +275,8 @@ namespace mfront::generic_parallel::arcane {
+ 
+   /*!
+    * \return the primitive of the backend, called by the functions of the
+-   * interfaces (see for instance `mfront::gpmp::evaluateBatch`)
++   * interfaces (see for instance `mfront::gpmp::evaluateBatch` and
++   * `mfront::gpb::integrateBatch`)
+    */
+   inline auto makeApply() {
+     return [](auto& s, const size_type n, const auto& e, const auto& h,
+diff --git a/mfront/include/MFront/GenericParallel/ArcaneBackend.hxx b/mfront/include/MFront/GenericParallel/ArcaneBackend.hxx
+index bd990e03f..6f0711aff 100644
+--- a/mfront/include/MFront/GenericParallel/ArcaneBackend.hxx
++++ b/mfront/include/MFront/GenericParallel/ArcaneBackend.hxx
+@@ -50,10 +50,12 @@ namespace mfront::generic_parallel {
+     //
+     [[nodiscard]] std::string getName() const override;
+     [[nodiscard]] std::string getSourceFileExtension() const override;
+-    void writeSpecificIncludes(std::ostream&) const override;
++    void writeSpecificIncludes(std::ostream&, const Runtime) const override;
+     [[nodiscard]] std::string getApply() const override;
+     [[nodiscard]] std::string getMemorySpace() const override;
+     [[nodiscard]] std::string getExecutionPolicyType() const override;
++    [[nodiscard]] std::string getSharedDataCopy(
++        std::string_view, std::string_view) const override;
+     //! \brief destructor
+     ~ArcaneBackend() noexcept override;
+   };  // end of ArcaneBackend
+diff --git a/mfront/include/MFront/GenericParallel/ArcaneUtilities.hxx b/mfront/include/MFront/GenericParallel/ArcaneUtilities.hxx
+index 9f066b56e..dd5a7cf18 100644
+--- a/mfront/include/MFront/GenericParallel/ArcaneUtilities.hxx
++++ b/mfront/include/MFront/GenericParallel/ArcaneUtilities.hxx
+@@ -186,6 +186,22 @@ namespace mfront::generic_parallel::arcane {
+     return nullptr;
+   }  // end of getPinnedMemoryAllocator
+ 
++  /*!
++   * \return the allocator of the unified memory of Arccore, accessible by
++   * the host and by the devices, or a null pointer if it is not available.
++   * If no accelerator runtime is initialized, Arccore returns the allocator
++   * of the host. This memory holds the data shared by all the points, which
++   * are only read by the devices.
++   */
++  inline ::Arcane::IMemoryAllocator* getUnifiedMemoryAllocator() noexcept {
++    try {
++      return ::Arcane::MemoryUtils::getAllocator(
++          ::Arcane::eMemoryResource::UnifiedMemory);
++    } catch (...) {
++    }
++    return nullptr;
++  }  // end of getUnifiedMemoryAllocator
++
+   /*!
+    * \return an object allocated by an allocator of Arccore, or a null
+    * pointer if the allocator is null or if the allocation failed
+diff --git a/mfront/include/MFront/GenericParallelBehaviour/Arcane.hxx b/mfront/include/MFront/GenericParallelBehaviour/Arcane.hxx
+new file mode 100644
+index 000000000..f331c722b
+--- /dev/null
++++ b/mfront/include/MFront/GenericParallelBehaviour/Arcane.hxx
+@@ -0,0 +1,64 @@
++/*!
++ * \file   mfront/include/MFront/GenericParallelBehaviour/Arcane.hxx
++ * \brief  This file declares the functions of the `arcane` backend of the
++ * `generic-parallel` behaviour interface which are specific to the
++ * behaviours. The primitive of the backend is declared in
++ * `MFront/GenericParallel/Arcane.hxx`.
++ * \date   23/10/2026
++ * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
++ * reserved.
++ * This project is publicly released under either the GNU GPL Licence with
++ * linking exception or the CECILL-A licence. A copy of thoses licences are
++ * delivered with the sources of TFEL. CEA or EDF may also distribute this
++ * project under specific licensing conditions.
++ */
++
++#ifndef LIB_MFRONT_GENERICPARALLELBEHAVIOUR_ARCANE_HXX
++#define LIB_MFRONT_GENERICPARALLELBEHAVIOUR_ARCANE_HXX
++
++#include <cstring>
++#include <stdexcept>
++#include <type_traits>
++#include "MFront/GenericParallel/Arcane.hxx"
++#include "MFront/GenericParallelBehaviour/Integrate.hxx"
++
++namespace mfront::gpb::arcane {
++
++  /*!
++   * \return a copy of a data shared by all the integration points (see the
++   * `@SharedData` keyword) in the unified memory of Arccore, accessible by
++   * the host and by the devices whatever the queue. A copy is made at the
++   * first call and is never freed.
++   * \return the copy, or a null pointer if the policy is invalid (the call
++   * reports this invalid argument before any computation)
++   * \tparam get_shared_data: function returning the data
++   * \param[in] policy: execution policy
++   */
++  template <auto get_shared_data>
++  const auto* getSharedDataCopy(
++      const mfront_gp_AbstractBackendExecutionPolicy* const policy) {
++    namespace utilities = ::mfront::generic_parallel::arcane;
++    using T = std::remove_cvref_t<decltype(get_shared_data())>;
++    static_assert(std::is_trivially_copyable_v<T>,
++                  "the shared data must be trivially copyable");
++    static auto copies = SharedDataCopies<T, ::Arcane::IMemoryAllocator*>{};
++    const auto p = utilities::checkExecutionPolicy(policy, true);
++    if (p.error != nullptr) {
++      return static_cast<const T*>(nullptr);
++    }
++    auto* const allocator = utilities::getUnifiedMemoryAllocator();
++    return copies.get(allocator, [allocator]() -> const T* {
++      auto* const c = utilities::allocate<T>(allocator);
++      if (c == nullptr) {
++        throw std::runtime_error(
++            "mfront::gpb::arcane::getSharedDataCopy: allocation failed");
++      }
++      const auto v = get_shared_data();
++      std::memcpy(c, &v, sizeof(T));
++      return c;
++    });
++  }  // end of getSharedDataCopy
++
++}  // end of namespace mfront::gpb::arcane
++
++#endif /* LIB_MFRONT_GENERICPARALLELBEHAVIOUR_ARCANE_HXX */
+diff --git a/mfront/src/CMakeLists.txt b/mfront/src/CMakeLists.txt
+index 24be579c2..c88336eeb 100644
+--- a/mfront/src/CMakeLists.txt
++++ b/mfront/src/CMakeLists.txt
+@@ -238,8 +238,8 @@ set(TFELMFront_SOURCES
+     GenericParallelMaterialPropertyInterface.cxx
+     GenericParallel/BackendOptions.cxx
+     GenericParallel/AbstractBackend.cxx
+-    GenericParallel/BackendFactory.cxx
+     GenericParallel/ArcaneBackend.cxx
++    GenericParallel/BackendFactory.cxx
+     GenericParallel/GPUBackend.cxx
+     GenericParallel/KokkosBackend.cxx
+     GenericParallel/OpenACCBackend.cxx
+diff --git a/mfront/src/GenericParallel/ArcaneBackend.cxx b/mfront/src/GenericParallel/ArcaneBackend.cxx
+index 0d3c5e34f..79aa07b7f 100644
+--- a/mfront/src/GenericParallel/ArcaneBackend.cxx
++++ b/mfront/src/GenericParallel/ArcaneBackend.cxx
+@@ -32,8 +32,13 @@ namespace mfront::generic_parallel {
+     return "cxx";
+   }  // end of getSourceFileExtension
+ 
+-  void ArcaneBackend::writeSpecificIncludes(std::ostream& os) const {
++  void ArcaneBackend::writeSpecificIncludes(std::ostream& os,
++                                            const Runtime r) const {
+     os << "#include \"MFront/GenericParallel/Arcane.hxx\"\n";
++    if (r == Runtime::BEHAVIOURS) {
++      // copies of the shared data
++      os << "#include \"MFront/GenericParallelBehaviour/Arcane.hxx\"\n";
++    }
+   }  // end of writeSpecificIncludes
+ 
+   std::string ArcaneBackend::getApply() const {
+@@ -49,6 +54,12 @@ namespace mfront::generic_parallel {
+     return "::mfront::generic_parallel::ArcaneBackendExecutionPolicy";
+   }  // end of getExecutionPolicyType
+ 
++  std::string ArcaneBackend::getSharedDataCopy(
++      const std::string_view getter, const std::string_view execution) const {
++    return "mfront::gpb::arcane::getSharedDataCopy<" + std::string{getter} +
++           ">(" + std::string{execution} + ")";
++  }  // end of getSharedDataCopy
++
+   ArcaneBackend::~ArcaneBackend() noexcept = default;
+ 
+ }  // end of namespace mfront::generic_parallel
+-- 
+2.43.0
+

@@ -1,4 +1,4 @@
-From 9484d9ea0997d68a2c85df3f699e8a09674088c7 Mon Sep 17 00:00:00 2001
+From 04121b3b90748b737b82d3e3a11b69645cc90dfb Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 9 Nov 2026 21:44:50 +0100
 Subject: [PATCH] Error handling: MGIS_NOEXCEPT for the functions of the
@@ -65,10 +65,10 @@ index 8ea2556e..6d23d06d 100644
     * \brief update a material data view: copy the arrays of the state at the
     * end of the time step in the arrays of the state at the beginning of the
 diff --git a/include/MGIS/Behaviour/MaterialStateManager.hxx b/include/MGIS/Behaviour/MaterialStateManager.hxx
-index 812138d5..e7b763f9 100644
+index 32d69f53..812d3c41 100644
 --- a/include/MGIS/Behaviour/MaterialStateManager.hxx
 +++ b/include/MGIS/Behaviour/MaterialStateManager.hxx
-@@ -719,7 +719,7 @@ namespace mgis::behaviour {
+@@ -755,7 +755,7 @@ namespace mgis::behaviour {
    MGIS_EXPORT MGIS_NODISCARD bool updateValues(Context&,
                                                 MaterialStateManager&,
                                                 const MaterialStateManager&,
@@ -77,7 +77,7 @@ index 812138d5..e7b763f9 100644
    /*!
     * \brief update the material properties, the external state variables and
     * the mass density of a state from another state, as `updateValues`
-@@ -738,7 +738,8 @@ namespace mgis::behaviour {
+@@ -774,7 +774,8 @@ namespace mgis::behaviour {
    MGIS_EXPORT MGIS_NODISCARD bool updateInputValues(Context&,
                                                      MaterialStateManager&,
                                                      const MaterialStateManager&,
@@ -137,10 +137,10 @@ index da4415cb..db6f3c04 100644
        updateValues(o, i, ops);
      } catch (...) {
 diff --git a/src/MaterialStateManager.cxx b/src/MaterialStateManager.cxx
-index b0649ac0..124a0fe8 100644
+index 8cb5494f..db64cc0b 100644
 --- a/src/MaterialStateManager.cxx
 +++ b/src/MaterialStateManager.cxx
-@@ -724,7 +724,7 @@ namespace mgis::behaviour {
+@@ -773,7 +773,7 @@ namespace mgis::behaviour {
                                         const std::span<real> to,
                                         const std::span<const real> from,
                                         const bool to_held,
@@ -149,7 +149,7 @@ index b0649ac0..124a0fe8 100644
      if (to.size() != from.size()) {
        return u.ctx.registerErrorMessage("arrays' size does not match");
      }
-@@ -945,7 +945,8 @@ namespace mgis::behaviour {
+@@ -1003,7 +1003,8 @@ namespace mgis::behaviour {
    [[nodiscard]] static bool updateArray(ValuesUpdate& u,
                                          MaterialStateManager& o,
                                          const MaterialStateManager& i,
@@ -159,7 +159,7 @@ index b0649ac0..124a0fe8 100644
      try {
        u.ops.copy(view(o), view(i));
      } catch (std::exception& e) {
-@@ -974,10 +975,10 @@ namespace mgis::behaviour {
+@@ -1032,10 +1033,10 @@ namespace mgis::behaviour {
     * \param[in] o: output state
     * \param[in] i: input state
     */
@@ -174,7 +174,7 @@ index b0649ac0..124a0fe8 100644
      using FieldHolder = MaterialStateManager::FieldHolder;
      auto check_mps =
          [&ctx](const Behaviour& b,
-@@ -1009,10 +1010,10 @@ namespace mgis::behaviour {
+@@ -1067,10 +1068,10 @@ namespace mgis::behaviour {
     * \param[out] o: output state
     * \param[in] i: input state
     */
@@ -189,7 +189,7 @@ index b0649ac0..124a0fe8 100644
      using MutableFieldHolder = MaterialStateManager::MutableFieldHolder;
      auto pmp = o.material_properties.begin();
      while (pmp != o.material_properties.end()) {
-@@ -1082,7 +1083,8 @@ namespace mgis::behaviour {
+@@ -1140,7 +1141,8 @@ namespace mgis::behaviour {
    [[nodiscard]] static bool updateValuesImpl(ErrorBacktrace& ctx,
                                               MaterialStateManager& o,
                                               const MaterialStateManager& i,
@@ -199,7 +199,7 @@ index b0649ac0..124a0fe8 100644
      if (o.layout != i.layout) {
        return ctx.registerErrorMessage(
            "updateValues: the arrays of the material state managers have "
-@@ -1124,14 +1126,14 @@ namespace mgis::behaviour {
+@@ -1182,14 +1184,14 @@ namespace mgis::behaviour {
    bool updateValues(Context& ctx,
                      MaterialStateManager& o,
                      const MaterialStateManager& i,
@@ -216,7 +216,7 @@ index b0649ac0..124a0fe8 100644
      // the inputs of the states (material properties, external state
      // variables) are copied in the layout of the states, as by
      // `updateValues`
-@@ -1388,7 +1390,7 @@ namespace mgis::behaviour {
+@@ -1446,7 +1448,7 @@ namespace mgis::behaviour {
        const size_type n,
        const size_type nc,
        const FieldLayout l,
@@ -225,7 +225,7 @@ index b0649ac0..124a0fe8 100644
      using namespace mgis::utilities::hdf5;
      if ((l == FieldLayout::POINT_BY_POINT) || (nc <= 1) ||
          (values.size() != n * nc)) {
-@@ -1420,7 +1422,8 @@ namespace mgis::behaviour {
+@@ -1478,7 +1480,8 @@ namespace mgis::behaviour {
                                               const std::string& name,
                                               const size_type n,
                                               const size_type nc,

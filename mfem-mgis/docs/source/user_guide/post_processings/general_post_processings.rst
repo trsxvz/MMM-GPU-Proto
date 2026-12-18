@@ -111,6 +111,8 @@ It is also possible to extract only portions of the mesh by defining either the 
 +------------------------------+--------------------------------------------------------------------------------------------+
 | ExecuteInitialPostProcessing | Export the results at the initial time of the simulation (default: ``true``)               |
 +------------------------------+--------------------------------------------------------------------------------------------+
+| HighOrderOutput              | Export the results using high-order elements (default: ``false``)                          |
++------------------------------+--------------------------------------------------------------------------------------------+
 | SinglePrecision              | Write the coordinates of the nodes and the fields in single precision (``Float32``)        |
 |                              | instead of double precision (``Float64``), which halves the size of the files              |
 |                              | (default: ``false``)                                                                       |
@@ -166,6 +168,9 @@ simulation. The optional ``SinglePrecision`` boolean parameter (``false`` by
 default) writes the coordinates of the nodes and the fields in single
 precision (``Float32``), as the parameter of the same name of
 ``ParaviewExportResults``.
+
+The optional ``HighOrderOutput`` boolean parameter states if the results are
+exported using high-order elements (``false`` by default).
 
 The values at the nodes are computed by kernels, on the GPU if a GPU is
 used, when the post-processings are computed by kernels (environment

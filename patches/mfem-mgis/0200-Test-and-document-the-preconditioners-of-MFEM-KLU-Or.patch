@@ -1,4 +1,4 @@
-From aa30cb7704ea17dc48f9b08687503d6b5e5f8092 Mon Sep 17 00:00:00 2001
+From 2ab3d02d0d1c61084e4ced655623626443c97b01 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 06:11:39 +0200
 Subject: [PATCH] Test and document the preconditioners of MFEM, KLU,
@@ -239,10 +239,10 @@ index 98ae18f344..27c450c06b 100644
  mfem-mgis built without AmgX) register nothing.
  
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index 11a84b4d24..f408e9202f 100644
+index c08159ac12..37945b628d 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -179,6 +179,20 @@ and transposed interpolations kept. The values of the
+@@ -224,6 +224,20 @@ and transposed interpolations kept. The values of the
  Krylov dimensions of :cxx:`HypreFGMRES` lower than one are now refused.
  See :ref:`linear_solvers`.
  
@@ -264,10 +264,10 @@ index 11a84b4d24..f408e9202f 100644
  --------------------------------------------
  
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index e44dbecb72..29907865e0 100644
+index c14b7aea82..f0ea129301 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1649,6 +1649,39 @@ if(MFEM_USE_GINKGO STREQUAL "YES")
+@@ -1737,6 +1737,39 @@ if(MFEM_USE_GINKGO STREQUAL "YES")
    endif()
  endif()
  
@@ -307,7 +307,7 @@ index e44dbecb72..29907865e0 100644
  # HypreSolversTest executable: solvers and preconditioners of hypre which
  # are not wrapped by MFEM, smoothers of hypre and options of BoomerAMG
  if(MFEM_USE_MPI)
-@@ -1659,9 +1692,10 @@ if(MFEM_USE_MPI)
+@@ -1747,9 +1780,10 @@ if(MFEM_USE_MPI)
      FAIL_REGULAR_EXPRESSION "check failed")
  endif(MFEM_USE_MPI)
  

@@ -1,0 +1,2455 @@
+From 7386d424feb964326eb243a9cf6755b1b543cca0 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Fri, 18 Dec 2026 18:07:00 +0100
+Subject: [PATCH] Non linear solvers: additional criteria which change the
+ problem
+
+An additional convergence criterion may change the parameters of the problem
+during the resolution. It then refuses the convergence, and the residual
+known by the solver is not the one of the problem any more. The options of
+the solvers which compare the norms of the residual did not handle it:
+- Newton with a line search, and SNES (line search and trust region), could
+  announce a convergence on the solution of the problem before its change;
+- KINSOL could loop on an infinite residual or on steps as small as the
+  smallest number;
+- the detection of the stagnation by Newton could restore an estimate
+  computed before the change;
+- FixedPoint with a line search failed.
+
+A residual is now only accepted if it was computed at the returned estimate,
+after the last change of the problem. When an additional criterion refuses a
+residual which is small enough, the solvers evaluate it again at the same
+estimate. If it did not change, the iterations go on as usual. If it changed,
+the norms and the histories of the previous problem are forgotten, and SNES
+and KINSOL start a new resolution from the current estimate.
+
+The line search of KINSOL is stopped after 30 evaluations of the residual (3
+if an accepted residual is at the floor of the rounding errors). In
+this case, or if the integration fails at all the trial points, a new
+resolution is made with a new tangent operator, if the current one was
+computed at a previous iteration (option `MaximumSetupCalls`). A residual
+which is not finite is refused as a failure of the integration.
+
+Other corrections:
+- the failure of the line search of Newton at the floor of the rounding
+  errors is accepted with null tolerances too;
+- the line searches of Newton and FixedPoint accept more iterations asked by
+  an additional criterion with convergence criteria given by the user;
+- the increases of a residual which is already accepted are not a divergence
+  for FixedPoint;
+- KINSOL with Anderson's acceleration and only one iteration allowed (memory
+  fault in KINSOL): the acceleration is not used;
+- SNES with the line search `cp`: its absolute tolerance, in the units of the
+  problem, stopped the resolution at the first iteration of small problems;
+- the relative tolerances of the L2 and ElementaryResidual criteria are
+  bounded in float as the one of the solvers;
+- computeReferenceElementaryResidualNorm handles the exceptions of the
+  copies from the device.
+
+The tests of the convergence criteria are run with all the non linear
+solvers, with tolerances adapted to float.
+---
+ .../user_guide/nonlinear_algorithms.rst       |  47 +-
+ .../NonLinearSolvers/NonLinearSolverBase.hxx  |  63 +++
+ src/BehaviourIntegratorBase.cxx               |   4 +-
+ ...ElementaryResidualConvergenceCriterion.cxx |   8 +-
+ src/FixedPointSolver.cxx                      |  61 ++-
+ src/KINSOLSolver.cxx                          | 431 ++++++++++++++----
+ src/L2ConvergenceCriterion.cxx                |   7 +-
+ src/NewtonSolver.cxx                          |  93 +++-
+ src/NonLinearSolverBase.cxx                   |  46 +-
+ src/PETScSNESSolver.cxx                       | 352 ++++++++++----
+ tests/AdditionalConvergenceCriterionTest.cxx  | 204 ++++++++-
+ tests/CMakeLists.txt                          |  65 +++
+ tests/ConvergenceCriteriaTest.cxx             |  44 +-
+ ...entaryResidualConvergenceCriterionTest.cxx |  27 +-
+ tests/KINSOLSolverTest.cxx                    | 109 ++++-
+ tests/SNESSolverTest.cxx                      |  26 +-
+ 16 files changed, 1322 insertions(+), 265 deletions(-)
+
+diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
+index 6382571bb9..41598f32b1 100644
+--- a/docs/source/user_guide/nonlinear_algorithms.rst
++++ b/docs/source/user_guide/nonlinear_algorithms.rst
+@@ -385,7 +385,8 @@ the option is :math:`10^4` times the machine epsilon of the numerical type:
+ about :math:`1.2\,10^{-3}` with ``float``, :math:`2.2\,10^{-12}` with
+ ``double``. A null value disables this criterion, which only completes the
+ default convergence criterion (see `Convergence criteria`_): it is ignored
+-if its tolerances are null, the option is mutually exclusive with the
++if its tolerances are null, unless the line search finds no step decreasing
++the residual, the option is mutually exclusive with the
+ :cxx:`ConvergenceCriterion` and :cxx:`ConvergenceCriteria` options, and the
+ additional convergence criteria must still be satisfied. A message is printed
+ when the criterion stops the iterations. Finite strain computations with
+@@ -960,7 +961,16 @@ When the integration of the behaviours fails at a new estimate, KINSOL
+ halves the step of Newton's method, at most five times, at the first trial
+ point of an iteration; a failure later in the line search, or with Picard's
+ method, stops the resolution. The Newton solver of mfem-mgis halves the
+-correction until the maximum number of iterations. In all cases, the
++correction until the maximum number of iterations. The line search is
++stopped after 30 evaluations of the residual, or after 3 when the iteration
++starts from a residual which is only refused by an additional criterion (see
++`Additional convergence criteria`_) and which is below the option
++:cxx:`StagnationRelativeTolerance` times the reference norm. If the
++integration fails at
++all the trial points or if the line search finds no step, and if the tangent
++operator is the one of a previous iteration (option
++:cxx:`MaximumSetupCalls`), the resolution goes on from the last estimate
++with a new tangent operator. In all cases, the
+ behaviours are integrated again at the solution returned by KINSOL when
+ their last integration was made elsewhere.
+ 
+@@ -1028,7 +1038,12 @@ leading dash: by default, Newton's method with a backtracking line search
+ :cxx:`bt`); the other methods of SNES (trust region :cxx:`newtontr`,
+ quasi-Newton :cxx:`qn`, nonlinear GMRES :cxx:`ngmres`, ...) and line
+ searches (:cxx:`none`, which is Newton's method without line search,
+-:cxx:`secant`, ...) are selected by these options. The trust region
++:cxx:`secant`, ...) are selected by these options. The quasi-Newton and
++nonlinear GMRES methods do not use the tangent operator by default and then
++fail or converge very slowly: it is given to the first one by the option
++:cxx:`snes_qn_scale_type` :cxx:`jacobian`, and to the second one by a
++nonlinear preconditioner (:cxx:`npc_snes_type` :cxx:`newtonls`,
++:cxx:`npc_snes_max_it` 1, :cxx:`snes_npc_side` :cxx:`right`). The trust region
+ methods, which multiply the residual by the transposed tangent operator,
+ require an assembled tangent operator. The convergence test is the one of
+ mfem-mgis (see below: the option :cxx:`snes_convergence_test` is refused).
+@@ -1084,7 +1099,10 @@ tangent operator, when their last integration was made elsewhere.
+ SNES stops when the convergence criteria, shared by all the nonlinear
+ solvers, are satisfied (see `Convergence criteria`_), by default on the
+ euclidean norm of the residual, as the Newton solver of mfem-mgis; the
+-criteria of SNES (length of the step, divergence) are not used, and a
++criteria of SNES (length of the step, divergence) are not used, nor the
++absolute tolerance of the line search :cxx:`cp`, unless the option
++:cxx:`snes_linesearch_atol` is given (the one of a nonlinear preconditioner
++is used: :cxx:`npc_snes_linesearch_atol`), and a
+ resolution which SNES stops for another reason is only accepted if its
+ residual satisfies the criteria or is below the stagnation tolerance. The
+ resolution is stopped
+@@ -1371,6 +1389,27 @@ itself shall register an explicit error message in the execution
+ context and return `false`, so that the non linear solver does not
+ converge and the failure is made visible.
+ 
++A criterion which changes the parameters of the problem shall return
++`false` at this iteration: the residual that it received is not the one of
++the changed problem. This residual is then never accepted. When a criterion
++returns `false` while the residual is small enough, the non linear solvers
++integrate the behaviours again at the same estimate, and compare the two
++residuals:
++
++- if they are equal, up to the rounding errors, the criterion only asked for
++  more iterations, which are made as usual;
++- if they differ, the problem was changed: the solvers forget the norms and
++  the histories of the previous problem (line search, detection of the
++  stagnation and of the divergence, accelerations). The pairs of the
++  :cxx:`LBFGS` method, which describe the tangent operator, are kept.
++  :cxx:`SNES` and
++  :cxx:`KINSOL`, which keep them themselves, start a new resolution from the
++  current estimate, the iterations already made being counted.
++
++The residual is also evaluated again after each refusal when a line search
++of :cxx:`Newton` or :cxx:`FixedPoint`, or the detection of the divergence of
++:cxx:`FixedPoint`, compares it to the next ones.
++
+ For instance, the following criterion refuses the convergence until the
+ third iteration is reached:
+ 
+diff --git a/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx b/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
+index 76f93dbee4..7f5fad7bff 100644
+--- a/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
++++ b/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
+@@ -218,6 +218,17 @@ namespace mfem_mgis {
+      */
+     [[nodiscard]] bool isStagnationAllowed(const real norm,
+                                            const real tol) const noexcept;
++    /*!
++     * \return if the residual is below the relative value under which its
++     * stagnation may be accepted, whatever the tolerances of the default
++     * convergence criterion. This is the rule used when the solver can't
++     * iterate any more: with null tolerances, a fixed number of iterations
++     * can't be made if no step decreases the residual.
++     * \param[in] norm: norm of the residual
++     * \param[in] tol: tolerance (see `isStagnationAllowed`)
++     */
++    [[nodiscard]] bool isResidualAtFloor(const real norm,
++                                         const real tol) const noexcept;
+     /*!
+      * \return false if the option `StagnationRelativeTolerance` is given
+      * while the convergence criteria are given by the user, with which it is
+@@ -266,12 +277,57 @@ namespace mfem_mgis {
+      * \param[in] accepted: if true, the residual is accepted whatever the
+      * results of the convergence criteria (see `isStagnationAllowed`), the
+      * additional criteria being still required
++     *
++     * \note if the method returns false, see `mayResidualBeOutdated`.
+      */
+     [[nodiscard]] bool checkConvergence(const mfem::Vector &r,
+                                         const real norm,
+                                         const mfem::Vector &u,
+                                         const size_type it,
+                                         const bool accepted = false) const;
++    /*!
++     * \return true if an additional criterion was not satisfied at the last
++     * call to `checkConvergence`. Such a criterion may have changed the
++     * parameters of the problem (the macroscopic gradients, for instance):
++     * the residual given to the criteria is then not the one of the problem
++     * any more. It can't be accepted, nor compared to the residual of another
++     * estimate, before being evaluated again.
++     *
++     * A criterion may also refuse the convergence without changing anything.
++     * The solvers evaluate the residual again at the same estimate when the
++     * answer matters (see `isConvergenceRefused` and `hasResidualChanged`),
++     * and only start again (norms, histories, resolution of an external
++     * solver) if it changed.
++     */
++    [[nodiscard]] bool mayResidualBeOutdated() const noexcept;
++    /*!
++     * \return true if, at the last call to `checkConvergence`, the residual
++     * was accepted (by the convergence criteria, or by its stagnation), and
++     * the convergence only refused by an additional criterion. The result is
++     * the same on all the processes.
++     */
++    [[nodiscard]] bool isConvergenceRefused() const noexcept;
++    /*!
++     * \return true if two evaluations of the residual at the same estimate
++     * differ by more than the rounding errors (about a hundred times the
++     * precision of the numerical type): the problem was changed between them
++     * \param[in] d: norm of the difference of the residuals. The difference of
++     * their norms is not enough: the residuals of two problems may have the
++     * same norm
++     * \param[in] norm: norm of one of the residuals
++     */
++    [[nodiscard]] bool hasResidualChanged(const real d,
++                                          const real norm) const noexcept;
++    /*!
++     * \return true if two evaluations of the residual at the same estimate
++     * differ by more than the rounding errors
++     * \param[in] r1: first residual
++     * \param[in] r2: second residual
++     * \param[in] norm: norm of one of the residuals
++     */
++    [[nodiscard]] bool hasResidualChanged(const mfem::Vector& r1,
++                                          const mfem::Vector& r2,
++                                          const real norm) const;
+     /*!
+      * \brief actions performed when a new estimate of the unknowns is
+      * available
+@@ -304,6 +360,13 @@ namespace mfem_mgis {
+     //! \brief additional convergence criteria registered on the solver
+     std::vector<std::shared_ptr<AbstractNonLinearSolverConvergenceCriterion> >
+         additional_convergence_criteria;
++    /*!
++     * \brief if true, the additional convergence criteria were all satisfied,
++     * on all the processes, at their last check
++     */
++    mutable bool additional_convergence_criteria_satisfied = true;
++    //! \brief see `isConvergenceRefused`
++    mutable bool convergence_refused = false;
+     /*!
+      * \brief information collected during the iterations
+      * This vector is meant to be cleared at the beginning of the Mult method
+diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
+index c868c8b07c..1257245ec7 100644
+--- a/src/BehaviourIntegratorBase.cxx
++++ b/src/BehaviourIntegratorBase.cxx
+@@ -1455,8 +1455,6 @@ namespace mfem_mgis {
+           "no reference thermodynamic force amplitude has been set");
+       return {};
+     }
+-    // the thermodynamic forces are modified, then restored, on the host
+-    this->synchronizeOnHost();
+     const auto& ir = this->getIntegrationRule(e, tr);
+     const auto& qspace = this->getPartialQuadratureSpace();
+     const auto stride =
+@@ -1500,6 +1498,8 @@ namespace mfem_mgis {
+     }
+     auto norm = real{};
+     try {
++      // the thermodynamic forces are modified, then restored, on the host
++      this->synchronizeOnHost();
+       const auto size = static_cast<std::size_t>(nq) * stride;
+       // thermodynamic forces at the integration points of the element
+       const auto thforces = mgis::getPoints(
+diff --git a/src/ElementaryResidualConvergenceCriterion.cxx b/src/ElementaryResidualConvergenceCriterion.cxx
+index a518854cbd..62d692638b 100644
+--- a/src/ElementaryResidualConvergenceCriterion.cxx
++++ b/src/ElementaryResidualConvergenceCriterion.cxx
+@@ -22,6 +22,7 @@
+ #include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
+ #include "MFEMMGIS/Parameters.hxx"
+ #include "MFEMMGIS/Utilities/ParametersValidator.hxx"
++#include "MFEMMGIS/Utilities/SolverUtilities.hxx"
+ #include "MFEMMGIS/NonLinearSolvers/ElementaryResidualConvergenceCriterion.hxx"
+ 
+ namespace mfem_mgis {
+@@ -51,10 +52,13 @@ namespace mfem_mgis {
+                 AbstractNonLinearEvolutionProblem::SolverAbsoluteTolerance,
+                 "absolute tolerance on the element-wise residual");
+     validator.validate(may_throw, params);
++    // bounded as the relative tolerance of the solver, see
++    // `boundRelativeTolerance`
+     return Tolerances{
+-        .relative_tolerance = get_if<real>(
++        .relative_tolerance = boundRelativeTolerance(get_if<real>(
+             may_throw, params,
+-            AbstractNonLinearEvolutionProblem::SolverRelativeTolerance, real{}),
++            AbstractNonLinearEvolutionProblem::SolverRelativeTolerance,
++            real{})),
+         .absolute_tolerance = get_if<real>(
+             may_throw, params,
+             AbstractNonLinearEvolutionProblem::SolverAbsoluteTolerance,
+diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
+index a6684819b1..ddf3524072 100644
+--- a/src/FixedPointSolver.cxx
++++ b/src/FixedPointSolver.cxx
+@@ -892,14 +892,55 @@ namespace mfem_mgis {
+         this->converged = true;
+         break;
+       }
++      // if true, the residual is accepted, and the convergence only refused
++      // by an additional criterion
++      auto refused = this->isConvergenceRefused();
++      if (this->mayResidualBeOutdated() &&
++          (refused || this->line_search.isEnabled() ||
++           (this->maximum_number_of_residual_increases != 0))) {
++        // an additional criterion which is not satisfied may have changed the
++        // problem. The residual is evaluated again at the current estimate if
++        // it was accepted, or if it is compared to the next ones (line
++        // search, detection of the divergence). If it changed, the previous
++        // norm and the history of the acceleration, which are the ones of
++        // another problem, are discarded. The pairs of the `LBFGS` method are
++        // kept: each one only describes the tangent operator. In the other
++        // cases, the residual is not evaluated twice: after a change of the
++        // problem, one pair or one difference of the acceleration mixes the
++        // two problems, which may only slow down the iterations. The vector of
++        // the correction is available
++        c = r;
++        if (!this->integrate(x, it_type)) {
++          break;
++        }
++        const auto new_norm = update_residual(x);
++        c -= r;
++        if (this->hasResidualChanged(this->Norm(c), norm)) {
++          refused = false;
++          previous_norm = new_norm;
++          residual_increases = 0;
++          if (this->acceleration != nullptr) {
++            initialize_acceleration(it);
++          }
++          if (this->method == Method::LBFGS) {
++            this->lbfgs->setEstimate(x, r);
++          }
++        }
++        norm = new_norm;
++        if (!std::isfinite(norm)) {
++          continue;
++        }
++      }
+       if ((!residual_converged) &&
+           (it >= static_cast<size_type>(this->max_iter))) {
+         break;
+       }
+       if (this->maximum_number_of_residual_increases != 0) {
+-        // detection of the divergence
+-        residual_increases =
+-            ((it != 0) && (norm > previous_norm)) ? residual_increases + 1 : 0;
++        // detection of the divergence. A residual accepted by the convergence
++        // criteria may increase because of the rounding errors
++        residual_increases = ((it != 0) && (!refused) && (norm > previous_norm))
++                                 ? residual_increases + 1
++                                 : 0;
+         previous_norm = norm;
+         if (residual_increases >= this->maximum_number_of_residual_increases) {
+           const auto msg =
+@@ -1076,6 +1117,20 @@ namespace mfem_mgis {
+                 << " reductions of the step\n";
+           }
+           add_iteration_information(norm, true, &ls_information);
++          if (refused) {
++            // the residual is accepted, no step decreases it and an
++            // additional criterion refuses the convergence: the next
++            // iteration is made at the same estimate
++            if (!this->integrate(x, it_type)) {
++              break;
++            }
++            norm = update_residual(x);
++            if (this->method == Method::LBFGS) {
++              this->lbfgs->setEstimate(x, r);
++            }
++            ++it;
++            continue;
++          }
+           break;
+         }
+         if (ls.reductions != 0) {
+diff --git a/src/KINSOLSolver.cxx b/src/KINSOLSolver.cxx
+index db8f9b91f9..bef7b89270 100644
+--- a/src/KINSOLSolver.cxx
++++ b/src/KINSOLSolver.cxx
+@@ -85,8 +85,11 @@ namespace mfem_mgis::internals {
+     void initialize(mfem::Solver& ls) {
+       const auto& s = this->solver;
+       // the acceleration must be enabled before the initialization of
+-      // KINSOL by `SetOperator`
+-      if (s.anderson_subspace_size > 0) {
++      // KINSOL by `SetOperator`. KINSOL fails (memory access) with an
++      // acceleration if only one iteration is allowed, which then has no
++      // effect
++      if ((s.anderson_subspace_size > 0) &&
++          (s.max_iter - this->previous_iterations > 1)) {
+         this->EnableAndersonAcc(s.anderson_subspace_size, KIN_ORTH_MGS,
+                                 s.anderson_delay, s.anderson_damping);
+       }
+@@ -149,7 +152,7 @@ namespace mfem_mgis::internals {
+       // `checkConvergence`). A null tolerance would be replaced by the
+       // default one of KINSOL
+       check(KINSetFuncNormTol(m, unreachable_tolerance), "KINSetFuncNormTol");
+-      this->SetMaxIter(s.max_iter);
++      this->SetMaxIter(s.max_iter - this->previous_iterations);
+       this->iterative_mode = true;
+     }  // end of initialize
+     /*!
+@@ -188,6 +191,17 @@ namespace mfem_mgis::internals {
+     mfem::Vector last_unknowns;
+     //! \brief last residual evaluated
+     mfem::Vector last_residual;
++    /*!
++     * \brief estimate from which the current iteration starts (only with
++     * additional convergence criteria)
++     */
++    mfem::Vector reference_unknowns;
++    /*!
++     * \brief residual of the estimate from which the current iteration starts,
++     * to which KINSOL compares the next ones (only with additional convergence
++     * criteria)
++     */
++    mfem::Vector reference_residual;
+     //! \brief if false, the last evaluation of the residual failed
+     bool last_evaluation_succeeded = true;
+     //! \brief number of evaluations of the residual
+@@ -210,11 +224,65 @@ namespace mfem_mgis::internals {
+     real window_norm = std::numeric_limits<real>::max();
+     //! \brief number of evaluations of the current window
+     int evaluations_without_decrease = 0;
++    //! \brief number of iterations made before the ones of this resolution
++    int previous_iterations = 0;
++    //! \brief current iteration of KINSOL
++    long current_iteration = 0;
++    /*!
++     * \brief number of evaluations of the residual during the current
++     * iteration (see `maximum_number_of_evaluations_per_iteration`)
++     */
++    int evaluations_of_iteration = 0;
++    /*!
++     * \brief if true, the residual of the last unknowns evaluated is at the
++     * floor of the rounding errors, the convergence being only refused by an
++     * additional criterion (see `isBelowStagnationTolerance`)
++     */
++    bool last_residual_at_floor = false;
++    /*!
++     * \brief value of `last_residual_at_floor` for the estimate from which the
++     * current iteration starts
++     */
++    bool iteration_starts_at_floor = false;
++    //! \brief iteration of KINSOL of the last update of the tangent operator
++    long iteration_of_last_setup = 0;
++    /*!
++     * \brief if true, the resolution was stopped because no step along the
++     * correction given by the tangent operator of a previous iteration
++     * decreases the residual (see `KINSOLSolver::Mult`)
++     */
++    bool outdated_operator = false;
++    /*!
++     * \brief if true, an additional convergence criterion was not satisfied
++     * at one of the evaluations: it may have changed the problem, KINSOL
++     * still using the residual computed before (see
++     * `NonLinearSolverBase::mayResidualBeOutdated`)
++     */
++    bool refused = false;
++    /*!
++     * \brief if true, the resolution was stopped because an additional
++     * convergence criterion changed the residual at the last unknowns
++     * evaluated. `last_residual` is the residual of the new problem.
++     */
++    bool changed = false;
+     /*!
+      * \brief if true, the resolution has converged at the last evaluation of
+      * the residual (convergence criteria satisfied, or stagnation)
+      */
+     bool converged = false;
++    /*!
++     * \brief maximum number of evaluations of the residual during an
++     * iteration. The line search of KINSOL only stops on its scaled step
++     * tolerance, disabled by default: it would reduce the step about a
++     * thousand times if no step decreases the residual
++     */
++    static constexpr int maximum_number_of_evaluations_per_iteration = 30;
++    /*!
++     * \brief maximum number of evaluations of the residual during an
++     * iteration which starts from an accepted residual at the floor of the
++     * rounding errors: no step decreases it
++     */
++    static constexpr int maximum_number_of_evaluations_at_floor = 3;
+     //! \brief value of the maximum Newton step meaning no limit
+     static constexpr double no_maximum_newton_step = 1e300;
+     //! \brief tolerance of KINSOL on the residual which is never reached
+@@ -223,6 +291,19 @@ namespace mfem_mgis::internals {
+     //! \brief tolerance of KINSOL on the residual which is always satisfied
+     static constexpr auto satisfied_tolerance =
+         std::numeric_limits<sunrealtype>::max();
++    /*!
++     * \return if a residual is below the stagnation tolerance, whatever the
++     * convergence criteria: the rounding errors may then prevent any step from
++     * decreasing it. An accepted residual may be far above, with a loose
++     * tolerance: it can still decrease.
++     * \param[in] s: non linear solver
++     * \param[in] norm: norm of the residual
++     */
++    static bool isBelowStagnationTolerance(const KINSOLSolver& s,
++                                           const real norm) noexcept {
++      return norm <= s.stagnation_relative_tolerance *
++                         (*(s.global_residual_reference_norm));
++    }  // end of isBelowStagnationTolerance
+ 
+    private:
+     //! \return the implementation given as the user data of KINSOL
+@@ -243,16 +324,33 @@ namespace mfem_mgis::internals {
+      * \return 0 on success, 1 if the integration of the behaviours failed
+      * (KINSOL may then reduce the step of Newton's method), -1 on another
+      * failure, on a failure of the integration with Picard's method (KINSOL
+-     * ignores the recoverable failures of Picard's method) and on a
+-     * stagnation of the residual accepted as convergence
++     * ignores the recoverable failures of Picard's method) and when the
++     * resolution is stopped here (see `converged`, `changed` and
++     * `outdated_operator`)
+      */
+     static int computeResidual(N_Vector nu,
+                                N_Vector nr,
+                                void* const d) noexcept {
+       try {
+         auto& i = get(d);
++        const auto& s = i.solver;
+         const auto u = mfem::SundialsNVector(nu);
+         auto r = mfem::SundialsNVector(nr);
++        auto iterations = long{};
++        if (KINGetNumNonlinSolvIters(i.GetMem(), &iterations) != KIN_SUCCESS) {
++          return -1;
++        }
++        if (iterations != i.current_iteration) {
++          // first evaluation of an iteration: the previous one was made at the
++          // estimate accepted by KINSOL
++          i.current_iteration = iterations;
++          i.evaluations_of_iteration = 0;
++          i.iteration_starts_at_floor = i.last_residual_at_floor;
++          if (!s.additional_convergence_criteria.empty()) {
++            i.reference_unknowns = i.last_unknowns;
++            i.reference_residual = i.last_residual;
++          }
++        }
+         i.last_unknowns = u;
+         i.last_evaluation_succeeded = false;
+         i.converged = false;
+@@ -264,16 +362,16 @@ namespace mfem_mgis::internals {
+           i.last_evaluation_succeeded = true;
+           return 0;
+         }
+-        const auto& s = i.solver;
+         auto integrated = true;
+-        const auto success = s.callAndHandleFailures([&s, &u, &r, &integrated] {
++        auto evaluate = [&s, &u, &r, &integrated] {
+           integrated = s.processNewUnknownsEstimate(u);
+           if (!integrated) {
+             return false;
+           }
+           s.computeResidual(r, u);
+           return true;
+-        });
++        };
++        const auto success = s.callAndHandleFailures(evaluate);
+         ++(i.number_of_evaluations);
+         if (!success) {
+           if (s.shallPrint()) {
+@@ -297,6 +395,12 @@ namespace mfem_mgis::internals {
+                            << i.number_of_evaluations << " : ||r|| = " << norm
+                            << '\n';
+         }
++        if (!std::isfinite(norm)) {
++          // refused as an integration failure: the comparisons of the line
++          // search of KINSOL are all false with such a norm
++          i.last_evaluation_succeeded = false;
++          return s.strategy == KINSOLSolver::Strategy::PICARD ? -1 : 1;
++        }
+         // stagnation of the residual at the floor of the rounding errors:
+         // three evaluations without a decrease of more than 10 %, below the
+         // stagnation tolerance
+@@ -310,13 +414,10 @@ namespace mfem_mgis::internals {
+         const auto stagnation =
+             (i.evaluations_without_decrease >= 3) &&
+             s.isStagnationAllowed(norm, s.stagnation_relative_tolerance);
+-        auto iterations = long{};
+-        auto* const m = i.GetMem();
+-        if (KINGetNumNonlinSolvIters(m, &iterations) != KIN_SUCCESS) {
+-          return -1;
+-        }
+         i.converged = s.checkConvergence(
+-            r, norm, u, static_cast<size_type>(iterations), stagnation);
++            r, norm, u,
++            static_cast<size_type>(iterations + i.previous_iterations),
++            stagnation);
+         if (i.converged && stagnation) {
+           // KINSOL is stopped at once, its line search finding no decrease
+           // of the residual (see `Mult`)
+@@ -327,10 +428,54 @@ namespace mfem_mgis::internals {
+           }
+           return -1;
+         }
++        if (i.converged && i.refused) {
++          // the line search of KINSOL could refuse this estimate, the norm
++          // of the previous one being the one of another problem
++          return -1;
++        }
++        if (s.mayResidualBeOutdated()) {
++          i.refused = true;
++          if (s.isConvergenceRefused() ||
++              s.isStagnationAllowed(norm, s.stagnation_relative_tolerance)) {
++            // KINSOL would find no step which decreases this residual if the
++            // criterion changed the problem: the residual is evaluated again
++            // at the same unknowns, and a new resolution is made if it
++            // changed
++            i.last_evaluation_succeeded = false;
++            if (!s.callAndHandleFailures(evaluate)) {
++              return -1;
++            }
++            ++(i.number_of_evaluations);
++            synchronize(r);
++            i.last_evaluation_succeeded = true;
++            if (s.hasResidualChanged(r, i.last_residual, norm)) {
++              i.last_residual = r;
++              i.changed = true;
++              return -1;
++            }
++          }
++        }
++        i.last_residual_at_floor =
++            s.isConvergenceRefused() && isBelowStagnationTolerance(s, norm);
++        ++(i.evaluations_of_iteration);
++        const auto maximum_number_of_evaluations =
++            i.iteration_starts_at_floor
++                ? maximum_number_of_evaluations_at_floor
++                : maximum_number_of_evaluations_per_iteration;
++        if ((!i.converged) &&
++            (i.evaluations_of_iteration >= maximum_number_of_evaluations)) {
++          i.outdated_operator = i.iteration_of_last_setup != iterations;
++          if (s.shallPrint()) {
++            s.getLogStream() << "KINSOL : line search stopped after "
++                             << i.evaluations_of_iteration << " evaluations\n";
++          }
++          return -1;
++        }
+         // KINSOL tests its tolerance when it accepts the new estimate of the
+         // unknowns, after this evaluation
+-        if (KINSetFuncNormTol(m, i.converged ? satisfied_tolerance
+-                                             : unreachable_tolerance) !=
++        if (KINSetFuncNormTol(i.GetMem(), i.converged
++                                              ? satisfied_tolerance
++                                              : unreachable_tolerance) !=
+             KIN_SUCCESS) {
+           return -1;
+         }
+@@ -358,6 +503,10 @@ namespace mfem_mgis::internals {
+           return 0;
+         }
+         ++(i.number_of_setups);
++        if (KINGetNumNonlinSolvIters(
++                i.GetMem(), &(i.iteration_of_last_setup)) != KIN_SUCCESS) {
++          return -1;
++        }
+         const auto u = mfem::SundialsNVector(nu);
+         const auto success = i.solver.callAndHandleFailures([&i, &u] {
+           i.jacobian = &(i.solver.getJacobian(u));
+@@ -474,20 +623,24 @@ namespace mfem_mgis::internals {
+     this->final_norm = std::numeric_limits<real>::max();
+     auto& log = this->getLogStream();
+     const auto shall_print = this->shallPrint();
+-    // initial residual
+     auto& r = this->getWorkVector(WorkVector::RESIDUAL, this->Height());
+     r.UseDevice(true);
+-    const auto initialized = this->callAndHandleFailures([this, &x, &r] {
+-      if (!this->processNewUnknownsEstimate(x)) {
+-        return false;
+-      }
+-      this->computeResidual(r, x);
+-      return true;
+-    });
+-    if (!initialized) {
++    // integrates the behaviours and computes the residual at the current
++    // estimate
++    auto evaluate = [this, &x, &r] {
++      return this->callAndHandleFailures([this, &x, &r] {
++        if (!this->processNewUnknownsEstimate(x)) {
++          return false;
++        }
++        this->computeResidual(r, x);
++        return true;
++      });
++    };
++    // initial residual
++    if (!evaluate()) {
+       return;
+     }
+-    const auto norm = this->Norm(r);
++    auto norm = this->Norm(r);
+     if (!isValid(this->global_residual_reference_norm)) {
+       this->global_residual_reference_norm = norm;
+     }
+@@ -502,6 +655,12 @@ namespace mfem_mgis::internals {
+       this->final_norm = norm;
+       return;
+     }
++    if (this->mayResidualBeOutdated()) {
++      if (!evaluate()) {
++        return;
++      }
++      norm = this->Norm(r);
++    }
+     // maximum norm of a vector
+     auto maximum_norm = [this](const mfem::Vector& v) {
+       auto n = static_cast<real>(v.Normlinf());
+@@ -514,92 +673,164 @@ namespace mfem_mgis::internals {
+ #endif /* MFEM_USE_MPI */
+       return n;
+     };
+-    // resolution
+-    auto status = int{};
+-    auto iterations = long{};
+-    auto setups = long{};
+     // no scaling of the unknowns and of the residual: the scaling vector,
+     // referenced by KINSOL, outlives it
+     auto scaling = mfem::Vector(x.Size());
+     scaling.UseDevice(true);
+     scaling = 1.;
+-    auto i = std::unique_ptr<KINSOLSolverImplementation>{};
+-    const auto solved = this->callAndHandleFailures([&] {
++    // resolution. The line search of KINSOL compares the norms of the
++    // residual. If KINSOL stops, a new resolution starts from the current
++    // estimate:
++    // - if an additional criterion changed the problem, KINSOL using the
++    //   residual computed before;
++    // - if the residual is accepted, the convergence being only refused by an
++    //   additional criterion;
++    // - if no step along the correction decreases the residual, or if the
++    //   integration fails for all of them, the tangent operator being the one
++    //   of a previous iteration (option `MaximumSetupCalls`): the new
++    //   resolution computes it.
++    // Each resolution is counted as one iteration at least
++    auto iterations = int{};
++    auto residual_at_floor = false;
++    while (true) {
++      auto status = int{};
++      auto n = long{};
++      auto setups = int{};
++      auto i = std::unique_ptr<KINSOLSolverImplementation>{};
++      const auto solved = this->callAndHandleFailures([&] {
+ #ifdef MFEM_USE_MPI
+-      if (this->GetComm() != MPI_COMM_NULL) {
+-        i = std::make_unique<KINSOLSolverImplementation>(*this,
+-                                                         this->GetComm());
+-      } else {
+-        i = std::make_unique<KINSOLSolverImplementation>(*this);
+-      }
++        if (this->GetComm() != MPI_COMM_NULL) {
++          i = std::make_unique<KINSOLSolverImplementation>(*this,
++                                                           this->GetComm());
++        } else {
++          i = std::make_unique<KINSOLSolverImplementation>(*this);
++        }
+ #else  /* MFEM_USE_MPI */
+-      i = std::make_unique<KINSOLSolverImplementation>(*this);
++        i = std::make_unique<KINSOLSolverImplementation>(*this);
+ #endif /* MFEM_USE_MPI */
+-      i->initialize(*(this->prec));
+-      i->initial_residual = r;
+-      i->initial_residual_available = true;
+-      i->window_norm = norm;
+-      status = i->solve(x, scaling);
+-      std::ignore = KINGetNumNonlinSolvIters(i->GetMem(), &iterations);
+-      setups = i->number_of_setups;
+-      return true;
+-    });
+-    if (!solved) {
+-      return;
+-    }
+-    this->final_iter = static_cast<int>(iterations);
+-    if (i->converged) {
+-      // KINSOL keeps the previous estimate when it is stopped by the
+-      // evaluation of the residual (stagnation)
+-      x = i->last_unknowns;
+-    }
+-    // the behaviours are integrated again if the last evaluation of the
+-    // residual failed or was not made at the solution (a trial step of the
+-    // line search, when KINSOL stops), or if KINSOL stopped before any
+-    // evaluation
+-    auto evaluated_at_solution =
+-        (i->last_evaluation_succeeded) && (i->last_unknowns.Size() == x.Size());
+-    if (evaluated_at_solution) {
+-      auto d = mfem::Vector(x.Size());
+-      d.UseDevice(true);
+-      subtract(x, i->last_unknowns, d);
+-      evaluated_at_solution = !(maximum_norm(d) > 0);
+-    }
+-    if (!evaluated_at_solution) {
+-      const auto updated = this->callAndHandleFailures([this, &x, &r] {
+-        if (!this->processNewUnknownsEstimate(x)) {
+-          return false;
+-        }
+-        this->computeResidual(r, x);
++        i->previous_iterations = iterations;
++        i->initialize(*(this->prec));
++        i->initial_residual = r;
++        i->initial_residual_available = true;
++        i->window_norm = norm;
++        i->last_residual_at_floor = residual_at_floor;
++        status = i->solve(x, scaling);
++        std::ignore = KINGetNumNonlinSolvIters(i->GetMem(), &n);
++        setups = i->number_of_setups;
+         return true;
+       });
+-      if (!updated) {
++      if (!solved) {
+         return;
+       }
+-      i->last_residual = r;
+-    }
+-    this->final_norm = this->Norm(i->last_residual);
+-    // KINSOL stops when the convergence criteria are satisfied, but also on
+-    // a step lower than its scaled step tolerance, or when its line search
+-    // finds no decrease of the residual, which happens when the residual
+-    // reaches the floor of the rounding errors: the resolution is then
+-    // accepted if the residual is lower than this floor (see the option
+-    // `StagnationRelativeTolerance` of the Newton solver)
+-    const auto stagnation = this->isStagnationAllowed(
+-        this->final_norm, this->stagnation_relative_tolerance);
+-    this->converged = i->converged;
+-    if ((!i->converged) && (stagnation || (!evaluated_at_solution))) {
+-      this->converged =
+-          this->checkConvergence(i->last_residual, this->final_norm, x,
+-                                 this->final_iter, stagnation);
+-    }
+-    if (shall_print) {
+-      auto* const n = KINGetReturnFlagName(status);
+-      log << "KINSOL : " << n << " after " << iterations << " iterations ("
+-          << setups
+-          << " updates of the tangent operator), ||r|| = " << this->final_norm
+-          << (this->converged ? "" : ", not converged") << "\n\n";
+-      free(n);
++      iterations += static_cast<int>(n);
++      this->final_iter = iterations;
++      if ((status == KIN_REPTD_SYSFUNC_ERR) &&
++          (i->iteration_of_last_setup != n)) {
++        i->outdated_operator = true;
++      }
++      if (i->converged || i->changed) {
++        // KINSOL keeps the previous estimate when it is stopped by the
++        // evaluation of the residual
++        x = i->last_unknowns;
++      }
++      // the behaviours are integrated again if the last evaluation of the
++      // residual failed or was not made at the solution (a trial step of the
++      // line search, when KINSOL stops), if KINSOL stopped before any
++      // evaluation, or if an additional criterion refused the convergence at
++      // this evaluation
++      auto is_solution = [&x, &maximum_norm](const mfem::Vector& u) {
++        if (u.Size() != x.Size()) {
++          return false;
++        }
++        auto d = mfem::Vector(x.Size());
++        d.UseDevice(true);
++        subtract(x, u, d);
++        return !(maximum_norm(d) > 0);
++      };
++      const auto evaluated_at_solution =
++          (i->last_evaluation_succeeded) && is_solution(i->last_unknowns);
++      const auto checked =
++          evaluated_at_solution &&
++          (i->converged || i->changed || (!this->mayResidualBeOutdated()));
++      if (checked) {
++        r = i->last_residual;
++      } else if (!evaluate()) {
++        return;
++      }
++      norm = this->Norm(r);
++      // KINSOL stops when the convergence criteria are satisfied, but also on
++      // a step lower than its scaled step tolerance, or when its line search
++      // finds no decrease of the residual, which happens when the residual
++      // reaches the floor of the rounding errors: the resolution is then
++      // accepted if the residual is lower than this floor (see the option
++      // `StagnationRelativeTolerance` of the Newton solver)
++      const auto stagnation =
++          this->isStagnationAllowed(norm, this->stagnation_relative_tolerance);
++      this->converged = i->converged;
++      auto changed = i->changed;
++      // true if the residual of the current estimate is accepted
++      auto accepted = false;
++      if ((!i->converged) && (!i->changed) && (stagnation || (!checked))) {
++        this->converged =
++            this->checkConvergence(r, norm, x, iterations, stagnation);
++        accepted = this->isConvergenceRefused();
++        if (this->mayResidualBeOutdated()) {
++          // this check may have changed the problem
++          const auto previous = mfem::Vector(r);
++          if (!evaluate()) {
++            return;
++          }
++          norm = this->Norm(r);
++          changed = this->hasResidualChanged(r, previous, norm);
++        }
++      }
++      if (i->refused && (!i->changed) && (this->strategy != Strategy::PICARD)) {
++        // KINSOL may have compared the residuals to the one of another
++        // problem (Picard's method does not compare them). The trial steps of
++        // an iteration are compared to the residual of the estimate from
++        // which it starts, which is kept if they are all rejected
++        if (is_solution(i->reference_unknowns)) {
++          changed = changed ||
++                    this->hasResidualChanged(r, i->reference_residual, norm);
++        } else if (evaluated_at_solution) {
++          changed =
++              changed || this->hasResidualChanged(r, i->last_residual, norm);
++        }
++      }
++      this->final_norm = norm;
++      if (shall_print) {
++        auto* const f = KINGetReturnFlagName(status);
++        log << "KINSOL : " << f << " after " << iterations << " iterations ("
++            << setups
++            << " updates of the tangent operator), ||r|| = " << this->final_norm
++            << (this->converged ? "" : ", not converged") << "\n\n";
++        free(f);
++      }
++      // a failure of the linear solver is not handled by a new resolution
++      const auto linear_solver_failure =
++          (status == KIN_LINSOLV_NO_RECOVERY) || (status == KIN_LINIT_FAIL) ||
++          (status == KIN_LSETUP_FAIL) || (status == KIN_LSOLVE_FAIL);
++      if (this->converged || linear_solver_failure ||
++          (!(accepted || changed || i->outdated_operator)) ||
++          (!std::isfinite(norm))) {
++        return;
++      }
++      residual_at_floor =
++          accepted && (!changed) &&
++          KINSOLSolverImplementation::isBelowStagnationTolerance(*this, norm);
++      if (n == 0) {
++        this->final_iter = ++iterations;
++      }
++      if (iterations >= this->max_iter) {
++        return;
++      }
++      if (shall_print) {
++        log << "KINSOL, new resolution from the current estimate, "
++            << ((accepted || changed)
++                    ? "as required by the additional convergence criteria"
++                    : "with a new tangent operator")
++            << " : ||r|| = " << norm << '\n';
++      }
+     }
+   }  // end of Mult
+ 
+diff --git a/src/L2ConvergenceCriterion.cxx b/src/L2ConvergenceCriterion.cxx
+index b133a6c7d4..b24bb125f5 100644
+--- a/src/L2ConvergenceCriterion.cxx
++++ b/src/L2ConvergenceCriterion.cxx
+@@ -12,6 +12,7 @@
+ #include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
+ #include "MFEMMGIS/Parameters.hxx"
+ #include "MFEMMGIS/Utilities/ParametersValidator.hxx"
++#include "MFEMMGIS/Utilities/SolverUtilities.hxx"
+ #include "MFEMMGIS/NonLinearSolvers/L2ConvergenceCriterion.hxx"
+ 
+ namespace mfem_mgis {
+@@ -40,9 +41,11 @@ namespace mfem_mgis {
+             .add<real>(Problem::SolverAbsoluteTolerance,
+                        "absolute tolerance on the L2 norm of the residual");
+     validator.validate(may_throw, params);
++    // bounded as the relative tolerance of the solver, see
++    // `boundRelativeTolerance`
+     return Tolerances{
+-        .relative_tolerance = get_if<real>(
+-            may_throw, params, Problem::SolverRelativeTolerance, real{}),
++        .relative_tolerance = boundRelativeTolerance(get_if<real>(
++            may_throw, params, Problem::SolverRelativeTolerance, real{})),
+         .absolute_tolerance = get_if<real>(
+             may_throw, params, Problem::SolverAbsoluteTolerance, real{})};
+   }  // end of extractTolerances
+diff --git a/src/NewtonSolver.cxx b/src/NewtonSolver.cxx
+index d1a1a9141d..2d0371cf23 100644
+--- a/src/NewtonSolver.cxx
++++ b/src/NewtonSolver.cxx
+@@ -5,7 +5,9 @@
+  * \date   29/03/2021
+  */
+ 
++#include <cmath>
+ #include <array>
++#include <limits>
+ #include <algorithm>
+ #include <string>
+ #include <vector>
+@@ -104,8 +106,9 @@ namespace mfem_mgis {
+       }
+       return this->Norm(r);
+     };
+-    // trial of the line search: integration of the behaviours and norm of
+-    // the residual at an estimate, nothing if the integration fails
++    // integration of the behaviours and norm of the residual at an estimate
++    // (trial of the line search, new evaluation), nothing if the integration
++    // fails
+     const auto evaluate =
+         [this, &r](const mfem::Vector &u) -> std::optional<real> {
+       if (!this->processNewUnknownsEstimate(u)) {
+@@ -169,6 +172,32 @@ namespace mfem_mgis {
+     best_x.UseDevice(true);
+     best_x = x;
+     auto converged_by_stagnation = false;
++    // evaluates the residual again at the current estimate, when an
++    // additional criterion which was not satisfied may have changed the
++    // problem. If it did, the detection of the stagnation starts again, the
++    // residuals already computed being the ones of another problem.
++    // Returns true if the problem changed, nothing on failure
++    const auto evaluate_again =
++        [this, &x, &r, &c, &norm, &evaluate, &window_norm,
++         &iterations_without_decrease]() -> std::optional<bool> {
++      // the vector of the correction is available
++      c = r;
++      const auto n = evaluate(x);
++      if ((!n.has_value()) || (!std::isfinite(*n))) {
++        return {};
++      }
++      c -= r;
++      const auto changed = this->hasResidualChanged(this->Norm(c), norm);
++      norm = *n;
++      if (changed) {
++        window_norm = norm;
++        iterations_without_decrease = 0;
++      }
++      return changed;
++    };
++    // if true, the residual at the current estimate is accepted, and the
++    // convergence only refused by an additional criterion
++    auto refused = false;
+ 
+     this->converged = 0;
+     while (true) {
+@@ -232,6 +261,25 @@ namespace mfem_mgis {
+         break;
+       }
+       //
++      refused = false;
++      if (this->mayResidualBeOutdated()) {
++        // an estimate refused by an additional criterion is not restored
++        smallest_norm = std::numeric_limits<real>::max();
++        // the residual is evaluated again if it was accepted, or if it is
++        // compared to the next ones (line search, detection of the
++        // stagnation)
++        const auto accepted = this->isConvergenceRefused();
++        if (accepted || this->line_search.isEnabled() ||
++            this->isStagnationAllowed(norm,
++                                      this->stagnation_relative_tolerance)) {
++          const auto changed = evaluate_again();
++          if (!changed.has_value()) {
++            break;
++          }
++          refused = accepted && (!*changed);
++        }
++      }
++      //
+       if (it >= this->max_iter) {
+         break;
+       }
+@@ -291,15 +339,23 @@ namespace mfem_mgis {
+           // at the floor of the rounding errors, no step decreases the
+           // residual: the current estimate, the best one (the norms
+           // decrease), is accepted. The behaviours, integrated at the last
+-          // trial, are integrated again.
+-          if (this->isStagnationAllowed(norm,
+-                                        this->stagnation_relative_tolerance) &&
+-              (this->processNewUnknownsEstimate(x))) {
+-            norm = updateResidual();
+-            // the additional convergence criteria must be satisfied too
+-            if (!this->checkConvergence(r, norm, x, it, true)) {
+-              break;
+-            }
++          // trial, are integrated again. The same holds for a residual
++          // already accepted, if an additional criterion refused the
++          // convergence.
++          if ((!refused) && (!this->isResidualAtFloor(
++                                norm, this->stagnation_relative_tolerance))) {
++            break;
++          }
++          const auto n = evaluate(x);
++          if (!n.has_value()) {
++            break;
++          }
++          norm = *n;
++          // the additional convergence criteria must be satisfied too
++          if (this->checkConvergence(
++                  r, norm, x, it,
++                  this->isResidualAtFloor(
++                      norm, this->stagnation_relative_tolerance))) {
+             if (shall_print) {
+               log << "Newton iteration " << std::setw(2) << it
+                   << " : stagnation of the residual below the relative "
+@@ -309,8 +365,21 @@ namespace mfem_mgis {
+             }
+             this->converged = 1;
+             converged_by_stagnation = true;
++            break;
+           }
+-          break;
++          // another iteration is made from the current estimate if an
++          // additional criterion refused the convergence or changed the
++          // problem
++          const auto accepted = this->isConvergenceRefused();
++          if (!this->mayResidualBeOutdated()) {
++            break;
++          }
++          const auto changed = evaluate_again();
++          if ((!changed.has_value()) || (!(accepted || *changed))) {
++            break;
++          }
++          ++it;
++          continue;
+         }
+         if (ls.reductions != 0) {
+           if (shall_print) {
+diff --git a/src/NonLinearSolverBase.cxx b/src/NonLinearSolverBase.cxx
+index 76b44657a8..1efbac719d 100644
+--- a/src/NonLinearSolverBase.cxx
++++ b/src/NonLinearSolverBase.cxx
+@@ -6,6 +6,7 @@
+  */
+ 
+ #include <array>
++#include <limits>
+ #include <memory>
+ #include <iostream>
+ #include <cstdlib>
+@@ -341,13 +342,14 @@ namespace mfem_mgis {
+                   "NS::processAdditionalConvergenceCriterionIsSatisfied",
+                   this->ctx_ptr->isProfilingEnabled())
+             : mgis::ProfilingSection{};
+-    bool cv = base_converged;
++    auto additional = true;
+     // isSatisfied must be called for each element of the list, in case it
+     // manipulates some values as a side effect
+     for (const auto& criterion : this->additional_convergence_criteria) {
+       const auto satisfied = criterion->isSatisfied(ctx, s);
+-      cv = cv && satisfied;
++      additional = additional && satisfied;
+     }
++    auto accepted = base_converged;
+ #ifdef MFEM_USE_MPI
+     if (!this->additional_convergence_criteria.empty() &&
+         (this->comm != MPI_COMM_NULL)) {
+@@ -356,10 +358,13 @@ namespace mfem_mgis {
+       // `AbstractNonLinearSolverConvergenceCriterion::isSatisfied`). The
+       // results are therefore synchronized: convergence requires that all
+       // processes agree
+-      cv = isTrueOnAllProcesses(this->comm, cv);
++      accepted = isTrueOnAllProcesses(this->comm, accepted);
++      additional = isTrueOnAllProcesses(this->comm, additional);
+     }
+ #endif /* MFEM_USE_MPI */
+-    return cv;
++    this->additional_convergence_criteria_satisfied = additional;
++    this->convergence_refused = accepted && (!additional);
++    return accepted && additional;
+   }  // end of processAdditionalConvergenceCriterionIsSatisfied
+ 
+   void
+@@ -388,9 +393,15 @@ namespace mfem_mgis {
+   bool NonLinearSolverBase::isStagnationAllowed(
+       const real norm, const real tol) const noexcept {
+     return (this->getResidualNormGoal() > 0) &&
+-           (norm <= tol * (*(this->global_residual_reference_norm)));
++           (this->isResidualAtFloor(norm, tol));
+   }  // end of isStagnationAllowed
+ 
++  bool NonLinearSolverBase::isResidualAtFloor(const real norm,
++                                              const real tol) const noexcept {
++    return (!this->convergence_criteria_are_user_defined) &&
++           (norm <= tol * (*(this->global_residual_reference_norm)));
++  }  // end of isResidualAtFloor
++
+   bool NonLinearSolverBase::checkStagnationOption(
+       Context &ctx, const Parameters &params) const noexcept {
+     if (contains(params, "StagnationRelativeTolerance") &&
+@@ -447,6 +458,31 @@ namespace mfem_mgis {
+         this->getExecutionContext(), satisfied || accepted, args);
+   }  // end of checkConvergence
+ 
++  bool NonLinearSolverBase::mayResidualBeOutdated() const noexcept {
++    return !this->additional_convergence_criteria_satisfied;
++  }  // end of mayResidualBeOutdated
++
++  bool NonLinearSolverBase::isConvergenceRefused() const noexcept {
++    return this->convergence_refused;
++  }  // end of isConvergenceRefused
++
++  bool NonLinearSolverBase::hasResidualChanged(const real d,
++                                               const real norm) const noexcept {
++    constexpr auto e = 100 * std::numeric_limits<real>::epsilon();
++    const auto n = std::max(*(this->global_residual_reference_norm), norm);
++    // true for a difference which is not finite
++    return !(d <= e * n);
++  }  // end of hasResidualChanged
++
++  bool NonLinearSolverBase::hasResidualChanged(const mfem::Vector& r1,
++                                               const mfem::Vector& r2,
++                                               const real norm) const {
++    auto d = mfem::Vector(r1.Size());
++    d.UseDevice(true);
++    subtract(r1, r2, d);
++    return this->hasResidualChanged(this->Norm(d), norm);
++  }  // end of hasResidualChanged
++
+   Context &NonLinearSolverBase::getExecutionContext() const {
+     if (this->ctx_ptr != nullptr) {
+       return *(this->ctx_ptr);
+diff --git a/src/PETScSNESSolver.cxx b/src/PETScSNESSolver.cxx
+index 7224180b2d..5208a3ba66 100644
+--- a/src/PETScSNESSolver.cxx
++++ b/src/PETScSNESSolver.cxx
+@@ -16,6 +16,7 @@
+ #include <vector>
+ #include <iomanip>
+ #include <utility>
++#include <optional>
+ #include <string_view>
+ #include <algorithm>
+ #include "petscsnes.h"
+@@ -137,10 +138,12 @@ namespace mfem_mgis::internals {
+      * first evaluation of the residual, instead of integrating the
+      * behaviours again
+      * \param[in] norm: norm of the residual at the initial guess
++     * \param[in] n: number of iterations already made
+      */
+     void initialize(const mfem::Vector& u0,
+                     const mfem::Vector& r0,
+-                    const real norm) {
++                    const real norm,
++                    const int n) {
+       const auto& s = this->solver;
+       auto ctx = Context{};
+       if (!this->options.setOptions(ctx, s.options)) {
+@@ -183,6 +186,7 @@ namespace mfem_mgis::internals {
+       this->initial_residual_available = true;
+       this->window_norm = norm;
+       this->last_norm = norm;
++      this->previous_iterations = n;
+     }  // end of initialize
+     /*!
+      * \brief solve the non linear problem
+@@ -213,6 +217,7 @@ namespace mfem_mgis::internals {
+       // stops the program on an invalid option)
+       check(SNESSetFromOptions(*(this->snes)),
+             "SNESSetFromOptions (invalid option of PETSc ?)");
++      this->disableAbsoluteToleranceOfLineSearch();
+       // the trust region methods multiply the residual by the transposed
+       // tangent operator, which is not available without assembly (see
+       // `GetGradient`)
+@@ -230,6 +235,41 @@ namespace mfem_mgis::internals {
+       iterations = static_cast<int>(n);
+       return reason;
+     }  // end of solve
++    /*!
++     * \brief set to zero the absolute tolerance of the line search `cp`,
++     * unless the options give it. This line search stops the resolution if
++     * the product of the residual by the correction is below this tolerance
++     * (1e-15 by default, in the units of the problem), without checking the
++     * convergence criteria
++     */
++    void disableAbsoluteToleranceOfLineSearch() {
++      auto line_search = SNESLineSearch{};
++      check(SNESGetLineSearch(*(this->snes), &line_search),
++            "SNESGetLineSearch");
++      auto is_cp = PetscBool{};
++      check(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(line_search),
++                                   SNESLINESEARCHCP, &is_cp),
++            "PetscObjectTypeCompare");
++      auto given = PetscBool{};
++      check(PetscOptionsHasName(nullptr, this->options.prefix.c_str(),
++                                "-snes_linesearch_atol", &given),
++            "PetscOptionsHasName");
++      if ((!is_cp) || given) {
++        return;
++      }
++      auto minimum_step = PetscReal{};
++      auto maximum_step = PetscReal{};
++      auto rtol = PetscReal{};
++      auto atol = PetscReal{};
++      auto ltol = PetscReal{};
++      auto n = PetscInt{};
++      check(SNESLineSearchGetTolerances(line_search, &minimum_step,
++                                        &maximum_step, &rtol, &atol, &ltol, &n),
++            "SNESLineSearchGetTolerances");
++      check(SNESLineSearchSetTolerances(line_search, minimum_step, maximum_step,
++                                        rtol, 0, ltol, n),
++            "SNESLineSearchSetTolerances");
++    }  // end of disableAbsoluteToleranceOfLineSearch
+     /*!
+      * \brief compute the residual, called by SNES. A failure of the
+      * integration of the behaviours is reported to SNES as a domain error,
+@@ -450,8 +490,28 @@ namespace mfem_mgis::internals {
+     mutable bool criteria_checked = false;
+     //! \brief if true, the stagnation of the residual stopped SNES
+     bool stagnated = false;
++    /*!
++     * \brief if true, an additional convergence criterion was not satisfied
++     * at one of the iterations: it may have changed the problem, SNES still
++     * using the residual computed before (see
++     * `NonLinearSolverBase::mayResidualBeOutdated`)
++     */
++    bool refused = false;
++    /*!
++     * \brief if true, the resolution was stopped because an additional
++     * convergence criterion changed the residual at the current iterate. The
++     * behaviours were integrated again at this iterate.
++     */
++    bool changed = false;
+     //! \brief norm of the residual given to the last convergence test
+     real last_norm = 0;
++    //! \brief unknowns given to the convergence criteria
++    mutable mfem::Vector tested_unknowns;
++    /*!
++     * \brief residual given to the convergence criteria, to which SNES
++     * compares the next ones
++     */
++    mutable mfem::Vector tested_residual;
+ 
+    private:
+     /*!
+@@ -491,6 +551,56 @@ namespace mfem_mgis::internals {
+           this->tested_residual, norm, this->tested_unknowns,
+           static_cast<size_type>(it), stagnation);
+     }  // end of checkCurrentIterate
++    /*!
++     * \brief evaluate again the residual at the last iterate checked by
++     * `checkCurrentIterate`
++     * \return true if an additional convergence criterion changed it, nothing
++     * on failure
++     * \param[in] norm: norm of the residual
++     */
++    [[nodiscard]] std::optional<bool> hasProblemChanged(const real norm) const {
++      const auto& s = this->solver;
++      const auto& u = this->tested_unknowns;
++      auto& r = this->residual;
++      this->last_unknowns = u;
++      this->last_evaluation_succeeded = false;
++      r.UseDevice(true);
++      r.SetSize(u.Size());
++      if (!s.callAndHandleFailures([&s, &u, &r] {
++            if (!s.processNewUnknownsEstimate(u)) {
++              return false;
++            }
++            s.computeResidual(r, u);
++            return true;
++          })) {
++        return {};
++      }
++      ++(this->number_of_evaluations);
++      this->last_evaluation_succeeded = true;
++      return s.hasResidualChanged(r, this->tested_residual, norm);
++    }  // end of hasProblemChanged
++    /*!
++     * \brief stop SNES if the problem was changed by an additional
++     * convergence criterion, SNES using the residual computed before. A new
++     * resolution is then made (see `PETScSNESSolver::Mult`).
++     * \param[in] norm: norm of the residual
++     * \param[in] it: iteration
++     * \param[out] reason: reason of the end of the resolution
++     */
++    void stopIfProblemChanged(const real norm,
++                              const PetscInt it,
++                              SNESConvergedReason* const reason) {
++      this->verified_iteration = it;
++      const auto c = this->hasProblemChanged(norm);
++      if (!c.has_value()) {
++        *reason = SNES_DIVERGED_FUNCTION_DOMAIN;
++        return;
++      }
++      if (*c) {
++        this->changed = true;
++        *reason = SNES_BREAKOUT_INNER_ITER;
++      }
++    }  // end of stopIfProblemChanged
+     /*!
+      * \brief convergence test of SNES (see `PETScSNESSolver`)
+      * \return 0
+@@ -521,9 +631,11 @@ namespace mfem_mgis::internals {
+           s.iterations_information.push_back(iteration);
+         }
+         if (s.shallPrint()) {
+-          s.getLogStream() << "SNES, iteration " << std::setw(2) << it
++          s.getLogStream() << "SNES, iteration " << std::setw(2)
++                           << it + i.previous_iterations
+                            << " : ||r|| = " << norm << ", ||r||/||r_0|| = "
+-                           << norm / (*(s.global_residual_reference_norm)) << '\n';
++                           << norm / (*(s.global_residual_reference_norm))
++                           << '\n';
+         }
+       } catch (...) {
+       }
+@@ -536,6 +648,21 @@ namespace mfem_mgis::internals {
+         // resolution (see `PETScSNESSolver::Mult`)
+         return 0;
+       }
++      if (i.refused_iteration == it) {
++        // a step rejected by a trust region method, the norm of the residual
++        // being the one computed before an additional criterion refused the
++        // convergence. This norm is not checked again. The step may have been
++        // rejected because the criterion changed the problem
++        i.converged = false;
++        if (i.verified_iteration != it) {
++          try {
++            i.stopIfProblemChanged(norm, it, reason);
++          } catch (...) {
++            *reason = SNES_DIVERGED_FUNCTION_DOMAIN;
++          }
++        }
++        return 0;
++      }
+       // stagnation of the residual at the floor of the rounding errors:
+       // three iterations without a decrease of more than 10 %, below the
+       // stagnation tolerance
+@@ -550,7 +677,8 @@ namespace mfem_mgis::internals {
+           (i.iterations_without_decrease >= 3) &&
+           s.isStagnationAllowed(norm, s.stagnation_relative_tolerance);
+       try {
+-        i.converged = i.checkCurrentIterate(snes, norm, it, stagnation);
++        i.converged = i.checkCurrentIterate(
++            snes, norm, it + i.previous_iterations, stagnation);
+       } catch (...) {
+         *reason = SNES_DIVERGED_FUNCTION_DOMAIN;
+         return 0;
+@@ -560,7 +688,24 @@ namespace mfem_mgis::internals {
+         *reason = SNES_CONVERGED_FNORM_ABS;
+         return 0;
+       }
+-      if (it >= s.max_iter) {
++      if (s.mayResidualBeOutdated()) {
++        i.refused = true;
++        i.refused_iteration = it;
++        if (s.isConvergenceRefused() ||
++            s.isStagnationAllowed(norm, s.stagnation_relative_tolerance)) {
++          // SNES would find no step which decreases this residual if the
++          // criterion changed the problem
++          try {
++            i.stopIfProblemChanged(norm, it, reason);
++          } catch (...) {
++            *reason = SNES_DIVERGED_FUNCTION_DOMAIN;
++          }
++          if (*reason != SNES_CONVERGED_ITERATING) {
++            return 0;
++          }
++        }
++      }
++      if (it + i.previous_iterations >= s.max_iter) {
+         *reason = SNES_DIVERGED_MAX_IT;
+       }
+       return 0;
+@@ -602,10 +747,6 @@ namespace mfem_mgis::internals {
+     mutable mfem::Vector residual;
+     //! \brief unknowns given by SNES to the computation of the tangent
+     mutable mfem::Vector jacobian_unknowns;
+-    //! \brief unknowns given to the convergence criteria
+-    mutable mfem::Vector tested_unknowns;
+-    //! \brief residual given to the convergence criteria
+-    mutable mfem::Vector tested_residual;
+     /*!
+      * \brief norm of the residual at the beginning of the current window of
+      * iterations without a decrease of more than 10 % (detection of a
+@@ -616,6 +757,18 @@ namespace mfem_mgis::internals {
+     int iterations_without_decrease = 0;
+     //! \brief last iteration given to the convergence test
+     PetscInt last_iteration = 0;
++    /*!
++     * \brief last iteration at which an additional convergence criterion was
++     * not satisfied (see `refused`)
++     */
++    PetscInt refused_iteration = -1;
++    /*!
++     * \brief last iteration at which the residual was evaluated again (see
++     * `stopIfProblemChanged`)
++     */
++    PetscInt verified_iteration = -1;
++    //! \brief number of iterations made before the ones of this SNES
++    int previous_iterations = 0;
+     //! \brief if true, the method of SNES is a trust region method
+     bool trust_region = false;
+   };  // end of struct PETScSNESSolverImplementation
+@@ -734,20 +887,24 @@ namespace mfem_mgis::internals {
+     this->final_norm = std::numeric_limits<real>::max();
+     auto& log = this->getLogStream();
+     const auto shall_print = this->shallPrint();
+-    // initial residual
+     auto& r = this->getWorkVector(WorkVector::RESIDUAL, this->Height());
+     r.UseDevice(true);
+-    const auto initialized = this->callAndHandleFailures([this, &x, &r] {
+-      if (!this->processNewUnknownsEstimate(x)) {
+-        return false;
+-      }
+-      this->computeResidual(r, x);
+-      return true;
+-    });
+-    if (!initialized) {
++    // computes the residual at the current estimate, the behaviours being
++    // integrated or not
++    auto evaluate = [this, &x, &r](const bool integrate) {
++      return this->callAndHandleFailures([this, &x, &r, integrate] {
++        if (integrate && (!this->processNewUnknownsEstimate(x))) {
++          return false;
++        }
++        this->computeResidual(r, x);
++        return true;
++      });
++    };
++    // initial residual
++    if (!evaluate(true)) {
+       return;
+     }
+-    const auto norm = this->Norm(r);
++    auto norm = this->Norm(r);
+     if (!isValid(this->global_residual_reference_norm)) {
+       this->global_residual_reference_norm = norm;
+     }
+@@ -762,74 +919,111 @@ namespace mfem_mgis::internals {
+       this->final_norm = norm;
+       return;
+     }
+-    // resolution
+-    auto i = std::unique_ptr<PETScSNESSolverImplementation>{};
+-    auto reason = SNESConvergedReason{};
+-    auto iterations = int{};
+-    const auto solved = this->callAndHandleFailures([&] {
+-      i = std::make_unique<PETScSNESSolverImplementation>(*this,
+-                                                          this->GetComm());
+-      i->initialize(x, r, norm);
+-      reason = i->solve(x, iterations);
+-      return true;
+-    });
+-    if (!solved) {
+-      return;
++    if (this->mayResidualBeOutdated()) {
++      if (!evaluate(true)) {
++        return;
++      }
++      norm = this->Norm(r);
+     }
+-    this->final_iter = iterations;
+-    // the behaviours are integrated again if the last evaluation of the
+-    // residual failed or was not made at the solution (a trial point of the
+-    // line search)
+-    const auto evaluated_at_solution =
+-        (i->last_evaluation_succeeded) &&
+-        (!(i->getMaximumDifference(x, i->last_unknowns) > 0));
+-    if (!evaluated_at_solution) {
+-      const auto updated = this->callAndHandleFailures([this, &x, &r] {
+-        if (!this->processNewUnknownsEstimate(x)) {
+-          return false;
+-        }
+-        this->computeResidual(r, x);
++    // resolution. SNES compares the norms of the residual (line search, trust
++    // region). If it stops, a new resolution starts from the current estimate
++    // if an additional criterion changed the problem, SNES using the residual
++    // computed before, or if the residual is accepted, the convergence being
++    // only refused by an additional criterion. Each resolution is counted as
++    // one iteration at least
++    auto iterations = int{};
++    while (true) {
++      auto i = std::unique_ptr<PETScSNESSolverImplementation>{};
++      auto reason = SNESConvergedReason{};
++      auto n = int{};
++      const auto solved = this->callAndHandleFailures([&] {
++        i = std::make_unique<PETScSNESSolverImplementation>(*this,
++                                                            this->GetComm());
++        i->initialize(x, r, norm, iterations);
++        reason = i->solve(x, n);
+         return true;
+       });
+-      if (!updated) {
++      if (!solved) {
+         return;
+       }
+-      this->final_norm = this->Norm(r);
+-    } else {
+-      // the residual of the last evaluation is the one of the solution:
+-      // its norm is the last one given to the convergence test
+-      this->final_norm = i->last_norm;
+-    }
+-    // the criteria were checked at the solution by the convergence test of
+-    // SNES, unless the solution is not the last iterate tested, or if SNES
+-    // stopped without testing it (for instance the convergence on the length
+-    // of the step of the method ksponly). A resolution stopped by SNES for
+-    // another reason (failure of the line search) is accepted if the residual
+-    // is lower than the floor of the rounding errors
+-    const auto checked = evaluated_at_solution && i->criteria_checked;
+-    const auto stagnation = this->isStagnationAllowed(
+-        this->final_norm, this->stagnation_relative_tolerance);
+-    this->converged = checked && i->converged;
+-    if ((!this->converged) && (stagnation || (!checked))) {
+-      if (evaluated_at_solution) {
+-        const auto computed = this->callAndHandleFailures([this, &x, &r] {
+-          this->computeResidual(r, x);
+-          return true;
+-        });
+-        if (!computed) {
++      iterations += n;
++      this->final_iter = iterations;
++      // the criteria were checked at the solution by the convergence test of
++      // SNES, unless the last evaluation of the residual failed or was not
++      // made at the solution (a trial point of the line search), or if SNES
++      // stopped without testing it (for instance the convergence on the
++      // length of the step of the method ksponly)
++      const auto evaluated_at_solution =
++          (i->last_evaluation_succeeded) &&
++          (!(i->getMaximumDifference(x, i->last_unknowns) > 0));
++      const auto checked = evaluated_at_solution && i->criteria_checked;
++      const auto outdated =
++          checked && this->mayResidualBeOutdated() && (!i->changed);
++      this->converged = checked && i->converged;
++      auto changed = i->changed;
++      // true if the residual of the current estimate is accepted
++      auto accepted = false;
++      if (this->converged) {
++        // the residual of the last evaluation is the one of the solution: its
++        // norm is the last one given to the convergence test
++        norm = i->last_norm;
++      } else {
++        // the norm is the one of the residual at the solution, the behaviours
++        // being integrated again if required
++        if (!evaluate((!evaluated_at_solution) || outdated)) {
+           return;
+         }
++        norm = this->Norm(r);
++        if (i->refused) {
++          // SNES may have used the residual of another problem
++          changed = changed ||
++                    (i->getMaximumDifference(x, i->tested_unknowns) > 0) ||
++                    this->hasResidualChanged(r, i->tested_residual, norm);
++        }
++        // a resolution stopped by SNES for another reason (failure of the
++        // line search) is accepted if the residual is lower than the floor of
++        // the rounding errors
++        const auto stagnation = this->isStagnationAllowed(
++            norm, this->stagnation_relative_tolerance);
++        if ((!i->changed) && (stagnation || (!checked) || outdated)) {
++          this->converged =
++              this->checkConvergence(r, norm, x, iterations, stagnation);
++          accepted = this->isConvergenceRefused();
++          if (this->mayResidualBeOutdated()) {
++            // this check may have changed the problem
++            const auto previous = mfem::Vector(r);
++            if (!evaluate(true)) {
++              return;
++            }
++            norm = this->Norm(r);
++            changed = changed || this->hasResidualChanged(r, previous, norm);
++          }
++        }
++      }
++      this->final_norm = norm;
++      if (shall_print) {
++        log << "SNES : " << SNESConvergedReasons[reason] << " after "
++            << iterations << " iterations (" << i->number_of_setups
++            << " updates of the tangent operator"
++            << (i->stagnated ? ", stagnation of the residual" : "")
++            << "), ||r|| = " << this->final_norm
++            << (this->converged ? "" : ", not converged") << "\n\n";
++      }
++      if (this->converged || (!(accepted || changed)) ||
++          (reason == SNES_DIVERGED_LINEAR_SOLVE) || (!std::isfinite(norm))) {
++        return;
++      }
++      if (n == 0) {
++        this->final_iter = ++iterations;
++      }
++      if (iterations >= this->max_iter) {
++        return;
++      }
++      if (shall_print) {
++        log << "SNES, new resolution from the current estimate, as required "
++               "by the additional convergence criteria : ||r|| = "
++            << norm << '\n';
+       }
+-      this->converged = this->checkConvergence(r, this->final_norm, x,
+-                                               this->final_iter, stagnation);
+-    }
+-    if (shall_print) {
+-      log << "SNES : " << SNESConvergedReasons[reason] << " after "
+-          << iterations << " iterations (" << i->number_of_setups
+-          << " updates of the tangent operator"
+-          << (i->stagnated ? ", stagnation of the residual" : "")
+-          << "), ||r|| = " << this->final_norm
+-          << (this->converged ? "" : ", not converged") << "\n\n";
+     }
+   }  // end of Mult
+ 
+diff --git a/tests/AdditionalConvergenceCriterionTest.cxx b/tests/AdditionalConvergenceCriterionTest.cxx
+index bce85f2825..edb6cac16f 100644
+--- a/tests/AdditionalConvergenceCriterionTest.cxx
++++ b/tests/AdditionalConvergenceCriterionTest.cxx
+@@ -9,18 +9,23 @@
+ #undef NDEBUG
+ #endif
+ 
++#include <array>
++#include <cmath>
+ #include <cstdlib>
+ #include <iostream>
+ #include <memory>
+ #include <optional>
+ #include <string>
+ #include <tuple>
++#include <vector>
+ #include "TFEL/Tests/TestCase.hxx"
+ #include "TFEL/Tests/TestProxy.hxx"
+ #include "TFEL/Tests/TestManager.hxx"
++#include "MFEMMGIS/AbstractBehaviourIntegrator.hxx"
+ #include "MFEMMGIS/NonLinearEvolutionProblem.hxx"
+ #include "MFEMMGIS/NonLinearSolvers/AbstractNonLinearSolverConvergenceCriterion.hxx"
+ #include "MFEMMGIS/UniformDirichletBoundaryCondition.hxx"
++#include "Tolerance.hxx"
+ #include "UnitTestingUtilities.hxx"
+ 
+ //! \brief parameters of the test
+@@ -97,6 +102,76 @@ namespace {
+     }
+   };  // end of struct DivergingCriterion
+ 
++  /*!
++   * \brief change the macroscopic deformation gradient of the two materials
++   * of the test
++   * \return true on success
++   * \param[in, out] ctx: execution context
++   * \param[in, out] p: non linear evolution problem
++   * \param[in] F0: first component
++   */
++  [[nodiscard]] bool setMacroscopicDeformationGradient(
++      mfem_mgis::Context& ctx,
++      mfem_mgis::NonLinearEvolutionProblem& p,
++      const mfem_mgis::real F0) noexcept {
++    const auto F = std::vector<mfem_mgis::real>{F0, 1, 1, 0, 0, 0, 0, 0, 0};
++    for (const mfem_mgis::size_type m : {1, 2}) {
++      const auto bi = p.getBehaviourIntegrator(ctx, m, 0);
++      if (isInvalid(bi)) {
++        return false;
++      }
++      bi->setMacroscopicGradients(F);
++    }
++    return true;
++  }  // end of setMacroscopicDeformationGradient
++
++  /*!
++   * \brief a criterion which changes a parameter of the problem, the
++   * macroscopic deformation gradient, each time that the norm of the residual
++   * is below a given value, refuses the convergence at these iterations and
++   * accepts it once all the changes are made. The macroscopic deformation
++   * gradient alternates between two values, the last one being always the
++   * same.
++   */
++  struct ChangingCriterion final
++      : public mfem_mgis::AbstractNonLinearSolverConvergenceCriterion {
++    //! \brief non linear evolution problem
++    mfem_mgis::NonLinearEvolutionProblem& problem;
++    //! \brief relative value of the norm below which the problem is changed
++    const mfem_mgis::real tolerance;
++    //! \brief values of the first component of the gradient
++    const std::array<mfem_mgis::real, 2u> values;
++    //! \brief number of changes still to be made
++    mutable int remaining_changes;
++
++    ChangingCriterion(mfem_mgis::NonLinearEvolutionProblem& p,
++                      const mfem_mgis::real t,
++                      const std::array<mfem_mgis::real, 2u>& v,
++                      const int n) noexcept
++        : problem(p), tolerance(t), values(v), remaining_changes(n) {}
++
++    [[nodiscard]] bool isSatisfied(
++        mfem_mgis::Context& ctx,
++        const CheckArguments& s) const noexcept override {
++      if (this->remaining_changes == 0) {
++        return true;
++      }
++      auto n2 = static_cast<double>(mfem::InnerProduct(s.r, s.r));
++#ifdef MFEM_USE_MPI
++      if (params.parallel) {
++        MPI_Allreduce(MPI_IN_PLACE, &n2, 1, MPI_DOUBLE, MPI_SUM,
++                      MPI_COMM_WORLD);
++      }
++#endif /* MFEM_USE_MPI */
++      if (std::sqrt(n2) <= this->tolerance * s.reference_residual_norm) {
++        --(this->remaining_changes);
++        std::ignore = setMacroscopicDeformationGradient(
++            ctx, this->problem, this->values[this->remaining_changes % 2]);
++      }
++      return false;
++    }
++  };  // end of struct ChangingCriterion
++
+ }  // end of anonymous namespace
+ 
+ struct AdditionalConvergenceCriterionTest final
+@@ -106,9 +181,26 @@ struct AdditionalConvergenceCriterionTest final
+                               "AdditionalConvergenceCriterionTest") {
+   }  // end of AdditionalConvergenceCriterionTest
+   tfel::tests::TestResult execute() override {
+-    this->testForcedIterations();
++    this->testForcedIterations(3, false);
++    // more iterations than those required by the convergence of the residual:
++    // the last ones are made at the floor of the rounding errors
++    this->testForcedIterations(8, false);
++    this->testForcedIterations(8, true);
+     this->testFailingCriterion();
+     this->testDivergingCriterion();
++    // the problem is changed at the initial estimate, then before and after
++    // the convergence of the residual, whose tolerance is the same as in the
++    // other tests
++    this->testCriterionChangingTheProblem(2);
++    this->testCriterionChangingTheProblem(
++        mfem_mgis::unit_tests::tolerance(1e-3, 1e-2));
++    this->testCriterionChangingTheProblem(
++        mfem_mgis::unit_tests::tolerance(1e-12, 1e-3));
++    // the problem alternates between two close ones: at the middle of their
++    // solutions, the norms of their residuals are the same
++    this->testCriterionChangingTheProblem(2, 6);
++    this->testCriterionChangingTheProblem(
++        mfem_mgis::unit_tests::tolerance(1e-3, 1e-2), 4);
+     return this->result;
+   }
+ 
+@@ -164,8 +256,11 @@ struct AdditionalConvergenceCriterionTest final
+    * convergence is refused until the requested number of iterations is
+    * reached and the `prepareStep` and `afterPrediction` hooks are called
+    * once
++   * \param[in] n: number of iterations
++   * \param[in] user_defined: if true, the convergence criterion is given by
++   * the user
+    */
+-  void testForcedIterations() {
++  void testForcedIterations(const int n, const bool user_defined) {
+     using namespace mfem_mgis;
+     auto ctx = Context{};
+     auto or_raise = ctx.getThrowingFailureHandler();
+@@ -179,24 +274,32 @@ struct AdditionalConvergenceCriterionTest final
+     TFEL_TESTS_ASSERT(isValid(oproblem));
+     auto& problem = *oproblem;
+     setup_problem(ctx, problem);
+-    problem.setSolverParameters(
+-        ctx, {{"VerbosityLevel", 0},
+-              {"RelativeTolerance", 1e-12},
+-              {"AbsoluteTolerance", 0.},
+-              {"MaximumNumberOfIterations", 50}}) |
+-        or_raise;
+-    auto criterion = std::make_shared<ForcingCriterion>(3);
++    const auto tolerance = unit_tests::tolerance(1e-12, 1e-3);
++    auto options =
++        Parameters{{"VerbosityLevel", 0}, {"MaximumNumberOfIterations", 50}};
++    if (user_defined) {
++      options.insert(
++          ctx, "ConvergenceCriterion",
++          Parameters{{"L2", Parameters{{"RelativeTolerance", tolerance},
++                                       {"AbsoluteTolerance", 0.}}}}) |
++          or_raise;
++    } else {
++      options.insert(ctx, "RelativeTolerance", tolerance) | or_raise;
++      options.insert(ctx, "AbsoluteTolerance", 0.) | or_raise;
++    }
++    problem.setSolverParameters(ctx, options) | or_raise;
++    auto criterion = std::make_shared<ForcingCriterion>(n);
+     TFEL_TESTS_CHECK(problem.addAdditionalConvergenceCriterion(ctx, criterion));
+     const auto output = problem.solve(ctx, 0, 1);
+     if (!output.status) {
+       mfem_mgis::getErrorStream()
+-          << "the resolution with the forcing criterion did not converge: "
+-          << ctx.getErrorMessage() << '\n';
++          << "the resolution with the forcing criterion (" << n
++          << " iterations) did not converge: " << ctx.getErrorMessage() << '\n';
+     }
+     TFEL_TESTS_CHECK(output.status);
+-    TFEL_TESTS_CHECK(output.iterations >= 3);
++    TFEL_TESTS_CHECK(output.iterations >= n);
+     // the criterion is checked at each iteration, starting from the first one
+-    TFEL_TESTS_CHECK(criterion->n_is_satisfied >= 4);
++    TFEL_TESTS_CHECK(criterion->n_is_satisfied >= n + 1);
+     // the prepareStep and afterPrediction hooks are called once per resolution
+     TFEL_TESTS_CHECK(criterion->n_after_prediction == 1);
+     TFEL_TESTS_CHECK(criterion->n_prepare_step == 1);
+@@ -223,7 +326,7 @@ struct AdditionalConvergenceCriterionTest final
+     constexpr auto max_iter = 5;
+     problem.setSolverParameters(
+         ctx, {{"VerbosityLevel", 0},
+-              {"RelativeTolerance", 1e-12},
++              {"RelativeTolerance", unit_tests::tolerance(1e-12, 1e-3)},
+               {"AbsoluteTolerance", 0.},
+               {"MaximumNumberOfIterations", max_iter}}) |
+         or_raise;
+@@ -265,9 +368,10 @@ struct AdditionalConvergenceCriterionTest final
+     setup_problem(ctx, problem);
+     problem.setSolverParameters(
+         ctx, {{"VerbosityLevel", 0},
+-              {"RelativeTolerance", 1e-12},
++              {"RelativeTolerance", unit_tests::tolerance(1e-12, 1e-3)},
+               {"AbsoluteTolerance", 0.},
+-              {"MaximumNumberOfIterations", max_iter}}) |
++              { "MaximumNumberOfIterations",
++                max_iter }}) |
+         or_raise;
+     auto criterion = std::make_shared<DivergingCriterion>();
+     TFEL_TESTS_CHECK(problem.addAdditionalConvergenceCriterion(ctx, criterion));
+@@ -280,6 +384,74 @@ struct AdditionalConvergenceCriterionTest final
+     TFEL_TESTS_CHECK(output.iterations == max_iter);
+ #endif /* MFEM_USE_MPI */
+   }  // end of testDivergingCriterion
++
++  /*!
++   * \brief a criterion changes the problem during the resolution. The
++   * residual known by the solver when the criterion is checked is then not
++   * the one of the problem any more: the solution must be the one of the
++   * problem changed before the resolution.
++   * \param[in] tolerance: relative value of the norm of the residual below
++   * which the problem is changed
++   * \param[in] number_of_changes: number of changes of the problem. If
++   * greater than one, the problem alternates between two close ones, the
++   * initial one being one of them
++   */
++  void testCriterionChangingTheProblem(const mfem_mgis::real tolerance,
++                                       const int number_of_changes = 1) {
++    using namespace mfem_mgis;
++    constexpr auto F0 = static_cast<real>(1.005);
++    const auto values =
++        std::array<real, 2u>{F0, F0 + unit_tests::tolerance(1e-10, 1e-4)};
++    auto unknowns = std::array<mfem::Vector, 2u>{};
++    for (const auto change_during_resolution : {false, true}) {
++      auto ctx = Context{};
++      auto or_raise = ctx.getThrowingFailureHandler();
++      auto oproblem = construct<NonLinearEvolutionProblem>(
++          ctx, Parameters{{"MeshFileName", params.mesh_file},
++                          {"FiniteElementFamily", "H1"},
++                          {"FiniteElementOrder", 1},
++                          {"UnknownsSize", 3},
++                          {"Hypothesis", "Tridimensional"},
++                          {"Parallel", bool(params.parallel)}});
++      TFEL_TESTS_ASSERT(isValid(oproblem));
++      auto& problem = *oproblem;
++      setup_problem(ctx, problem);
++      problem.setSolverParameters(
++          ctx, {{"VerbosityLevel", 0},
++                {"RelativeTolerance", unit_tests::tolerance(1e-12, 1e-3)},
++                {"AbsoluteTolerance", 0.},
++                {"MaximumNumberOfIterations", 50}}) |
++          or_raise;
++      auto criterion = std::make_shared<ChangingCriterion>(
++          problem, tolerance, values, number_of_changes);
++      if (change_during_resolution) {
++        TFEL_TESTS_CHECK(
++            problem.addAdditionalConvergenceCriterion(ctx, criterion));
++      }
++      if ((!change_during_resolution) || (number_of_changes > 1)) {
++        TFEL_TESTS_ASSERT(
++            setMacroscopicDeformationGradient(ctx, problem, values[0]));
++      }
++      const auto output = problem.solve(ctx, 0, 1);
++      if (!output.status) {
++        mfem_mgis::getErrorStream()
++            << "the resolution did not converge: " << ctx.getErrorMessage()
++            << '\n';
++      }
++      TFEL_TESTS_CHECK(output.status);
++      TFEL_TESTS_CHECK(criterion->remaining_changes ==
++                       (change_during_resolution ? 0 : number_of_changes));
++      unknowns[change_during_resolution ? 1 : 0] = problem.getUnknowns(ets);
++    }
++    const auto& u = unknowns[0];
++    auto d = unknowns[1];
++    d -= u;
++    const auto error = d.Normlinf() / u.Normlinf();
++    std::cout << "problem changed " << number_of_changes
++              << " times by a criterion (tolerance " << tolerance
++              << "): relative error on the unknowns " << error << '\n';
++    TFEL_TESTS_CHECK(error < unit_tests::tolerance(1e-9, 1e-2));
++  }  // end of testCriterionChangingTheProblem
+ };
+ 
+ TFEL_TESTS_GENERATE_PROXY(AdditionalConvergenceCriterionTest,
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 6c592fea05..43e573778e 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1629,6 +1629,71 @@ if(MFEM_MGIS_HAVE_TFEL)
+     endif()
+   endif()
+ 
++  # Tests of the convergence criteria with the other non linear solvers,
++  # given by the variable MFEM_MGIS_NON_LINEAR_SOLVER_OVERRIDE: the check of
++  # the criteria is shared by all the solvers (`NonLinearSolverBase`)
++  if(MFEM_MGIS_HAVE_TFEL_UTILITIES)
++    function(add_convergence_criteria_tests_with_solver name parallel override)
++      foreach(_test ConvergenceCriteriaTest AdditionalConvergenceCriterionTest
++                    ElementaryResidualConvergenceCriterionTest)
++        set(test "${_test}-${name}")
++        set(command ./${_test})
++        if(parallel)
++          set(test "${test}P")
++          set(command mpirun -n 2 ./${_test})
++        endif()
++        add_test(NAME ${test}
++                 COMMAND ${command}
++                         --mesh ${CMAKE_CURRENT_SOURCE_DIR}/beam-tet.mesh
++                         --library $<TARGET_FILE:BehaviourTest>
++                         --behaviour SaintVenantKirchhoffElasticityV2
++                         --parallel ${parallel})
++        set_tests_properties(${test} PROPERTIES
++          DEPENDS BehaviourTest
++          ENVIRONMENT "MFEM_MGIS_NON_LINEAR_SOLVER_OVERRIDE=${override}"
++          PASS_REGULAR_EXPRESSION
++          "replaces the non linear solver 'Newton'.*End of Test Suite[^\n]*SUCCESS"
++          FAIL_REGULAR_EXPRESSION "FAILED")
++      endforeach()
++    endfunction()
++    set(_parallel_values 0)
++    if(MFEM_USE_MPI)
++      list(APPEND _parallel_values 1)
++    endif()
++    foreach(_parallel ${_parallel_values})
++      foreach(_method ElasticOperator ModifiedNewton LBFGS)
++        add_convergence_criteria_tests_with_solver(${_method} ${_parallel}
++          "{Name: \"FixedPoint\", Options: {Method: \"${_method}\"}}")
++      endforeach()
++      add_convergence_criteria_tests_with_solver(NewtonLineSearch ${_parallel}
++        "{Name: \"Newton\", Options: {LineSearch: \"Backtracking\"}}")
++      add_convergence_criteria_tests_with_solver(LBFGSLineSearch ${_parallel}
++        "{Name: \"FixedPoint\", Options: {Method: \"LBFGS\", LineSearch: \"Backtracking\"}}")
++      if(MFEM_MGIS_HAVE_SUNDIALS)
++        add_convergence_criteria_tests_with_solver(KINSOL ${_parallel}
++          "{Name: \"KINSOL\"}")
++      endif()
++    endforeach()
++    # the method NewtonK0 requires a linear solver of the elastic
++    # operator
++    set(_newton_k0_begin
++        "{Name: \"FixedPoint\", Options: {Method: \"NewtonK0\", ElasticOperatorLinearSolver:")
++    if(MFEM_MGIS_HAVE_SUITESPARSE)
++      add_convergence_criteria_tests_with_solver(NewtonK0 0
++        "${_newton_k0_begin} {UMFPackSolver: {}}}}")
++    endif()
++    if(MFEM_USE_MPI AND MFEM_MGIS_HAVE_MUMPS)
++      add_convergence_criteria_tests_with_solver(NewtonK0 1
++        "${_newton_k0_begin} {MUMPSSolver: {}}}}")
++    endif()
++    # SNES is only available in parallel
++    if(MFEM_USE_MPI AND MFEM_MGIS_HAVE_PETSC)
++      add_convergence_criteria_tests_with_solver(SNES 1 "{Name: \"SNES\"}")
++      add_convergence_criteria_tests_with_solver(SNESTrustRegion 1
++        "{Name: \"SNES\", Options: {Options: {snes_type: \"newtontr\"}}}")
++    endif()
++  endif(MFEM_MGIS_HAVE_TFEL_UTILITIES)
++
+   # FixedPointSolverTest executable: fixed point solver (methods,
+   # accelerations, linear solvers of the elastic operator) compared to the
+   # Newton solver
+diff --git a/tests/ConvergenceCriteriaTest.cxx b/tests/ConvergenceCriteriaTest.cxx
+index 7de7697353..e23a756c9b 100644
+--- a/tests/ConvergenceCriteriaTest.cxx
++++ b/tests/ConvergenceCriteriaTest.cxx
+@@ -17,6 +17,7 @@
+ #include "TFEL/Tests/TestManager.hxx"
+ #include "MFEMMGIS/NonLinearEvolutionProblem.hxx"
+ #include "MFEMMGIS/UniformDirichletBoundaryCondition.hxx"
++#include "Tolerance.hxx"
+ #include "UnitTestingUtilities.hxx"
+ 
+ //! \brief parameters of the test
+@@ -114,7 +115,7 @@ struct ConvergenceCriteriaTest final : public tfel::tests::TestCase {
+     setup_problem(ctx, problem);
+     problem.setSolverParameters(
+         ctx, {{"VerbosityLevel", 0},
+-              {"RelativeTolerance", 1e-8},
++              {"RelativeTolerance", unit_tests::tolerance(1e-8, 1e-3)},
+               {"AbsoluteTolerance", 0.},
+               {"MaximumNumberOfIterations", 50}}) |
+         or_raise;
+@@ -192,7 +193,7 @@ struct ConvergenceCriteriaTest final : public tfel::tests::TestCase {
+     // criterion built from the zero tolerances would have prevented it
+     problem.setSolverParameters(
+         ctx, {{"VerbosityLevel", 0},
+-              {"RelativeTolerance", 1e-8},
++              {"RelativeTolerance", unit_tests::tolerance(1e-8, 1e-3)},
+               {"AbsoluteTolerance", 0.},
+               {"MaximumNumberOfIterations", 50}}) |
+         or_raise;
+@@ -267,13 +268,17 @@ struct ConvergenceCriteriaTest final : public tfel::tests::TestCase {
+     auto& problem = *oproblem;
+     setup_problem(ctx, problem);
+     problem.setSolverParameters(
+-        ctx, {{"VerbosityLevel", 0},
+-              {"MaximumNumberOfIterations", 50},
+-              {"ConvergenceCriteria",
+-               list{Parameters{{"L2", Parameters{{"RelativeTolerance", 1e-8}}}},
+-                    Parameters{{"ElementaryResidual",
+-                                Parameters{{"RelativeTolerance",
+-                                            1e-8}}}}}}}) |
++        ctx,
++        {{"VerbosityLevel", 0},
++         {"MaximumNumberOfIterations", 50},
++         {"ConvergenceCriteria",
++          list{Parameters{
++                   {"L2", Parameters{{"RelativeTolerance",
++                                      unit_tests::tolerance(1e-8, 1e-3)}}}},
++               Parameters{
++                   {"ElementaryResidual",
++                    Parameters{{"RelativeTolerance",
++                                unit_tests::tolerance(1e-8, 1e-3)}}}}}}}) |
+         or_raise;
+     const auto output = problem.solve(ctx, 0, 1);
+     if (!output.status) {
+@@ -330,7 +335,7 @@ struct ConvergenceCriteriaTest final : public tfel::tests::TestCase {
+     setup_problem(ctx, problem);
+     // the tolerances are not allowed in a call configuring a criterion
+     TFEL_TESTS_CHECK(isInvalid(problem.setSolverParameters(
+-        ctx, {{"RelativeTolerance", 1e-8},
++        ctx, {{"RelativeTolerance", unit_tests::tolerance(1e-8, 1e-3)},
+               {"ConvergenceCriterion", Parameters{{"L2", Parameters{}}}}})));
+     TFEL_TESTS_CHECK(isInvalid(problem.setSolverParameters(
+         ctx, {{"AbsoluteTolerance", 0.},
+@@ -342,7 +347,7 @@ struct ConvergenceCriteriaTest final : public tfel::tests::TestCase {
+         or_raise;
+     // ...the tolerances are not allowed anymore
+     TFEL_TESTS_CHECK(isInvalid(problem.setSolverParameters(
+-        ctx, {{"RelativeTolerance", 1e-8}})));
++        ctx, {{"RelativeTolerance", unit_tests::tolerance(1e-8, 1e-3)}})));
+     TFEL_TESTS_CHECK(isInvalid(problem.setSolverParameters(
+         ctx, {{"AbsoluteTolerance", 0.}})));
+   }  // end of testTolerancesNotAllowedWithCriteria
+@@ -388,13 +393,16 @@ struct ConvergenceCriteriaTest final : public tfel::tests::TestCase {
+     setup_problem(ctx, problem);
+     constexpr auto max_iter = 3;
+     problem.setSolverParameters(
+-        ctx, {{"VerbosityLevel", 0},
+-              {"MaximumNumberOfIterations", max_iter},
+-              {"ConvergenceCriteria",
+-               list{Parameters{{"L2", Parameters{{"RelativeTolerance", 1e-8}}}},
+-                    Parameters{{"ElementaryResidual",
+-                                Parameters{{"RelativeTolerance", 0.},
+-                                           {"AbsoluteTolerance", 0.}}}}}}}) |
++        ctx,
++        {{"VerbosityLevel", 0},
++         {"MaximumNumberOfIterations", max_iter},
++         {"ConvergenceCriteria",
++          list{Parameters{
++                   {"L2", Parameters{{"RelativeTolerance",
++                                      unit_tests::tolerance(1e-8, 1e-3)}}}},
++               Parameters{{"ElementaryResidual",
++                           Parameters{{"RelativeTolerance", 0.},
++                                      {"AbsoluteTolerance", 0.}}}}}}}) |
+         or_raise;
+     const auto output = problem.solve(ctx, 0, 1);
+     // the elementary residual criterion is never satisfied, so the
+diff --git a/tests/ElementaryResidualConvergenceCriterionTest.cxx b/tests/ElementaryResidualConvergenceCriterionTest.cxx
+index 3ac744810a..ce75256387 100644
+--- a/tests/ElementaryResidualConvergenceCriterionTest.cxx
++++ b/tests/ElementaryResidualConvergenceCriterionTest.cxx
+@@ -20,6 +20,7 @@
+ #include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
+ #include "MFEMMGIS/NonLinearSolvers/ElementaryResidualConvergenceCriterion.hxx"
+ #include "MFEMMGIS/UniformDirichletBoundaryCondition.hxx"
++#include "Tolerance.hxx"
+ #include "UnitTestingUtilities.hxx"
+ 
+ //! \brief parameters of the test
+@@ -156,7 +157,7 @@ struct ElementaryResidualConvergenceCriterionTest final
+     using namespace mfem_mgis;
+     auto lctx = Context{};
+     ElementaryResidualConvergenceCriterion criterion(
+-        problem, {{"RelativeTolerance", 1e-8}});
++        problem, {{"RelativeTolerance", unit_tests::tolerance(1e-8, 1e-3)}});
+     auto& fespace = problem.getFiniteElementSpace();
+     auto r = mfem::Vector(fespace.GetTrueVSize());
+     r = 0.;
+@@ -430,11 +431,13 @@ struct ElementaryResidualConvergenceCriterionTest final
+         or_raise;
+     unit_tests::setLinearSolver(may_abort, ctx, problem, params);
+     problem.setSolverParameters(
+-        ctx, {{"VerbosityLevel", 0},
+-              {"MaximumNumberOfIterations", 50},
+-              {"ConvergenceCriterion",
+-               Parameters{{"ElementaryResidual",
+-                           Parameters{{"RelativeTolerance", 1e-8}}}}}}) |
++        ctx,
++        {{"VerbosityLevel", 0},
++         {"MaximumNumberOfIterations", 50},
++         {"ConvergenceCriterion",
++          Parameters{{"ElementaryResidual",
++                      Parameters{{"RelativeTolerance",
++                                  unit_tests::tolerance(1e-8, 1e-3)}}}}}}) |
+         or_raise;
+     const auto output = problem.solve(ctx, 0, 1);
+     if (!output.status) {
+@@ -455,11 +458,13 @@ struct ElementaryResidualConvergenceCriterionTest final
+     auto ctx = Context{};
+     auto or_raise = ctx.getThrowingFailureHandler();
+     problem.setSolverParameters(
+-        ctx, {{"VerbosityLevel", 0},
+-              {"MaximumNumberOfIterations", 50},
+-              {"ConvergenceCriterion",
+-               Parameters{{"ElementaryResidual",
+-                           Parameters{{"RelativeTolerance", 1e-8}}}}}}) |
++        ctx,
++        {{"VerbosityLevel", 0},
++         {"MaximumNumberOfIterations", 50},
++         {"ConvergenceCriterion",
++          Parameters{{"ElementaryResidual",
++                      Parameters{{"RelativeTolerance",
++                                  unit_tests::tolerance(1e-8, 1e-3)}}}}}}) |
+         or_raise;
+     const auto output = problem.solve(ctx, 0, 1);
+     if (!output.status) {
+diff --git a/tests/KINSOLSolverTest.cxx b/tests/KINSOLSolverTest.cxx
+index 40e037867e..0b778a735e 100644
+--- a/tests/KINSOLSolverTest.cxx
++++ b/tests/KINSOLSolverTest.cxx
+@@ -16,6 +16,8 @@
+  *   acceleration reduces the iterations of Picard's method;
+  * - with a relative tolerance below the floor of the rounding errors, the
+  *   resolution is stopped by the stagnation of the residual and accepted;
++ * - with a loose tolerance and a stricter additional criterion, the
++ *   resolution goes on until the additional criterion is satisfied;
+  * - a failure of the linear solver stops the resolution at the first
+  *   iteration;
+  * - the invalid options are refused.
+@@ -25,8 +27,10 @@
+  */
+ 
+ #include <cmath>
++#include <memory>
+ #include <string>
+ #include <vector>
++#include <utility>
+ #include <cstdlib>
+ #include <iostream>
+ #include <algorithm>
+@@ -35,6 +39,8 @@
+ #include "MFEMMGIS/Parameters.hxx"
+ #include "MFEMMGIS/Material.hxx"
+ #include "MFEMMGIS/NonLinearEvolutionProblem.hxx"
++#include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
++#include "MFEMMGIS/NonLinearSolvers/L2ConvergenceCriterion.hxx"
+ #include "SequentialLinearSolver.hxx"
+ #include "Tolerance.hxx"
+ 
+@@ -78,13 +84,22 @@ struct Results {
+  * solver of the sequential tests if null
+  * \param[in] linear_solver_options: options of the linear solver
+  * \param[in] relative_tolerance: relative tolerance of the non linear solver
++ * \param[in] compression: if strictly positive, displacement of the large
++ * compression of a hyperelastic cube, instead of the small elongation of an
++ * elasto-plastic one
++ * \param[in] maximum_number_of_iterations: maximum number of iterations
++ * \param[in] additional_tolerance: if strictly positive, relative tolerance
++ * of an additional convergence criterion
+  */
+ static Results compute(const char* const mesh,
+                        const char* const library,
+                        const mfem_mgis::Parameters& solver,
+                        const char* const linear_solver = nullptr,
+                        const mfem_mgis::Parameters& linear_solver_options = {},
+-                       const mfem_mgis::real relative_tolerance = 1e-12) {
++                       const mfem_mgis::real relative_tolerance = 1e-12,
++                       const mfem_mgis::real compression = 0,
++                       const int maximum_number_of_iterations = 100,
++                       const mfem_mgis::real additional_tolerance = 0) {
+   using namespace mfem_mgis;
+   auto ctx = Context{};
+   auto or_die = ctx.getFatalFailureHandler();
+@@ -104,12 +119,20 @@ static Results compute(const char* const mesh,
+   }
+   auto problem = construct<NonLinearEvolutionProblem>(ctx, params) | or_die;
+   problem.addBehaviourIntegrator(ctx, "Mechanics", "Cube", library,
+-                                 "IsotropicLinearHardeningPlasticity") |
++                                 (compression > 0)
++                                     ? "SaintVenantKirchhoffElasticityV2"
++                                     : "IsotropicLinearHardeningPlasticity") |
+       or_die;
+   auto& m = problem.getMaterial(ctx, "Cube", 0) | or_die;
+   for (auto* s : {&m.s0, &m.s1}) {
+     mgis::behaviour::setExternalStateVariable(ctx, *s, "Temperature", 293.15) |
+         or_die;
++    if (compression > 0) {
++      mgis::behaviour::setMaterialProperty(ctx, *s, "YoungModulus", 200e9) |
++          or_die;
++      mgis::behaviour::setMaterialProperty(ctx, *s, "PoissonRatio", 0.3) |
++          or_die;
++    }
+   }
+   for (const auto& [boundary, component] :
+        {std::pair{"Xmin", 0}, std::pair{"Ymin", 1}, std::pair{"Zmin", 2}}) {
+@@ -117,11 +140,14 @@ static Results compute(const char* const mesh,
+         ctx, {{"Boundary", boundary}, {"Component", component}}) |
+         or_die;
+   }
++  const auto displacement =
++      (compression > 0) ? -compression : static_cast<real>(1e-2);
+   problem.addUniformDirichletBoundaryCondition(
+       ctx,
+       {{"Boundary", "Xmax"},
+        {"Component", 0},
+-       {"LoadingEvolution", [](const real t) noexcept { return 1e-2 * t; }}}) |
++       {"LoadingEvolution",
++        [displacement](const real t) noexcept { return displacement * t; }}}) |
+       or_die;
+   const auto* const ls =
+       (linear_solver != nullptr)
+@@ -133,11 +159,28 @@ static Results compute(const char* const mesh,
+           : linear_solver_options;
+   problem.setLinearSolver(ctx, ls, ls_options) | or_die;
+   problem.setSolverParameters(
+-      ctx, Parameters{{"VerbosityLevel", 0},
+-                      {"RelativeTolerance", relative_tolerance},
+-                      {"AbsoluteTolerance", 0.},
+-                      {"MaximumNumberOfIterations", 100}}) |
++      ctx,
++      Parameters{{"VerbosityLevel", 0},
++                 {"RelativeTolerance", relative_tolerance},
++                 {"AbsoluteTolerance", 0.},
++                 {"MaximumNumberOfIterations", maximum_number_of_iterations}}) |
+       or_die;
++  if (additional_tolerance > 0) {
++    const auto options =
++        Parameters{{"RelativeTolerance", additional_tolerance}};
++    auto criterion =
++        std::shared_ptr<AbstractNonLinearSolverConvergenceCriterion>{};
++    if (parallel) {
++#ifdef MFEM_USE_MPI
++      criterion = std::make_shared<L2ConvergenceCriterion>(
++          problem.getImplementation<true>(), options);
++#endif /* MFEM_USE_MPI */
++    } else {
++      criterion = std::make_shared<L2ConvergenceCriterion>(
++          problem.getImplementation<false>(), options);
++    }
++    problem.addAdditionalConvergenceCriterion(ctx, criterion) | or_die;
++  }
+   auto r = Results{};
+   constexpr auto nsteps = 2;
+   const auto dt = real{1} / nsteps;
+@@ -263,6 +306,58 @@ int main(int argc, char** argv) {
+   check(updated.iterations < picard.iterations,
+         "KINSOL, Picard: the updates of the tangent operator do not reduce "
+         "the iterations");
++  // large compression: the steps made with the tangent operator of a previous
++  // iteration do not always decrease the residual. The tangent operator is
++  // then computed again, instead of reducing the steps
++  {
++    const auto tol = unit_tests::tolerance(1e-10, 1e-3);
++    const auto r1 = compute(mesh, library, Parameters{}, nullptr, {}, tol, 0.6);
++    const auto r2 =
++        compute(mesh, library,
++                Parameters{{"KINSOL", Parameters{{"MaximumSetupCalls", 5}}}},
++                nullptr, {}, tol, 0.6);
++    const auto d = getRelativeDifference(r1.u, r2.u);
++    std::cout << "KINSOL, large compression, tangent updated every 5 "
++                 "iterations: "
++              << r2.iterations << " iterations (Newton: " << r1.iterations
++              << "), relative difference with Newton " << d << '\n';
++    check(r1.status && r2.status && (d < solution_tolerance),
++          "KINSOL, large compression: wrong solution");
++  }
++  // a loose tolerance and a stricter additional criterion: the residual is
++  // accepted long before it can't decrease any more, the line search must not
++  // be shortened
++  {
++    const auto additional_tolerance = unit_tests::tolerance(1e-9, 1e-3);
++    for (const auto& [compression, calls] :
++         {std::pair{real(0.43), 1}, std::pair{real(0.52), 3}}) {
++      const auto r1 = compute(mesh, library, Parameters{}, nullptr, {},
++                              additional_tolerance, compression);
++      const auto r2 = compute(
++          mesh, library,
++          Parameters{{"KINSOL", Parameters{{"MaximumSetupCalls", calls}}}},
++          nullptr, {}, real(0.2), compression, 100, additional_tolerance);
++      const auto d = getRelativeDifference(r1.u, r2.u);
++      std::cout << "KINSOL, stricter additional criterion, compression "
++                << compression << ": " << r2.iterations
++                << " iterations (Newton: " << r1.iterations
++                << "), relative difference with Newton " << d << '\n';
++      check(r1.status && r2.status && (d < solution_tolerance),
++            "KINSOL, stricter additional criterion: wrong solution");
++    }
++  }
++  // Anderson's acceleration with only one iteration allowed: KINSOL can't
++  // allocate the acceleration, which is ignored
++  {
++    const auto options = Parameters{{"Strategy", "Picard"},
++                                    {"AndersonAccelerationSubspaceSize", 5}};
++    const auto r = compute(mesh, library, Parameters{{"KINSOL", options}},
++                           nullptr, {}, 1e-12, 0, 1);
++    std::cout << "KINSOL, Picard, Anderson, one iteration: "
++              << (r.status ? "converged" : "not converged") << '\n';
++    check((!r.status) && (r.failed_iterations == 1),
++          "KINSOL, Picard, Anderson, one iteration: wrong result");
++  }
+   // a relative tolerance below the floor of the rounding errors: the
+   // resolution is stopped by the stagnation of the residual, and accepted
+   {
+diff --git a/tests/SNESSolverTest.cxx b/tests/SNESSolverTest.cxx
+index 3b6e9f3bbf..6e9ca0c147 100644
+--- a/tests/SNESSolverTest.cxx
++++ b/tests/SNESSolverTest.cxx
+@@ -106,6 +106,8 @@ struct Settings {
+    * body modes are then given to the solvers of PETSc)
+    */
+   bool by_vdim = false;
++  //! \brief displacement imposed at the end of the computation
++  mfem_mgis::real displacement = 1e-2;
+ };
+ 
+ /*!
+@@ -159,10 +161,10 @@ static Results compute(const char* const mesh,
+         or_die;
+   }
+   problem.addUniformDirichletBoundaryCondition(
+-      ctx,
+-      {{"Boundary", "Xmax"},
+-       {"Component", 0},
+-       {"LoadingEvolution", [](const real t) noexcept { return 1e-2 * t; }}}) |
++      ctx, {{"Boundary", "Xmax"},
++            {"Component", 0},
++            {"LoadingEvolution",
++             [d = s.displacement](const real t) noexcept { return d * t; }}}) |
+       or_die;
+   problem.setLinearSolver(ctx, s.linear_solver, s.linear_solver_options) |
+       or_die;
+@@ -366,6 +368,22 @@ int main(int argc, char** argv) {
+   check((trust_region.iterations + 2 >= reference.iterations) &&
+             (trust_region.iterations <= reference.iterations + 2),
+         "SNES, trust region: not the iterations of the Newton solver");
++  // line search `cp` with very small displacements: the product of the
++  // residual by the correction is below the default absolute tolerance of this
++  // line search, which must not stop the resolution
++  {
++    auto small_displacements = [](Settings s) {
++      s.displacement = unit_tests::tolerance(1e-14, 1e-13);
++      s.relative_tolerance = unit_tests::tolerance(1e-10, 1e-3);
++      return s;
++    };
++    const auto r = compute(mesh, library, small_displacements(Settings{}));
++    check(r.status, "Newton, small displacements: resolution failed");
++    std::ignore = run(
++        "SNES, line search cp, small displacements", r,
++        small_displacements(
++            snes({{"Options", Parameters{{"snes_linesearch_type", "cp"}}}})));
++  }
+   // the linear solver of the problem preconditioning a Krylov solver of
+   // PETSc
+   std::ignore = run("SNES, GMRES of PETSc preconditioned by MUMPS", reference,
+-- 
+2.43.0
+

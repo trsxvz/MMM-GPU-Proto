@@ -1,4 +1,4 @@
-From d283d0b7f8b5ba251a35cb7d0175164c179230ac Mon Sep 17 00:00:00 2001
+From 568f00c768c5e93c5bb3200e8fe4293159d11da6 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 20:05:56 +0200
 Subject: [PATCH] Post-processings computed by kernels
@@ -64,7 +64,7 @@ the GPU.
  create mode 100644 tests/PostProcessingsKernelsTest.cxx
 
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index 2a0d1b07d2..1911e05de2 100644
+index c5cd82d833..604d94c5b8 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
 @@ -2,6 +2,7 @@ mfem_mgis_header(MFEMMGIS MGISForward.hxx)
@@ -257,7 +257,7 @@ index 0000000000..8f901dd3a5
 +
 +#endif /* LIB_MFEM_MGIS_POSTPROCESSINGSCOMPUTATION_HXX */
 diff --git a/src/AbstractBehaviourIntegrator.cxx b/src/AbstractBehaviourIntegrator.cxx
-index e79fad4519..0d2dfdf50d 100644
+index c729207a9d..9d53d1e675 100644
 --- a/src/AbstractBehaviourIntegrator.cxx
 +++ b/src/AbstractBehaviourIntegrator.cxx
 @@ -7,6 +7,7 @@
@@ -267,8 +267,8 @@ index e79fad4519..0d2dfdf50d 100644
 +#include <optional>
  #include <cstdlib>
  #include <algorithm>
- #include "mfem/fem/fespace.hpp"
-@@ -18,6 +19,9 @@
+ #include <tuple>
+@@ -19,6 +20,9 @@
  #include "MFEMMGIS/PartialQuadratureSpace.hxx"
  #include "MFEMMGIS/PartialQuadratureFunction.hxx"
  #include "MFEMMGIS/AbstractBehaviourIntegrator.hxx"
@@ -278,7 +278,7 @@ index e79fad4519..0d2dfdf50d 100644
  
  namespace mfem_mgis {
  
-@@ -128,9 +132,63 @@ namespace mfem_mgis {
+@@ -129,9 +133,63 @@ namespace mfem_mgis {
      }
    }  // end of performLoopOverIntegrationPoints
  
@@ -342,7 +342,7 @@ index e79fad4519..0d2dfdf50d 100644
      auto r = real{};
      auto integrate =
          [&r, &bi](const mfem::FiniteElement&, mfem::ElementTransformation& tr,
-@@ -162,6 +220,10 @@ namespace mfem_mgis {
+@@ -163,6 +221,10 @@ namespace mfem_mgis {
    static real BehaviourIntegrator_computeScalarIntegral(
        const AbstractBehaviourIntegrator& bi,
        const ImmutablePartialQuadratureFunctionView& f) {
@@ -897,7 +897,7 @@ index 0000000000..36ef12e374
 +
 +#endif /* LIB_MFEM_MGIS_SRC_BATCH_INTEGRATIONPOINTSFUNCTIONSKERNELS_HXX */
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index effa8e4d37..5592cf6a2a 100644
+index ed44c826ec..6ae0499cc1 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -25,6 +25,7 @@ list(APPEND MFEMMGIS_SOURCES
@@ -908,7 +908,7 @@ index effa8e4d37..5592cf6a2a 100644
    BehaviourIntegratorBase.cxx
    BehaviourIntegratorFactory.cxx
    MatrixFreeTangentOperator.cxx
-@@ -158,6 +159,7 @@ set(MFEMMGIS_DEVICE_SOURCES
+@@ -162,6 +163,7 @@ set(MFEMMGIS_DEVICE_SOURCES
    Batch/MFEMFieldOperations.cxx
    Batch/GradientsKernels.cxx
    Batch/InnerForcesKernels.cxx
@@ -916,7 +916,7 @@ index effa8e4d37..5592cf6a2a 100644
    Batch/StiffnessMatricesKernels.cxx
    Batch/FBarKernels.cxx
    Batch/FaltusKernels.cxx
-@@ -178,6 +180,7 @@ list(APPEND MFEMMGIS_SOURCES
+@@ -182,6 +184,7 @@ list(APPEND MFEMMGIS_SOURCES
    Batch/ElementsGeometry.cxx
    Batch/Gradients.cxx
    Batch/InnerForces.cxx
@@ -1438,10 +1438,10 @@ index 0000000000..0c641cde52
 +
 +#endif /* LIB_MFEM_MGIS_SRC_POSTPROCESSINGSCOMPUTATION_HXX */
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 0c7dd25a99..72458aace2 100644
+index c82436c2c7..21697e99f5 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -614,6 +614,45 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -702,6 +702,45 @@ if(MFEM_MGIS_HAVE_TFEL)
    add_assign_values_test(AssignValuesTest beam-tet.mesh)
    add_assign_values_test(AssignValuesTest2D quad-2-materials.mesh)
  

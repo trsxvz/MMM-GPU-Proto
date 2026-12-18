@@ -1,4 +1,4 @@
-From de0dee28104cc54f0558f14544299087321d6d37 Mon Sep 17 00:00:00 2001
+From b20733add37d1eb757794141069097db456ab075 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 15 Nov 2026 06:46:53 +0100
 Subject: [PATCH] GlobalStiffnessMatrix: values assembled where hypre computes,
@@ -81,10 +81,10 @@ assembly, which must give the results of a new matrix.
  create mode 100644 tests/GlobalStiffnessMatrixTest.cmake
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 0a1f69eda3..096fbce726 100644
+index 4513e6856a..79a8996218 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -108,6 +108,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -161,6 +161,12 @@ for a detailed description of this version.
  
  ### Changed
  
@@ -1096,10 +1096,10 @@ index 0000000000..89345c5750
 +
 +#endif /* LIB_MFEM_MGIS_SRC_BATCH_GLOBALSTIFFNESSMATRIXKERNELS_HXX */
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index e42dcd8833..58203611d9 100644
+index 79712f9920..6d55e6a234 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -187,6 +187,7 @@ set(MFEMMGIS_DEVICE_SOURCES
+@@ -191,6 +191,7 @@ set(MFEMMGIS_DEVICE_SOURCES
    Batch/FBarKernels.cxx
    Batch/FaltusKernels.cxx
    Batch/ElementsGeometryKernels.cxx
@@ -1108,7 +1108,7 @@ index e42dcd8833..58203611d9 100644
  # scaling and conversions of the vectors exchanged with AmgX (single
  # precision)
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 4797d8b3ed..1cce3f50bf 100644
+index a54753cdbb..2fbbd15636 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -879,6 +879,11 @@ namespace mfem_mgis {
@@ -1124,10 +1124,10 @@ index 4797d8b3ed..1cce3f50bf 100644
                                   fespace.GetDofOffsets(), m);
            Ph.ConvertFrom(fespace.Dof_TrueDof_Matrix());
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index c8baeb231a..7d895ed285 100644
+index 30dae0a31a..d295416d06 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1671,9 +1671,20 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1759,9 +1759,20 @@ if(MFEM_MGIS_HAVE_TFEL)
    endif()
    # GlobalStiffnessMatrixTest executable: global matrix assembled from the
    # local matrices with a pattern and exchanges computed once, compared to
@@ -1149,7 +1149,7 @@ index c8baeb231a..7d895ed285 100644
      foreach(_np 1 2 4)
        add_test(NAME GlobalStiffnessMatrixTest-np${_np}
                 COMMAND mpirun -n ${_np} ./GlobalStiffnessMatrixTest
-@@ -1681,6 +1692,19 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1769,6 +1780,19 @@ if(MFEM_MGIS_HAVE_TFEL)
                         ${CMAKE_CURRENT_SOURCE_DIR}/cube-two-materials.mesh)
        set_tests_properties(GlobalStiffnessMatrixTest-np${_np}
                             PROPERTIES ENVIRONMENT OMP_NUM_THREADS=1)

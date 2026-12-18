@@ -1,4 +1,4 @@
-From 4477443dc3d1327549e0a5aa3d7d6a64c18d4a41 Mon Sep 17 00:00:00 2001
+From 626025b97bfdca489b2f5de5ca45f240d47045d8 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 13:58:04 +0200
 Subject: [PATCH] Config: short option names, device before PETSc, one GPU per
@@ -200,10 +200,10 @@ index 9db26a9f41..6705a413d5 100644
      static bool use_petsc = false;
      static const char* petscrc_file = "";
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index b7f9b6b9e3..069ff51c03 100644
+index f9e554bab0..d78efc34ef 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -787,6 +787,8 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -875,6 +875,8 @@ if(MFEM_MGIS_HAVE_TFEL)
             COMMAND DeviceOptionTest --expected none)
    add_test(NAME DeviceOptionTest-debug
             COMMAND DeviceOptionTest --device debug --expected debug)

@@ -1,4 +1,4 @@
-From ed4bbd6cc3b0c925420831495574d8cb653a2517 Mon Sep 17 00:00:00 2001
+From da92a141081eb8ef3ed8d6347277f43e7aca97ab Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 10:10:50 +0200
 Subject: [PATCH] Test and document the sparse direct solvers of oneMKL
@@ -100,10 +100,10 @@ index 27c450c06b..d1ca19edf5 100644
  
  Linear solvers and preconditioners of Ginkgo
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index a15590aa13..8c69423688 100644
+index 43051ec31b..aa7543d451 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -179,6 +179,14 @@ and transposed interpolations kept. The values of the
+@@ -224,6 +224,14 @@ and transposed interpolations kept. The values of the
  Krylov dimensions of :cxx:`HypreFGMRES` lower than one are now refused.
  See :ref:`linear_solvers`.
  
@@ -119,10 +119,10 @@ index a15590aa13..8c69423688 100644
  --------------------------
  
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 58ae352438..35b015659b 100644
+index 7ea5e3ce61..c1aa12d5fa 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1715,6 +1715,48 @@ if(((MFEM_USE_CUDA STREQUAL "YES") OR (MFEM_USE_HIP STREQUAL "YES"))
+@@ -1803,6 +1803,48 @@ if(((MFEM_USE_CUDA STREQUAL "YES") OR (MFEM_USE_HIP STREQUAL "YES"))
      FAIL_REGULAR_EXPRESSION "check failed" RESOURCE_LOCK gpu TIMEOUT 300)
  endif()
  

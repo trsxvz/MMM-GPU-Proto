@@ -1,4 +1,4 @@
-From 4449f29471813581bf4f0d3c68b8d7fe90a37c48 Mon Sep 17 00:00:00 2001
+From 2f2743e10e0d8fd1977635810b51032ab0c91e7d Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 26 Oct 2026 10:47:21 +0100
 Subject: [PATCH] hypre with 64 bit global indices: Euclid and ParaSails

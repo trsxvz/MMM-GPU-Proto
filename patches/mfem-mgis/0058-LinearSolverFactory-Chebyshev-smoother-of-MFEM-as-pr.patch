@@ -1,4 +1,4 @@
-From 146a144dc85c19beddad9d6ba79d6e58f4d44e37 Mon Sep 17 00:00:00 2001
+From 2a97899ed104589db06fa883b61470336ff785c0 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 04:44:36 +0200
 Subject: [PATCH] LinearSolverFactory: Chebyshev smoother of MFEM as
@@ -99,10 +99,10 @@ index 9ec26c0517..bfd441f901 100644
  ===========================
  
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index 65db970969..c9b856de41 100644
+index 362c283022..52a7de1812 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -402,6 +402,84 @@ namespace mfem_mgis {
+@@ -404,6 +404,84 @@ namespace mfem_mgis {
        std::unique_ptr<mfem::OperatorJacobiSmoother> smoother;
      };
  
@@ -187,7 +187,7 @@ index 65db970969..c9b856de41 100644
      /*!
       * \brief preconditioner built on the assembled version of an operator
       * applied without assembly (see `AssembledOperatorProvider`), set up
-@@ -550,6 +628,39 @@ namespace mfem_mgis {
+@@ -552,6 +630,39 @@ namespace mfem_mgis {
          return {};
        }
        return std::make_unique<JacobiSmoother>(*odamping);
@@ -277,10 +277,10 @@ index fcd839ccc2..6ffa55066a 100644
                compute(ctx, m, library, b, "Batch", opts),
                b + " (kernels" + name + ")", 1e-10);
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index c9cdf841a2..ca732f0b3b 100644
+index 8405504f33..6a6312ee8a 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -871,6 +871,18 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -959,6 +959,18 @@ if(MFEM_MGIS_HAVE_TFEL)
      endif()
    endif()
  

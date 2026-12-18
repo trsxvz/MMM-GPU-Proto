@@ -1,4 +1,4 @@
-From 371d3ec31b2ba25ac18a43da48b7a964f5520a79 Mon Sep 17 00:00:00 2001
+From 4f722107432ba2030176f7489cb93bc0837b91da Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 17:47:55 +0200
 Subject: [PATCH] Documentation: fixes found by the check of the review
@@ -15,10 +15,10 @@ An independent check of the documentation fixes found: the reference of computeM
  7 files changed, 26 insertions(+), 22 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index d92c15f242..f312800434 100644
+index 22c504916a..a4578a3c24 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -39,7 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -92,7 +92,7 @@ for a detailed description of this version.
  - `getMaterialArraysTransfers`: copies of the arrays of the materials
    between the host and the device, printed after the profiling table;
    `MaterialArrays::read` and `MaterialArrays::readTangentOperatorBlocks`
@@ -27,7 +27,7 @@ index d92c15f242..f312800434 100644
  - integration of the behaviours by batches and computations by kernels of
    the gradients, of the inner forces and of the tangent operator, on the
    host or on a GPU: parameters `BehaviourIntegration`,
-@@ -67,7 +67,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -120,7 +120,8 @@ for a detailed description of this version.
    preconditioners `OperatorJacobiSmoother` and `OperatorChebyshevSmoother`
  - options `--device`, `--hypre-device-pool-size`, `--hypre-on-host` and
    `--kokkos` read by `mfem_mgis::initialize` (environment variables
@@ -60,10 +60,10 @@ index dfae4e9927..202379ee9a 100644
  - :code:`computeMeasure` and :code:`computeIntegral`: reduction over the
    elements, for the behaviour integrators which support kernels (the
 diff --git a/docs/source/user_guide/behaviour_integrators.rst b/docs/source/user_guide/behaviour_integrators.rst
-index 86534e6f39..a705044da9 100644
+index 0413c3a1ae..cb08f73576 100644
 --- a/docs/source/user_guide/behaviour_integrators.rst
 +++ b/docs/source/user_guide/behaviour_integrators.rst
-@@ -45,7 +45,8 @@ material. Behaviour integrators are associated with:
+@@ -50,7 +50,8 @@ material. Behaviour integrators are associated with:
  
     All the behaviour integrators described below support the integration
     by batches and the computations by kernels, on the GPU if a GPU is used
@@ -96,7 +96,7 @@ index a72651f92c..0d467cf84d 100644
     const auto points = mfem_mgis::makePointsOnCurve<2>(ctx, invalid_params);
     if (!points) {
 diff --git a/docs/source/user_guide/post_processings/general_post_processings.rst b/docs/source/user_guide/post_processings/general_post_processings.rst
-index d66d530faa..603cd14503 100644
+index 03b6731ad4..cd576e2b08 100644
 --- a/docs/source/user_guide/post_processings/general_post_processings.rst
 +++ b/docs/source/user_guide/post_processings/general_post_processings.rst
 @@ -19,9 +19,11 @@ The post-processings computing values at the nodes and L2 projections may

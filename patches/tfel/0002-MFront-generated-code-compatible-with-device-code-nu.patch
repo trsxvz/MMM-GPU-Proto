@@ -1,4 +1,4 @@
-From bd49bd65a22ccf952e6ee1209d1999a774fb1d24 Mon Sep 17 00:00:00 2001
+From 9ec98b50e560bb89388c3b3eb637c6ca0e074c10 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:49 +0100
 Subject: [PATCH] MFront: generated code compatible with device code, numerical
@@ -100,14 +100,14 @@ Subject: [PATCH] MFront: generated code compatible with device code, numerical
  mfront/src/DataIsotropicHardeningRule.cxx     |   10 +-
  mfront/src/DefaultCodeGeneratorBase.cxx       |    3 +-
  mfront/src/DefaultLinearSystemSolver.cxx      |    9 +
- ...rainBehaviourTangentOperatorConversion.cxx |   46 +-
+ ...rainBehaviourTangentOperatorConversion.cxx |   33 +-
  ...BehaviourTangentOperatorConversionPath.cxx |   31 +
  mfront/src/GenericBehaviourInterface.cxx      | 1340 ++++-------------
  .../src/GenericBehaviourSymbolsGenerator.cxx  |   37 +-
  .../GenericMaterialPropertyInterfaceBase.cxx  |    3 +
  mfront/src/GenericModelInterface.cxx          |  493 +++---
  mfront/src/HookeStressPotential.cxx           |   26 +-
- mfront/src/ImplicitCodeGeneratorBase.cxx      |  176 ++-
+ mfront/src/ImplicitCodeGeneratorBase.cxx      |  168 ++-
  mfront/src/ImplicitDSLBase.cxx                |   55 +-
  .../IsotropicBehaviourCodeGeneratorBase.cxx   |   42 +-
  mfront/src/IsotropicBehaviourDSLBase.cxx      |   38 +-
@@ -167,13 +167,11 @@ Subject: [PATCH] MFront: generated code compatible with device code, numerical
  .../TestComputeElasticPrediction.mfront       |    4 +-
  .../TestComputeElasticPrediction2.mfront      |    4 +-
  ...TemperatureUpdateOnSubSteppingCheck.mfront |    4 +-
- ...ationVariablesPartialJacobianInvert.mfront |   71 +
  .../UninitializedVariablesTest.mfront         |   80 +
- .../tests/behaviours/generic/CMakeLists.txt   |    8 +
+ .../tests/behaviours/generic/CMakeLists.txt   |    6 +
  .../generic/UninitializedVariablesTest.mtest  |   46 +
  ...inverttest-simultaneoussubstitutions.mtest |   35 +
  .../generic/partialjacobianinverttest.mtest   |   35 +
- ...rationvariablespartialjacobianinvert.mtest |   40 +
  mfront/tests/behaviours/tdls/CMakeLists.txt   |    6 +-
  .../tdls/TDLSPartialJacobianInvertTest.mfront |    4 +
  .../tdls/TDLSPartialJacobianInvertTest.mtest  |   35 +
@@ -187,7 +185,7 @@ Subject: [PATCH] MFront: generated code compatible with device code, numerical
  mtest/src/GenericBehaviour.cxx                |    4 +
  mtest/src/GenericEvolution.cxx                |    2 +
  mtest/src/GenericMaterialProperty.cxx         |    2 +
- 133 files changed, 5762 insertions(+), 3260 deletions(-)
+ 131 files changed, 5632 insertions(+), 3256 deletions(-)
  create mode 100644 mfront-query/tests/references/mfront-query-ageingburger-convergence-criteria-float.ref
  create mode 100644 mfront-query/tests/references/mfront-query-ageingburger-convergence-criteria.ref
  create mode 100644 mfront-query/tests/references/mfront-query-norton-convergence-criterion-float.ref
@@ -196,12 +194,10 @@ Subject: [PATCH] MFront: generated code compatible with device code, numerical
  create mode 100644 mfront/tests/behaviours/PartialJacobianInvertTest-common.mfront
  create mode 100644 mfront/tests/behaviours/PartialJacobianInvertTest.mfront
  create mode 100644 mfront/tests/behaviours/PartialJacobianInvertTest_SimultaneousSubstitutions.mfront
- create mode 100644 mfront/tests/behaviours/TensorialIntegrationVariablesPartialJacobianInvert.mfront
  create mode 100644 mfront/tests/behaviours/UninitializedVariablesTest.mfront
  create mode 100644 mfront/tests/behaviours/generic/UninitializedVariablesTest.mtest
  create mode 100644 mfront/tests/behaviours/generic/partialjacobianinverttest-simultaneoussubstitutions.mtest
  create mode 100644 mfront/tests/behaviours/generic/partialjacobianinverttest.mtest
- create mode 100644 mfront/tests/behaviours/generic/tensorialintegrationvariablespartialjacobianinvert.mtest
  create mode 100644 mfront/tests/behaviours/tdls/TDLSPartialJacobianInvertTest.mfront
  create mode 100644 mfront/tests/behaviours/tdls/TDLSPartialJacobianInvertTest.mtest
  create mode 100644 mfront/tests/behaviours/tdls/TDLSPartialJacobianInvertTest2.mfront
@@ -210,7 +206,7 @@ Subject: [PATCH] MFront: generated code compatible with device code, numerical
  create mode 100644 mfront/tests/behaviours/unit-tests/DefaultLinearSystemSolver2.mfront
 
 diff --git a/mfront-query/tests/CMakeLists.txt b/mfront-query/tests/CMakeLists.txt
-index 7007634a3..2b9d1d190 100644
+index c129c50be..5f6e06c8d 100644
 --- a/mfront-query/tests/CMakeLists.txt
 +++ b/mfront-query/tests/CMakeLists.txt
 @@ -3,10 +3,13 @@ macro(mfront_query_test args mfront_file file)
@@ -227,8 +223,8 @@ index 7007634a3..2b9d1d190 100644
 +      -D TEST_ARGS=${_mfront_query_test_args}
        -D MFRONT_FILE=${PROJECT_SOURCE_DIR}/mfront/tests/behaviours/${mfront_file}
        -D TEST_OUTPUT=mfront-query-result-${MFRONT_QUERY_TEST_ID}.txt
-       -D REFERENCE_FILE=${CMAKE_CURRENT_SOURCE_DIR}/references/${file}
-@@ -33,5 +36,22 @@ mfront_query_test("--material-properties"
+       -D CROSSCOMPILING_EMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}
+@@ -34,5 +37,22 @@ mfront_query_test("--material-properties"
  mfront_query_test("--slip-systems-by-index"
    "FiniteStrainSingleCrystal/FiniteStrainSingleCrystal.mfront"
    "mfront-query-finitestrainsinglecrystal.ref")
@@ -275,10 +271,10 @@ index 000000000..80311cc22
 @@ -0,0 +1 @@
 +1e-08
 diff --git a/mfront/include/CMakeLists.txt b/mfront/include/CMakeLists.txt
-index f2c10a57b..784db9095 100644
+index 4f854b566..41948f35c 100644
 --- a/mfront/include/CMakeLists.txt
 +++ b/mfront/include/CMakeLists.txt
-@@ -271,6 +271,8 @@ install_mfront_header(MFront/GenericBehaviour LogarithmicStrainIntegrate.hxx)
+@@ -279,6 +279,8 @@ install_mfront_header(MFront/GenericBehaviour LogarithmicStrainIntegrate.hxx)
  install_mfront_header(MFront/GenericBehaviour ComputeStiffnessTensor.hxx)
  install_mfront_header(MFront/GenericBehaviour ComputeStiffnessTensor.ixx)
  install_mfront_header(MFront/GenericBehaviour RotateTangentOperatorBlock.hxx)
@@ -699,7 +695,7 @@ index d1b718294..003c633a6 100644
       * \param[out] os:  output file stream
       * \param[in]  mpd: material property description
 diff --git a/mfront/include/MFront/CodeGeneratorUtilities.hxx b/mfront/include/MFront/CodeGeneratorUtilities.hxx
-index 870671cf8..768e043fa 100644
+index fba358567..dc098bb61 100644
 --- a/mfront/include/MFront/CodeGeneratorUtilities.hxx
 +++ b/mfront/include/MFront/CodeGeneratorUtilities.hxx
 @@ -160,6 +160,29 @@ namespace mfront {
@@ -949,12 +945,12 @@ index 1a0a8e650..455069d54 100644
     private:
      /*!
 diff --git a/mfront/include/MFront/GenericBehaviour/BehaviourData.h b/mfront/include/MFront/GenericBehaviour/BehaviourData.h
-index ab0f85cd8..6fbecd0ee 100644
+index fa80c4911..7d77f5118 100644
 --- a/mfront/include/MFront/GenericBehaviour/BehaviourData.h
 +++ b/mfront/include/MFront/GenericBehaviour/BehaviourData.h
 @@ -88,6 +88,12 @@ struct mfront_gb_BehaviourData {
-    * - if 0.5 < K[1] < 1.5, the second Piola-Kirchoff stress is used
-    * - if 1.5 < K[1] < 2.5, the first Piola-Kirchoff stress is used
+    * - if 0.5 < K[1] < 1.5, the second Piola-Kirchhoff stress is used
+    * - if 1.5 < K[1] < 2.5, the first Piola-Kirchhoff stress is used
     *
 +   * K[1] is increased by 10 when the gradients are the displacement
 +   * gradient \(H = F - I\) rather than the deformation gradient (see
@@ -4994,7 +4990,7 @@ index ec25672b1..44b31d05d 100644
  
  }  // end of namespace mfront
 diff --git a/mfront/src/BehaviourCodeGeneratorBase.cxx b/mfront/src/BehaviourCodeGeneratorBase.cxx
-index 405523548..e329ebb13 100644
+index c034cac2a..794683569 100644
 --- a/mfront/src/BehaviourCodeGeneratorBase.cxx
 +++ b/mfront/src/BehaviourCodeGeneratorBase.cxx
 @@ -11,7 +11,11 @@
@@ -5257,7 +5253,7 @@ index 405523548..e329ebb13 100644
          << "const tfel::math::fsarray<" << ims.rank() << ", real>& m) const\n"
          << "-> tfel::math::tmatrix<Nss,Nss,real>{\n"
          << "return {";
-@@ -1066,14 +1127,20 @@ namespace mfront {
+@@ -1079,14 +1140,20 @@ namespace mfront {
      if (!getDebugMode()) {
        printLinePragma(f, v.lineNumber, this->fd.fileName);
      }
@@ -5280,7 +5276,7 @@ index 405523548..e329ebb13 100644
        }
      }
    }  // end of writeVariableDeclaration
-@@ -1411,7 +1478,7 @@ namespace mfront {
+@@ -1424,7 +1491,7 @@ namespace mfront {
      os << "/*!\n"
         << "* \\brief Default constructor\n"
         << "*/\n"
@@ -5289,7 +5285,7 @@ index 405523548..e329ebb13 100644
         << "{}\n\n"
         << "/*!\n"
         << "* \\brief copy constructor\n"
-@@ -1522,9 +1589,10 @@ namespace mfront {
+@@ -1535,9 +1602,10 @@ namespace mfront {
    void BehaviourCodeGeneratorBase::writeBehaviourDataExport(
        std::ostream& os, const Hypothesis h) const {
      this->checkBehaviourDataFile(os);
@@ -5303,7 +5299,7 @@ index 405523548..e329ebb13 100644
    }
  
    void BehaviourCodeGeneratorBase::writeBehaviourDataInitializeMethods(
-@@ -2250,11 +2318,11 @@ namespace mfront {
+@@ -2263,11 +2331,11 @@ namespace mfront {
         << "* \\brief Integrate behaviour  over the time step\n"
         << "*/\n";
      if (!this->bd.getTangentOperatorBlocks().empty()) {
@@ -5319,7 +5315,7 @@ index 405523548..e329ebb13 100644
      }
      os << "using namespace std;\n"
         << "using namespace tfel::math;\n";
-@@ -2266,16 +2334,9 @@ namespace mfront {
+@@ -2279,16 +2347,9 @@ namespace mfront {
             BehaviourDescription::COHESIVEZONEMODEL) ||
            (this->bd.getBehaviourType() ==
             BehaviourDescription::GENERALBEHAVIOUR)) {
@@ -5339,7 +5335,7 @@ index 405523548..e329ebb13 100644
        }
        os << "bool computeTangentOperator_ = smt!=NOSTIFFNESSREQUESTED;\n";
      }
-@@ -2299,11 +2360,11 @@ namespace mfront {
+@@ -2312,11 +2373,11 @@ namespace mfront {
      if (!areRuntimeChecksDisabled(this->bd)) {
        for (const auto& v :
             this->bd.getBehaviourData(h).getPersistentVariables()) {
@@ -5353,7 +5349,7 @@ index 405523548..e329ebb13 100644
        }
      }
      if (!this->bd.getTangentOperatorBlocks().empty()) {
-@@ -2382,30 +2443,38 @@ namespace mfront {
+@@ -2395,30 +2456,38 @@ namespace mfront {
    }  // end of writeBehaviourSetOutOfBoundsPolicy
  
    void BehaviourCodeGeneratorBase::writeBoundsChecks(
@@ -5398,7 +5394,7 @@ index 405523548..e329ebb13 100644
          }
        }
      }
-@@ -2416,19 +2485,27 @@ namespace mfront {
+@@ -2429,19 +2498,27 @@ namespace mfront {
      auto write_physical_bounds =
          [this, &os](const VariableDescriptionContainer& c, const bool b) {
            for (const auto& v : c) {
@@ -5430,7 +5426,7 @@ index 405523548..e329ebb13 100644
      write_physical_bounds(md.getMaterialProperties(), false);
      write_physical_bounds(md.getPersistentVariables(), false);
      write_physical_bounds(md.getExternalStateVariables(), true);
-@@ -2442,7 +2519,8 @@ namespace mfront {
+@@ -2455,7 +2532,8 @@ namespace mfront {
        write_bounds(md.getExternalStateVariables(), true);
        write_bounds(md.getLocalVariables(), false);
      }
@@ -5440,7 +5436,7 @@ index 405523548..e329ebb13 100644
    }  // end of writeBehaviourCheckBounds
  
    std::string BehaviourCodeGeneratorBase::getBehaviourConstructorsInitializers(
-@@ -2460,44 +2538,8 @@ namespace mfront {
+@@ -2473,44 +2551,8 @@ namespace mfront {
      };
      append(this->getIntegrationVariablesIncrementsInitializers(h));
      append(this->getLocalVariablesInitializers(h));
@@ -5487,7 +5483,7 @@ index 405523548..e329ebb13 100644
      return init;
    }  // end of getBehaviourConstructorsInitializers
  
-@@ -2509,25 +2551,52 @@ namespace mfront {
+@@ -2522,25 +2564,52 @@ namespace mfront {
    void BehaviourCodeGeneratorBase::writeBehaviourConstructors(
        std::ostream& os, const Hypothesis h) const {
      auto tmpnames = std::vector<std::string>{};
@@ -5544,7 +5540,7 @@ index 405523548..e329ebb13 100644
        os << "}\n\n";
      }
      os << "/*!\n"
-@@ -2558,16 +2627,27 @@ namespace mfront {
+@@ -2571,16 +2640,27 @@ namespace mfront {
        os << ",\n" << init;
      }
      os << "\n{\n";
@@ -5576,7 +5572,7 @@ index 405523548..e329ebb13 100644
            i.writeBehaviourConstructorBody(out, this->bd, h);
            out << "}\n\n";
          });
-@@ -2773,7 +2853,10 @@ namespace mfront {
+@@ -2786,7 +2866,10 @@ namespace mfront {
          return;
        }
        const auto& n = MFrontMaterialPropertyInterface().getFunctionName(mpd);
@@ -5588,7 +5584,7 @@ index 405523548..e329ebb13 100644
            << "const auto " << n << "_bounds_check_status = " << n
            << "_checkBounds";
        this->writeExternalMFrontMaterialPropertyArguments(out, cmp, f);
-@@ -2798,7 +2881,8 @@ namespace mfront {
+@@ -2811,7 +2894,8 @@ namespace mfront {
            << "\"when calling the material property '" << n << "'\\n\";\n"
            << "}\n"
            << "}\n"
@@ -5598,7 +5594,7 @@ index 405523548..e329ebb13 100644
      } else if (!((m.is<BehaviourDescription::ConstantMaterialProperty>()) ||
                   (m.is<BehaviourDescription::AnalyticMaterialProperty>()))) {
        this->throwRuntimeError(
-@@ -2900,8 +2984,8 @@ namespace mfront {
+@@ -2913,8 +2997,8 @@ namespace mfront {
            out << "tfel::math::base_type_cast(this->" << pi->name << ")";
          } else if (c == BehaviourDescription::MaterialPropertyInput::
                              STATICVARIABLE) {
@@ -5609,7 +5605,7 @@ index 405523548..e329ebb13 100644
          } else {
            throw_if(true,
                     "thermal expansion coefficients must depend "
-@@ -2931,8 +3015,9 @@ namespace mfront {
+@@ -2944,8 +3028,9 @@ namespace mfront {
                {i.name, "tfel::math::base_type_cast(this->" + i.name + ")"});
          } else if (c == BehaviourDescription::MaterialPropertyInput::
                              STATICVARIABLE) {
@@ -5621,7 +5617,7 @@ index 405523548..e329ebb13 100644
          } else {
            throw_if(true,
                     "thermal expansion coefficients must depend "
-@@ -3049,7 +3134,7 @@ namespace mfront {
+@@ -3062,7 +3147,7 @@ namespace mfront {
      this->checkBehaviourFile(os);
      const auto type = this->bd.getBehaviourType();
      if (type == BehaviourDescription::STANDARDSTRAINBASEDBEHAVIOUR) {
@@ -5630,7 +5626,7 @@ index 405523548..e329ebb13 100644
              "computeStressFreeStrain(){\n";
        if (bd.isStrainMeasureDefined()) {
          const auto ms = bd.getStrainMeasure();
-@@ -3082,7 +3167,7 @@ namespace mfront {
+@@ -3095,7 +3180,7 @@ namespace mfront {
        }
        os << "}\n\n";
      }
@@ -5639,7 +5635,7 @@ index 405523548..e329ebb13 100644
         << "StressFreeExpansionType>\n"
         << "computeStressFreeExpansion()\n{\n"
         << "auto mfront_dl01_l0 = "
-@@ -3090,7 +3175,7 @@ namespace mfront {
+@@ -3103,7 +3188,7 @@ namespace mfront {
         << "this->computeStressFreeExpansion(mfront_dl01_l0);\n"
         << "return mfront_dl01_l0;\n"
         << "}\n\n"
@@ -5648,7 +5644,7 @@ index 405523548..e329ebb13 100644
         << "computeStressFreeExpansion(std::pair<StressFreeExpansionType,"
         << "StressFreeExpansionType>& mfront_dl01_l0)\n{\n"
         << "using namespace std;\n"
-@@ -3593,92 +3678,145 @@ namespace mfront {
+@@ -3606,92 +3691,145 @@ namespace mfront {
  
    void BehaviourCodeGeneratorBase::writeBehaviourParameterInitialisation(
        std::ostream& os, const Hypothesis h) const {
@@ -5856,7 +5852,7 @@ index 405523548..e329ebb13 100644
    }  // end of writeIntegrationDataMainVariablesSetters
  
    void BehaviourCodeGeneratorBase::writeBehaviourGetModellingHypothesis(
-@@ -3694,6 +3832,19 @@ namespace mfront {
+@@ -3707,6 +3845,19 @@ namespace mfront {
         << "} // end of getModellingHypothesis\n\n";
    }  // end of writeBehaviourGetModellingHypothesis();
  
@@ -5876,7 +5872,7 @@ index 405523548..e329ebb13 100644
    void BehaviourCodeGeneratorBase::writeBehaviourLocalVariables(
        std::ostream& os, const Hypothesis h) const {
      this->checkBehaviourFile(os);
-@@ -3702,28 +3853,35 @@ namespace mfront {
+@@ -3715,28 +3866,35 @@ namespace mfront {
      os << '\n';
      auto write_wrapper = [this, &os](const BehaviourVariableDescription& b) {
        const auto wrapper = getBehaviourWrapperClassName(b);
@@ -5924,7 +5920,7 @@ index 405523548..e329ebb13 100644
           << "private:\n"
           << "friend struct " << this->bd.getClassName() << ";\n"
           << "};\n\n";
-@@ -3737,17 +3895,32 @@ namespace mfront {
+@@ -3750,17 +3908,32 @@ namespace mfront {
        const auto wrapper = getBehaviourWrapperClassName(b);
        const auto factory = getBehaviourVariableFactoryClassName(b);
        write_wrapper(b);
@@ -5962,7 +5958,7 @@ index 405523548..e329ebb13 100644
           << "const " << this->bd.getClassName()
           << "& mfront_behaviour_reference;\n"
           << "};\n\n"
-@@ -3770,6 +3943,94 @@ namespace mfront {
+@@ -3783,6 +3956,94 @@ namespace mfront {
      os << '\n';
    }  // end od BehaviourCodeGeneratorBase::writeBehaviourIntegrationVariables
  
@@ -6057,7 +6053,7 @@ index 405523548..e329ebb13 100644
    void BehaviourCodeGeneratorBase::writeBehaviourParameters(
        std::ostream& os, const Hypothesis h) const {
      this->checkBehaviourFile(os);
-@@ -3785,42 +4046,54 @@ namespace mfront {
+@@ -3798,42 +4059,54 @@ namespace mfront {
          printLinePragma(os, p.lineNumber, this->fd.fileName);
        }
        if (use_static_variables) {
@@ -6136,7 +6132,7 @@ index 405523548..e329ebb13 100644
          }
        } else {
          if (p.arraySize == 1) {
-@@ -3988,9 +4261,9 @@ namespace mfront {
+@@ -4001,9 +4274,9 @@ namespace mfront {
    void BehaviourCodeGeneratorBase::writeBehaviourDestructor(
        std::ostream& os) const {
      this->checkBehaviourFile(os);
@@ -6149,7 +6145,7 @@ index 405523548..e329ebb13 100644
    }
  
    void BehaviourCodeGeneratorBase::writeBehaviourUpdateExternalStateVariables(
-@@ -4015,16 +4288,18 @@ namespace mfront {
+@@ -4028,16 +4301,18 @@ namespace mfront {
  
    void BehaviourCodeGeneratorBase::writeBehaviourInitializeFunctions(
        std::ostream& os, const Hypothesis h) const {
@@ -6174,7 +6170,7 @@ index 405523548..e329ebb13 100644
    }  // end of writeBehaviourPostProcessings
  
    void BehaviourCodeGeneratorBase::writeBehaviourIncludes(
-@@ -4083,6 +4358,28 @@ namespace mfront {
+@@ -4096,6 +4371,28 @@ namespace mfront {
      if (!m.empty()) {
        os << m << "\n\n";
      }
@@ -6203,7 +6199,7 @@ index 405523548..e329ebb13 100644
    }
  
    void BehaviourCodeGeneratorBase::writeBehaviourPrivate(
-@@ -4586,6 +4883,7 @@ namespace mfront {
+@@ -4599,6 +4896,7 @@ namespace mfront {
      this->writeBehaviourDisabledConstructors(os);
      // from this point, all is public
      os << "public:\n\n";
@@ -6211,7 +6207,7 @@ index 405523548..e329ebb13 100644
      this->writeBehaviourConstructors(os, h);
      this->writeBehaviourInitializeFunctions(os, h);
      this->writeBehaviourComputeStressFreeExpansion(os, h);
-@@ -4668,12 +4966,15 @@ namespace mfront {
+@@ -4681,12 +4979,15 @@ namespace mfront {
            "defined");
      }
      if (!hasUserDefinedPredictionOperatorCode(this->bd, h)) {
@@ -6233,7 +6229,7 @@ index 405523548..e329ebb13 100644
        return;
      }
      if (this->bd.getBehaviourType() ==
-@@ -4695,14 +4996,11 @@ namespace mfront {
+@@ -4708,14 +5009,11 @@ namespace mfront {
          }
        }
        if (!ktos.empty()) {
@@ -6253,7 +6249,7 @@ index 405523548..e329ebb13 100644
          for (const auto& t : tos) {
            const auto ktype =
                convertFiniteStrainBehaviourTangentOperatorFlagToString(t);
-@@ -4726,25 +5024,29 @@ namespace mfront {
+@@ -4739,25 +5037,29 @@ namespace mfront {
                  (h == ModellingHypothesis::PLANESTRESS)) {
                os << "[[nodiscard]] TFEL_HOST_DEVICE IntegrationResult "
                      "computePredictionOperator_"
@@ -6296,7 +6292,7 @@ index 405523548..e329ebb13 100644
                } else {
                  os << "[[nodiscard]] TFEL_HOST_DEVICE IntegrationResult "
                        "computePredictionOperator_"
-@@ -4755,12 +5057,26 @@ namespace mfront {
+@@ -4768,12 +5070,26 @@ namespace mfront {
                          pc->from());
                  const auto from_type_flag =
                      getFiniteStrainBehaviourTangentOperatorFlagType(pc->from());
@@ -6328,7 +6324,7 @@ index 405523548..e329ebb13 100644
                     << "const " << from_type_flag << "<N,stress> "
                     << "tangentOperator_" << k << " = this->Dt.template get<"
                     << from_type_flag << "<N,stress> >();\n";
-@@ -4778,28 +5094,64 @@ namespace mfront {
+@@ -4791,28 +5107,64 @@ namespace mfront {
              }
            }
          }
@@ -6403,7 +6399,7 @@ index 405523548..e329ebb13 100644
           << "using namespace std;\n"
           << "using namespace tfel::math;\n"
           << "using std::vector;\n";
-@@ -4810,15 +5162,9 @@ namespace mfront {
+@@ -4823,15 +5175,9 @@ namespace mfront {
             BehaviourDescription::COHESIVEZONEMODEL) ||
            (this->bd.getBehaviourType() ==
             BehaviourDescription::GENERALBEHAVIOUR)) {
@@ -6422,7 +6418,7 @@ index 405523548..e329ebb13 100644
        }
        os << this->bd.getCode(h, BehaviourData::ComputePredictionOperator)
           << "return SUCCESS;\n"
-@@ -4848,14 +5194,11 @@ namespace mfront {
+@@ -4861,14 +5207,11 @@ namespace mfront {
          }
        }
        if (!ktos.empty()) {
@@ -6442,7 +6438,7 @@ index 405523548..e329ebb13 100644
          for (const auto& t : tos) {
            const auto ktype =
                convertFiniteStrainBehaviourTangentOperatorFlagToString(t);
-@@ -4878,24 +5221,30 @@ namespace mfront {
+@@ -4891,24 +5234,30 @@ namespace mfront {
                   ModellingHypothesis::AXISYMMETRICALGENERALISEDPLANESTRESS) ||
                  (h == ModellingHypothesis::PLANESTRESS)) {
                os << "TFEL_HOST_DEVICE bool computeConsistentTangentOperator_"
@@ -6486,7 +6482,7 @@ index 405523548..e329ebb13 100644
                } else {
                  auto pc = path.begin();
                  const auto k =
-@@ -4905,12 +5254,26 @@ namespace mfront {
+@@ -4918,12 +5267,26 @@ namespace mfront {
                      getFiniteStrainBehaviourTangentOperatorFlagType(pc->from());
                  os << "TFEL_HOST_DEVICE bool computeConsistentTangentOperator_"
                     << ktype << "(const SMType smt){\n";
@@ -6518,7 +6514,7 @@ index 405523548..e329ebb13 100644
                     << "const " << k_type_flag << "<N,stress> "
                     << "tangentOperator_" << k << " = this->Dt.template get<"
                     << k_type_flag << "<N,stress>>();\n";
-@@ -4928,22 +5291,62 @@ namespace mfront {
+@@ -4941,22 +5304,62 @@ namespace mfront {
              }
            }
          }
@@ -6589,7 +6585,7 @@ index 405523548..e329ebb13 100644
        }
      } else {
        if (this->bd.hasCode(h, BehaviourData::ComputeTangentOperator)) {
-@@ -4982,7 +5385,7 @@ namespace mfront {
+@@ -4995,7 +5398,7 @@ namespace mfront {
        std::ostream& os) const {
      this->checkBehaviourFile(os);
      os << "TFEL_HOST_DEVICE real getMinimalTimeStepScalingFactor() const "
@@ -6598,7 +6594,7 @@ index 405523548..e329ebb13 100644
            "  return this->minimal_time_step_scaling_factor;\n"
            "}\n\n";
    }
-@@ -4993,7 +5396,7 @@ namespace mfront {
+@@ -5006,7 +5409,7 @@ namespace mfront {
      this->checkBehaviourFile(os);
      os << "TFEL_HOST_DEVICE std::pair<bool, real>\n"
            "computeAPrioriTimeStepScalingFactor(const real "
@@ -6607,7 +6603,7 @@ index 405523548..e329ebb13 100644
            "const auto time_scaling_factor = "
            "this->computeAPrioriTimeStepScalingFactorII();\n"
            "return {time_scaling_factor.first,\n"
-@@ -5030,7 +5433,7 @@ namespace mfront {
+@@ -5043,7 +5446,7 @@ namespace mfront {
      this->checkBehaviourFile(os);
      os << "TFEL_HOST_DEVICE std::pair<bool, real>\n"
            "computeAPosterioriTimeStepScalingFactor(const real "
@@ -6616,7 +6612,7 @@ index 405523548..e329ebb13 100644
            "const auto time_scaling_factor = "
            "this->computeAPosterioriTimeStepScalingFactorII();\n"
            "return {time_scaling_factor.first,\n"
-@@ -5080,9 +5483,21 @@ namespace mfront {
+@@ -5093,9 +5496,21 @@ namespace mfront {
            "error");
        if (this->bd.getBehaviourType() !=
            BehaviourDescription::STANDARDFINITESTRAINBEHAVIOUR) {
@@ -6641,7 +6637,7 @@ index 405523548..e329ebb13 100644
        }
        return;
      }
-@@ -5096,21 +5511,49 @@ namespace mfront {
+@@ -5109,21 +5524,49 @@ namespace mfront {
            SupportedTypes::getTypeSize(v1.type),
            SupportedTypes::getTypeSize(v2.type));
        if ((v1.arraySize == 1u) && (v2.arraySize == 1u)) {
@@ -6700,7 +6696,7 @@ index 405523548..e329ebb13 100644
          }
        } else if ((v1.arraySize == 1u) || (v2.arraySize == 1u)) {
          auto ptr = std::string{"this->Dt.data() + "};
-@@ -5124,7 +5567,7 @@ namespace mfront {
+@@ -5137,7 +5580,7 @@ namespace mfront {
             << " * \\param[in] mfront_idx: array index relative to " << v1.name
             << "\n"
             << " */\n"
@@ -6709,7 +6705,7 @@ index 405523548..e329ebb13 100644
             << "(const ushort mfront_idx) noexcept {\n";
          if ((v1.getTypeFlag() == SupportedTypes::SCALAR) &&
              (v2.getTypeFlag() == SupportedTypes::SCALAR)) {
-@@ -5158,7 +5601,7 @@ namespace mfront {
+@@ -5171,7 +5614,7 @@ namespace mfront {
             << " * \\param[in] mfront_idx2: array index relative to " << v2.name
             << "\n"
             << " */\n"
@@ -6718,7 +6714,7 @@ index 405523548..e329ebb13 100644
             << "(const ushort mfront_idx, const ushort mfront_idx2) noexcept "
             << "{\n";
          if ((v1.getTypeFlag() == SupportedTypes::SCALAR) &&
-@@ -5301,7 +5744,8 @@ namespace mfront {
+@@ -5314,7 +5757,8 @@ namespace mfront {
               << " = this->" << source << " + this->d" << source << ";\n";
          } else if (md.isStaticVariableName(source)) {
            os << "mfront_behaviour_variable_" << b.name << ". " << mp.name
@@ -6728,7 +6724,7 @@ index 405523548..e329ebb13 100644
          } else {
            os << "mfront_behaviour_variable_" << b.name << ". " << mp.name
               << " = this->" << source << ";\n";
-@@ -5381,7 +5825,8 @@ namespace mfront {
+@@ -5394,7 +5838,8 @@ namespace mfront {
               << " = this->d" << source << ";\n";
          } else if (md.isStaticVariableName(source)) {
            os << "mfront_behaviour_variable_" << b.name << ". " << esv.name
@@ -6738,7 +6734,7 @@ index 405523548..e329ebb13 100644
            os << "mfront_behaviour_variable_" << b.name << ". d" << esv.name
               << " = " << esv.type << "{};\n";
          } else {
-@@ -5677,7 +6122,8 @@ namespace mfront {
+@@ -5690,7 +6135,8 @@ namespace mfront {
      os << "/*!\n"
         << "* \\brief Default constructor\n"
         << "*/\n"
@@ -7158,16 +7154,16 @@ index 60f5248b2..110331412 100644
          tfel::raise("unsupported input type for variable '" + i.name + "'");
        }
 diff --git a/mfront/src/CMaterialPropertyInterfaceBase.cxx b/mfront/src/CMaterialPropertyInterfaceBase.cxx
-index 84f55a90f..813c30d4a 100644
+index 96ee70976..2706cb191 100644
 --- a/mfront/src/CMaterialPropertyInterfaceBase.cxx
 +++ b/mfront/src/CMaterialPropertyInterfaceBase.cxx
-@@ -227,10 +227,16 @@ namespace mfront {
+@@ -229,10 +229,16 @@ namespace mfront {
        }
      }
      this->writeEndHeaderNamespace(os);
 +    this->writeDeviceImplementations(os, mpd, fd);
      os << "#endif /* " << headerGard << " */\n";
-     os.close();
+     writeIfDifferentFromExistingFileContent(fn, os.str());
    }  // end of writeHeaderFile
  
 +  void CMaterialPropertyInterfaceBase::writeDeviceImplementations(
@@ -7179,10 +7175,10 @@ index 84f55a90f..813c30d4a 100644
        std::ostream& os, const MaterialPropertyDescription& mpd) const {
      if ((!useQuantities(mpd)) && (!mpd.inputs.empty())) {
 diff --git a/mfront/src/CodeGeneratorUtilities.cxx b/mfront/src/CodeGeneratorUtilities.cxx
-index 8b3226fff..7db672abe 100644
+index c265016f5..3265e4972 100644
 --- a/mfront/src/CodeGeneratorUtilities.cxx
 +++ b/mfront/src/CodeGeneratorUtilities.cxx
-@@ -402,6 +402,24 @@ namespace mfront {
+@@ -403,6 +403,24 @@ namespace mfront {
      exportStringSymbol(os, std::string{n} + "_build_id", build_id);
    }  // end of writeBuildIdentifierSymbols
  
@@ -7207,7 +7203,7 @@ index 8b3226fff..7db672abe 100644
    void writeEntryPointSymbol(std::ostream& out, const std::string_view n) {
      writeEntryPointSymbol(out, n, n);
    }  // end of writeEntryPointSymbols
-@@ -468,11 +486,29 @@ namespace mfront {
+@@ -469,11 +487,29 @@ namespace mfront {
    }  // end of writeMaterialKnowledgeTypeSymbol
  
    void writeMaterialLaws(std::ostream& os,
@@ -7238,7 +7234,7 @@ index 8b3226fff..7db672abe 100644
    }  // end of writeMaterialLaws
  
    void writeStaticVariables(std::ostream& os,
-@@ -610,7 +646,8 @@ namespace mfront {
+@@ -611,7 +647,8 @@ namespace mfront {
                                  const std::string_view policy,
                                  const bool addThis,
                                  const bool checkEndOfTimeStepValue,
@@ -7248,7 +7244,7 @@ index 8b3226fff..7db672abe 100644
      const auto numeric_type = [&v] {
        if (v.isScalar()) {
          return v.type;
-@@ -626,60 +663,59 @@ namespace mfront {
+@@ -627,60 +664,59 @@ namespace mfront {
          c.empty() ? std::string{n} : std::string{n} + '(' + c + ')';
      const auto value =
          c.empty() ? std::string{n} : std::string{n} + '[' + c + ']';
@@ -7352,7 +7348,7 @@ index 8b3226fff..7db672abe 100644
  
    void writeBoundsChecks(std::ostream& os,
                           const VariableDescription& v,
-@@ -687,12 +723,13 @@ namespace mfront {
+@@ -688,12 +724,13 @@ namespace mfront {
                           const std::string_view space_dimension,
                           const std::string_view policy,
                           const bool addThis,
@@ -7368,7 +7364,7 @@ index 8b3226fff..7db672abe 100644
    }  // end of writeBoundsChecks
  
    void writeBoundsChecks(std::ostream& os,
-@@ -702,9 +739,10 @@ namespace mfront {
+@@ -703,9 +740,10 @@ namespace mfront {
                           const std::string_view space_dimension,
                           const std::string_view policy,
                           const bool addThis,
@@ -7381,7 +7377,7 @@ index 8b3226fff..7db672abe 100644
    }  // end of writeBoundsChecks
  
    void writePhysicalBoundsChecks(std::ostream& os,
-@@ -712,12 +750,13 @@ namespace mfront {
+@@ -713,12 +751,13 @@ namespace mfront {
                                   const std::string_view n,
                                   const std::string_view space_dimension,
                                   const bool addThis,
@@ -7397,7 +7393,7 @@ index 8b3226fff..7db672abe 100644
    }  // end of writePhysicalBoundsChecks
  
    void writePhysicalBoundsChecks(std::ostream& os,
-@@ -726,11 +765,22 @@ namespace mfront {
+@@ -727,11 +766,22 @@ namespace mfront {
                                   const std::string_view n,
                                   const std::string_view space_dimension,
                                   const bool addThis,
@@ -7674,31 +7670,10 @@ index 81e1b624c..a722e59ae 100644
        std::ostream& os,
        const BehaviourDescription& bd,
 diff --git a/mfront/src/FiniteStrainBehaviourTangentOperatorConversion.cxx b/mfront/src/FiniteStrainBehaviourTangentOperatorConversion.cxx
-index 116c3c198..f8fec366e 100644
+index 9bbc21031..f8fec366e 100644
 --- a/mfront/src/FiniteStrainBehaviourTangentOperatorConversion.cxx
 +++ b/mfront/src/FiniteStrainBehaviourTangentOperatorConversion.cxx
-@@ -66,10 +66,19 @@ namespace mfront {
-           convertFiniteStrainBehaviourTangentOperatorFlagToString(op1);
-       const auto s2 =
-           convertFiniteStrainBehaviourTangentOperatorFlagToString(op2);
-+      // type of the result of the conversion
-+      const auto t2 = "tangent_operator<" + s2 + ",N,stress>";
-+      // The result of the final conversion is computed in the storage of the
-+      // variant holding the tangent operator, which avoids its copies. The
-+      // source of this conversion is never stored in this variant: it is
-+      // either a copy of the operator computed by the user or the result of
-+      // an intermediate conversion.
-       add({op1, op2,
-            "const auto tangentOperator_" + s2 + " = convert<" + s2 + "," + s1 +
-                ">(tangentOperator_" + s1 + ",this->F0,this->F1,this->sig);",
--           "this->Dt = convert<" + s2 + "," + s1 + ">(tangentOperator_" + s1 +
-+           "this->Dt.template set_uninitialised<" + t2 + ">();\n" +
-+               "convert<" + s2 + "," + s1 + ">(this->Dt.template get<" + t2 +
-+               ">(),tangentOperator_" + s1 +
-                ",this->F0,this->F1,this->sig);"});
-     };
-     // for all this converters, a specialisation of the
-@@ -77,6 +86,10 @@ namespace mfront {
+@@ -86,6 +86,10 @@ namespace mfront {
      // indicate the source and then the target. The template
      // parameters of the FiniteStrainBehaviourTangentOperatorConverter
      // are given in the reverse order.
@@ -7709,7 +7684,7 @@ index 116c3c198..f8fec366e 100644
      std_add(TangentOperator::DS_DF, TangentOperator::DTAU_DF);
      std_add(TangentOperator::DTAU_DF, TangentOperator::C_TAU_JAUMANN);
      std_add(TangentOperator::DTAU_DF, TangentOperator::SPATIAL_MODULI);
-@@ -102,14 +115,43 @@ namespace mfront {
+@@ -111,9 +115,10 @@ namespace mfront {
      std_add(TangentOperator::ABAQUS, TangentOperator::DSIG_DF);
      std_add(TangentOperator::ABAQUS, TangentOperator::DTAU_DF);
      std_add(TangentOperator::C_TAU_JAUMANN, TangentOperator::ABAQUS);
@@ -7721,10 +7696,10 @@ index 116c3c198..f8fec366e 100644
      std_add(TangentOperator::DT_DELOG, TangentOperator::C_TRUESDELL);
      std_add(TangentOperator::DSIG_DF, TangentOperator::DPK1_DF);
      std_add(TangentOperator::DS_DEGL, TangentOperator::DPK1_DF);
-     std_add(TangentOperator::DPK1_DF, TangentOperator::DTAU_DF);
+@@ -121,6 +126,32 @@ namespace mfront {
      std_add(TangentOperator::DPK1_DF, TangentOperator::DSIG_DF);
-+    std_add(TangentOperator::DTAU_DF, TangentOperator::DPK1_DF);
-+    std_add(TangentOperator::DTAU_DDF, TangentOperator::DPK1_DF);
+     std_add(TangentOperator::DTAU_DF, TangentOperator::DPK1_DF);
+     std_add(TangentOperator::DTAU_DDF, TangentOperator::DPK1_DF);
 +    std_add(TangentOperator::DSIG_DF, TangentOperator::DTAU_DF);
 +    std_add(TangentOperator::DSIG_DF, TangentOperator::DTAU_DDF);
 +    std_add(TangentOperator::DSIG_DF, TangentOperator::DS_DEGL);
@@ -9391,10 +9366,10 @@ index 489b24465..027b49c38 100644
  
    void GenericBehaviourSymbolsGenerator::writeBehaviourTypeSymbols(
 diff --git a/mfront/src/GenericMaterialPropertyInterfaceBase.cxx b/mfront/src/GenericMaterialPropertyInterfaceBase.cxx
-index 8676d0034..8c67e979c 100644
+index 3311e0eb5..d8a56b6d2 100644
 --- a/mfront/src/GenericMaterialPropertyInterfaceBase.cxx
 +++ b/mfront/src/GenericMaterialPropertyInterfaceBase.cxx
-@@ -297,6 +297,7 @@ namespace mfront {
+@@ -298,6 +298,7 @@ namespace mfront {
  
      os << "#ifndef " << makeUpperCase(name) << "_" << iucname << "_HH\n"
         << "#define " << makeUpperCase(name) << "_" << iucname << "_HH\n\n";
@@ -9402,7 +9377,7 @@ index 8676d0034..8c67e979c 100644
      writeExportDirectives(os);
  
      for (const auto& header : this->getInterfaceHeaderFiles()) {
-@@ -488,6 +489,7 @@ namespace mfront {
+@@ -491,6 +492,7 @@ namespace mfront {
        os << "* \\date " << date << '\n';
      }
      os << " */\n\n";
@@ -9410,7 +9385,7 @@ index 8676d0034..8c67e979c 100644
      os << "#include<algorithm>\n"
         << "#include<iterator>\n"
         << "#include<iostream>\n"
-@@ -526,6 +528,7 @@ namespace mfront {
+@@ -529,6 +531,7 @@ namespace mfront {
      writeCompatibilityModeSymbol(os, name, mpd);
      writeBuildIdentifierSymbol(os, name, mpd);
      writeEntryPointSymbol(os, name);
@@ -10103,7 +10078,7 @@ index 78800ea37..3943236e0 100644
              if (bd.hasAttribute(
                      BehaviourDescription::requiresUnAlteredStiffnessTensor)) {
 diff --git a/mfront/src/ImplicitCodeGeneratorBase.cxx b/mfront/src/ImplicitCodeGeneratorBase.cxx
-index 0f1947c56..69282dc1f 100644
+index ce16c8a1f..69282dc1f 100644
 --- a/mfront/src/ImplicitCodeGeneratorBase.cxx
 +++ b/mfront/src/ImplicitCodeGeneratorBase.cxx
 @@ -169,7 +169,8 @@ namespace mfront {
@@ -10238,7 +10213,7 @@ index 0f1947c56..69282dc1f 100644
      for (std::size_t i = 0; i != isvs.size(); ++i) {
        os << "[[nodiscard]] TFEL_HOST_DEVICE "
              "bool\ncomputePartialJacobianInvert(";
-@@ -1036,62 +1059,78 @@ namespace mfront {
+@@ -1036,34 +1059,49 @@ namespace mfront {
        }
        os << ")\n"
           << "{\n"
@@ -10307,30 +10282,24 @@ index 0f1947c56..69282dc1f 100644
                 << "}\n";
            }
            n2 += SupportedTypes::getTypeSize(v.type, v.arraySize);
-         } else if ((flag == SupportedTypes::TVECTOR) ||
-                    (flag == SupportedTypes::STENSOR) ||
-                    (flag == SupportedTypes::TENSOR)) {
-+          const auto size = SupportedTypes::getTypeSize(v.type, 1u);
+@@ -1074,12 +1112,10 @@ namespace mfront {
            if (v.arraySize == 1u) {
--            os << "for(ushort mfront_idx2=" << n2;
--            os << "; mfront_idx2!=";
--            n2 += SupportedTypes::getTypeSize(v.type, v.arraySize);
--            os << n2 << "; ++mfront_idx2){\n";
--            os << "partial_jacobian_" << v.name
--               << "(mfront_idx2,mfront_idx)=vect_e(mfront_idx2);\n";
--            os << "}\n";
-+            os << "for(ushort mfront_idx2=0; mfront_idx2!=" << size
-+               << "; ++mfront_idx2){\n"
+             os << "for(ushort mfront_idx2=0; mfront_idx2!=" << size
+                << "; ++mfront_idx2){\n"
+-               << "partial_jacobian_" << v.name
+-               << "(mfront_idx2,mfront_idx)=vect_e(";
+-            if (!n2.isNull()) {
+-              os << n2 << "+";
+-            }
+-            os << "mfront_idx2);\n"
 +               << "partial_jacobian_" << v.name << "(mfront_idx2,mfront_idx)="
 +               << value(n2.isNull() ? std::string("mfront_idx2")
 +                                    : n2.asString() + "+mfront_idx2")
 +               << ";\n"
-+               << "}\n";
+                << "}\n";
            } else {
--            const auto size = SupportedTypes::getTypeSize(v.type, 1u);
              os << "for(ushort mfront_idx2=0; mfront_idx2!=" << v.arraySize
-                << "; ++mfront_idx2){\n"
-                << "for(ushort mfront_idx3=0; mfront_idx3!= " << size
+@@ -1088,8 +1124,9 @@ namespace mfront {
                 << "; ++mfront_idx3){\n"
                 << "partial_jacobian_" << v.name
                 << "(mfront_idx2)(mfront_idx3,mfront_idx) = "
@@ -10341,13 +10310,8 @@ index 0f1947c56..69282dc1f 100644
 +               << ";\n"
                 << "}\n"
                 << "}\n";
--            n2 += SupportedTypes::getTypeSize(v.type, v.arraySize);
            }
-+          n2 += SupportedTypes::getTypeSize(v.type, v.arraySize);
-         } else {
-           this->throwRuntimeError(
-               "ImplicitCodeGeneratorBase::writeComputePartialJacobianInvert",
-@@ -1141,8 +1180,14 @@ namespace mfront {
+@@ -1143,8 +1180,14 @@ namespace mfront {
         << "using namespace tfel::math;\n"
         << "tvector<" << n << ", NumericType> tzeros(this->zeros);\n"
         << "tvector<" << n << ", NumericType> tfzeros(this->fzeros);\n"
@@ -10363,7 +10327,7 @@ index 0f1947c56..69282dc1f 100644
         << "auto mfront_success = true;\n"
         << "for(ushort mfront_idx = 0; mfront_idx != " << n
         << "; ++mfront_idx){\n"
-@@ -1183,7 +1228,7 @@ namespace mfront {
+@@ -1185,7 +1228,7 @@ namespace mfront {
         << "break;\n"
         << "}\n"
         << "}\n"
@@ -10372,7 +10336,7 @@ index 0f1947c56..69282dc1f 100644
         << "this->jacobian = tjacobian;\n"
         << "}\n"
         << "return mfront_success;\n"
-@@ -1201,12 +1246,12 @@ namespace mfront {
+@@ -1203,12 +1246,12 @@ namespace mfront {
         << " */\n"
         << "[[nodiscard]] TFEL_HOST_DEVICE IntegrationResult ";
      if (this->bd.hasAttribute(h, BehaviourData::hasConsistentTangentOperator)) {
@@ -10388,7 +10352,7 @@ index 0f1947c56..69282dc1f 100644
        }
      }
      os << "using namespace std;\n";
-@@ -1220,15 +1265,9 @@ namespace mfront {
+@@ -1222,15 +1265,9 @@ namespace mfront {
             BehaviourDescription::COHESIVEZONEMODEL) ||
            (this->bd.getBehaviourType() ==
             BehaviourDescription::GENERALBEHAVIOUR)) {
@@ -10407,7 +10371,7 @@ index 0f1947c56..69282dc1f 100644
        }
      }
      if (this->bd.hasCode(h, BehaviourData::ComputePredictor)) {
-@@ -1302,10 +1341,10 @@ namespace mfront {
+@@ -1304,10 +1341,10 @@ namespace mfront {
      os << "}\n";
      if (!areRuntimeChecksDisabled(this->bd)) {
        for (const auto& v : d.getPersistentVariables()) {
@@ -10420,7 +10384,7 @@ index 0f1947c56..69282dc1f 100644
        }
      }
      if (!this->bd.getTangentOperatorBlocks().empty()) {
-@@ -1327,10 +1366,9 @@ namespace mfront {
+@@ -1329,10 +1366,9 @@ namespace mfront {
          }
          os << "}\n";
        } else {
@@ -10434,7 +10398,7 @@ index 0f1947c56..69282dc1f 100644
        }
        os << "}\n";
      }
-@@ -1390,10 +1428,14 @@ namespace mfront {
+@@ -1392,10 +1428,14 @@ namespace mfront {
        NonLinearSystemSolverBase::writeEvaluateNumericallyComputedBlocks(
            os, this->bd, h);
        if (this->bd.hasAttribute(h, BehaviourData::compareToNumericalJacobian)) {
@@ -10451,11 +10415,11 @@ index 0f1947c56..69282dc1f 100644
        os << "return true;\n";
      }
 diff --git a/mfront/src/ImplicitDSLBase.cxx b/mfront/src/ImplicitDSLBase.cxx
-index 6e2ac0cc0..9c77af9a5 100644
+index 13f0afa7c..7835f4b1c 100644
 --- a/mfront/src/ImplicitDSLBase.cxx
 +++ b/mfront/src/ImplicitDSLBase.cxx
-@@ -562,12 +562,7 @@ namespace mfront {
-       this->setLinearSystemSolver("Default", {});
+@@ -569,12 +569,7 @@ namespace mfront {
+       this->setLinearSystemSolver("Default", {}, safe);
  #endif
      } else if (n == "Default") {
 -      if (!opts.empty()) {
@@ -10468,7 +10432,7 @@ index 6e2ac0cc0..9c77af9a5 100644
        this->setLinearSystemSolver(ptr, n);
      } else {
        this->throwRuntimeError(
-@@ -671,7 +666,11 @@ namespace mfront {
+@@ -678,7 +673,11 @@ namespace mfront {
        this->throwRuntimeError("ImplicitDSLBase::treatEpsilon",
                                "Epsilon value must be positive.");
      }
@@ -10481,7 +10445,7 @@ index 6e2ac0cc0..9c77af9a5 100644
        auto converter = std::ostringstream{};
        converter << std::scientific << epsilon;
        reportWarning(
-@@ -681,7 +680,7 @@ namespace mfront {
+@@ -688,7 +687,7 @@ namespace mfront {
            "). You may want to consider a less stringent value (1e-14 "
            "is generally a good choice).");
      }
@@ -10490,7 +10454,7 @@ index 6e2ac0cc0..9c77af9a5 100644
        auto converter = std::ostringstream{};
        converter << std::scientific << epsilon;
        reportWarning(
-@@ -691,12 +690,25 @@ namespace mfront {
+@@ -698,12 +697,25 @@ namespace mfront {
            "). You may want to consider a more stringent value (1e-14 "
            "is generally a good choice).");
      }
@@ -10517,7 +10481,7 @@ index 6e2ac0cc0..9c77af9a5 100644
      this->mb.setEntryName(uh, "epsilon", "epsilon");
    }  // ImplicitDSLBase::treatEpsilon
  
-@@ -757,7 +769,9 @@ namespace mfront {
+@@ -764,7 +776,9 @@ namespace mfront {
          "perturbation value used to compute a finite difference approximation "
          "of the jacobian";
      this->mb.addParameter(h, e, BehaviourData::ALREADYREGISTRED);
@@ -10528,7 +10492,7 @@ index 6e2ac0cc0..9c77af9a5 100644
    }  // ImplicitDSLBase::treatEpsilon
  
    void ImplicitDSLBase::treatIterMax() {
-@@ -1460,11 +1474,16 @@ namespace mfront {
+@@ -1467,11 +1481,16 @@ namespace mfront {
        this->mb.addParameter(uh, e, BehaviourData::ALREADYREGISTRED);
        this->mb.setEntryName(uh, "epsilon", "epsilon");
        this->mb.setParameterDefaultValue(uh, "epsilon", 1.e-8);
@@ -10550,7 +10514,7 @@ index 6e2ac0cc0..9c77af9a5 100644
      }
      if (!this->mb.hasParameter(uh, "theta")) {
        VariableDescription tv("NumericType", "\u03B8", "theta", 1u, 0u);
-@@ -1479,8 +1498,10 @@ namespace mfront {
+@@ -1486,8 +1505,10 @@ namespace mfront {
          (this->solver->usesJacobian())) {
        const std::string nje = "numerical_jacobian_epsilon";
        if (!this->mb.hasParameter(uh, nje)) {
@@ -11087,7 +11051,7 @@ index 64a713f4d..59bc96adb 100644
  
  }  // end of namespace mfront
 diff --git a/mfront/src/MFrontModelInterface.cxx b/mfront/src/MFrontModelInterface.cxx
-index 4551d62a4..7415825a5 100644
+index b1d1845d6..c76da182d 100644
 --- a/mfront/src/MFrontModelInterface.cxx
 +++ b/mfront/src/MFrontModelInterface.cxx
 @@ -201,7 +201,8 @@ namespace mfront {
@@ -11100,7 +11064,7 @@ index 4551d62a4..7415825a5 100644
        for (auto pmp = std::begin(md.constantMaterialProperties);
             pmp != std::end(md.constantMaterialProperties);) {
          header << "const real " << pmp->name << "_";
-@@ -262,9 +263,9 @@ namespace mfront {
+@@ -284,9 +285,9 @@ namespace mfront {
        if (f.modifiedVariables.size() == 1) {
          const auto& output =
              md.outputs.getVariable(*(f.modifiedVariables.begin()));
@@ -11112,7 +11076,7 @@ index 4551d62a4..7415825a5 100644
        }
        header << f.name << "(";
        if (f.modifiedVariables.size() > 1) {
-@@ -357,7 +358,8 @@ namespace mfront {
+@@ -369,7 +370,8 @@ namespace mfront {
             << " * \\brief set the out of bounds policy\n"
             << " * \\param[in] policy_: new policy\n"
             << " */\n"
@@ -12844,83 +12808,6 @@ index 875e9a6a5..c1307e373 100644
    }
  }
  
-diff --git a/mfront/tests/behaviours/TensorialIntegrationVariablesPartialJacobianInvert.mfront b/mfront/tests/behaviours/TensorialIntegrationVariablesPartialJacobianInvert.mfront
-new file mode 100644
-index 000000000..d7a8eca70
---- /dev/null
-+++ b/mfront/tests/behaviours/TensorialIntegrationVariablesPartialJacobianInvert.mfront
-@@ -0,0 +1,71 @@
-+@DSL Implicit;
-+@Behaviour TensorialIntegrationVariablesPartialJacobianInvert;
-+@Author Tristan Chenaille;
-+@Date 22/11/2026;
-+@Description {
-+  "This behaviour is used to test the `getPartialJacobianInvert` function "
-+  "object when a tensorial integration variable follows another one. The "
-+  "elastic strain is the total strain minus a fraction of a symmetric "
-+  "tensor whose rate is proportional to the elastic strain. A scalar, "
-+  "whose rate is proportional to the trace of the elastic strain, follows "
-+  "this tensor. The blocks of the inverse of the jacobian are compared to "
-+  "their analytical values when the tangent operator is computed."
-+}
-+
-+@Epsilon 1.e-14;
-+@Theta 0.5;
-+
-+@Parameter stress young = 150e9;
-+young.setGlossaryName("YoungModulus");
-+@Parameter real nu = 0.3;
-+nu.setGlossaryName("PoissonRatio");
-+@Parameter real c = 0.5;
-+@Parameter real k = 15;
-+@Parameter real m = 2;
-+
-+@StateVariable Stensor a;
-+@StateVariable real p;
-+
-+@LocalVariable stress lambda;
-+@LocalVariable stress mu;
-+
-+@InitLocalVariables {
-+  lambda = computeLambda(young, nu);
-+  mu = computeMu(young, nu);
-+}
-+
-+@ComputeFinalStress {
-+  sig = lambda * trace(eel) * Stensor::Id() + 2 * mu * eel;
-+}
-+
-+@Integrator {
-+  const auto e = eel + theta * deel;
-+  feel += c * da - deto;
-+  dfeel_dda = c * Stensor4::Id();
-+  fa -= k * dt * e;
-+  dfa_ddeel = -k * dt * theta * Stensor4::Id();
-+  fp -= m * dt * trace(e);
-+  dfp_ddeel = -m * dt * theta * Stensor::Id();
-+}
-+
-+@TangentOperator {
-+  static_cast<void>(smt);
-+  Stensor4 Je;
-+  Stensor4 Ja;
-+  Stensor Jp;
-+  getPartialJacobianInvert(Je, Ja, Jp);
-+  // The jacobian being made of multiples of the identity, the blocks of
-+  // its inverse are known: the integration fails if the blocks returned
-+  // differ from them.
-+  constexpr auto eps = real(1.e-12);
-+  const auto s = k * dt * theta;
-+  const auto r = 1 / (1 + c * s);
-+  if ((abs(Je - r * Stensor4::Id()) > eps) ||
-+      (abs(Ja - s * r * Stensor4::Id()) > eps) ||
-+      (abs(Jp - m * dt * theta * r * Stensor::Id()) > eps)) {
-+    return false;
-+  }
-+  StiffnessTensor De;
-+  computeElasticStiffness<N, Type>::exe(De, lambda, mu);
-+  Dt = De * Je;
-+}
 diff --git a/mfront/tests/behaviours/UninitializedVariablesTest.mfront b/mfront/tests/behaviours/UninitializedVariablesTest.mfront
 new file mode 100644
 index 000000000..8b36e63d0
@@ -13008,7 +12895,7 @@ index 000000000..8b36e63d0
 +  }
 +}
 diff --git a/mfront/tests/behaviours/generic/CMakeLists.txt b/mfront/tests/behaviours/generic/CMakeLists.txt
-index 597f4462a..cb53e1eb2 100644
+index b18897e37..4ee0516dc 100644
 --- a/mfront/tests/behaviours/generic/CMakeLists.txt
 +++ b/mfront/tests/behaviours/generic/CMakeLists.txt
 @@ -20,6 +20,7 @@ set(mfront_tests_SOURCES
@@ -13028,15 +12915,7 @@ index 597f4462a..cb53e1eb2 100644
    JohnsonCook_s
    JohnsonCook_ssr
    JohnsonCook_ssrt
-@@ -134,6 +137,7 @@ set(mfront_tests_SOURCES
-   GursonTvergaardNeedlemanViscoPlasticFlow_NumericalJacobian
-   Hayhurst
-   ImplicitHayhurst
-+  TensorialIntegrationVariablesPartialJacobianInvert
-   Burger
-   AgeingBurger
-   Tvergaard
-@@ -484,6 +488,7 @@ endfunction(test_generic_fs)
+@@ -497,6 +500,7 @@ endfunction(test_generic_fs)
  
  test_generic(InitializationFailureTest
    NO_XML_OUTPUT WILL_FAIL)
@@ -13044,15 +12923,7 @@ index 597f4462a..cb53e1eb2 100644
  test_generic(materialpropertiesboundscheck
    NO_XML_OUTPUT WILL_FAIL)
  test_generic(materialpropertiesboundscheck2 
-@@ -548,6 +553,7 @@ test_generic(plasticity3)
- # test_generic(ddif2-4)
- test_generic(lorentz)
- test_generic(lorentz2)
-+test_generic(tensorialintegrationvariablespartialjacobianinvert)
- # test_generic(mazars)
- # test_generic(mazars2)
- # test_generic(druckerprager)
-@@ -566,6 +572,8 @@ test_generic(implicitnorton-smallstraintridimensionbehaviourwrapper)
+@@ -580,6 +584,8 @@ test_generic(implicitnorton-smallstraintridimensionbehaviourwrapper)
  test_generic(implicitnorton-broyden implicitnorton-uniaxialstrain.ref)
  test_generic(implicitnorton-powelldoglegbroyden implicitnorton-uniaxialstrain.ref)
  test_generic(implicitnorton-broyden2)
@@ -13195,57 +13066,11 @@ index 000000000..44b2bebee
 +@Test<function> 'p' 'A * e2 * (t ** 3 / 3 - 0.04 * t / 12)' 1.e-12;
 +@Test<function> 'd[0]' 'B0 * e2 * (t ** 3 / 3 - 0.04 * t / 12)' 1.e-12;
 +@Test<function> 'd[1]' 'B1 * e2 * (t ** 3 / 3 - 0.04 * t / 12)' 1.e-12;
-diff --git a/mfront/tests/behaviours/generic/tensorialintegrationvariablespartialjacobianinvert.mtest b/mfront/tests/behaviours/generic/tensorialintegrationvariablespartialjacobianinvert.mtest
-new file mode 100644
-index 000000000..e00ef91aa
---- /dev/null
-+++ b/mfront/tests/behaviours/generic/tensorialintegrationvariablespartialjacobianinvert.mtest
-@@ -0,0 +1,40 @@
-+@Author Tristan Chenaille;
-+@Date 22/11/2026;
-+@Description{
-+  "This test checks the blocks of the inverse of the jacobian computed by "
-+  "the TensorialIntegrationVariablesPartialJacobianInvert behaviour, "
-+  "which compares them to their analytical values and fails otherwise, "
-+  "and the evolution of its state variables."
-+};
-+
-+@XMLOutputFile @xml_output@;
-+@MaximumNumberOfSubSteps 1;
-+@Behaviour<generic> @library@ 'TensorialIntegrationVariablesPartialJacobianInvert';
-+
-+@ExternalStateVariable 'Temperature' 293.15;
-+
-+@ImposedStrain 'EXX' {0 : 0, 1 : 1.e-3};
-+@ImposedStrain 'EYY' {0 : 0, 1 : -4.e-4};
-+@ImposedStrain 'EZZ' {0 : 0, 1 : 2.e-4};
-+@ImposedStrain 'EXY' {0 : 0, 1 : 3.e-4};
-+@ImposedStrain 'EXZ' {0 : 0, 1 : -2.e-4};
-+@ImposedStrain 'EYZ' {0 : 0, 1 : 1.e-4};
-+
-+@Times {0, 1 in 5};
-+
-+// The implicit scheme (theta = 1/2, time steps of length 0.2) leads to a
-+// linear recurrence whose solution, at the end of the time steps, is given
-+// by the functions below, the ratio of the geometric part being 1/7.
-+@Real 'c' 0.5;
-+@Real 'k' 15;
-+@Real 'm' 2;
-+@Real 'tr' '1.e-3 - 4.e-4 + 2.e-4';
-+@Test<function> {
-+  'aXX' : '1.e-3 * (t / c - (1 - 7 ** (-5 * t)) / (c * c * k))',
-+  'aYY' : '-4.e-4 * (t / c - (1 - 7 ** (-5 * t)) / (c * c * k))',
-+  'aZZ' : '2.e-4 * (t / c - (1 - 7 ** (-5 * t)) / (c * c * k))',
-+  'aXY' : '3.e-4 * (t / c - (1 - 7 ** (-5 * t)) / (c * c * k))',
-+  'aXZ' : '-2.e-4 * (t / c - (1 - 7 ** (-5 * t)) / (c * c * k))',
-+  'aYZ' : '1.e-4 * (t / c - (1 - 7 ** (-5 * t)) / (c * c * k))'
-+} 1.e-14;
-+@Test<function> 'p' 'm * tr * (t - 2 * (1 - 7 ** (-5 * t)) / 15) / (c * k)' 1.e-14;
 diff --git a/mfront/tests/behaviours/tdls/CMakeLists.txt b/mfront/tests/behaviours/tdls/CMakeLists.txt
-index fd024aaeb..14b90c3ec 100644
+index 2cb3d868c..61828a053 100644
 --- a/mfront/tests/behaviours/tdls/CMakeLists.txt
 +++ b/mfront/tests/behaviours/tdls/CMakeLists.txt
-@@ -57,9 +57,13 @@ mfront_behaviour_brick_check_library(MFrontTDLSBehaviours
+@@ -59,9 +59,13 @@ mfront_behaviour_brick_check_library(MFrontTDLSBehaviours
      TDLSElasticity2
      TDLSElasticity3
      TDLSElasticity4
@@ -13365,10 +13190,10 @@ index 000000000..d038ff3ca
 +@Test<function> 'd[0]' 'B0 * e2 * (t ** 3 / 3 - 0.04 * t / 12)' 1.e-12;
 +@Test<function> 'd[1]' 'B1 * e2 * (t ** 3 / 3 - 0.04 * t / 12)' 1.e-12;
 diff --git a/mfront/tests/behaviours/unit-tests/CMakeLists.txt b/mfront/tests/behaviours/unit-tests/CMakeLists.txt
-index d5264993b..5a9a97642 100644
+index dc27c3f82..7d0fe2d12 100644
 --- a/mfront/tests/behaviours/unit-tests/CMakeLists.txt
 +++ b/mfront/tests/behaviours/unit-tests/CMakeLists.txt
-@@ -162,3 +162,6 @@ mfront_unit_test(Plasticity2 WILL_FAIL)
+@@ -171,3 +171,6 @@ mfront_unit_test(Plasticity2 WILL_FAIL)
  mfront_unit_test(MultipleFlows1 WILL_FAIL)
  mfront_unit_test(MultipleFlows2 WILL_FAIL)
  mfront_unit_test(MisesCreep1 WILL_FAIL)
@@ -13501,7 +13326,7 @@ index 879f73ecb..22bef7d03 100644
  
  TFEL_TESTS_GENERATE_PROXY(DSLTest, "DSLTest");
 diff --git a/mtest/src/GenericBehaviour.cxx b/mtest/src/GenericBehaviour.cxx
-index eb28af9b2..dd7fefb94 100644
+index edae19878..d33f961af 100644
 --- a/mtest/src/GenericBehaviour.cxx
 +++ b/mtest/src/GenericBehaviour.cxx
 @@ -13,6 +13,7 @@

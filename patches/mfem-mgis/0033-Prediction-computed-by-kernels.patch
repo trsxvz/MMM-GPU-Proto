@@ -1,4 +1,4 @@
-From 9aa46c06570a73ae2dc3d1854ee552eeb58470e1 Mon Sep 17 00:00:00 2001
+From 8bb62edb515acfe1c6cf7dbfe77e269f669b0ae2 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 22:36:23 +0200
 Subject: [PATCH] Prediction computed by kernels
@@ -33,7 +33,7 @@ Beam (111843 unknowns, 3 steps, 1 process, GPU): 1.81 s instead of
  2 files changed, 287 insertions(+), 148 deletions(-)
 
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index d4f5a8a7e0..139fff7d04 100644
+index 88e9848321..a9bafb0389 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 @@ -12,6 +12,7 @@
@@ -44,7 +44,7 @@ index d4f5a8a7e0..139fff7d04 100644
  #ifdef MFEM_USE_PETSC
  #include "mfem/linalg/petsc.hpp"
  #endif /* MFEM_USE_PETSC */
-@@ -335,6 +336,12 @@ namespace mfem_mgis {
+@@ -356,6 +357,12 @@ namespace mfem_mgis {
       * element space), kept between the evaluations of the residual
       */
      mutable mfem::Vector inner_forces_by_kernels;
@@ -58,7 +58,7 @@ index d4f5a8a7e0..139fff7d04 100644
  
  }  // end of namespace mfem_mgis
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 03e62e77a7..2a9c94fdd8 100644
+index 653b29526d..44c8652c4f 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -7,6 +7,7 @@
@@ -550,7 +550,7 @@ index 03e62e77a7..2a9c94fdd8 100644
  #ifdef MFEM_USE_MPI
  
    NonLinearEvolutionProblemImplementation<true>::
-@@ -557,8 +669,18 @@ namespace mfem_mgis {
+@@ -565,8 +677,18 @@ namespace mfem_mgis {
        }
        return false;
      }();
@@ -567,10 +567,10 @@ index 03e62e77a7..2a9c94fdd8 100644
 -        ctx, *this, *(this->linear_solver), t, dt, discardLinearSolverFailure);
 +        ctx, *this, *(this->linear_solver), t, dt, discardLinearSolverFailure,
 +        kernels);
- #pragma message("required ?")
-     this->solver->setLinearSolver(*(this->linear_solver));
-     if (isInvalid(oresult)) {
-@@ -887,8 +1009,18 @@ namespace mfem_mgis {
+     // defensive test: `this->solver` is null when PETSc is used (see the
+     // constructor), although the prediction is rejected earlier in that case
+     if (this->solver.get() != nullptr) {
+@@ -906,8 +1028,18 @@ namespace mfem_mgis {
        }
        return false;
      }();
@@ -587,9 +587,9 @@ index 03e62e77a7..2a9c94fdd8 100644
 -        ctx, *this, *(this->linear_solver), t, dt, discardLinearSolverFailure);
 +        ctx, *this, *(this->linear_solver), t, dt, discardLinearSolverFailure,
 +        kernels);
-     this->solver->setLinearSolver(*(this->linear_solver));
-     if (isInvalid(oresult)) {
-       return {};
+     // defensive test: `this->solver` is always set by the constructor
+     if (this->solver.get() != nullptr) {
+       this->solver->setLinearSolver(*(this->linear_solver));
 -- 
 2.43.0
 

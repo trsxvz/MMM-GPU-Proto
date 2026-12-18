@@ -1,4 +1,4 @@
-From 40c5d6609dedd6d5ef36786c938392ce99fce89e Mon Sep 17 00:00:00 2001
+From 4fcb9f99fbe093700aa12a3fde7884bb897b99e0 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:47 +0100
 Subject: [PATCH] TFEL: device code support in the mathematical and material
@@ -86,8 +86,8 @@ Subject: [PATCH] TFEL: device code support in the mathematical and material
  ...eedleman1980StressBasedNucleationModel.ixx |    17 +-
  include/TFEL/Material/DDIF2Base.ixx           |   114 +-
  .../Material/Drucker1949YieldCriterion.ixx    |    22 +-
- .../FiniteStrainBehaviourTangentOperator.hxx  |    79 +-
- .../FiniteStrainBehaviourTangentOperator.ixx  |  1332 +-
+ .../FiniteStrainBehaviourTangentOperator.hxx  |    67 +-
+ .../FiniteStrainBehaviourTangentOperator.ixx  |   792 +-
  ...rainBehaviourTangentOperatorConverters.ixx | 13883 ++++++++++++++++
  ...ursonTvergaardNeedlemanStressCriterion.ixx |    17 +-
  ...dRousselierTanguyBessonStressCriterion.ixx |    13 +-
@@ -132,8 +132,8 @@ Subject: [PATCH] TFEL: device code support in the mathematical and material
  .../TinyLevenbergMarquardtSolver.ixx          |    12 +-
  .../TinyNonLinearSolverBase.hxx               |    37 +-
  .../TinyNonLinearSolverBase.ixx               |    12 +-
- .../TinyPowellDogLegBroydenSolver.ixx         |    12 +-
- .../TinyPowellDogLegNewtonRaphsonSolver.ixx   |     5 +-
+ .../TinyPowellDogLegBroydenSolver-5.2.0.ixx   |    12 +-
+ ...yPowellDogLegNewtonRaphsonSolver-5.2.0.ixx |     5 +-
  .../StensorSymmetricProductDerivative.hxx     |     2 +
  include/TFEL/Math/ST2toST2/st2tost2.ixx       |    10 +-
  .../Math/ST2toT2/ST2toT2ConceptOperations.hxx |    19 +-
@@ -151,8 +151,6 @@ Subject: [PATCH] TFEL: device code support in the mathematical and material
  .../LeftCauchyGreenTensorDerivativeExpr.hxx   |    12 +
  .../RightCauchyGreenTensorDerivativeExpr.hxx  |    12 +
  .../Math/T2toST2/T2toST2ConceptOperations.hxx |    13 +-
- .../Math/T2toT2/ConvertToPK1Derivative.hxx    |    52 +
- .../Math/T2toT2/ConvertToPK1Derivative.ixx    |   349 +
  .../Math/T2toT2/T2toT2ConceptOperations.hxx   |     7 +-
  .../TensorProductLeftDerivativeExpr.hxx       |    43 +
  .../TensorProductRightDerivativeExpr.hxx      |    43 +
@@ -177,10 +175,8 @@ Subject: [PATCH] TFEL: device code support in the mathematical and material
  src/Material/CMakeLists.txt                   |     3 +-
  src/Material/LogarithmicStrainHandler.cxx     |    34 -
  src/System/ExternalLibraryManager.cxx         |    28 +
- tests/Material/CMakeLists.txt                 |     4 +
+ tests/Material/CMakeLists.txt                 |     2 +
  tests/Material/DisplacementGradientTest.cxx   |   357 +
- ...FiniteStrainBehaviourTangentOperator15.cxx |   128 +
- ...FiniteStrainBehaviourTangentOperator16.cxx |   179 +
  ...FiniteStrainBehaviourTangentOperator17.cxx |   344 +
  tests/Math/CMakeLists.txt                     |     4 +
  tests/Math/ChangeBasisTest.cxx                |   115 +
@@ -193,15 +189,13 @@ Subject: [PATCH] TFEL: device code support in the mathematical and material
  .../conversions.py                            |   668 +
  .../generate.py                               |   246 +
  .../symbolic.py                               |   365 +
- 147 files changed, 21640 insertions(+), 1733 deletions(-)
+ 143 files changed, 20368 insertions(+), 1743 deletions(-)
  create mode 100644 include/TFEL/Material/FiniteStrainBehaviourTangentOperatorConverters.ixx
  create mode 100644 include/TFEL/Math/ExpressionTemplates/SparseProductExpr.hxx
  create mode 100644 include/TFEL/Utilities/ConstantObject.hxx
  create mode 100644 include/TFEL/Utilities/TrivialGenTypeBase.hxx
  delete mode 100644 src/Material/LogarithmicStrainHandler.cxx
  create mode 100644 tests/Material/DisplacementGradientTest.cxx
- create mode 100644 tests/Material/FiniteStrainBehaviourTangentOperator15.cxx
- create mode 100644 tests/Material/FiniteStrainBehaviourTangentOperator16.cxx
  create mode 100644 tests/Material/FiniteStrainBehaviourTangentOperator17.cxx
  create mode 100644 tests/Math/ChangeBasisTest.cxx
  create mode 100644 tests/Math/UninitializedFixedSizeArrayTest.cxx
@@ -213,7 +207,7 @@ Subject: [PATCH] TFEL: device code support in the mathematical and material
  create mode 100644 tools/FiniteStrainBehaviourTangentOperatorConverters/symbolic.py
 
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index fb818fc81..38c81fe19 100644
+index 25698f5a1..5d2ffc430 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
 @@ -101,6 +101,8 @@ install_header(TFEL/Utilities TerminalColors.hxx)
@@ -225,7 +219,7 @@ index fb818fc81..38c81fe19 100644
  install_header(TFEL/Utilities GenTypeSpecialisation.ixx)
  install_header(TFEL/Utilities TextData.hxx)
  install_header(TFEL/Utilities FCString.hxx)
-@@ -476,6 +478,7 @@ install_header(TFEL/Math/Minimization LevenbergMarquardtFunctionWrapper.ixx)
+@@ -485,6 +487,7 @@ install_header(TFEL/Math/Minimization LevenbergMarquardtFunctionWrapper.ixx)
  install_header(TFEL/Math/Minimization FSLevenbergMarquardt.ixx)
  install_header(TFEL/Math/ExpressionTemplates Expr.hxx)
  install_header(TFEL/Math/ExpressionTemplates StandardOperations.hxx)
@@ -233,7 +227,7 @@ index fb818fc81..38c81fe19 100644
  install_header(TFEL/Math/AccelerationAlgorithms UAnderson.hxx)
  install_header(TFEL/Math/AccelerationAlgorithms CovarianceMatrix.hxx)
  install_header(TFEL/Math/AccelerationAlgorithms FAnderson.hxx)
-@@ -495,6 +498,7 @@ install_header(TFEL/Material OutOfBoundsPolicy.hxx)
+@@ -504,6 +507,7 @@ install_header(TFEL/Material OutOfBoundsPolicy.hxx)
  install_header(TFEL/Material MechanicalBehaviour.hxx)
  install_header(TFEL/Material FiniteStrainBehaviourTangentOperator.hxx)
  install_header(TFEL/Material FiniteStrainBehaviourTangentOperator.ixx)
@@ -2337,7 +2331,7 @@ index ea67ad833..8e28f89bd 100644
      using real = Drucker1949BaseType<StressStensor>;
      using istress = Drucker1949InvertStressType<StressStensor>;
 diff --git a/include/TFEL/Material/FiniteStrainBehaviourTangentOperator.hxx b/include/TFEL/Material/FiniteStrainBehaviourTangentOperator.hxx
-index 15a8387c2..5bf746796 100644
+index e7c0e7cc3..5bf746796 100644
 --- a/include/TFEL/Material/FiniteStrainBehaviourTangentOperator.hxx
 +++ b/include/TFEL/Material/FiniteStrainBehaviourTangentOperator.hxx
 @@ -26,7 +26,7 @@
@@ -2442,33 +2436,21 @@ index 15a8387c2..5bf746796 100644
        using namespace tfel::math;
        if (this->template is<st2tost2<N, StressType>*>()) {
          *(this->template get<st2tost2<N, StressType>*>()) = e;
-@@ -157,6 +157,25 @@ namespace tfel::material {
-       }
-       return *this;
-     }
-+    /*!
-+     * \brief assignement operator
-+     */
-+    template <tfel::math::T2toT2Concept T>
+@@ -161,9 +161,10 @@ namespace tfel::material {
+      * \brief assignement operator
+      */
+     template <tfel::math::T2toT2Concept T>
+-    FiniteStrainBehaviourTangentOperator& operator=(const T& e) requires(
+-        tfel::math::getSpaceDimension<T>() == N &&
+-        std::is_same_v<tfel::math::numeric_type<T>, StressType>) {
 +    TFEL_HOST_DEVICE FiniteStrainBehaviourTangentOperator& operator=(const T& e)
 +      requires(tfel::math::getSpaceDimension<T>() == N &&
 +               std::is_same_v<tfel::math::numeric_type<T>, StressType>)
 +    {
-+      using namespace tfel::math;
-+      if (this->template is<t2tot2<N, StressType>*>()) {
-+        *(this->template get<t2tot2<N, StressType>*>()) = e;
-+      } else {
-+        if (!this->template is<t2tot2<N, StressType>>()) {
-+          this->template set_uninitialised<t2tot2<N, StressType>>();
-+        }
-+        this->template get<t2tot2<N, StressType>>() = e;
-+      }
-+      return *this;
-+    }
-   };  // end of struct FiniteStrainBehaviourTangentOperator
- 
-   /*!
-@@ -394,11 +413,13 @@ namespace tfel::material {
+       using namespace tfel::math;
+       if (this->template is<t2tot2<N, StressType>*>()) {
+         *(this->template get<t2tot2<N, StressType>*>()) = e;
+@@ -412,11 +413,13 @@ namespace tfel::material {
              FiniteStrainBehaviourTangentOperatorBase::Flag SourceFlag,
              unsigned short N,
              typename StressType>
@@ -2487,7 +2469,7 @@ index 15a8387c2..5bf746796 100644
    /*!
     * \brief a small wrapper around the
     * FiniteStrainBehaviourTangentOperatorConverter
-@@ -415,7 +436,7 @@ namespace tfel::material {
+@@ -433,7 +436,7 @@ namespace tfel::material {
              FiniteStrainBehaviourTangentOperatorBase::Flag SourceFlag,
              unsigned short N,
              typename StressType>
@@ -2497,7 +2479,7 @@ index 15a8387c2..5bf746796 100644
        const tangent_operator<SourceFlag, N, StressType>&,
        const tfel::math::tensor<N, tfel::typetraits::base_type<StressType>>&,
 diff --git a/include/TFEL/Material/FiniteStrainBehaviourTangentOperator.ixx b/include/TFEL/Material/FiniteStrainBehaviourTangentOperator.ixx
-index 64877c2eb..d9f829d33 100644
+index 5f289e9f7..deb412db3 100644
 --- a/include/TFEL/Material/FiniteStrainBehaviourTangentOperator.ixx
 +++ b/include/TFEL/Material/FiniteStrainBehaviourTangentOperator.ixx
 @@ -25,6 +25,7 @@
@@ -2508,518 +2490,34 @@ index 64877c2eb..d9f829d33 100644
  
  /*!
   * \brief a convenient macro for shorted declaration of partial
-@@ -40,6 +41,510 @@
-             FiniteStrainBehaviourTangentOperatorBase::OP1,                    \
-             FiniteStrainBehaviourTangentOperatorBase::OP2>
- 
-+namespace tfel::material::internals {
-+
-+  /*!
-+   * \brief an helper structure meant to be specialized in each spatial
-+   * dimension, converting the derivative of the Kirchhoff stress with
-+   * respect to the deformation gradient increment
-+   * \f$\Delta\,F=F\,F_{0}^{-1}\f$ to the derivative of the first
-+   * Piola-Kirchhoff stress \f$P=\tau\,F^{-T}\f$ with respect to the
-+   * deformation gradient. The latter is computed column by column, i.e.
-+   * component by component of the deformation gradient:
-+   * \f[
-+   * \frac{\partial \tau_{ik}}{\partial F_{pq}}=
-+   * \frac{\partial \tau_{ik}}{\partial \Delta\,F_{pm}}\,
-+   * F^{-1}_{0\,qm}
-+   * \quad\mathrm{and}\quad
-+   * \frac{\partial P_{iJ}}{\partial F_{pq}}=
-+   * \frac{\partial \tau_{ik}}{\partial F_{pq}}\,F^{-1}_{Jk}-
-+   * F^{-1}_{Jp}\,P_{iq}
-+   * \f]
-+   * so that the derivative of the Kirchhoff stress with respect to the
-+   * deformation gradient is never stored.
-+   * \tparam N: spatial dimension
-+   */
-+  template <unsigned short N>
-+  struct DTAU_DDF_to_DPK1_DF_Converter;
-+
-+  /*!
-+   * \brief partial specialisation in 1D
-+   */
-+  template <>
-+  struct DTAU_DDF_to_DPK1_DF_Converter<1u> {
-+    /*!
-+     * \tparam stress: stress type
-+     * \tparam real: numeric type
-+     * \param[out] dP: derivative of the first Piola-Kirchhoff stress with
-+     *                 respect to the deformation gradient
-+     * \param[in] dtau: derivative of the Kirchhoff stress with respect to the
-+     *                  deformation gradient increment
-+     * \param[in] F0: deformation gradient at the beginning of the time step
-+     * \param[in] F: deformation gradient at the end of the time step
-+     * \param[in] s: Cauchy stress
-+     */
-+    template <typename stress, typename real>
+@@ -83,7 +84,7 @@ namespace tfel::material::internals {
+      * \param[in] s: Cauchy stress
+      */
+     template <typename stress, typename real>
+-    static constexpr void exe(
 +    TFEL_HOST_DEVICE static constexpr void exe(
-+        tfel::math::t2tot2<1u, stress>& dP,
-+        const tfel::math::t2tost2<1u, stress>& dtau,
-+        const tfel::math::tensor<1u, real>& F0,
-+        const tfel::math::tensor<1u, real>& F,
-+        const tfel::math::stensor<1u, stress>& s) noexcept {
-+      const auto iF0 = tfel::math::invert(F0);
-+      const auto iF = tfel::math::invert(F);
-+      const auto P =
-+          tfel::math::convertCauchyStressToFirstPiolaKirchhoffStress(s, F);
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(0, 0)
-+        const auto a0 = dtau(0, 0) * iF0[0];
-+        const auto a1 = dtau(1, 0) * iF0[0];
-+        const auto a2 = dtau(2, 0) * iF0[0];
-+        dP(0, 0) = a0 * iF[0] - iF[0] * P[0];
-+        dP(1, 0) = a1 * iF[1];
-+        dP(2, 0) = a2 * iF[2];
-+      }
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(1, 1)
-+        const auto a0 = dtau(0, 1) * iF0[1];
-+        const auto a1 = dtau(1, 1) * iF0[1];
-+        const auto a2 = dtau(2, 1) * iF0[1];
-+        dP(0, 1) = a0 * iF[0];
-+        dP(1, 1) = a1 * iF[1] - iF[1] * P[1];
-+        dP(2, 1) = a2 * iF[2];
-+      }
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(2, 2)
-+        const auto a0 = dtau(0, 2) * iF0[2];
-+        const auto a1 = dtau(1, 2) * iF0[2];
-+        const auto a2 = dtau(2, 2) * iF0[2];
-+        dP(0, 2) = a0 * iF[0];
-+        dP(1, 2) = a1 * iF[1];
-+        dP(2, 2) = a2 * iF[2] - iF[2] * P[2];
-+      }
-+    }
-+  };  // end of struct DTAU_DDF_to_DPK1_DF_Converter<1u>
-+
-+  /*!
-+   * \brief partial specialisation in 2D
-+   */
-+  template <>
-+  struct DTAU_DDF_to_DPK1_DF_Converter<2u> {
-+    /*!
-+     * \tparam stress: stress type
-+     * \tparam real: numeric type
-+     * \param[out] dP: derivative of the first Piola-Kirchhoff stress with
-+     *                 respect to the deformation gradient
-+     * \param[in] dtau: derivative of the Kirchhoff stress with respect to the
-+     *                  deformation gradient increment
-+     * \param[in] F0: deformation gradient at the beginning of the time step
-+     * \param[in] F: deformation gradient at the end of the time step
-+     * \param[in] s: Cauchy stress
-+     */
-+    template <typename stress, typename real>
+         tfel::math::t2tot2<1u, stress>& dP,
+         const tfel::math::t2tost2<1u, stress>& dtau,
+         const tfel::math::tensor<1u, real>& F0,
+@@ -140,7 +141,7 @@ namespace tfel::material::internals {
+      * \param[in] s: Cauchy stress
+      */
+     template <typename stress, typename real>
+-    static constexpr void exe(
 +    TFEL_HOST_DEVICE static constexpr void exe(
-+        tfel::math::t2tot2<2u, stress>& dP,
-+        const tfel::math::t2tost2<2u, stress>& dtau,
-+        const tfel::math::tensor<2u, real>& F0,
-+        const tfel::math::tensor<2u, real>& F,
-+        const tfel::math::stensor<2u, stress>& s) noexcept {
-+      constexpr auto cste = tfel::math::Cste<real>::isqrt2;
-+      const auto iF0 = tfel::math::invert(F0);
-+      const auto iF = tfel::math::invert(F);
-+      const auto P =
-+          tfel::math::convertCauchyStressToFirstPiolaKirchhoffStress(s, F);
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(0, 0)
-+        const auto a0 = dtau(0, 0) * iF0[0] + dtau(0, 3) * iF0[3];
-+        const auto a1 = dtau(1, 0) * iF0[0] + dtau(1, 3) * iF0[3];
-+        const auto a2 = dtau(2, 0) * iF0[0] + dtau(2, 3) * iF0[3];
-+        const auto a3 = dtau(3, 0) * iF0[0] + dtau(3, 3) * iF0[3];
-+        dP(0, 0) = a0 * iF[0] + cste * a3 * iF[3] - iF[0] * P[0];
-+        dP(1, 0) = cste * a3 * iF[4] + a1 * iF[1] - iF[4] * P[4];
-+        dP(2, 0) = a2 * iF[2];
-+        dP(3, 0) = a0 * iF[4] + cste * a3 * iF[1] - iF[4] * P[0];
-+        dP(4, 0) = cste * a3 * iF[0] + a1 * iF[3] - iF[0] * P[4];
-+      }
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(1, 1)
-+        const auto a0 = dtau(0, 4) * iF0[4] + dtau(0, 1) * iF0[1];
-+        const auto a1 = dtau(1, 4) * iF0[4] + dtau(1, 1) * iF0[1];
-+        const auto a2 = dtau(2, 4) * iF0[4] + dtau(2, 1) * iF0[1];
-+        const auto a3 = dtau(3, 4) * iF0[4] + dtau(3, 1) * iF0[1];
-+        dP(0, 1) = a0 * iF[0] + cste * a3 * iF[3] - iF[3] * P[3];
-+        dP(1, 1) = cste * a3 * iF[4] + a1 * iF[1] - iF[1] * P[1];
-+        dP(2, 1) = a2 * iF[2];
-+        dP(3, 1) = a0 * iF[4] + cste * a3 * iF[1] - iF[1] * P[3];
-+        dP(4, 1) = cste * a3 * iF[0] + a1 * iF[3] - iF[3] * P[1];
-+      }
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(2, 2)
-+        const auto a0 = dtau(0, 2) * iF0[2];
-+        const auto a1 = dtau(1, 2) * iF0[2];
-+        const auto a2 = dtau(2, 2) * iF0[2];
-+        const auto a3 = dtau(3, 2) * iF0[2];
-+        dP(0, 2) = a0 * iF[0] + cste * a3 * iF[3];
-+        dP(1, 2) = cste * a3 * iF[4] + a1 * iF[1];
-+        dP(2, 2) = a2 * iF[2] - iF[2] * P[2];
-+        dP(3, 2) = a0 * iF[4] + cste * a3 * iF[1];
-+        dP(4, 2) = cste * a3 * iF[0] + a1 * iF[3];
-+      }
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(0, 1)
-+        const auto a0 = dtau(0, 0) * iF0[4] + dtau(0, 3) * iF0[1];
-+        const auto a1 = dtau(1, 0) * iF0[4] + dtau(1, 3) * iF0[1];
-+        const auto a2 = dtau(2, 0) * iF0[4] + dtau(2, 3) * iF0[1];
-+        const auto a3 = dtau(3, 0) * iF0[4] + dtau(3, 3) * iF0[1];
-+        dP(0, 3) = a0 * iF[0] + cste * a3 * iF[3] - iF[0] * P[3];
-+        dP(1, 3) = cste * a3 * iF[4] + a1 * iF[1] - iF[4] * P[1];
-+        dP(2, 3) = a2 * iF[2];
-+        dP(3, 3) = a0 * iF[4] + cste * a3 * iF[1] - iF[4] * P[3];
-+        dP(4, 3) = cste * a3 * iF[0] + a1 * iF[3] - iF[0] * P[1];
-+      }
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(1, 0)
-+        const auto a0 = dtau(0, 4) * iF0[0] + dtau(0, 1) * iF0[3];
-+        const auto a1 = dtau(1, 4) * iF0[0] + dtau(1, 1) * iF0[3];
-+        const auto a2 = dtau(2, 4) * iF0[0] + dtau(2, 1) * iF0[3];
-+        const auto a3 = dtau(3, 4) * iF0[0] + dtau(3, 1) * iF0[3];
-+        dP(0, 4) = a0 * iF[0] + cste * a3 * iF[3] - iF[3] * P[0];
-+        dP(1, 4) = cste * a3 * iF[4] + a1 * iF[1] - iF[1] * P[4];
-+        dP(2, 4) = a2 * iF[2];
-+        dP(3, 4) = a0 * iF[4] + cste * a3 * iF[1] - iF[1] * P[0];
-+        dP(4, 4) = cste * a3 * iF[0] + a1 * iF[3] - iF[3] * P[4];
-+      }
-+    }
-+  };  // end of struct DTAU_DDF_to_DPK1_DF_Converter<2u>
-+
-+  /*!
-+   * \brief partial specialisation in 3D
-+   */
-+  template <>
-+  struct DTAU_DDF_to_DPK1_DF_Converter<3u> {
-+    /*!
-+     * \tparam stress: stress type
-+     * \tparam real: numeric type
-+     * \param[out] dP: derivative of the first Piola-Kirchhoff stress with
-+     *                 respect to the deformation gradient
-+     * \param[in] dtau: derivative of the Kirchhoff stress with respect to the
-+     *                  deformation gradient increment
-+     * \param[in] F0: deformation gradient at the beginning of the time step
-+     * \param[in] F: deformation gradient at the end of the time step
-+     * \param[in] s: Cauchy stress
-+     */
-+    template <typename stress, typename real>
+         tfel::math::t2tot2<2u, stress>& dP,
+         const tfel::math::t2tost2<2u, stress>& dtau,
+         const tfel::math::tensor<2u, real>& F0,
+@@ -231,7 +232,7 @@ namespace tfel::material::internals {
+      * \param[in] s: Cauchy stress
+      */
+     template <typename stress, typename real>
+-    static constexpr void exe(
 +    TFEL_HOST_DEVICE static constexpr void exe(
-+        tfel::math::t2tot2<3u, stress>& dP,
-+        const tfel::math::t2tost2<3u, stress>& dtau,
-+        const tfel::math::tensor<3u, real>& F0,
-+        const tfel::math::tensor<3u, real>& F,
-+        const tfel::math::stensor<3u, stress>& s) noexcept {
-+      constexpr auto cste = tfel::math::Cste<real>::isqrt2;
-+      const auto iF0 = tfel::math::invert(F0);
-+      const auto iF = tfel::math::invert(F);
-+      const auto P =
-+          tfel::math::convertCauchyStressToFirstPiolaKirchhoffStress(s, F);
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(0, 0)
-+        const auto a0 =
-+            dtau(0, 0) * iF0[0] + dtau(0, 3) * iF0[3] + dtau(0, 5) * iF0[5];
-+        const auto a1 =
-+            dtau(1, 0) * iF0[0] + dtau(1, 3) * iF0[3] + dtau(1, 5) * iF0[5];
-+        const auto a2 =
-+            dtau(2, 0) * iF0[0] + dtau(2, 3) * iF0[3] + dtau(2, 5) * iF0[5];
-+        const auto a3 =
-+            dtau(3, 0) * iF0[0] + dtau(3, 3) * iF0[3] + dtau(3, 5) * iF0[5];
-+        const auto a4 =
-+            dtau(4, 0) * iF0[0] + dtau(4, 3) * iF0[3] + dtau(4, 5) * iF0[5];
-+        const auto a5 =
-+            dtau(5, 0) * iF0[0] + dtau(5, 3) * iF0[3] + dtau(5, 5) * iF0[5];
-+        dP(0, 0) =
-+            a0 * iF[0] + cste * a3 * iF[3] + cste * a4 * iF[5] - iF[0] * P[0];
-+        dP(1, 0) =
-+            cste * a3 * iF[4] + a1 * iF[1] + cste * a5 * iF[7] - iF[4] * P[4];
-+        dP(2, 0) =
-+            cste * a4 * iF[6] + cste * a5 * iF[8] + a2 * iF[2] - iF[6] * P[6];
-+        dP(3, 0) =
-+            a0 * iF[4] + cste * a3 * iF[1] + cste * a4 * iF[7] - iF[4] * P[0];
-+        dP(4, 0) =
-+            cste * a3 * iF[0] + a1 * iF[3] + cste * a5 * iF[5] - iF[0] * P[4];
-+        dP(5, 0) =
-+            a0 * iF[6] + cste * a3 * iF[8] + cste * a4 * iF[2] - iF[6] * P[0];
-+        dP(6, 0) =
-+            cste * a4 * iF[0] + cste * a5 * iF[3] + a2 * iF[5] - iF[0] * P[6];
-+        dP(7, 0) =
-+            cste * a3 * iF[6] + a1 * iF[8] + cste * a5 * iF[2] - iF[6] * P[4];
-+        dP(8, 0) =
-+            cste * a4 * iF[4] + cste * a5 * iF[1] + a2 * iF[7] - iF[4] * P[6];
-+      }
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(1, 1)
-+        const auto a0 =
-+            dtau(0, 4) * iF0[4] + dtau(0, 1) * iF0[1] + dtau(0, 7) * iF0[7];
-+        const auto a1 =
-+            dtau(1, 4) * iF0[4] + dtau(1, 1) * iF0[1] + dtau(1, 7) * iF0[7];
-+        const auto a2 =
-+            dtau(2, 4) * iF0[4] + dtau(2, 1) * iF0[1] + dtau(2, 7) * iF0[7];
-+        const auto a3 =
-+            dtau(3, 4) * iF0[4] + dtau(3, 1) * iF0[1] + dtau(3, 7) * iF0[7];
-+        const auto a4 =
-+            dtau(4, 4) * iF0[4] + dtau(4, 1) * iF0[1] + dtau(4, 7) * iF0[7];
-+        const auto a5 =
-+            dtau(5, 4) * iF0[4] + dtau(5, 1) * iF0[1] + dtau(5, 7) * iF0[7];
-+        dP(0, 1) =
-+            a0 * iF[0] + cste * a3 * iF[3] + cste * a4 * iF[5] - iF[3] * P[3];
-+        dP(1, 1) =
-+            cste * a3 * iF[4] + a1 * iF[1] + cste * a5 * iF[7] - iF[1] * P[1];
-+        dP(2, 1) =
-+            cste * a4 * iF[6] + cste * a5 * iF[8] + a2 * iF[2] - iF[8] * P[8];
-+        dP(3, 1) =
-+            a0 * iF[4] + cste * a3 * iF[1] + cste * a4 * iF[7] - iF[1] * P[3];
-+        dP(4, 1) =
-+            cste * a3 * iF[0] + a1 * iF[3] + cste * a5 * iF[5] - iF[3] * P[1];
-+        dP(5, 1) =
-+            a0 * iF[6] + cste * a3 * iF[8] + cste * a4 * iF[2] - iF[8] * P[3];
-+        dP(6, 1) =
-+            cste * a4 * iF[0] + cste * a5 * iF[3] + a2 * iF[5] - iF[3] * P[8];
-+        dP(7, 1) =
-+            cste * a3 * iF[6] + a1 * iF[8] + cste * a5 * iF[2] - iF[8] * P[1];
-+        dP(8, 1) =
-+            cste * a4 * iF[4] + cste * a5 * iF[1] + a2 * iF[7] - iF[1] * P[8];
-+      }
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(2, 2)
-+        const auto a0 =
-+            dtau(0, 6) * iF0[6] + dtau(0, 8) * iF0[8] + dtau(0, 2) * iF0[2];
-+        const auto a1 =
-+            dtau(1, 6) * iF0[6] + dtau(1, 8) * iF0[8] + dtau(1, 2) * iF0[2];
-+        const auto a2 =
-+            dtau(2, 6) * iF0[6] + dtau(2, 8) * iF0[8] + dtau(2, 2) * iF0[2];
-+        const auto a3 =
-+            dtau(3, 6) * iF0[6] + dtau(3, 8) * iF0[8] + dtau(3, 2) * iF0[2];
-+        const auto a4 =
-+            dtau(4, 6) * iF0[6] + dtau(4, 8) * iF0[8] + dtau(4, 2) * iF0[2];
-+        const auto a5 =
-+            dtau(5, 6) * iF0[6] + dtau(5, 8) * iF0[8] + dtau(5, 2) * iF0[2];
-+        dP(0, 2) =
-+            a0 * iF[0] + cste * a3 * iF[3] + cste * a4 * iF[5] - iF[5] * P[5];
-+        dP(1, 2) =
-+            cste * a3 * iF[4] + a1 * iF[1] + cste * a5 * iF[7] - iF[7] * P[7];
-+        dP(2, 2) =
-+            cste * a4 * iF[6] + cste * a5 * iF[8] + a2 * iF[2] - iF[2] * P[2];
-+        dP(3, 2) =
-+            a0 * iF[4] + cste * a3 * iF[1] + cste * a4 * iF[7] - iF[7] * P[5];
-+        dP(4, 2) =
-+            cste * a3 * iF[0] + a1 * iF[3] + cste * a5 * iF[5] - iF[5] * P[7];
-+        dP(5, 2) =
-+            a0 * iF[6] + cste * a3 * iF[8] + cste * a4 * iF[2] - iF[2] * P[5];
-+        dP(6, 2) =
-+            cste * a4 * iF[0] + cste * a5 * iF[3] + a2 * iF[5] - iF[5] * P[2];
-+        dP(7, 2) =
-+            cste * a3 * iF[6] + a1 * iF[8] + cste * a5 * iF[2] - iF[2] * P[7];
-+        dP(8, 2) =
-+            cste * a4 * iF[4] + cste * a5 * iF[1] + a2 * iF[7] - iF[7] * P[2];
-+      }
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(0, 1)
-+        const auto a0 =
-+            dtau(0, 0) * iF0[4] + dtau(0, 3) * iF0[1] + dtau(0, 5) * iF0[7];
-+        const auto a1 =
-+            dtau(1, 0) * iF0[4] + dtau(1, 3) * iF0[1] + dtau(1, 5) * iF0[7];
-+        const auto a2 =
-+            dtau(2, 0) * iF0[4] + dtau(2, 3) * iF0[1] + dtau(2, 5) * iF0[7];
-+        const auto a3 =
-+            dtau(3, 0) * iF0[4] + dtau(3, 3) * iF0[1] + dtau(3, 5) * iF0[7];
-+        const auto a4 =
-+            dtau(4, 0) * iF0[4] + dtau(4, 3) * iF0[1] + dtau(4, 5) * iF0[7];
-+        const auto a5 =
-+            dtau(5, 0) * iF0[4] + dtau(5, 3) * iF0[1] + dtau(5, 5) * iF0[7];
-+        dP(0, 3) =
-+            a0 * iF[0] + cste * a3 * iF[3] + cste * a4 * iF[5] - iF[0] * P[3];
-+        dP(1, 3) =
-+            cste * a3 * iF[4] + a1 * iF[1] + cste * a5 * iF[7] - iF[4] * P[1];
-+        dP(2, 3) =
-+            cste * a4 * iF[6] + cste * a5 * iF[8] + a2 * iF[2] - iF[6] * P[8];
-+        dP(3, 3) =
-+            a0 * iF[4] + cste * a3 * iF[1] + cste * a4 * iF[7] - iF[4] * P[3];
-+        dP(4, 3) =
-+            cste * a3 * iF[0] + a1 * iF[3] + cste * a5 * iF[5] - iF[0] * P[1];
-+        dP(5, 3) =
-+            a0 * iF[6] + cste * a3 * iF[8] + cste * a4 * iF[2] - iF[6] * P[3];
-+        dP(6, 3) =
-+            cste * a4 * iF[0] + cste * a5 * iF[3] + a2 * iF[5] - iF[0] * P[8];
-+        dP(7, 3) =
-+            cste * a3 * iF[6] + a1 * iF[8] + cste * a5 * iF[2] - iF[6] * P[1];
-+        dP(8, 3) =
-+            cste * a4 * iF[4] + cste * a5 * iF[1] + a2 * iF[7] - iF[4] * P[8];
-+      }
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(1, 0)
-+        const auto a0 =
-+            dtau(0, 4) * iF0[0] + dtau(0, 1) * iF0[3] + dtau(0, 7) * iF0[5];
-+        const auto a1 =
-+            dtau(1, 4) * iF0[0] + dtau(1, 1) * iF0[3] + dtau(1, 7) * iF0[5];
-+        const auto a2 =
-+            dtau(2, 4) * iF0[0] + dtau(2, 1) * iF0[3] + dtau(2, 7) * iF0[5];
-+        const auto a3 =
-+            dtau(3, 4) * iF0[0] + dtau(3, 1) * iF0[3] + dtau(3, 7) * iF0[5];
-+        const auto a4 =
-+            dtau(4, 4) * iF0[0] + dtau(4, 1) * iF0[3] + dtau(4, 7) * iF0[5];
-+        const auto a5 =
-+            dtau(5, 4) * iF0[0] + dtau(5, 1) * iF0[3] + dtau(5, 7) * iF0[5];
-+        dP(0, 4) =
-+            a0 * iF[0] + cste * a3 * iF[3] + cste * a4 * iF[5] - iF[3] * P[0];
-+        dP(1, 4) =
-+            cste * a3 * iF[4] + a1 * iF[1] + cste * a5 * iF[7] - iF[1] * P[4];
-+        dP(2, 4) =
-+            cste * a4 * iF[6] + cste * a5 * iF[8] + a2 * iF[2] - iF[8] * P[6];
-+        dP(3, 4) =
-+            a0 * iF[4] + cste * a3 * iF[1] + cste * a4 * iF[7] - iF[1] * P[0];
-+        dP(4, 4) =
-+            cste * a3 * iF[0] + a1 * iF[3] + cste * a5 * iF[5] - iF[3] * P[4];
-+        dP(5, 4) =
-+            a0 * iF[6] + cste * a3 * iF[8] + cste * a4 * iF[2] - iF[8] * P[0];
-+        dP(6, 4) =
-+            cste * a4 * iF[0] + cste * a5 * iF[3] + a2 * iF[5] - iF[3] * P[6];
-+        dP(7, 4) =
-+            cste * a3 * iF[6] + a1 * iF[8] + cste * a5 * iF[2] - iF[8] * P[4];
-+        dP(8, 4) =
-+            cste * a4 * iF[4] + cste * a5 * iF[1] + a2 * iF[7] - iF[1] * P[6];
-+      }
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(0, 2)
-+        const auto a0 =
-+            dtau(0, 0) * iF0[6] + dtau(0, 3) * iF0[8] + dtau(0, 5) * iF0[2];
-+        const auto a1 =
-+            dtau(1, 0) * iF0[6] + dtau(1, 3) * iF0[8] + dtau(1, 5) * iF0[2];
-+        const auto a2 =
-+            dtau(2, 0) * iF0[6] + dtau(2, 3) * iF0[8] + dtau(2, 5) * iF0[2];
-+        const auto a3 =
-+            dtau(3, 0) * iF0[6] + dtau(3, 3) * iF0[8] + dtau(3, 5) * iF0[2];
-+        const auto a4 =
-+            dtau(4, 0) * iF0[6] + dtau(4, 3) * iF0[8] + dtau(4, 5) * iF0[2];
-+        const auto a5 =
-+            dtau(5, 0) * iF0[6] + dtau(5, 3) * iF0[8] + dtau(5, 5) * iF0[2];
-+        dP(0, 5) =
-+            a0 * iF[0] + cste * a3 * iF[3] + cste * a4 * iF[5] - iF[0] * P[5];
-+        dP(1, 5) =
-+            cste * a3 * iF[4] + a1 * iF[1] + cste * a5 * iF[7] - iF[4] * P[7];
-+        dP(2, 5) =
-+            cste * a4 * iF[6] + cste * a5 * iF[8] + a2 * iF[2] - iF[6] * P[2];
-+        dP(3, 5) =
-+            a0 * iF[4] + cste * a3 * iF[1] + cste * a4 * iF[7] - iF[4] * P[5];
-+        dP(4, 5) =
-+            cste * a3 * iF[0] + a1 * iF[3] + cste * a5 * iF[5] - iF[0] * P[7];
-+        dP(5, 5) =
-+            a0 * iF[6] + cste * a3 * iF[8] + cste * a4 * iF[2] - iF[6] * P[5];
-+        dP(6, 5) =
-+            cste * a4 * iF[0] + cste * a5 * iF[3] + a2 * iF[5] - iF[0] * P[2];
-+        dP(7, 5) =
-+            cste * a3 * iF[6] + a1 * iF[8] + cste * a5 * iF[2] - iF[6] * P[7];
-+        dP(8, 5) =
-+            cste * a4 * iF[4] + cste * a5 * iF[1] + a2 * iF[7] - iF[4] * P[2];
-+      }
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(2, 0)
-+        const auto a0 =
-+            dtau(0, 6) * iF0[0] + dtau(0, 8) * iF0[3] + dtau(0, 2) * iF0[5];
-+        const auto a1 =
-+            dtau(1, 6) * iF0[0] + dtau(1, 8) * iF0[3] + dtau(1, 2) * iF0[5];
-+        const auto a2 =
-+            dtau(2, 6) * iF0[0] + dtau(2, 8) * iF0[3] + dtau(2, 2) * iF0[5];
-+        const auto a3 =
-+            dtau(3, 6) * iF0[0] + dtau(3, 8) * iF0[3] + dtau(3, 2) * iF0[5];
-+        const auto a4 =
-+            dtau(4, 6) * iF0[0] + dtau(4, 8) * iF0[3] + dtau(4, 2) * iF0[5];
-+        const auto a5 =
-+            dtau(5, 6) * iF0[0] + dtau(5, 8) * iF0[3] + dtau(5, 2) * iF0[5];
-+        dP(0, 6) =
-+            a0 * iF[0] + cste * a3 * iF[3] + cste * a4 * iF[5] - iF[5] * P[0];
-+        dP(1, 6) =
-+            cste * a3 * iF[4] + a1 * iF[1] + cste * a5 * iF[7] - iF[7] * P[4];
-+        dP(2, 6) =
-+            cste * a4 * iF[6] + cste * a5 * iF[8] + a2 * iF[2] - iF[2] * P[6];
-+        dP(3, 6) =
-+            a0 * iF[4] + cste * a3 * iF[1] + cste * a4 * iF[7] - iF[7] * P[0];
-+        dP(4, 6) =
-+            cste * a3 * iF[0] + a1 * iF[3] + cste * a5 * iF[5] - iF[5] * P[4];
-+        dP(5, 6) =
-+            a0 * iF[6] + cste * a3 * iF[8] + cste * a4 * iF[2] - iF[2] * P[0];
-+        dP(6, 6) =
-+            cste * a4 * iF[0] + cste * a5 * iF[3] + a2 * iF[5] - iF[5] * P[6];
-+        dP(7, 6) =
-+            cste * a3 * iF[6] + a1 * iF[8] + cste * a5 * iF[2] - iF[2] * P[4];
-+        dP(8, 6) =
-+            cste * a4 * iF[4] + cste * a5 * iF[1] + a2 * iF[7] - iF[7] * P[6];
-+      }
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(1, 2)
-+        const auto a0 =
-+            dtau(0, 4) * iF0[6] + dtau(0, 1) * iF0[8] + dtau(0, 7) * iF0[2];
-+        const auto a1 =
-+            dtau(1, 4) * iF0[6] + dtau(1, 1) * iF0[8] + dtau(1, 7) * iF0[2];
-+        const auto a2 =
-+            dtau(2, 4) * iF0[6] + dtau(2, 1) * iF0[8] + dtau(2, 7) * iF0[2];
-+        const auto a3 =
-+            dtau(3, 4) * iF0[6] + dtau(3, 1) * iF0[8] + dtau(3, 7) * iF0[2];
-+        const auto a4 =
-+            dtau(4, 4) * iF0[6] + dtau(4, 1) * iF0[8] + dtau(4, 7) * iF0[2];
-+        const auto a5 =
-+            dtau(5, 4) * iF0[6] + dtau(5, 1) * iF0[8] + dtau(5, 7) * iF0[2];
-+        dP(0, 7) =
-+            a0 * iF[0] + cste * a3 * iF[3] + cste * a4 * iF[5] - iF[3] * P[5];
-+        dP(1, 7) =
-+            cste * a3 * iF[4] + a1 * iF[1] + cste * a5 * iF[7] - iF[1] * P[7];
-+        dP(2, 7) =
-+            cste * a4 * iF[6] + cste * a5 * iF[8] + a2 * iF[2] - iF[8] * P[2];
-+        dP(3, 7) =
-+            a0 * iF[4] + cste * a3 * iF[1] + cste * a4 * iF[7] - iF[1] * P[5];
-+        dP(4, 7) =
-+            cste * a3 * iF[0] + a1 * iF[3] + cste * a5 * iF[5] - iF[3] * P[7];
-+        dP(5, 7) =
-+            a0 * iF[6] + cste * a3 * iF[8] + cste * a4 * iF[2] - iF[8] * P[5];
-+        dP(6, 7) =
-+            cste * a4 * iF[0] + cste * a5 * iF[3] + a2 * iF[5] - iF[3] * P[2];
-+        dP(7, 7) =
-+            cste * a3 * iF[6] + a1 * iF[8] + cste * a5 * iF[2] - iF[8] * P[7];
-+        dP(8, 7) =
-+            cste * a4 * iF[4] + cste * a5 * iF[1] + a2 * iF[7] - iF[1] * P[2];
-+      }
-+      {
-+        // derivative of the Kirchhoff stress with respect to F(2, 1)
-+        const auto a0 =
-+            dtau(0, 6) * iF0[4] + dtau(0, 8) * iF0[1] + dtau(0, 2) * iF0[7];
-+        const auto a1 =
-+            dtau(1, 6) * iF0[4] + dtau(1, 8) * iF0[1] + dtau(1, 2) * iF0[7];
-+        const auto a2 =
-+            dtau(2, 6) * iF0[4] + dtau(2, 8) * iF0[1] + dtau(2, 2) * iF0[7];
-+        const auto a3 =
-+            dtau(3, 6) * iF0[4] + dtau(3, 8) * iF0[1] + dtau(3, 2) * iF0[7];
-+        const auto a4 =
-+            dtau(4, 6) * iF0[4] + dtau(4, 8) * iF0[1] + dtau(4, 2) * iF0[7];
-+        const auto a5 =
-+            dtau(5, 6) * iF0[4] + dtau(5, 8) * iF0[1] + dtau(5, 2) * iF0[7];
-+        dP(0, 8) =
-+            a0 * iF[0] + cste * a3 * iF[3] + cste * a4 * iF[5] - iF[5] * P[3];
-+        dP(1, 8) =
-+            cste * a3 * iF[4] + a1 * iF[1] + cste * a5 * iF[7] - iF[7] * P[1];
-+        dP(2, 8) =
-+            cste * a4 * iF[6] + cste * a5 * iF[8] + a2 * iF[2] - iF[2] * P[8];
-+        dP(3, 8) =
-+            a0 * iF[4] + cste * a3 * iF[1] + cste * a4 * iF[7] - iF[7] * P[3];
-+        dP(4, 8) =
-+            cste * a3 * iF[0] + a1 * iF[3] + cste * a5 * iF[5] - iF[5] * P[1];
-+        dP(5, 8) =
-+            a0 * iF[6] + cste * a3 * iF[8] + cste * a4 * iF[2] - iF[2] * P[3];
-+        dP(6, 8) =
-+            cste * a4 * iF[0] + cste * a5 * iF[3] + a2 * iF[5] - iF[5] * P[8];
-+        dP(7, 8) =
-+            cste * a3 * iF[6] + a1 * iF[8] + cste * a5 * iF[2] - iF[2] * P[1];
-+        dP(8, 8) =
-+            cste * a4 * iF[4] + cste * a5 * iF[1] + a2 * iF[7] - iF[7] * P[8];
-+      }
-+    }
-+  };  // end of struct DTAU_DDF_to_DPK1_DF_Converter<3u>
-+
-+}  // end of namespace tfel::material::internals
-+
- namespace tfel::material {
- 
-   /*!
-@@ -73,7 +578,7 @@ namespace tfel::material {
+         tfel::math::t2tot2<3u, stress>& dP,
+         const tfel::math::t2tost2<3u, stress>& dtau,
+         const tfel::math::tensor<3u, real>& F0,
+@@ -577,7 +578,7 @@ namespace tfel::material {
       * \param[in] i: row index
       * \param[in] j: column index
       */
@@ -3028,7 +2526,7 @@ index 64877c2eb..d9f829d33 100644
                                                  const size_type j) {
        // i,j are valid for the space dimension considered
        if (i == j) {
-@@ -101,7 +606,7 @@ namespace tfel::material {
+@@ -605,7 +606,7 @@ namespace tfel::material {
       * convention
       */
      template <unsigned short N, typename real>
@@ -3037,7 +2535,7 @@ index 64877c2eb..d9f829d33 100644
      getDeformationGradient(const tfel::math::tensor<N, real>& F,
                             const size_type idx) {
        const auto c = [&idx]() -> std::pair<size_type, size_type> {
-@@ -132,7 +637,7 @@ namespace tfel::material {
+@@ -636,7 +637,7 @@ namespace tfel::material {
         * \param[in]  s:  the Cauchy stress tensor
         */
        template <unsigned short N, typename stress>
@@ -3046,7 +2544,7 @@ index 64877c2eb..d9f829d33 100644
            Result<N, stress> & Kr,
            const Source<N, stress>& Ks,
            const DeformationGradientTensor<N, stress>&,
-@@ -155,7 +660,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DS_DEGL, DS_DC){
+@@ -659,7 +660,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DS_DEGL, DS_DC){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3055,7 +2553,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -179,12 +684,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(SPATIAL_MODULI,
+@@ -683,12 +684,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(SPATIAL_MODULI,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3071,7 +2569,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -203,12 +709,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DS_DEGL,
+@@ -707,12 +709,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DS_DEGL,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3087,7 +2585,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -226,20 +733,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DSIG_DF, DS_DEGL){
+@@ -730,20 +733,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DSIG_DF, DS_DEGL){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3111,7 +2609,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -257,13 +757,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DS_DF, DS_DC){
+@@ -761,13 +757,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DS_DF, DS_DC){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3127,7 +2625,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -281,13 +781,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DS_DF, DS_DEGL){
+@@ -785,13 +781,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DS_DF, DS_DEGL){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3143,7 +2641,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -306,7 +806,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(ABAQUS,
+@@ -810,7 +806,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(ABAQUS,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3152,7 +2650,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -330,18 +830,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(ABAQUS, DS_DEGL){
+@@ -834,18 +830,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(ABAQUS, DS_DEGL){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3174,7 +2672,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -360,20 +855,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DSIG_DF,
+@@ -864,20 +855,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DSIG_DF,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3198,7 +2696,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -392,7 +880,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(SPATIAL_MODULI,
+@@ -896,7 +880,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(SPATIAL_MODULI,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3207,7 +2705,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -420,7 +908,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(C_TRUESDELL,
+@@ -924,7 +908,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(C_TRUESDELL,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3216,7 +2714,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -444,13 +932,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(C_TRUESDELL,
+@@ -948,13 +932,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(C_TRUESDELL,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3233,7 +2731,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -469,7 +957,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(SPATIAL_MODULI,
+@@ -973,7 +957,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(SPATIAL_MODULI,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3242,7 +2740,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -492,13 +980,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DSIG_DDF, DSIG_DF){
+@@ -996,13 +980,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DSIG_DDF, DSIG_DF){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3258,7 +2756,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -516,14 +1004,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DSIG_DF, DSIG_DDF){
+@@ -1020,14 +1004,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DSIG_DF, DSIG_DDF){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3275,7 +2773,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -541,13 +1028,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DTAU_DDF, DTAU_DF){
+@@ -1045,13 +1028,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DTAU_DDF, DTAU_DF){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3291,7 +2789,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -565,14 +1052,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DTAU_DF, DTAU_DDF){
+@@ -1069,14 +1052,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DTAU_DF, DTAU_DDF){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3308,7 +2806,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -590,7 +1076,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DSIG_DF, DTAU_DF){
+@@ -1094,7 +1076,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DSIG_DF, DTAU_DF){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3317,7 +2815,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -615,7 +1101,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DTAU_DF, DS_DF){
+@@ -1119,7 +1101,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DTAU_DF, DS_DF){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3326,7 +2824,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -642,18 +1128,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(SPATIAL_MODULI,
+@@ -1146,18 +1128,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(SPATIAL_MODULI,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3348,7 +2846,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -672,7 +1153,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(C_TAU_JAUMANN,
+@@ -1176,7 +1153,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(C_TAU_JAUMANN,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3357,7 +2855,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -709,17 +1190,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(C_TRUESDELL,
+@@ -1213,17 +1190,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(C_TRUESDELL,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3378,7 +2876,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -738,7 +1215,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(ABAQUS,
+@@ -1242,7 +1215,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(ABAQUS,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3387,7 +2885,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -762,7 +1239,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(C_TAU_JAUMANN,
+@@ -1266,7 +1239,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(C_TAU_JAUMANN,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3396,7 +2894,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -786,7 +1263,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(C_TAU_JAUMANN,
+@@ -1290,7 +1263,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(C_TAU_JAUMANN,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3405,7 +2903,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -811,7 +1288,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(SPATIAL_MODULI,
+@@ -1315,7 +1288,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(SPATIAL_MODULI,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3414,7 +2912,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -838,29 +1315,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(ABAQUS, DTAU_DF){
+@@ -1342,29 +1315,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(ABAQUS, DTAU_DF){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3447,7 +2945,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -879,39 +1340,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DTAU_DF,
+@@ -1383,39 +1340,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DTAU_DF,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3489,7 +2987,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -929,41 +1364,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DTAU_DF, ABAQUS){
+@@ -1433,41 +1364,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DTAU_DF, ABAQUS){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3533,7 +3031,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -982,43 +1389,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DTAU_DF,
+@@ -1486,43 +1389,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DTAU_DF,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3580,7 +3078,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -1034,7 +1411,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DS_DEGL, DT_DELOG){
+@@ -1538,7 +1411,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DS_DEGL, DT_DELOG){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3589,7 +3087,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -1059,7 +1436,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DS_DC, DT_DELOG){
+@@ -1563,7 +1436,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DS_DC, DT_DELOG){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3598,7 +3096,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -1085,7 +1462,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(SPATIAL_MODULI,
+@@ -1589,7 +1462,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(SPATIAL_MODULI,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3607,7 +3105,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -1111,7 +1488,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(C_TRUESDELL,
+@@ -1615,7 +1488,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(C_TRUESDELL,
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3616,7 +3114,7 @@ index 64877c2eb..d9f829d33 100644
          Result<N, stress> & Kr,
          const Source<N, stress>& Ks,
          const DeformationGradientTensor<N, stress>&,
-@@ -1138,16 +1515,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DSIG_DF, ABAQUS){
+@@ -1642,16 +1515,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DSIG_DF, ABAQUS){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3636,95 +3134,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -1165,19 +1539,67 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DPK1_DF, DSIG_DF){
-      * \param[in]  s:  the Cauchy stress tensor
-      */
-     template <unsigned short N, typename stress>
--    static TFEL_MATERIAL_INLINE void exe(
-+    TFEL_HOST_DEVICE static TFEL_MATERIAL_INLINE void exe(
-+        Result<N, stress> & Kr,
-+        const Source<N, stress>& Ks,
-+        const DeformationGradientTensor<N, stress>&,
-+        const DeformationGradientTensor<N, stress>& F1,
-+        const StressStensor<N, stress>& s){
-+        internals::DSIG_DF_to_DPK1_DF_Converter<N>::exe(Kr, Ks, F1, s);
-+}  // end of exe
-+}
-+;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-+
-+/*!
-+ * \brief partial specialisation of
-+ * FiniteStrainBehaviourTangentOperatorConverter structure
-+ */
-+TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DPK1_DF, DTAU_DF){
-+    /*!
-+     * \param[out] Kr: the result of the convertion
-+     * \param[in]  Ks: the initial stiffness tensor
-+     * \param[in]  F0:  the deformation gradient
-+     * \param[in]  F1:  the deformation gradient
-+     * \param[in]  s:  the Cauchy stress tensor
-+     */
-+    template <unsigned short N, typename stress>
-+    TFEL_HOST_DEVICE static TFEL_MATERIAL_INLINE void exe(
-         Result<N, stress> & Kr,
-         const Source<N, stress>& Ks,
-         const DeformationGradientTensor<N, stress>&,
-         const DeformationGradientTensor<N, stress>& F1,
-         const StressStensor<N, stress>& s){
-         tfel::math::
--            convertCauchyStressDerivativeToFirstPiolaKirchoffStressDerivative(
-+            convertKirchhoffStressDerivativeToFirstPiolaKirchhoffStressDerivative(
-                 Kr, Ks, F1, s);
- }  // end of exe
- }
- ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
- 
-+/*!
-+ * \brief partial specialisation of
-+ * FiniteStrainBehaviourTangentOperatorConverter structure
-+ */
-+TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DPK1_DF, DTAU_DDF){
-+    /*!
-+     * \param[out] Kr: the result of the convertion
-+     * \param[in]  Ks: the initial stiffness tensor
-+     * \param[in]  F0:  the deformation gradient
-+     * \param[in]  F1:  the deformation gradient
-+     * \param[in]  s:  the Cauchy stress tensor
-+     */
-+    template <unsigned short N, typename stress>
-+    TFEL_HOST_DEVICE static TFEL_MATERIAL_INLINE void exe(
-+        Result<N, stress> & Kr,
-+        const Source<N, stress>& Ks,
-+        const DeformationGradientTensor<N, stress>& F0,
-+        const DeformationGradientTensor<N, stress>& F1,
-+        const StressStensor<N, stress>& s){
-+        internals::DTAU_DDF_to_DPK1_DF_Converter<N>::exe(Kr, Ks, F0, F1, s);
-+}  // end of exe
-+}
-+;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-+
- /*!
-  * \brief partial specialisation of
-  * FiniteStrainBehaviourTangentOperatorConverter structure
-@@ -1191,7 +1613,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DTAU_DF, DPK1_DF){
-      * \param[in]  s:  the Cauchy stress tensor
-      */
-     template <unsigned short N, typename stress>
--    static TFEL_MATERIAL_INLINE void exe(
-+    TFEL_HOST_DEVICE static TFEL_MATERIAL_INLINE void exe(
-         Result<N, stress> & Kr,
-         const Source<N, stress>& Ks,
-         const DeformationGradientTensor<N, stress>&,
-@@ -1217,7 +1639,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DSIG_DF, DPK1_DF){
-      * \param[in]  s:  the Cauchy stress tensor
-      */
-     template <unsigned short N, typename stress>
--    static TFEL_MATERIAL_INLINE void exe(
-+    TFEL_HOST_DEVICE static TFEL_MATERIAL_INLINE void exe(
-         Result<N, stress> & Kr,
-         const Source<N, stress>& Ks,
-         const DeformationGradientTensor<N, stress>& F0,
-@@ -1244,15 +1666,507 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DPK1_DF, DS_DEGL){
+@@ -1669,15 +1539,13 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DPK1_DF, DSIG_DF){
       * \param[in]  s:  the Cauchy stress tensor
       */
      template <unsigned short N, typename stress>
@@ -3736,7 +3146,61 @@ index 64877c2eb..d9f829d33 100644
          const DeformationGradientTensor<N, stress>& F1,
          const StressStensor<N, stress>& s){
 -        tfel::math::
--            convertSecondPiolaKirchhoffStressDerivativeToFirstPiolaKirchoffStressDerivative(
+-            convertCauchyStressDerivativeToFirstPiolaKirchhoffStressDerivative(
+-                Kr, Ks, F1, s);
++        internals::DSIG_DF_to_DPK1_DF_Converter<N>::exe(Kr, Ks, F1, s);
+ }  // end of exe
+ }
+ ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
+@@ -1695,7 +1563,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DPK1_DF, DTAU_DF){
+      * \param[in]  s:  the Cauchy stress tensor
+      */
+     template <unsigned short N, typename stress>
+-    static TFEL_MATERIAL_INLINE void exe(
++    TFEL_HOST_DEVICE static TFEL_MATERIAL_INLINE void exe(
+         Result<N, stress> & Kr,
+         const Source<N, stress>& Ks,
+         const DeformationGradientTensor<N, stress>&,
+@@ -1721,7 +1589,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DPK1_DF, DTAU_DDF){
+      * \param[in]  s:  the Cauchy stress tensor
+      */
+     template <unsigned short N, typename stress>
+-    static TFEL_MATERIAL_INLINE void exe(
++    TFEL_HOST_DEVICE static TFEL_MATERIAL_INLINE void exe(
+         Result<N, stress> & Kr,
+         const Source<N, stress>& Ks,
+         const DeformationGradientTensor<N, stress>& F0,
+@@ -1745,7 +1613,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DTAU_DF, DPK1_DF){
+      * \param[in]  s:  the Cauchy stress tensor
+      */
+     template <unsigned short N, typename stress>
+-    static TFEL_MATERIAL_INLINE void exe(
++    TFEL_HOST_DEVICE static TFEL_MATERIAL_INLINE void exe(
+         Result<N, stress> & Kr,
+         const Source<N, stress>& Ks,
+         const DeformationGradientTensor<N, stress>&,
+@@ -1771,7 +1639,7 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DSIG_DF, DPK1_DF){
+      * \param[in]  s:  the Cauchy stress tensor
+      */
+     template <unsigned short N, typename stress>
+-    static TFEL_MATERIAL_INLINE void exe(
++    TFEL_HOST_DEVICE static TFEL_MATERIAL_INLINE void exe(
+         Result<N, stress> & Kr,
+         const Source<N, stress>& Ks,
+         const DeformationGradientTensor<N, stress>& F0,
+@@ -1798,15 +1666,507 @@ TFEL_MATERIAL_FINITESTRAINBEHAVIOURTANGENTOPERATORCONVERTER(DPK1_DF, DS_DEGL){
+      * \param[in]  s:  the Cauchy stress tensor
+      */
+     template <unsigned short N, typename stress>
+-    static TFEL_MATERIAL_INLINE void exe(
++    TFEL_HOST_DEVICE static TFEL_MATERIAL_INLINE void exe(
+         Result<N, stress> & Kr,
+         const Source<N, stress>& Ks,
+         const DeformationGradientTensor<N, stress>&,
+         const DeformationGradientTensor<N, stress>& F1,
+         const StressStensor<N, stress>& s){
+-        tfel::math::
+-            convertSecondPiolaKirchhoffStressDerivativeToFirstPiolaKirchhoffStressDerivative(
 -                Kr, Ks, F1, s);
 +        internals::DS_DEGL_to_DPK1_DF_Converter<N>::exe(Kr, Ks, F1, s);
 +}  // end of exe
@@ -4236,7 +3700,7 @@ index 64877c2eb..d9f829d33 100644
  }  // end of exe
  }
  ;  // end of struct FiniteStrainBehaviourTangentOperatorConverter
-@@ -1261,7 +2175,7 @@ template <FiniteStrainBehaviourTangentOperatorBase::Flag ResultFlag,
+@@ -1815,7 +2175,7 @@ template <FiniteStrainBehaviourTangentOperatorBase::Flag ResultFlag,
            FiniteStrainBehaviourTangentOperatorBase::Flag SourceFlag,
            unsigned short N,
            typename StressType>
@@ -4245,7 +3709,7 @@ index 64877c2eb..d9f829d33 100644
      const tangent_operator<SourceFlag, N, StressType>& K,
      const tfel::math::tensor<N, tfel::typetraits::base_type<StressType>>& F0,
      const tfel::math::tensor<N, tfel::typetraits::base_type<StressType>>& F1,
-@@ -1276,7 +2190,7 @@ template <FiniteStrainBehaviourTangentOperatorBase::Flag ResultFlag,
+@@ -1830,7 +2190,7 @@ template <FiniteStrainBehaviourTangentOperatorBase::Flag ResultFlag,
            FiniteStrainBehaviourTangentOperatorBase::Flag SourceFlag,
            unsigned short N,
            typename StressType>
@@ -21337,10 +20801,10 @@ index f14cf5fed..2fe50bad0 100644
  
  }  // end of namespace tfel::math
 diff --git a/include/TFEL/Math/Matrix/tmatrix.ixx b/include/TFEL/Math/Matrix/tmatrix.ixx
-index 768c9c6e2..5306a0405 100644
+index 52a4b9d42..b8f74558b 100644
 --- a/include/TFEL/Math/Matrix/tmatrix.ixx
 +++ b/include/TFEL/Math/Matrix/tmatrix.ixx
-@@ -594,6 +594,27 @@ namespace tfel::math {
+@@ -809,6 +809,27 @@ namespace tfel::math {
      }
    }  // end of change_basis
  
@@ -21624,11 +21088,11 @@ index 4b0d0f97c..a54fa4c57 100644
          break;
        }
        if (this->is_delta_zeros_defined) {
-diff --git a/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegBroydenSolver.ixx b/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegBroydenSolver.ixx
-index 0040428ef..91c27aad1 100644
---- a/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegBroydenSolver.ixx
-+++ b/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegBroydenSolver.ixx
-@@ -23,9 +23,9 @@ namespace tfel::math {
+diff --git a/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegBroydenSolver-5.2.0.ixx b/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegBroydenSolver-5.2.0.ixx
+index 16c5fd0b2..3be90ac1f 100644
+--- a/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegBroydenSolver-5.2.0.ixx
++++ b/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegBroydenSolver-5.2.0.ixx
+@@ -23,9 +23,9 @@ namespace tfel::math::v5_2_0 {
    template <unsigned short N,
              typename NumericType,
              typename Child,
@@ -21641,7 +21105,7 @@ index 0040428ef..91c27aad1 100644
        updateJacobian() {
      if (this->iter == 0) {
        return;
-@@ -42,9 +42,9 @@ namespace tfel::math {
+@@ -42,9 +42,9 @@ namespace tfel::math::v5_2_0 {
    template <unsigned short N,
              typename NumericType,
              typename Child,
@@ -21654,11 +21118,11 @@ index 0040428ef..91c27aad1 100644
        computeNewCorrection() {
      auto& child = static_cast<Child&>(*this);
      this->updateJacobian();
-diff --git a/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegNewtonRaphsonSolver.ixx b/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegNewtonRaphsonSolver.ixx
-index 8b15c7d95..273cb9522 100644
---- a/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegNewtonRaphsonSolver.ixx
-+++ b/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegNewtonRaphsonSolver.ixx
-@@ -22,9 +22,8 @@ namespace tfel::math {
+diff --git a/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegNewtonRaphsonSolver-5.2.0.ixx b/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegNewtonRaphsonSolver-5.2.0.ixx
+index 81250d122..0e45a9e7f 100644
+--- a/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegNewtonRaphsonSolver-5.2.0.ixx
++++ b/include/TFEL/Math/NonLinearSolvers/TinyPowellDogLegNewtonRaphsonSolver-5.2.0.ixx
+@@ -22,9 +22,8 @@ namespace tfel::math::v5_2_0 {
    template <unsigned short N,
              typename NumericType,
              typename Child,
@@ -22615,436 +22079,6 @@ index cfcaf1829..ef9d3c321 100644
    };
  
    /*!
-diff --git a/include/TFEL/Math/T2toT2/ConvertToPK1Derivative.hxx b/include/TFEL/Math/T2toT2/ConvertToPK1Derivative.hxx
-index 070213465..3e77d9ae7 100644
---- a/include/TFEL/Math/T2toT2/ConvertToPK1Derivative.hxx
-+++ b/include/TFEL/Math/T2toT2/ConvertToPK1Derivative.hxx
-@@ -75,6 +75,58 @@ namespace tfel::math {
-           const CauchyStressDerivativeType& ds,
-           const DeformationGradientType& F,
-           const CauchyStressType& s) noexcept;
-+  /*!
-+   * \brief convert the derivative of the Kirchhoff stress with respect to
-+   * the deformation gradient to the derivative of the first Piola-Kirchhoff
-+   * stress with respect to the deformation gradient.
-+   *
-+   * \param[in] dtau: derivative of the Kirchhoff stress with respect to the
-+   *                  deformation gradient
-+   * \param[in] F: deformation gradient
-+   * \param[in] s: Cauchy stress
-+   *
-+   * \return the derivative of the first Piola-Kirchhoff
-+   * stress with respect to the deformation gradient.
-+   */
-+  template <StressT2toST2Concept KirchhoffStressDerivativeType,
-+            NoUnitTensorConcept DeformationGradientType,
-+            StressStensorConcept CauchyStressType>
-+  requires(checkThatAllSpaceDimensionsAreEqual<KirchhoffStressDerivativeType,
-+                                               DeformationGradientType,
-+                                               CauchyStressType>())  //
-+      [[nodiscard]] TFEL_HOST_DEVICE constexpr                       //
-+      t2tot2<space_dimension<KirchhoffStressDerivativeType>,
-+             numeric_type<KirchhoffStressDerivativeType>>  //
-+      convertKirchhoffStressDerivativeToFirstPiolaKirchhoffStressDerivative(
-+          const KirchhoffStressDerivativeType&,
-+          const DeformationGradientType&,
-+          const CauchyStressType&) noexcept;
-+  /*!
-+   * \brief convert the derivative of the Kirchhoff stress with respect to
-+   * the deformation gradient to the derivative of the first Piola-Kirchhoff
-+   * stress with respect to the deformation gradient.
-+   *
-+   * \param[out] dP: derivative of the first Piola-Kirchhoff stress with
-+   *                 respect to the deformation gradient
-+   * \param[in] dtau: derivative of the Kirchhoff stress with respect to the
-+   *                  deformation gradient
-+   * \param[in] F: deformation gradient
-+   * \param[in] s: Cauchy stress
-+   */
-+  template <StressT2toT2Concept PK1StressDerivativeType,
-+            StressT2toST2Concept KirchhoffStressDerivativeType,
-+            NoUnitTensorConcept DeformationGradientType,
-+            StressStensorConcept CauchyStressType>
-+  requires(checkThatAllSpaceDimensionsAreEqual<PK1StressDerivativeType,
-+                                               KirchhoffStressDerivativeType,
-+                                               DeformationGradientType,
-+                                               CauchyStressType>())  //
-+      TFEL_HOST_DEVICE constexpr void                                //
-+      convertKirchhoffStressDerivativeToFirstPiolaKirchhoffStressDerivative(
-+          PK1StressDerivativeType&,
-+          const KirchhoffStressDerivativeType&,
-+          const DeformationGradientType&,
-+          const CauchyStressType&) noexcept;
-   /*!
-    * \brief convert the derivative of the second Piola-Kirchoff stress with
-    * respect to the Green-Lagrange strain to the derivative of the
-diff --git a/include/TFEL/Math/T2toT2/ConvertToPK1Derivative.ixx b/include/TFEL/Math/T2toT2/ConvertToPK1Derivative.ixx
-index 9cab9a933..bd93d5917 100644
---- a/include/TFEL/Math/T2toT2/ConvertToPK1Derivative.ixx
-+++ b/include/TFEL/Math/T2toT2/ConvertToPK1Derivative.ixx
-@@ -642,6 +642,314 @@ namespace tfel::math::internals {
-     }
-   };  // end of struct DSIG_DF_to_DPK1_DF_Converter<3u>
- 
-+  /*!
-+   * \brief an helper structure meant to be specialized in each spatial
-+   * dimension. The derivative of the first Piola-Kirchhoff stress
-+   * \f$P=\tau\,F^{-T}\f$ is computed column by column, i.e. component by
-+   * component of the deformation gradient:
-+   * \f[
-+   * \frac{\partial P_{iJ}}{\partial F_{pq}}=
-+   * \frac{\partial \tau_{ik}}{\partial F_{pq}}\,F^{-1}_{Jk}-
-+   * F^{-1}_{Jp}\,P_{iq}
-+   * \f]
-+   * \tparam N: spatial dimension
-+   */
-+  template <unsigned short N>
-+  struct DTAU_DF_to_DPK1_DF_Converter;
-+
-+  /*!
-+   * \brief partial specialisation in 1D
-+   */
-+  template <>
-+  struct DTAU_DF_to_DPK1_DF_Converter<1u> {
-+    /*!
-+     * \param[out] dP: derivative of the first Piola-Kirchhoff stress with
-+     *                 respect to the deformation gradient
-+     * \param[in] dtau: derivative of the Kirchhoff stress with respect to the
-+     *                  deformation gradient
-+     * \param[in] F: deformation gradient
-+     * \param[in] s: Cauchy stress
-+     */
-+    template <StressT2toT2Concept PK1StressDerivativeType,
-+              StressT2toST2Concept KirchhoffStressDerivativeType,
-+              NoUnitTensorConcept DeformationGradientType,
-+              StressStensorConcept CauchyStressType>
-+    requires(checkThatAllSpaceDimensionsAreEqual<PK1StressDerivativeType,
-+                                                 KirchhoffStressDerivativeType,
-+                                                 DeformationGradientType,
-+                                                 CauchyStressType>())  //
-+        TFEL_HOST_DEVICE static constexpr void                         //
-+        exe(PK1StressDerivativeType& dP,
-+            const KirchhoffStressDerivativeType& dtau,
-+            const DeformationGradientType& F,
-+            const CauchyStressType& s) noexcept {
-+      const auto iF = invert(F);
-+      const auto P = convertCauchyStressToFirstPiolaKirchhoffStress(s, F);
-+      dP(0, 0) = dtau(0, 0) * iF[0] - iF[0] * P[0];
-+      dP(1, 0) = dtau(1, 0) * iF[1];
-+      dP(2, 0) = dtau(2, 0) * iF[2];
-+      dP(0, 1) = dtau(0, 1) * iF[0];
-+      dP(1, 1) = dtau(1, 1) * iF[1] - iF[1] * P[1];
-+      dP(2, 1) = dtau(2, 1) * iF[2];
-+      dP(0, 2) = dtau(0, 2) * iF[0];
-+      dP(1, 2) = dtau(1, 2) * iF[1];
-+      dP(2, 2) = dtau(2, 2) * iF[2] - iF[2] * P[2];
-+    }
-+  };  // end of struct DTAU_DF_to_DPK1_DF_Converter<1u>
-+
-+  /*!
-+   * \brief partial specialisation in 2D
-+   */
-+  template <>
-+  struct DTAU_DF_to_DPK1_DF_Converter<2u> {
-+    /*!
-+     * \param[out] dP: derivative of the first Piola-Kirchhoff stress with
-+     *                 respect to the deformation gradient
-+     * \param[in] dtau: derivative of the Kirchhoff stress with respect to the
-+     *                  deformation gradient
-+     * \param[in] F: deformation gradient
-+     * \param[in] s: Cauchy stress
-+     */
-+    template <StressT2toT2Concept PK1StressDerivativeType,
-+              StressT2toST2Concept KirchhoffStressDerivativeType,
-+              NoUnitTensorConcept DeformationGradientType,
-+              StressStensorConcept CauchyStressType>
-+    requires(checkThatAllSpaceDimensionsAreEqual<PK1StressDerivativeType,
-+                                                 KirchhoffStressDerivativeType,
-+                                                 DeformationGradientType,
-+                                                 CauchyStressType>())  //
-+        TFEL_HOST_DEVICE static constexpr void                         //
-+        exe(PK1StressDerivativeType& dP,
-+            const KirchhoffStressDerivativeType& dtau,
-+            const DeformationGradientType& F,
-+            const CauchyStressType& s) noexcept {
-+      using real = numeric_type<DeformationGradientType>;
-+      constexpr auto cste = Cste<real>::isqrt2;
-+      const auto iF = invert(F);
-+      const auto P = convertCauchyStressToFirstPiolaKirchhoffStress(s, F);
-+      dP(0, 0) = dtau(0, 0) * iF[0] + cste * dtau(3, 0) * iF[3] - iF[0] * P[0];
-+      dP(1, 0) = cste * dtau(3, 0) * iF[4] + dtau(1, 0) * iF[1] - iF[4] * P[4];
-+      dP(2, 0) = dtau(2, 0) * iF[2];
-+      dP(3, 0) = dtau(0, 0) * iF[4] + cste * dtau(3, 0) * iF[1] - iF[4] * P[0];
-+      dP(4, 0) = cste * dtau(3, 0) * iF[0] + dtau(1, 0) * iF[3] - iF[0] * P[4];
-+      dP(0, 1) = dtau(0, 1) * iF[0] + cste * dtau(3, 1) * iF[3] - iF[3] * P[3];
-+      dP(1, 1) = cste * dtau(3, 1) * iF[4] + dtau(1, 1) * iF[1] - iF[1] * P[1];
-+      dP(2, 1) = dtau(2, 1) * iF[2];
-+      dP(3, 1) = dtau(0, 1) * iF[4] + cste * dtau(3, 1) * iF[1] - iF[1] * P[3];
-+      dP(4, 1) = cste * dtau(3, 1) * iF[0] + dtau(1, 1) * iF[3] - iF[3] * P[1];
-+      dP(0, 2) = dtau(0, 2) * iF[0] + cste * dtau(3, 2) * iF[3];
-+      dP(1, 2) = cste * dtau(3, 2) * iF[4] + dtau(1, 2) * iF[1];
-+      dP(2, 2) = dtau(2, 2) * iF[2] - iF[2] * P[2];
-+      dP(3, 2) = dtau(0, 2) * iF[4] + cste * dtau(3, 2) * iF[1];
-+      dP(4, 2) = cste * dtau(3, 2) * iF[0] + dtau(1, 2) * iF[3];
-+      dP(0, 3) = dtau(0, 3) * iF[0] + cste * dtau(3, 3) * iF[3] - iF[0] * P[3];
-+      dP(1, 3) = cste * dtau(3, 3) * iF[4] + dtau(1, 3) * iF[1] - iF[4] * P[1];
-+      dP(2, 3) = dtau(2, 3) * iF[2];
-+      dP(3, 3) = dtau(0, 3) * iF[4] + cste * dtau(3, 3) * iF[1] - iF[4] * P[3];
-+      dP(4, 3) = cste * dtau(3, 3) * iF[0] + dtau(1, 3) * iF[3] - iF[0] * P[1];
-+      dP(0, 4) = dtau(0, 4) * iF[0] + cste * dtau(3, 4) * iF[3] - iF[3] * P[0];
-+      dP(1, 4) = cste * dtau(3, 4) * iF[4] + dtau(1, 4) * iF[1] - iF[1] * P[4];
-+      dP(2, 4) = dtau(2, 4) * iF[2];
-+      dP(3, 4) = dtau(0, 4) * iF[4] + cste * dtau(3, 4) * iF[1] - iF[1] * P[0];
-+      dP(4, 4) = cste * dtau(3, 4) * iF[0] + dtau(1, 4) * iF[3] - iF[3] * P[4];
-+    }
-+  };  // end of struct DTAU_DF_to_DPK1_DF_Converter<2u>
-+
-+  /*!
-+   * \brief partial specialisation in 3D
-+   */
-+  template <>
-+  struct DTAU_DF_to_DPK1_DF_Converter<3u> {
-+    /*!
-+     * \param[out] dP: derivative of the first Piola-Kirchhoff stress with
-+     *                 respect to the deformation gradient
-+     * \param[in] dtau: derivative of the Kirchhoff stress with respect to the
-+     *                  deformation gradient
-+     * \param[in] F: deformation gradient
-+     * \param[in] s: Cauchy stress
-+     */
-+    template <StressT2toT2Concept PK1StressDerivativeType,
-+              StressT2toST2Concept KirchhoffStressDerivativeType,
-+              NoUnitTensorConcept DeformationGradientType,
-+              StressStensorConcept CauchyStressType>
-+    requires(checkThatAllSpaceDimensionsAreEqual<PK1StressDerivativeType,
-+                                                 KirchhoffStressDerivativeType,
-+                                                 DeformationGradientType,
-+                                                 CauchyStressType>())  //
-+        TFEL_HOST_DEVICE static constexpr void                         //
-+        exe(PK1StressDerivativeType& dP,
-+            const KirchhoffStressDerivativeType& dtau,
-+            const DeformationGradientType& F,
-+            const CauchyStressType& s) noexcept {
-+      using real = numeric_type<DeformationGradientType>;
-+      constexpr auto cste = Cste<real>::isqrt2;
-+      const auto iF = invert(F);
-+      const auto P = convertCauchyStressToFirstPiolaKirchhoffStress(s, F);
-+      dP(0, 0) = dtau(0, 0) * iF[0] + cste * dtau(3, 0) * iF[3] +
-+                 cste * dtau(4, 0) * iF[5] - iF[0] * P[0];
-+      dP(1, 0) = cste * dtau(3, 0) * iF[4] + dtau(1, 0) * iF[1] +
-+                 cste * dtau(5, 0) * iF[7] - iF[4] * P[4];
-+      dP(2, 0) = cste * dtau(4, 0) * iF[6] + cste * dtau(5, 0) * iF[8] +
-+                 dtau(2, 0) * iF[2] - iF[6] * P[6];
-+      dP(3, 0) = dtau(0, 0) * iF[4] + cste * dtau(3, 0) * iF[1] +
-+                 cste * dtau(4, 0) * iF[7] - iF[4] * P[0];
-+      dP(4, 0) = cste * dtau(3, 0) * iF[0] + dtau(1, 0) * iF[3] +
-+                 cste * dtau(5, 0) * iF[5] - iF[0] * P[4];
-+      dP(5, 0) = dtau(0, 0) * iF[6] + cste * dtau(3, 0) * iF[8] +
-+                 cste * dtau(4, 0) * iF[2] - iF[6] * P[0];
-+      dP(6, 0) = cste * dtau(4, 0) * iF[0] + cste * dtau(5, 0) * iF[3] +
-+                 dtau(2, 0) * iF[5] - iF[0] * P[6];
-+      dP(7, 0) = cste * dtau(3, 0) * iF[6] + dtau(1, 0) * iF[8] +
-+                 cste * dtau(5, 0) * iF[2] - iF[6] * P[4];
-+      dP(8, 0) = cste * dtau(4, 0) * iF[4] + cste * dtau(5, 0) * iF[1] +
-+                 dtau(2, 0) * iF[7] - iF[4] * P[6];
-+      dP(0, 1) = dtau(0, 1) * iF[0] + cste * dtau(3, 1) * iF[3] +
-+                 cste * dtau(4, 1) * iF[5] - iF[3] * P[3];
-+      dP(1, 1) = cste * dtau(3, 1) * iF[4] + dtau(1, 1) * iF[1] +
-+                 cste * dtau(5, 1) * iF[7] - iF[1] * P[1];
-+      dP(2, 1) = cste * dtau(4, 1) * iF[6] + cste * dtau(5, 1) * iF[8] +
-+                 dtau(2, 1) * iF[2] - iF[8] * P[8];
-+      dP(3, 1) = dtau(0, 1) * iF[4] + cste * dtau(3, 1) * iF[1] +
-+                 cste * dtau(4, 1) * iF[7] - iF[1] * P[3];
-+      dP(4, 1) = cste * dtau(3, 1) * iF[0] + dtau(1, 1) * iF[3] +
-+                 cste * dtau(5, 1) * iF[5] - iF[3] * P[1];
-+      dP(5, 1) = dtau(0, 1) * iF[6] + cste * dtau(3, 1) * iF[8] +
-+                 cste * dtau(4, 1) * iF[2] - iF[8] * P[3];
-+      dP(6, 1) = cste * dtau(4, 1) * iF[0] + cste * dtau(5, 1) * iF[3] +
-+                 dtau(2, 1) * iF[5] - iF[3] * P[8];
-+      dP(7, 1) = cste * dtau(3, 1) * iF[6] + dtau(1, 1) * iF[8] +
-+                 cste * dtau(5, 1) * iF[2] - iF[8] * P[1];
-+      dP(8, 1) = cste * dtau(4, 1) * iF[4] + cste * dtau(5, 1) * iF[1] +
-+                 dtau(2, 1) * iF[7] - iF[1] * P[8];
-+      dP(0, 2) = dtau(0, 2) * iF[0] + cste * dtau(3, 2) * iF[3] +
-+                 cste * dtau(4, 2) * iF[5] - iF[5] * P[5];
-+      dP(1, 2) = cste * dtau(3, 2) * iF[4] + dtau(1, 2) * iF[1] +
-+                 cste * dtau(5, 2) * iF[7] - iF[7] * P[7];
-+      dP(2, 2) = cste * dtau(4, 2) * iF[6] + cste * dtau(5, 2) * iF[8] +
-+                 dtau(2, 2) * iF[2] - iF[2] * P[2];
-+      dP(3, 2) = dtau(0, 2) * iF[4] + cste * dtau(3, 2) * iF[1] +
-+                 cste * dtau(4, 2) * iF[7] - iF[7] * P[5];
-+      dP(4, 2) = cste * dtau(3, 2) * iF[0] + dtau(1, 2) * iF[3] +
-+                 cste * dtau(5, 2) * iF[5] - iF[5] * P[7];
-+      dP(5, 2) = dtau(0, 2) * iF[6] + cste * dtau(3, 2) * iF[8] +
-+                 cste * dtau(4, 2) * iF[2] - iF[2] * P[5];
-+      dP(6, 2) = cste * dtau(4, 2) * iF[0] + cste * dtau(5, 2) * iF[3] +
-+                 dtau(2, 2) * iF[5] - iF[5] * P[2];
-+      dP(7, 2) = cste * dtau(3, 2) * iF[6] + dtau(1, 2) * iF[8] +
-+                 cste * dtau(5, 2) * iF[2] - iF[2] * P[7];
-+      dP(8, 2) = cste * dtau(4, 2) * iF[4] + cste * dtau(5, 2) * iF[1] +
-+                 dtau(2, 2) * iF[7] - iF[7] * P[2];
-+      dP(0, 3) = dtau(0, 3) * iF[0] + cste * dtau(3, 3) * iF[3] +
-+                 cste * dtau(4, 3) * iF[5] - iF[0] * P[3];
-+      dP(1, 3) = cste * dtau(3, 3) * iF[4] + dtau(1, 3) * iF[1] +
-+                 cste * dtau(5, 3) * iF[7] - iF[4] * P[1];
-+      dP(2, 3) = cste * dtau(4, 3) * iF[6] + cste * dtau(5, 3) * iF[8] +
-+                 dtau(2, 3) * iF[2] - iF[6] * P[8];
-+      dP(3, 3) = dtau(0, 3) * iF[4] + cste * dtau(3, 3) * iF[1] +
-+                 cste * dtau(4, 3) * iF[7] - iF[4] * P[3];
-+      dP(4, 3) = cste * dtau(3, 3) * iF[0] + dtau(1, 3) * iF[3] +
-+                 cste * dtau(5, 3) * iF[5] - iF[0] * P[1];
-+      dP(5, 3) = dtau(0, 3) * iF[6] + cste * dtau(3, 3) * iF[8] +
-+                 cste * dtau(4, 3) * iF[2] - iF[6] * P[3];
-+      dP(6, 3) = cste * dtau(4, 3) * iF[0] + cste * dtau(5, 3) * iF[3] +
-+                 dtau(2, 3) * iF[5] - iF[0] * P[8];
-+      dP(7, 3) = cste * dtau(3, 3) * iF[6] + dtau(1, 3) * iF[8] +
-+                 cste * dtau(5, 3) * iF[2] - iF[6] * P[1];
-+      dP(8, 3) = cste * dtau(4, 3) * iF[4] + cste * dtau(5, 3) * iF[1] +
-+                 dtau(2, 3) * iF[7] - iF[4] * P[8];
-+      dP(0, 4) = dtau(0, 4) * iF[0] + cste * dtau(3, 4) * iF[3] +
-+                 cste * dtau(4, 4) * iF[5] - iF[3] * P[0];
-+      dP(1, 4) = cste * dtau(3, 4) * iF[4] + dtau(1, 4) * iF[1] +
-+                 cste * dtau(5, 4) * iF[7] - iF[1] * P[4];
-+      dP(2, 4) = cste * dtau(4, 4) * iF[6] + cste * dtau(5, 4) * iF[8] +
-+                 dtau(2, 4) * iF[2] - iF[8] * P[6];
-+      dP(3, 4) = dtau(0, 4) * iF[4] + cste * dtau(3, 4) * iF[1] +
-+                 cste * dtau(4, 4) * iF[7] - iF[1] * P[0];
-+      dP(4, 4) = cste * dtau(3, 4) * iF[0] + dtau(1, 4) * iF[3] +
-+                 cste * dtau(5, 4) * iF[5] - iF[3] * P[4];
-+      dP(5, 4) = dtau(0, 4) * iF[6] + cste * dtau(3, 4) * iF[8] +
-+                 cste * dtau(4, 4) * iF[2] - iF[8] * P[0];
-+      dP(6, 4) = cste * dtau(4, 4) * iF[0] + cste * dtau(5, 4) * iF[3] +
-+                 dtau(2, 4) * iF[5] - iF[3] * P[6];
-+      dP(7, 4) = cste * dtau(3, 4) * iF[6] + dtau(1, 4) * iF[8] +
-+                 cste * dtau(5, 4) * iF[2] - iF[8] * P[4];
-+      dP(8, 4) = cste * dtau(4, 4) * iF[4] + cste * dtau(5, 4) * iF[1] +
-+                 dtau(2, 4) * iF[7] - iF[1] * P[6];
-+      dP(0, 5) = dtau(0, 5) * iF[0] + cste * dtau(3, 5) * iF[3] +
-+                 cste * dtau(4, 5) * iF[5] - iF[0] * P[5];
-+      dP(1, 5) = cste * dtau(3, 5) * iF[4] + dtau(1, 5) * iF[1] +
-+                 cste * dtau(5, 5) * iF[7] - iF[4] * P[7];
-+      dP(2, 5) = cste * dtau(4, 5) * iF[6] + cste * dtau(5, 5) * iF[8] +
-+                 dtau(2, 5) * iF[2] - iF[6] * P[2];
-+      dP(3, 5) = dtau(0, 5) * iF[4] + cste * dtau(3, 5) * iF[1] +
-+                 cste * dtau(4, 5) * iF[7] - iF[4] * P[5];
-+      dP(4, 5) = cste * dtau(3, 5) * iF[0] + dtau(1, 5) * iF[3] +
-+                 cste * dtau(5, 5) * iF[5] - iF[0] * P[7];
-+      dP(5, 5) = dtau(0, 5) * iF[6] + cste * dtau(3, 5) * iF[8] +
-+                 cste * dtau(4, 5) * iF[2] - iF[6] * P[5];
-+      dP(6, 5) = cste * dtau(4, 5) * iF[0] + cste * dtau(5, 5) * iF[3] +
-+                 dtau(2, 5) * iF[5] - iF[0] * P[2];
-+      dP(7, 5) = cste * dtau(3, 5) * iF[6] + dtau(1, 5) * iF[8] +
-+                 cste * dtau(5, 5) * iF[2] - iF[6] * P[7];
-+      dP(8, 5) = cste * dtau(4, 5) * iF[4] + cste * dtau(5, 5) * iF[1] +
-+                 dtau(2, 5) * iF[7] - iF[4] * P[2];
-+      dP(0, 6) = dtau(0, 6) * iF[0] + cste * dtau(3, 6) * iF[3] +
-+                 cste * dtau(4, 6) * iF[5] - iF[5] * P[0];
-+      dP(1, 6) = cste * dtau(3, 6) * iF[4] + dtau(1, 6) * iF[1] +
-+                 cste * dtau(5, 6) * iF[7] - iF[7] * P[4];
-+      dP(2, 6) = cste * dtau(4, 6) * iF[6] + cste * dtau(5, 6) * iF[8] +
-+                 dtau(2, 6) * iF[2] - iF[2] * P[6];
-+      dP(3, 6) = dtau(0, 6) * iF[4] + cste * dtau(3, 6) * iF[1] +
-+                 cste * dtau(4, 6) * iF[7] - iF[7] * P[0];
-+      dP(4, 6) = cste * dtau(3, 6) * iF[0] + dtau(1, 6) * iF[3] +
-+                 cste * dtau(5, 6) * iF[5] - iF[5] * P[4];
-+      dP(5, 6) = dtau(0, 6) * iF[6] + cste * dtau(3, 6) * iF[8] +
-+                 cste * dtau(4, 6) * iF[2] - iF[2] * P[0];
-+      dP(6, 6) = cste * dtau(4, 6) * iF[0] + cste * dtau(5, 6) * iF[3] +
-+                 dtau(2, 6) * iF[5] - iF[5] * P[6];
-+      dP(7, 6) = cste * dtau(3, 6) * iF[6] + dtau(1, 6) * iF[8] +
-+                 cste * dtau(5, 6) * iF[2] - iF[2] * P[4];
-+      dP(8, 6) = cste * dtau(4, 6) * iF[4] + cste * dtau(5, 6) * iF[1] +
-+                 dtau(2, 6) * iF[7] - iF[7] * P[6];
-+      dP(0, 7) = dtau(0, 7) * iF[0] + cste * dtau(3, 7) * iF[3] +
-+                 cste * dtau(4, 7) * iF[5] - iF[3] * P[5];
-+      dP(1, 7) = cste * dtau(3, 7) * iF[4] + dtau(1, 7) * iF[1] +
-+                 cste * dtau(5, 7) * iF[7] - iF[1] * P[7];
-+      dP(2, 7) = cste * dtau(4, 7) * iF[6] + cste * dtau(5, 7) * iF[8] +
-+                 dtau(2, 7) * iF[2] - iF[8] * P[2];
-+      dP(3, 7) = dtau(0, 7) * iF[4] + cste * dtau(3, 7) * iF[1] +
-+                 cste * dtau(4, 7) * iF[7] - iF[1] * P[5];
-+      dP(4, 7) = cste * dtau(3, 7) * iF[0] + dtau(1, 7) * iF[3] +
-+                 cste * dtau(5, 7) * iF[5] - iF[3] * P[7];
-+      dP(5, 7) = dtau(0, 7) * iF[6] + cste * dtau(3, 7) * iF[8] +
-+                 cste * dtau(4, 7) * iF[2] - iF[8] * P[5];
-+      dP(6, 7) = cste * dtau(4, 7) * iF[0] + cste * dtau(5, 7) * iF[3] +
-+                 dtau(2, 7) * iF[5] - iF[3] * P[2];
-+      dP(7, 7) = cste * dtau(3, 7) * iF[6] + dtau(1, 7) * iF[8] +
-+                 cste * dtau(5, 7) * iF[2] - iF[8] * P[7];
-+      dP(8, 7) = cste * dtau(4, 7) * iF[4] + cste * dtau(5, 7) * iF[1] +
-+                 dtau(2, 7) * iF[7] - iF[1] * P[2];
-+      dP(0, 8) = dtau(0, 8) * iF[0] + cste * dtau(3, 8) * iF[3] +
-+                 cste * dtau(4, 8) * iF[5] - iF[5] * P[3];
-+      dP(1, 8) = cste * dtau(3, 8) * iF[4] + dtau(1, 8) * iF[1] +
-+                 cste * dtau(5, 8) * iF[7] - iF[7] * P[1];
-+      dP(2, 8) = cste * dtau(4, 8) * iF[6] + cste * dtau(5, 8) * iF[8] +
-+                 dtau(2, 8) * iF[2] - iF[2] * P[8];
-+      dP(3, 8) = dtau(0, 8) * iF[4] + cste * dtau(3, 8) * iF[1] +
-+                 cste * dtau(4, 8) * iF[7] - iF[7] * P[3];
-+      dP(4, 8) = cste * dtau(3, 8) * iF[0] + dtau(1, 8) * iF[3] +
-+                 cste * dtau(5, 8) * iF[5] - iF[5] * P[1];
-+      dP(5, 8) = dtau(0, 8) * iF[6] + cste * dtau(3, 8) * iF[8] +
-+                 cste * dtau(4, 8) * iF[2] - iF[2] * P[3];
-+      dP(6, 8) = cste * dtau(4, 8) * iF[0] + cste * dtau(5, 8) * iF[3] +
-+                 dtau(2, 8) * iF[5] - iF[5] * P[8];
-+      dP(7, 8) = cste * dtau(3, 8) * iF[6] + dtau(1, 8) * iF[8] +
-+                 cste * dtau(5, 8) * iF[2] - iF[2] * P[1];
-+      dP(8, 8) = cste * dtau(4, 8) * iF[4] + cste * dtau(5, 8) * iF[1] +
-+                 dtau(2, 8) * iF[7] - iF[7] * P[8];
-+    }
-+  };  // end of struct DTAU_DF_to_DPK1_DF_Converter<3u>
-+
- }  // end of namespace tfel::math::internals
- 
- namespace tfel::math {
-@@ -685,6 +993,47 @@ namespace tfel::math {
-   }  // end of
-      // convertCauchyStressDerivativeToFirstPiolaKirchoffStressDerivative
- 
-+  template <StressT2toST2Concept KirchhoffStressDerivativeType,
-+            NoUnitTensorConcept DeformationGradientType,
-+            StressStensorConcept CauchyStressType>
-+  requires(checkThatAllSpaceDimensionsAreEqual<KirchhoffStressDerivativeType,
-+                                               DeformationGradientType,
-+                                               CauchyStressType>())  //
-+      [[nodiscard]] TFEL_HOST_DEVICE constexpr                       //
-+      t2tot2<space_dimension<KirchhoffStressDerivativeType>,
-+             numeric_type<KirchhoffStressDerivativeType>>  //
-+      convertKirchhoffStressDerivativeToFirstPiolaKirchhoffStressDerivative(
-+          const KirchhoffStressDerivativeType& dtau,
-+          const DeformationGradientType& F,
-+          const CauchyStressType& s) noexcept {
-+    constexpr auto N = space_dimension<KirchhoffStressDerivativeType>;
-+    t2tot2<N, numeric_type<KirchhoffStressDerivativeType>> dP;
-+    tfel::math::internals::DTAU_DF_to_DPK1_DF_Converter<N>::exe(dP, dtau, F,
-+                                                                s);
-+    return dP;
-+  }  // end of
-+     // convertKirchhoffStressDerivativeToFirstPiolaKirchhoffStressDerivative
-+
-+  template <StressT2toT2Concept PK1StressDerivativeType,
-+            StressT2toST2Concept KirchhoffStressDerivativeType,
-+            NoUnitTensorConcept DeformationGradientType,
-+            StressStensorConcept CauchyStressType>
-+  requires(checkThatAllSpaceDimensionsAreEqual<PK1StressDerivativeType,
-+                                               KirchhoffStressDerivativeType,
-+                                               DeformationGradientType,
-+                                               CauchyStressType>())  //
-+      TFEL_HOST_DEVICE constexpr void                                //
-+      convertKirchhoffStressDerivativeToFirstPiolaKirchhoffStressDerivative(
-+          PK1StressDerivativeType& dP,
-+          const KirchhoffStressDerivativeType& dtau,
-+          const DeformationGradientType& F,
-+          const CauchyStressType& s) noexcept {
-+    constexpr auto N = space_dimension<KirchhoffStressDerivativeType>;
-+    tfel::math::internals::DTAU_DF_to_DPK1_DF_Converter<N>::exe(dP, dtau, F,
-+                                                                s);
-+  }  // end of
-+     // convertKirchhoffStressDerivativeToFirstPiolaKirchhoffStressDerivative
-+
-   template <StressST2toST2Concept PK2StressDerivativeType,
-             NoUnitTensorConcept DeformationGradientType,
-             StressStensorConcept CauchyStressType>
 diff --git a/include/TFEL/Math/T2toT2/T2toT2ConceptOperations.hxx b/include/TFEL/Math/T2toT2/T2toT2ConceptOperations.hxx
 index b53665688..d2626ed3b 100644
 --- a/include/TFEL/Math/T2toT2/T2toT2ConceptOperations.hxx
@@ -23593,10 +22627,10 @@ index 7314ee7c3..952e575d9 100644
          const typename tensor<N, ValueType>::size_type) const;
      //! \brief write to an external memory location
 diff --git a/include/TFEL/Math/tmatrix.hxx b/include/TFEL/Math/tmatrix.hxx
-index 62b80d20a..4b562fb38 100644
+index 50752d3d7..37626b009 100644
 --- a/include/TFEL/Math/tmatrix.hxx
 +++ b/include/TFEL/Math/tmatrix.hxx
-@@ -626,6 +626,22 @@ namespace tfel::math {
+@@ -949,6 +949,22 @@ namespace tfel::math {
    template <unsigned short N, typename T>
    TFEL_HOST_DEVICE constexpr tvector<N, T> change_basis(
        const tvector<N, T>&, const rotation_matrix<T>&) noexcept;
@@ -24148,7 +23182,7 @@ index 000000000..b63eb6e76
 +
 +#endif /* LIB_TFEL_UTILITIES_TRIVIALGENTYPEBASE_HXX */
 diff --git a/src/Material/CMakeLists.txt b/src/Material/CMakeLists.txt
-index 3853de9cf..ce6e31ddb 100644
+index ffc9f111f..20c343bb9 100644
 --- a/src/Material/CMakeLists.txt
 +++ b/src/Material/CMakeLists.txt
 @@ -4,8 +4,7 @@ set(TFELMaterial_SOURCES
@@ -24241,15 +23275,13 @@ index b2cdbfc40..fee8d771a 100644
                                          const std::string& s) {
      const auto lib = this->loadLibrary(l);
 diff --git a/tests/Material/CMakeLists.txt b/tests/Material/CMakeLists.txt
-index 91470da46..7b9c64685 100644
+index 082ffe164..7b9c64685 100644
 --- a/tests/Material/CMakeLists.txt
 +++ b/tests/Material/CMakeLists.txt
-@@ -44,7 +44,11 @@ tests_material(FiniteStrainBehaviourTangentOperator11)
- tests_material(FiniteStrainBehaviourTangentOperator12)
- tests_material(FiniteStrainBehaviourTangentOperator13)
+@@ -46,7 +46,9 @@ tests_material(FiniteStrainBehaviourTangentOperator13)
  tests_material(FiniteStrainBehaviourTangentOperator14)
-+tests_material(FiniteStrainBehaviourTangentOperator15)
-+tests_material(FiniteStrainBehaviourTangentOperator16)
+ tests_material(FiniteStrainBehaviourTangentOperator15)
+ tests_material(FiniteStrainBehaviourTangentOperator16)
 +tests_material(FiniteStrainBehaviourTangentOperator17)
  tests_material(LogarithmicStrainHandlerTest)
 +tests_material(DisplacementGradientTest)
@@ -24619,325 +23651,6 @@ index 000000000..0dd379064
 +  m.addXMLTestOutput("DisplacementGradientTest.xml");
 +  return m.execute().success() ? EXIT_SUCCESS : EXIT_FAILURE;
 +}  // end of main
-diff --git a/tests/Material/FiniteStrainBehaviourTangentOperator15.cxx b/tests/Material/FiniteStrainBehaviourTangentOperator15.cxx
-new file mode 100644
-index 000000000..abcab5c7f
---- /dev/null
-+++ b/tests/Material/FiniteStrainBehaviourTangentOperator15.cxx
-@@ -0,0 +1,128 @@
-+/*!
-+ * \file  tests/Material/FiniteStrainBehaviourTangentOperator15.cxx
-+ * \brief direct conversions of DTAU_DF and DTAU_DDF to DPK1_DF, compared to
-+ * the conversions through the derivative of the Cauchy stress
-+ * \date 21/11/2026
-+ * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
-+ * reserved.
-+ * This project is publicly released under either the GNU GPL Licence with
-+ * linking exception or the CECILL-A licence. A copy of thoses licences are
-+ * delivered with the sources of TFEL. CEA or EDF may also distribute this
-+ * project under specific licensing conditions.
-+ */
-+
-+#ifdef NDEBUG
-+#undef NDEBUG
-+#endif /* NDEBUG */
-+
-+#include <cmath>
-+#include <cstdlib>
-+#include <iostream>
-+#include "TFEL/Tests/TestCase.hxx"
-+#include "TFEL/Tests/TestProxy.hxx"
-+#include "TFEL/Tests/TestManager.hxx"
-+#include "TFEL/Math/stensor.hxx"
-+#include "TFEL/Math/tensor.hxx"
-+#include "TFEL/Math/st2tost2.hxx"
-+#include "TFEL/Math/t2tost2.hxx"
-+#include "TFEL/Math/t2tot2.hxx"
-+#include "TFEL/Material/FiniteStrainBehaviourTangentOperator.hxx"
-+
-+struct FiniteStrainBehaviourTangentOperator15 final
-+    : public tfel::tests::TestCase {
-+  FiniteStrainBehaviourTangentOperator15()
-+      : tfel::tests::TestCase("TFEL/Material",
-+                              "FiniteStrainBehaviourTangentOperator15") {
-+  }  // end of FiniteStrainBehaviourTangentOperator15
-+  tfel::tests::TestResult execute() override {
-+    this->check<1u>();
-+    this->check<2u>();
-+    this->check<3u>();
-+    return this->result;
-+  }  // end of execute
-+
-+ private:
-+  template <unsigned short N>
-+  void check() {
-+    using namespace tfel::material;
-+    using TangentOperator = FiniteStrainBehaviourTangentOperatorBase;
-+    using real = double;
-+    using stensor = tfel::math::stensor<N, real>;
-+    using tensor = tfel::math::tensor<N, real>;
-+    using st2tost2 = tfel::math::st2tost2<N, real>;
-+    using t2tot2 = tfel::math::t2tot2<N, real>;
-+    const real l0 = 1.09465e+11;
-+    const real m0 = 5.6391e+10;
-+    const real eps = 1.e-12 * m0;
-+    // Cauchy stress and spatial moduli of a neo-Hookean behaviour
-+    const auto sigma = [&l0, &m0](const tensor& F) -> stensor {
-+      const auto J = tfel::math::det(F);
-+      const auto B = tfel::math::computeLeftCauchyGreenTensor(F);
-+      const auto Id = stensor::Id();
-+      return (l0 * std::log(J) * Id + m0 * (B - Id)) / J;
-+    };
-+    const auto Cs = [&l0, &m0](const tensor& F) -> st2tost2 {
-+      const auto J = tfel::math::det(F);
-+      const auto m = m0 - l0 * std::log(J);
-+      return l0 * st2tost2::IxI() + 2 * m * st2tost2::Id();
-+    };
-+    const auto check_equal = [this, &eps](const t2tot2& a, const t2tot2& b) {
-+      for (unsigned short i = 0; i != tfel::math::TensorDimeToSize<N>::value;
-+           ++i) {
-+        for (unsigned short j = 0; j != tfel::math::TensorDimeToSize<N>::value;
-+             ++j) {
-+          const auto e = std::abs(a(i, j) - b(i, j));
-+          if (e > eps) {
-+            std::cout << a(i, j) << " " << b(i, j) << " " << e << " " << eps
-+                      << std::endl;
-+          }
-+          TFEL_TESTS_ASSERT(e < eps);
-+        }
-+      }
-+    };
-+    const real v0[9u] = {1.01, 0.995,  1.02,  0.012, -0.007,
-+                         0.02, -0.011, 0.004, -0.009};
-+    const real v1[9u] = {1.03, 0.98,   1.09,   0.03, -0.012,
-+                         0.04, -0.028, -0.015, 0.005};
-+    const auto F0s = {tensor::Id(), tensor::Id(), tensor{v0}};
-+    const auto F1s = {tensor::Id(), tensor{v1}, tensor{v1}};
-+    auto pF0 = F0s.begin();
-+    for (const auto& F1 : F1s) {
-+      const auto& F0 = *pF0;
-+      ++pF0;
-+      const auto s = sigma(F1);
-+      const auto dtau =
-+          convert<TangentOperator::DTAU_DF, TangentOperator::SPATIAL_MODULI>(
-+              Cs(F1), F0, F1, s);
-+      // reference: conversion through the derivative of the Cauchy stress
-+      const auto dsig =
-+          convert<TangentOperator::DSIG_DF, TangentOperator::DTAU_DF>(dtau, F0,
-+                                                                      F1, s);
-+      const auto dP =
-+          convert<TangentOperator::DPK1_DF, TangentOperator::DSIG_DF>(dsig, F0,
-+                                                                      F1, s);
-+      // direct conversion of DTAU_DF
-+      check_equal(convert<TangentOperator::DPK1_DF, TangentOperator::DTAU_DF>(
-+                      dtau, F0, F1, s),
-+                  dP);
-+      // direct conversion of DTAU_DDF
-+      const auto dtau_ddF =
-+          convert<TangentOperator::DTAU_DDF, TangentOperator::DTAU_DF>(
-+              dtau, F0, F1, s);
-+      check_equal(convert<TangentOperator::DPK1_DF, TangentOperator::DTAU_DDF>(
-+                      dtau_ddF, F0, F1, s),
-+                  dP);
-+    }
-+  }  // end of check
-+};
-+
-+TFEL_TESTS_GENERATE_PROXY(FiniteStrainBehaviourTangentOperator15,
-+                          "FiniteStrainBehaviourTangentOperator15");
-+
-+/* coverity [UNCAUGHT_EXCEPT]*/
-+int main() {
-+  auto& m = tfel::tests::TestManager::getTestManager();
-+  m.addTestOutput(std::cout);
-+  m.addXMLTestOutput("FiniteStrainBehaviourTangentOperator15.xml");
-+  return m.execute().success() ? EXIT_SUCCESS : EXIT_FAILURE;
-+}  // end of main
-diff --git a/tests/Material/FiniteStrainBehaviourTangentOperator16.cxx b/tests/Material/FiniteStrainBehaviourTangentOperator16.cxx
-new file mode 100644
-index 000000000..0ff5d93b9
---- /dev/null
-+++ b/tests/Material/FiniteStrainBehaviourTangentOperator16.cxx
-@@ -0,0 +1,179 @@
-+/*!
-+ * \file  tests/Material/FiniteStrainBehaviourTangentOperator16.cxx
-+ * \brief assignment of tangent operators of type `t2tot2` (DPK1_DF) to the
-+ * `FiniteStrainBehaviourTangentOperator` class and conversion computed in the
-+ * storage of this class
-+ * \date 21/11/2026
-+ * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
-+ * reserved.
-+ * This project is publicly released under either the GNU GPL Licence with
-+ * linking exception or the CECILL-A licence. A copy of thoses licences are
-+ * delivered with the sources of TFEL. CEA or EDF may also distribute this
-+ * project under specific licensing conditions.
-+ */
-+
-+#ifdef NDEBUG
-+#undef NDEBUG
-+#endif /* NDEBUG */
-+
-+#include <cmath>
-+#include <cstdlib>
-+#include <iostream>
-+#include "TFEL/Tests/TestCase.hxx"
-+#include "TFEL/Tests/TestProxy.hxx"
-+#include "TFEL/Tests/TestManager.hxx"
-+#include "TFEL/Math/stensor.hxx"
-+#include "TFEL/Math/tensor.hxx"
-+#include "TFEL/Math/st2tost2.hxx"
-+#include "TFEL/Math/t2tost2.hxx"
-+#include "TFEL/Math/t2tot2.hxx"
-+#include "TFEL/Material/FiniteStrainBehaviourTangentOperator.hxx"
-+
-+struct FiniteStrainBehaviourTangentOperator16 final
-+    : public tfel::tests::TestCase {
-+  FiniteStrainBehaviourTangentOperator16()
-+      : tfel::tests::TestCase("TFEL/Material",
-+                              "FiniteStrainBehaviourTangentOperator16") {
-+  }  // end of FiniteStrainBehaviourTangentOperator16
-+  tfel::tests::TestResult execute() override {
-+    this->check<1u>();
-+    this->check<2u>();
-+    this->check<3u>();
-+    return this->result;
-+  }  // end of execute
-+
-+ private:
-+  template <unsigned short N>
-+  void check() {
-+    using namespace tfel::material;
-+    using TangentOperator = FiniteStrainBehaviourTangentOperatorBase;
-+    using real = double;
-+    using stensor = tfel::math::stensor<N, real>;
-+    using tensor = tfel::math::tensor<N, real>;
-+    using st2tost2 = tfel::math::st2tost2<N, real>;
-+    using t2tost2 = tfel::math::t2tost2<N, real>;
-+    using t2tot2 = tfel::math::t2tot2<N, real>;
-+    using Variant = FiniteStrainBehaviourTangentOperator<N, real>;
-+    const auto size = tfel::math::TensorDimeToSize<N>::value;
-+    const auto check_equal = [this, size](const t2tot2& a, const t2tot2& b) {
-+      for (unsigned short i = 0; i != size; ++i) {
-+        for (unsigned short j = 0; j != size; ++j) {
-+          // the values must be identical
-+          TFEL_TESTS_ASSERT(a(i, j) == b(i, j));
-+        }
-+      }
-+    };
-+    auto A = t2tot2{};
-+    auto B = t2tot2{};
-+    for (unsigned short i = 0; i != size; ++i) {
-+      for (unsigned short j = 0; j != size; ++j) {
-+        A(i, j) = real(1 + i + 10 * j);
-+        B(i, j) = real(3 * i) - real(j);
-+      }
-+    }
-+    const t2tot2 C = A + 2 * B;
-+    // assignment of a value to an empty variant
-+    {
-+      auto Dt = Variant{};
-+      Dt = A;
-+      TFEL_TESTS_ASSERT(Dt.template is<t2tot2>());
-+      check_equal(Dt.template get<t2tot2>(), A);
-+      // assignment of an expression to a variant holding a value of the same
-+      // type
-+      Dt = A + 2 * B;
-+      TFEL_TESTS_ASSERT(Dt.template is<t2tot2>());
-+      check_equal(Dt.template get<t2tot2>(), C);
-+    }
-+    // assignment to a variant holding a value of another type
-+    {
-+      auto Dt = Variant{t2tost2{}};
-+      TFEL_TESTS_ASSERT(Dt.template is<t2tost2>());
-+      Dt = A + 2 * B;
-+      TFEL_TESTS_ASSERT(Dt.template is<t2tot2>());
-+      check_equal(Dt.template get<t2tot2>(), C);
-+    }
-+    // assignment to a variant holding a pointer: the pointed object is
-+    // modified, as for the other types of tangent operators
-+    {
-+      auto K = t2tot2{};
-+      auto Dt = Variant{&K};
-+      Dt = A;
-+      TFEL_TESTS_ASSERT(Dt.template is<t2tot2*>());
-+      check_equal(K, A);
-+      Dt = A + 2 * B;
-+      TFEL_TESTS_ASSERT(Dt.template is<t2tot2*>());
-+      check_equal(K, C);
-+    }
-+    // conversion computed in the storage of the variant, as in the code
-+    // generated by MFront: the source is a copy of the operator previously
-+    // stored
-+    {
-+      const real l0 = 1.09465e+11;
-+      const real m0 = 5.6391e+10;
-+      const real v0[9u] = {1.01, 0.995,  1.02,  0.012, -0.007,
-+                           0.02, -0.011, 0.004, -0.009};
-+      const real v1[9u] = {1.03, 0.98,   1.09,   0.03, -0.012,
-+                           0.04, -0.028, -0.015, 0.005};
-+      const auto F0 = tensor{v0};
-+      const auto F1 = tensor{v1};
-+      const auto J = tfel::math::det(F1);
-+      const auto b = tfel::math::computeLeftCauchyGreenTensor(F1);
-+      const stensor s = (l0 * std::log(J) * stensor::Id() +  //
-+                         m0 * (b - stensor::Id())) /
-+                        J;
-+      const st2tost2 Cs = l0 * st2tost2::IxI() +  //
-+                          2 * (m0 - l0 * std::log(J)) * st2tost2::Id();
-+      const auto dtau =
-+          convert<TangentOperator::DTAU_DF, TangentOperator::SPATIAL_MODULI>(
-+              Cs, F0, F1, s);
-+      const auto dtau_ddF =
-+          convert<TangentOperator::DTAU_DDF, TangentOperator::DTAU_DF>(
-+              dtau, F0, F1, s);
-+      const auto dsig =
-+          convert<TangentOperator::DSIG_DF, TangentOperator::DTAU_DF>(
-+              dtau, F0, F1, s);
-+      const auto dP =
-+          convert<TangentOperator::DPK1_DF, TangentOperator::DSIG_DF>(
-+              dsig, F0, F1, s);
-+      auto Dt = Variant{};
-+      Dt = dsig;
-+      TFEL_TESTS_ASSERT(Dt.template is<t2tost2>());
-+      const t2tost2 tangentOperator_DSIG_DF = Dt.template get<t2tost2>();
-+      using result_type = tangent_operator<TangentOperator::DPK1_DF, N, real>;
-+      Dt.template set_uninitialised<result_type>();
-+      convert<TangentOperator::DPK1_DF, TangentOperator::DSIG_DF>(
-+          Dt.template get<result_type>(), tangentOperator_DSIG_DF, F0, F1, s);
-+      TFEL_TESTS_ASSERT(Dt.template is<t2tot2>());
-+      check_equal(Dt.template get<t2tot2>(), dP);
-+      // conversion whose result has the type of the source
-+      Dt = dtau_ddF;
-+      const t2tost2 source = Dt.template get<t2tost2>();
-+      using result_type2 = tangent_operator<TangentOperator::DTAU_DF, N, real>;
-+      Dt.template set_uninitialised<result_type2>();
-+      convert<TangentOperator::DTAU_DF, TangentOperator::DTAU_DDF>(
-+          Dt.template get<result_type2>(), source, F0, F1, s);
-+      TFEL_TESTS_ASSERT(Dt.template is<t2tost2>());
-+      const auto dtau2 =
-+          convert<TangentOperator::DTAU_DF, TangentOperator::DTAU_DDF>(
-+              dtau_ddF, F0, F1, s);
-+      const auto& r = Dt.template get<t2tost2>();
-+      for (unsigned short i = 0; i != tfel::math::StensorDimeToSize<N>::value;
-+           ++i) {
-+        for (unsigned short j = 0; j != size; ++j) {
-+          TFEL_TESTS_ASSERT(r(i, j) == dtau2(i, j));
-+        }
-+      }
-+    }
-+  }  // end of check
-+};
-+
-+TFEL_TESTS_GENERATE_PROXY(FiniteStrainBehaviourTangentOperator16,
-+                          "FiniteStrainBehaviourTangentOperator16");
-+
-+/* coverity [UNCAUGHT_EXCEPT]*/
-+int main() {
-+  auto& m = tfel::tests::TestManager::getTestManager();
-+  m.addTestOutput(std::cout);
-+  m.addXMLTestOutput("FiniteStrainBehaviourTangentOperator16.xml");
-+  return m.execute().success() ? EXIT_SUCCESS : EXIT_FAILURE;
-+}  // end of main
 diff --git a/tests/Material/FiniteStrainBehaviourTangentOperator17.cxx b/tests/Material/FiniteStrainBehaviourTangentOperator17.cxx
 new file mode 100644
 index 000000000..32bf7b014
@@ -25289,18 +24002,18 @@ index 000000000..32bf7b014
 +  return m.execute().success() ? EXIT_SUCCESS : EXIT_FAILURE;
 +}  // end of main
 diff --git a/tests/Math/CMakeLists.txt b/tests/Math/CMakeLists.txt
-index d535e8e1f..5c547df13 100644
+index 6d232de1f..cc00b191a 100644
 --- a/tests/Math/CMakeLists.txt
 +++ b/tests/Math/CMakeLists.txt
-@@ -65,6 +65,7 @@ tests_math(coalesced_view)
- tests_math(strided_coalesced_view)
+@@ -66,6 +66,7 @@ tests_math(strided_view)
+ tests_math(deprecated_views_names)
  tests_math(division_by_scalar)
  tests_math(special_tensors_components)
 +tests_math(sparse_products)
  tests_math(power)
  tests_math(CubicRoots)
  tests_math(promote)
-@@ -86,6 +87,7 @@ tests_math(invert)
+@@ -88,6 +89,7 @@ tests_math(invert)
  tests_math(invert2)
  tests_math(tinymatrixsolve)
  tests_math(tinymatrixsolve2)
@@ -25308,7 +24021,7 @@ index d535e8e1f..5c547df13 100644
  
  if(enable-tdls)
    tests_math(lu-tdls)  
-@@ -97,6 +99,7 @@ tests_math(newton_raphson)
+@@ -99,6 +101,7 @@ tests_math(newton_raphson)
  tests_math(powell_dog_leg_newton_raphson)
  tests_math(solve)
  tests_math(fsarray)
@@ -25316,7 +24029,7 @@ index d535e8e1f..5c547df13 100644
  tests_math(runtime_array)
  tests_math(tmatrix)
  tests_math(tmatrix1)
-@@ -109,6 +112,7 @@ tests_math(tvector)
+@@ -111,6 +114,7 @@ tests_math(tvector)
  tests_math(tvector2)
  tests_math(tvector3)
  tests_math(tvector4)
@@ -26362,7 +25075,7 @@ index 000000000..2fbc778d4
 +  return EXIT_SUCCESS;
 +}  // end of main
 diff --git a/tests/Utilities/CMakeLists.txt b/tests/Utilities/CMakeLists.txt
-index 69a54adaa..f8e948dff 100644
+index 2d40d2900..320ee9726 100644
 --- a/tests/Utilities/CMakeLists.txt
 +++ b/tests/Utilities/CMakeLists.txt
 @@ -13,6 +13,7 @@ endmacro(tests_utilities)

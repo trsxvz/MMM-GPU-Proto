@@ -1,4 +1,4 @@
-From c22d9744a919c69c73f01a9d76d41c2a2542035c Mon Sep 17 00:00:00 2001
+From ecab75a5507d19a509eff7dbbb496319df3ae384 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 10:31:36 +0200
 Subject: [PATCH] Whole test suite on the GPU: MFEM_MGIS_DEVICE and fixes of
@@ -49,24 +49,25 @@ computations and with all the computations forced to the kernels (145/147,
 the two failures being the tests which require no device, DeviceForallTest-
 cpu and DeviceOptionTest-none); 157/157 on the CPU.
 ---
- include/MFEMMGIS/Config.hxx                |  12 +-
- include/MFEMMGIS/ParaviewExportResults.hxx |   9 ++
- include/MFEMMGIS/ParaviewExportResults.ixx |  27 ++---
- src/AnalyticalTests.cxx                    |  10 +-
- src/Config.cxx                             |  17 +++
- src/GridFunctionInterpolator.cxx           |   3 +
- src/LinearSolverFactory.cxx                |  98 ++++++++-------
- tests/CMakeLists.txt                       |   4 +
- tests/FixedPointSolverTest.cxx             |  13 +-
- tests/GridFunctionInterpolatorTest.cxx     |  12 +-
- tests/HypreBoomerAMGTest.cxx               |  24 +++-
- tests/HypreILUTest.cxx                     | 135 +++++++++++++++++++++
- tests/OperatorSmoothersTest.cxx            |  21 +++-
- tests/PartialQuadratureFunctionTest.cxx    |   4 +
- tests/TwoLayerCube.cxx                     |   6 +-
- tests/UniaxialTensileTest.cxx              |   6 +-
- tests/UnitTestingUtilities.hxx             |   6 +-
- 17 files changed, 329 insertions(+), 78 deletions(-)
+ include/MFEMMGIS/Config.hxx                   |  12 +-
+ include/MFEMMGIS/ParaviewExportResults.hxx    |   9 ++
+ include/MFEMMGIS/ParaviewExportResults.ixx    |  27 ++--
+ src/AnalyticalTests.cxx                       |  10 +-
+ src/Config.cxx                                |  17 +++
+ ...ElementaryResidualConvergenceCriterion.cxx |   6 +-
+ src/GridFunctionInterpolator.cxx              |   3 +
+ src/LinearSolverFactory.cxx                   |  98 +++++++------
+ tests/CMakeLists.txt                          |   4 +
+ tests/FixedPointSolverTest.cxx                |  13 +-
+ tests/GridFunctionInterpolatorTest.cxx        |  12 +-
+ tests/HypreBoomerAMGTest.cxx                  |  24 +++-
+ tests/HypreILUTest.cxx                        | 135 ++++++++++++++++++
+ tests/OperatorSmoothersTest.cxx               |  21 ++-
+ tests/PartialQuadratureFunctionTest.cxx       |   4 +
+ tests/TwoLayerCube.cxx                        |   6 +-
+ tests/UniaxialTensileTest.cxx                 |   6 +-
+ tests/UnitTestingUtilities.hxx                |   6 +-
+ 18 files changed, 333 insertions(+), 80 deletions(-)
  create mode 100644 tests/HypreILUTest.cxx
 
 diff --git a/include/MFEMMGIS/Config.hxx b/include/MFEMMGIS/Config.hxx
@@ -120,10 +121,10 @@ index 86d493311b..21154babed 100644
      size_type cycle;
      /*!
 diff --git a/include/MFEMMGIS/ParaviewExportResults.ixx b/include/MFEMMGIS/ParaviewExportResults.ixx
-index fe7d8534c4..bd0494ee87 100644
+index 7157d507ce..b0b20a871c 100644
 --- a/include/MFEMMGIS/ParaviewExportResults.ixx
 +++ b/include/MFEMMGIS/ParaviewExportResults.ixx
-@@ -75,8 +75,8 @@ namespace mfem_mgis {
+@@ -78,8 +78,8 @@ namespace mfem_mgis {
      //
      auto or_raise = ctx.getThrowingFailureHandler();
      //
@@ -134,7 +135,7 @@ index fe7d8534c4..bd0494ee87 100644
  
      /** Default, the mesh is the entire mesh */
      Mesh<parallel>& pmesh = pb.getMesh();
-@@ -190,14 +190,12 @@ namespace mfem_mgis {
+@@ -197,14 +197,12 @@ namespace mfem_mgis {
      if (!this->shallExecuteInitialPostProcessing) {
        return true;
      }
@@ -154,7 +155,7 @@ index fe7d8534c4..bd0494ee87 100644
      return success;
    }  // end of executeInitialPostProcessing
  
-@@ -210,20 +208,21 @@ namespace mfem_mgis {
+@@ -217,20 +215,21 @@ namespace mfem_mgis {
      CatchTimeSection(ctx, "ParaviewExportResults::Execute");
      this->exporter.SetCycle(this->cycle);
      this->exporter.SetTime(t + dt);
@@ -244,6 +245,37 @@ index 82420b2bd6..241f224610 100644
    void declareDefaultOptions(mfem::OptionsParser& parser) {
      // the device is created by `initialize`: the option is only declared
      // here, so that the parser accepts it
+diff --git a/src/ElementaryResidualConvergenceCriterion.cxx b/src/ElementaryResidualConvergenceCriterion.cxx
+index f2cbe9f27f..a518854cbd 100644
+--- a/src/ElementaryResidualConvergenceCriterion.cxx
++++ b/src/ElementaryResidualConvergenceCriterion.cxx
+@@ -171,6 +171,8 @@ namespace mfem_mgis {
+ #else  /* MFEM_USE_MPI */
+     constexpr const bool is_par = false;
+ #endif /* MFEM_USE_MPI */
++    // the residual may only be valid on the device
++    const auto* const values = r.HostRead();
+     // in parallel, the residual is gathered over all the processes so that the
+     // restriction to the elements owned by the current process is exact
+ #ifdef MFEM_USE_MPI
+@@ -188,7 +190,7 @@ namespace mfem_mgis {
+         total += recvcounts[i];
+       }
+       gathered.resize(total);
+-      MPI_Allgatherv(r.GetData(), ltdof, mpi_type<real>, gathered.data(),
++      MPI_Allgatherv(values, ltdof, mpi_type<real>, gathered.data(),
+                      recvcounts.data(), displs.data(), mpi_type<real>,
+                      this->comm);
+     }
+@@ -251,7 +253,7 @@ namespace mfem_mgis {
+ #endif /* MFEM_USE_MPI */
+         } else {
+           for (auto k = 0; k != vdofs.Size(); ++k) {
+-            const auto v = r[vdofs[k]];
++            const auto v = values[vdofs[k]];
+             sq += v * v;
+           }
+         }
 diff --git a/src/GridFunctionInterpolator.cxx b/src/GridFunctionInterpolator.cxx
 index 420d5494d3..ee4d520e98 100644
 --- a/src/GridFunctionInterpolator.cxx
@@ -259,7 +291,7 @@ index 420d5494d3..ee4d520e98 100644
        for (size_type i = 0; i != npoints; ++i) {
          for (size_type j = 0; j != fespace->GetVDim(); ++j) {
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index c2467c3520..7267c0a881 100644
+index 0fe71c299a..7e9d30a490 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
 @@ -11,7 +11,6 @@
@@ -267,10 +299,10 @@ index c2467c3520..7267c0a881 100644
  #include <optional>
  #include <utility>
 -#include<optional>
+ #include <cstdlib>
  #include "mfem/linalg/solvers.hpp"
  #include "mfem/linalg/sparsemat.hpp"
- #include "mfem/linalg/petsc.hpp"
-@@ -66,44 +65,37 @@ namespace mfem_mgis::internals {
+@@ -68,44 +67,37 @@ namespace mfem_mgis::internals {
      const std::vector<Setting> settings;
    };  // end of struct ConfiguredHypreBoomerAMG
  
@@ -336,7 +368,7 @@ index c2467c3520..7267c0a881 100644
    };  // end of struct ConfiguredHypreILU
  
  #endif /* MFEM_HYPRE_VERSION >= 21900 */
-@@ -158,16 +150,20 @@ namespace mfem_mgis {
+@@ -160,16 +152,20 @@ namespace mfem_mgis {
      }
      auto elasticity = false;
      if (*ostrategy == "Elasticity") {
@@ -366,7 +398,7 @@ index c2467c3520..7267c0a881 100644
        }
      } else if ((*ostrategy != "System") && (*ostrategy != "None")) {
        return ctx.registerErrorMessage(
-@@ -271,24 +267,42 @@ namespace mfem_mgis {
+@@ -273,24 +269,42 @@ namespace mfem_mgis {
                                                    "HypreILULevelOfFill"})) {
        return {};
      }
@@ -414,10 +446,10 @@ index c2467c3520..7267c0a881 100644
      return ctx.registerErrorMessage(
          "Support for HypreILU is not available with this version of MFEM");
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index c5a0056f07..3f34d633b5 100644
+index 3d9566251f..3188404002 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1056,6 +1056,10 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1144,6 +1144,10 @@ if(MFEM_MGIS_HAVE_TFEL)
    if(MFEM_USE_MPI)
      add_test_executable(HypreBoomerAMGTest)
      add_test(NAME HypreBoomerAMGTestP COMMAND mpirun -n 2 ./HypreBoomerAMGTest)

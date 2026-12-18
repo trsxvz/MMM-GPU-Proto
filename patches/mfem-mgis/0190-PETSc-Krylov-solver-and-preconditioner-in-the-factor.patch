@@ -1,4 +1,4 @@
-From 1529055653daea450fe4925a1dd06f731794e38f Mon Sep 17 00:00:00 2001
+From 435ae2f6e3eaabf166ade5f1b78bd4e7fd88e88c Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 03:57:11 +0200
 Subject: [PATCH] PETSc: Krylov solver and preconditioner in the factories
@@ -182,10 +182,10 @@ index 0beeb04469..0c9fc7ba96 100644
 +The non linear solver of PETSc, selected by the :cxx:`--use-petsc`
 +command line option, is not related to these solvers.
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index ca30a27853..d52c584b41 100644
+index d429c8f769..64d434ce87 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -135,6 +135,19 @@ message. The available linear solvers and preconditioners are listed in
+@@ -180,6 +180,19 @@ message. The available linear solvers and preconditioners are listed in
  :ref:`linear_solvers`; the solvers of each library are registered by a
  module (see :ref:`linear_solver_modules`).
  
@@ -206,7 +206,7 @@ index ca30a27853..d52c584b41 100644
  --------------------------
  
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 1e7f7c1cb8..fd848b883f 100644
+index 98864322af..eb529c9c33 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -56,6 +56,7 @@ list(APPEND MFEMMGIS_SOURCES

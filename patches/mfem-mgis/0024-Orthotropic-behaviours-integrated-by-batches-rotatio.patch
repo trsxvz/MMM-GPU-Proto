@@ -1,4 +1,4 @@
-From b78387caa468834fa71fd4b3676ddba117f2b7ce Mon Sep 17 00:00:00 2001
+From eb8548f5d6bdb824a1c1f51ad8d719eac430006d Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 18:28:05 +0200
 Subject: [PATCH] Orthotropic behaviours integrated by batches: rotations of
@@ -61,10 +61,10 @@ the host and a new rotation, in both layouts. 139/139.
  create mode 100644 tests/OrthotropicSaintVenantKirchhoffElasticity.mfront
 
 diff --git a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-index 403479edd6..a1d0116ece 100644
+index b6c23a25d2..45bff81d41 100644
 --- a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
 +++ b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-@@ -102,7 +102,7 @@ namespace mfem_mgis {
+@@ -103,7 +103,7 @@ namespace mfem_mgis {
       * first step of the integration by batches: the operations of
       * `integrate` which precede the integration of the behaviour at each
       * point (including the update of the external state variables computed
@@ -73,7 +73,7 @@ index 403479edd6..a1d0116ece 100644
       *
       * \param[in] e: finite element
       * \param[in, out] tr: finite element transformation
-@@ -116,9 +116,10 @@ namespace mfem_mgis {
+@@ -117,9 +117,10 @@ namespace mfem_mgis {
      /*!
       * \brief integrate the behaviour at all the integration points, as a
       * batch, after the computation of the gradients on all the elements
@@ -88,13 +88,13 @@ index 403479edd6..a1d0116ece 100644
       * Contrary to `integrate`, all the points are integrated, even if the
       * integration fails at some of them.
 diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-index de6fc4db8e..ea7c74f35c 100644
+index f78a03a4bb..4e2e919a80 100644
 --- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
 +++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-@@ -54,6 +54,31 @@ namespace mfem_mgis {
-         std::string_view name,
-         std::shared_ptr<const AbstractQPEvaluator> e,
-         const TimeStepStage ts) noexcept override;
+@@ -62,6 +62,31 @@ namespace mfem_mgis {
+         Context& ctx,
+         const mfem::FiniteElement& e,
+         mfem::ElementTransformation& tr) noexcept override;
 +    /*!
 +     * \brief integrate the behaviour at all the integration points with a
 +     * single call to MGIS (`mgis::behaviour::integrate` on the material data
@@ -123,7 +123,7 @@ index de6fc4db8e..ea7c74f35c 100644
      //! \brief destructor
      ~BehaviourIntegratorBase() override;
  
-@@ -159,23 +184,6 @@ namespace mfem_mgis {
+@@ -167,23 +192,6 @@ namespace mfem_mgis {
       */
      virtual bool performsLocalBehaviourIntegration(const size_type ip,
                                                     const IntegrationType it);
@@ -147,7 +147,7 @@ index de6fc4db8e..ea7c74f35c 100644
      /*!
       * \brief evaluators of the material properties at the beginning of the
       * time step.
-@@ -258,6 +266,8 @@ namespace mfem_mgis {
+@@ -266,6 +274,8 @@ namespace mfem_mgis {
         * the time step
         */
        std::map<std::string, QPEvaluatorResult> pqfcts_esvs_ets;
@@ -1009,22 +1009,24 @@ index ff49f1b794..4bd236dcd9 100644
        }
      }
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index 421e38142f..1d7fa2507a 100644
+index edb4be455a..45e58b6f51 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -7,9 +7,11 @@
- 
+@@ -11,11 +11,13 @@
  #include <utility>
+ #include <vector>
  #include "MGIS/Raise.hxx"
 +#include "MGIS/Behaviour/Behaviour.hxx"
  #include "MGIS/Behaviour/Integrate.hxx"
  #include "MGIS/Behaviour/BehaviourDataView.hxx"
+ #include "MGIS/Behaviour/Variable.hxx"
+ #include "mfem/linalg/operator.hpp"
  #include "MFEMMGIS/MPI.hxx"
 +#include "MFEMMGIS/IntegrationType.hxx"
  #include "MFEMMGIS/MeshDiscretization.hxx"
  #include "MFEMMGIS/FiniteElementDiscretization.hxx"
  #include "MFEMMGIS/QPEvaluator/AbstractQPEvaluator.hxx"
-@@ -786,8 +788,15 @@ namespace mfem_mgis {
+@@ -792,8 +794,15 @@ namespace mfem_mgis {
      return (r == 0) || (r == 1);
    }  // end of BehaviourIntegratorBase::performsLocalBehaviourIntegration
  
@@ -1042,7 +1044,7 @@ index 421e38142f..1d7fa2507a 100644
      // the material properties at the beginning of the time step are the
      // ones at the end of the time step, as in
      // `performsLocalBehaviourIntegration`: they are restored after the call
-@@ -801,7 +810,21 @@ namespace mfem_mgis {
+@@ -807,7 +816,21 @@ namespace mfem_mgis {
          .compute_speed_of_sound = false};
      auto r = mgis::behaviour::BehaviourIntegrationResult{};
      try {
@@ -1064,7 +1066,7 @@ index 421e38142f..1d7fa2507a 100644
      } catch (std::exception& e) {
        this->s0.material_properties = std::move(mps0);
        std::cerr << "behaviour integration failed: " << e.what() << std::endl;
-@@ -815,7 +838,7 @@ namespace mfem_mgis {
+@@ -821,7 +844,7 @@ namespace mfem_mgis {
        return false;
      }
      return true;
@@ -1509,7 +1511,7 @@ index c3c8ffce4f..9882364868 100644
    // invalid value
    {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index bec47c3efb..fd009bdef7 100644
+index 202908488c..e320ef55e7 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -72,7 +72,8 @@ if(MFEM_MGIS_HAVE_TFEL)
@@ -1522,7 +1524,7 @@ index bec47c3efb..fd009bdef7 100644
  
    # TwoLayerCube executable
    add_test_executable(TwoLayerCube)
-@@ -778,6 +779,14 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -866,6 +867,14 @@ if(MFEM_MGIS_HAVE_TFEL)
    # (backends openmp and stlpar)
    add_test_executable(BatchIntegrationTest)
    set(batch_integration_test_libraries)
@@ -1537,7 +1539,7 @@ index bec47c3efb..fd009bdef7 100644
    get_filename_component(_mfront_bin "${MFRONT}" DIRECTORY)
    foreach(backend_configuration openmp:config-openmp-host-gcc.json
                                  stlpar:config-stlpar-parunseq-gcc.json)
-@@ -795,11 +804,9 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -883,11 +892,9 @@ if(MFEM_MGIS_HAVE_TFEL)
          OUTPUT "${_library}"
          COMMAND "${MFRONT}" --obuild --interface=generic-parallel
                  "--configuration-file=${_configuration}"

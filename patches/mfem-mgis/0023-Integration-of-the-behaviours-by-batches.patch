@@ -1,4 +1,4 @@
-From 4d1ee46832b4700cfffc883657cb5c66b2767365 Mon Sep 17 00:00:00 2001
+From 9d89076dac4543b270ca14a5aef01253ee80f1ed Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 17:48:54 +0200
 Subject: [PATCH] Integration of the behaviours by batches
@@ -64,10 +64,10 @@ suite passes by batches except the refused cases.
  create mode 100644 tests/FailingIsotropicLinearElasticity.mfront
 
 diff --git a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-index 9a6ff55703..403479edd6 100644
+index e0d9004db3..b6c23a25d2 100644
 --- a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
 +++ b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-@@ -91,6 +91,43 @@ namespace mfem_mgis {
+@@ -92,6 +92,43 @@ namespace mfem_mgis {
                                           mfem::ElementTransformation &tr,
                                           const mfem::Vector &u,
                                           const IntegrationType it) = 0;
@@ -112,10 +112,10 @@ index 9a6ff55703..403479edd6 100644
       * \brief compute the contribution of the given element to the inner forces
       * \param[out] Fe: inner forces
 diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-index 058ae30599..de6fc4db8e 100644
+index d243a28e4f..f78a03a4bb 100644
 --- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
 +++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-@@ -159,6 +159,23 @@ namespace mfem_mgis {
+@@ -167,6 +167,23 @@ namespace mfem_mgis {
       */
      virtual bool performsLocalBehaviourIntegration(const size_type ip,
                                                     const IntegrationType it);
@@ -544,10 +544,10 @@ index 29fef74fa8..8aaf4b54b0 100644
      [[nodiscard]] real getTimeIncrement() const noexcept;
      /*!
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index 2f6df990fc..ad4f68a0b8 100644
+index 7627e99cb5..0a0c3d1fc6 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -51,6 +51,20 @@ namespace mfem_mgis {
+@@ -52,6 +52,20 @@ namespace mfem_mgis {
       * the use of the `MultiMaterialNonLinearIntegrator` class
       */
      static const char* const UseMultiMaterialNonLinearIntegrator;
@@ -568,7 +568,7 @@ index 2f6df990fc..ad4f68a0b8 100644
      //! \return the list of valid parameters
      static std::vector<std::string> getParametersList();
      /*!
-@@ -263,6 +277,8 @@ namespace mfem_mgis {
+@@ -284,6 +298,8 @@ namespace mfem_mgis {
      PredictionPolicy prediction_policy;
      //! \brief modelling hypothesis
      const Hypothesis hypothesis;
@@ -820,10 +820,10 @@ index e5f3be35cd..ff49f1b794 100644
    void StandardBehaviourIntegratorCRTPBase<Child>::implementUpdateResidual(
        mfem::Vector &Fe,
 diff --git a/src/AbstractBehaviourIntegrator.cxx b/src/AbstractBehaviourIntegrator.cxx
-index e8842baefb..985752503c 100644
+index 5f7bc1d0d9..6c79365a17 100644
 --- a/src/AbstractBehaviourIntegrator.cxx
 +++ b/src/AbstractBehaviourIntegrator.cxx
-@@ -23,6 +23,21 @@ namespace mfem_mgis {
+@@ -24,6 +24,21 @@ namespace mfem_mgis {
  
    AbstractBehaviourIntegrator::~AbstractBehaviourIntegrator() = default;
  
@@ -846,10 +846,10 @@ index e8842baefb..985752503c 100644
    static void performLoopOverIntegrationPoints(
        Functor& f, const AbstractBehaviourIntegrator& bi) {
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index 0079f7836b..421e38142f 100644
+index db43edf686..edb4be455a 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -786,6 +786,37 @@ namespace mfem_mgis {
+@@ -792,6 +792,37 @@ namespace mfem_mgis {
      return (r == 0) || (r == 1);
    }  // end of BehaviourIntegratorBase::performsLocalBehaviourIntegration
  
@@ -969,7 +969,7 @@ index c65c121ceb..2dabfca07b 100644
        const mfem::FiniteElement& e,
        mfem::ElementTransformation& tr,
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 014bd882d5..778f2e7b17 100644
+index c4a2b17146..e61790e1ba 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -39,6 +39,41 @@
@@ -1014,7 +1014,7 @@ index 014bd882d5..778f2e7b17 100644
    // template <bool parallel>
    // static void export_prediction(
    //     mfem_mgis::NonLinearEvolutionProblemImplementation<parallel>& p,
-@@ -526,12 +561,16 @@ namespace mfem_mgis {
+@@ -537,12 +572,16 @@ namespace mfem_mgis {
      mfem::Array<int> vdofs;
      mfem::Vector ue;
      bool success = true;
@@ -1037,7 +1037,7 @@ index 014bd882d5..778f2e7b17 100644
      }
      success = isTrueOnAllProcesses(this->fe_discretization, success);
      if ((success) && (it != IntegrationType::INTEGRATION_NO_TANGENT_OPERATOR)) {
-@@ -780,15 +819,22 @@ namespace mfem_mgis {
+@@ -802,15 +841,22 @@ namespace mfem_mgis {
      const auto& fespace = this->getFiniteElementSpace();
      mfem::Array<int> vdofs;
      mfem::Vector ue;
@@ -1067,7 +1067,7 @@ index 014bd882d5..778f2e7b17 100644
      if (it != IntegrationType::INTEGRATION_NO_TANGENT_OPERATOR) {
        this->hasStiffnessOperatorsBeenComputed = true;
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index fd7ace6c5d..dc6a84757c 100644
+index d32fa0d2d3..2c10638e7d 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -6,6 +6,7 @@
@@ -1158,7 +1158,7 @@ index fd7ace6c5d..dc6a84757c 100644
 +      }
        return true;
      }();
-     return isTrueOnAllProcesses(this->fe_discretization, success);
+     // the additional convergence criteria are only supported by the built-in
 diff --git a/tests/BatchIntegrationTest.cxx b/tests/BatchIntegrationTest.cxx
 new file mode 100644
 index 0000000000..c3c8ffce4f
@@ -1599,7 +1599,7 @@ index 0000000000..c3c8ffce4f
 +  return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 +}  // end of main
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 3aa14f2ffb..bec47c3efb 100644
+index 2ed3f62ae7..202908488c 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -71,7 +71,8 @@ if(MFEM_MGIS_HAVE_TFEL)
@@ -1612,7 +1612,7 @@ index 3aa14f2ffb..bec47c3efb 100644
  
    # TwoLayerCube executable
    add_test_executable(TwoLayerCube)
-@@ -770,6 +771,50 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -858,6 +859,50 @@ if(MFEM_MGIS_HAVE_TFEL)
          "$<TARGET_FILE:BehaviourTest>")
    endif()
  

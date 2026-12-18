@@ -1,4 +1,4 @@
-From 3be6f23982dd27d5ce7242e98ec79be53853f6b7 Mon Sep 17 00:00:00 2001
+From 70566d41a463a3e3ddb8698f9c73a7a75b1d8d7f Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 04:37:56 +0200
 Subject: [PATCH] Ginkgo: linear solvers and preconditioners in the factories
@@ -247,10 +247,10 @@ index 0c9fc7ba96..673417916e 100644
 +preconditioner (for instance :cxx:`preconditioner::Schwarz`), without the
 +L1 smoother. The preconditioners of Ginkgo require assembled operators.
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index d52c584b41..df9cf6b55d 100644
+index 64d434ce87..0c9c70074a 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -148,6 +148,22 @@ mfem-mgis can be given to :cxx:`PETScLinearSolver`, and
+@@ -193,6 +193,22 @@ mfem-mgis can be given to :cxx:`PETScLinearSolver`, and
  :cxx:`PETScPreconditioner` can be used by the Krylov solvers of |MFEM|.
  See :ref:`petsc_linear_solvers`.
  
@@ -274,7 +274,7 @@ index d52c584b41..df9cf6b55d 100644
  --------------------------
  
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index fd848b883f..1927203ca0 100644
+index eb529c9c33..4cce106591 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -57,6 +57,7 @@ list(APPEND MFEMMGIS_SOURCES

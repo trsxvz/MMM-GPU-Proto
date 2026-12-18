@@ -1,7 +1,7 @@
 /*!
  * \file   mfront/src/GenericParallel/KokkosBackend.cxx
- * \brief  This file implements the Kokkos backend of the `generic-parallel`
- * interfaces
+ * \brief  This file implements the `kokkos` backend of the
+ * `generic-parallel` interfaces
  * \date   05/10/2026
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
  * reserved.
@@ -26,7 +26,12 @@ namespace mfront::generic_parallel {
 
   std::string KokkosBackend::getName() const { return "kokkos"; }
 
-  std::string KokkosBackend::getSourceFileExtension() const { return "cxx"; }
+  std::string KokkosBackend::getSourceFileExtension() const {
+    // C++ source, written with Kokkos: the compiler used to build Kokkos and
+    // its flags are given by the `cxx` compilation options (see the `kokkos`
+    // configuration)
+    return "cxx";
+  }  // end of getSourceFileExtension
 
   void KokkosBackend::writeSpecificIncludes(std::ostream& os,
                                             const Runtime r) const {
@@ -55,10 +60,10 @@ namespace mfront::generic_parallel {
            this->execution_space + ">";
   }  // end of getExecutionPolicyType
 
-  std::string KokkosBackend::getSharedDataCopy(const std::string_view getter,
-                                               const std::string_view) const {
+  std::string KokkosBackend::getSharedDataCopy(
+      const std::string_view getter, const std::string_view execution) const {
     return "mfront::gpb::kokkos::getSharedDataCopy<" + this->execution_space +
-           ", " + std::string{getter} + ">()";
+           ", " + std::string{getter} + ">(" + std::string{execution} + ")";
   }  // end of getSharedDataCopy
 
   KokkosBackend::~KokkosBackend() noexcept = default;

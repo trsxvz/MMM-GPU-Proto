@@ -142,31 +142,36 @@ namespace mfront::generic_parallel::raja {
 
   /*!
    * \brief kernel which is never launched: its attributes give the stack
-   * size required to apply a function at one point. RAJA does not increase
-   * the stack size of the threads, which is too small by default for some
-   * behaviours.
+   * size required by the kernel of RAJA applying a function object at the
+   * points of a range (see `RAJA::forall`).
+   *
+   * RAJA does not increase the stack size of the threads, which may be too
+   * small by default (see `gpu::ensureStackSize`), and gives no access to
+   * its kernels. As them, this kernel takes the function object by value
+   * and applies it at an index computed from the coordinates of the thread.
+   *
+   * \tparam Function: function object applied at one point by the loop
    */
   template <typename Function>
   __global__ void stackSizeProbe(const Function f) {
-    f(0);
+    f(blockDim.x * blockIdx.x + threadIdx.x);
   }  // end of stackSizeProbe
 
 #endif /* defined(RAJA_CUDA_ACTIVE) || defined(RAJA_HIP_ACTIVE) */
 
   /*!
    * \brief increase the stack size of the threads of the device if the
-   * given function, applied at one point with the given execution policy,
-   * requires it. Nothing is done if the execution policy is not one of CUDA
-   * or HIP.
+   * given function object, applied at the points of a range with the given
+   * execution policy, requires it (see `stackSizeProbe`). Nothing is done if
+   * the execution policy is not one of CUDA or HIP.
    * \return an error message, empty on success
+   * \tparam Function: function object applied at one point by the loop
    * \tparam ExecutionPolicy: execution policy
-   * \param[in] f: function applied at one point
    * \param[in] preserve: if true, the stack size is not modified, and an
    * error is returned if it is too small
    */
-  template <typename ExecutionPolicy, typename Function>
-  std::string ensureStackSize(const Function& f, const bool preserve) {
-    static_cast<void>(f);
+  template <typename Function, typename ExecutionPolicy>
+  std::string ensureStackSize(const bool preserve) {
     static_cast<void>(preserve);
 #if defined(RAJA_CUDA_ACTIVE) || defined(RAJA_HIP_ACTIVE)
     if constexpr (RAJA::type_traits::is_device_exec_policy<

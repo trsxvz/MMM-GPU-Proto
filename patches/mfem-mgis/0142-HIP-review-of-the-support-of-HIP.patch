@@ -1,4 +1,4 @@
-From 81b8463bbb3a1c57f68f9aecbe8f5c68199646d5 Mon Sep 17 00:00:00 2001
+From 8597f80f9d66842038826d38ef29ad0b8a172e82 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 16:37:15 +0200
 Subject: [PATCH] HIP: review of the support of HIP
@@ -149,7 +149,7 @@ index bd958ad861..d79d19d5dd 100644
        get_filename_component(_mfem_mgis_c1 "${CMAKE_HIP_COMPILER}" REALPATH)
        get_filename_component(_mfem_mgis_c2 "${_mfem_mgis_hip_clang}" REALPATH)
 diff --git a/docs/source/installation_guide/installation_guide.rst b/docs/source/installation_guide/installation_guide.rst
-index e3405b62f0..e14cbec682 100644
+index 10a7c25376..976797dbc3 100644
 --- a/docs/source/installation_guide/installation_guide.rst
 +++ b/docs/source/installation_guide/installation_guide.rst
 @@ -144,7 +144,8 @@ Both do nothing when ``MFEM`` is compiled neither with ``CUDA`` nor with
@@ -177,7 +177,7 @@ index b2c79b29b7..3b14092910 100644
  option :code:`enable-kokkos` initializes it with the option
  :code:`--kokkos` (see :doc:`../installation_guide/installation_guide`).
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index e37e84cadb..21e9006359 100644
+index 54d712410b..f623b2b160 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
 @@ -34,12 +34,8 @@ mfem_mgis_header(MFEMMGIS Behaviour.hxx)

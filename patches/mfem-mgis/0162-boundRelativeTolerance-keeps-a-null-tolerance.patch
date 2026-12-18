@@ -1,4 +1,4 @@
-From a042d2e13795a512dbc9402b037673df5f22e2e6 Mon Sep 17 00:00:00 2001
+From 16907f9086f679bdf24a88c19b181809857b2935 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 21:41:10 +0200
 Subject: [PATCH] boundRelativeTolerance keeps a null tolerance

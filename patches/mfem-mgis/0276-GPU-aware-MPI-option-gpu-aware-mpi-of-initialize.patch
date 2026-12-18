@@ -1,4 +1,4 @@
-From 1f44f379478848aa600f4b974a27c97392f50c39 Mon Sep 17 00:00:00 2001
+From b844be5d18cd62e334435a0aa34e547e8a7a5da7 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 25 Oct 2026 20:28:04 +0100
 Subject: [PATCH] GPU-aware MPI: option --gpu-aware-mpi of initialize
@@ -15,10 +15,10 @@ MFEM, hypre (if it computes on the GPU) and AmgX (communicator MPI_DIRECT) give 
  create mode 100644 tests/GPUAwareMPIOptionTest.cxx
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 4874f0b0d7..c8f9dc7fa5 100644
+index 89ae934138..9176aa0903 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -71,6 +71,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -124,6 +124,9 @@ for a detailed description of this version.
    `MFEM_MGIS_DEVICE`, `MFEM_MGIS_HYPRE_DEVICE_POOL_SIZE`,
    `MFEM_MGIS_HYPRE_ON_HOST` and `MFEM_MGIS_KOKKOS`);
    CMake options `enable-gpu-tests` and `enable-kokkos`
@@ -274,7 +274,7 @@ index c9f2eb3fa9..e70ba831a7 100644
      static bool use_petsc = false;
      static const char* petscrc_file = "";
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index eda3901f79..d2db457155 100644
+index a6c5e1a659..2ad323bb5b 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -121,6 +121,22 @@ if(MFEM_MGIS_HAVE_TFEL)
@@ -300,7 +300,7 @@ index eda3901f79..d2db457155 100644
    # linear solver override, given by the variable
    # MFEM_MGIS_LINEAR_SOLVER_OVERRIDE (sequential test) or by the option
    # --linear-solver-override (parallel test, with a preconditioner whose
-@@ -2228,8 +2244,14 @@ if(MFEM_MGIS_HAVE_AMGX AND enable-gpu-tests)
+@@ -2316,8 +2332,14 @@ if(MFEM_MGIS_HAVE_AMGX AND enable-gpu-tests)
      # parallel matrices on one process (uploaded as sequential matrices)
      add_test(NAME AmgXSolverTestP1-gpu
               COMMAND mpirun -n 1 ./AmgXSolverTest --parallel)
@@ -316,7 +316,7 @@ index eda3901f79..d2db457155 100644
    endif(MFEM_USE_MPI)
    # a deadlock fails quickly
    set_tests_properties(${amgx_tests} PROPERTIES RESOURCE_LOCK gpu TIMEOUT 300)
-@@ -2453,6 +2475,59 @@ else()
+@@ -2541,6 +2563,59 @@ else()
                         ENVIRONMENT MFEM_MGIS_KOKKOS=1)
  endif()
  

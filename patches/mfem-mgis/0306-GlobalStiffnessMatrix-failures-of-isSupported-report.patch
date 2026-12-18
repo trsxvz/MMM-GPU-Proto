@@ -1,4 +1,4 @@
-From 5cc2a539716691eed23e4d5734bd94734519ff68 Mon Sep 17 00:00:00 2001
+From 24923d6240c2e131241c90dffcd679a069566677 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 20 Nov 2026 18:10:00 +0100
 Subject: [PATCH] GlobalStiffnessMatrix: failures of isSupported reported, GPU
@@ -91,10 +91,10 @@ index 0aa246fcc4..7bbb8be820 100644
      }
      auto all = int{0};
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 835e5d0723..0eeecf5b0e 100644
+index b0cdf23dd4..122758855a 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1773,6 +1773,15 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1861,6 +1861,15 @@ if(MFEM_MGIS_HAVE_TFEL)
                             -P ${CMAKE_CURRENT_SOURCE_DIR}/GlobalStiffnessMatrixTest.cmake)
            set_tests_properties(GlobalStiffnessMatrixTest-np${_np}-${global_stiffness_matrix_test_device}-${_mpi}
                                 PROPERTIES RESOURCE_LOCK gpu)

@@ -1,4 +1,4 @@
-From f4d66149cea027b7ef47f87c34eece18c910b2b7 Mon Sep 17 00:00:00 2001
+From d1572782ae596f7ed662103900698703005348f8 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 14 Nov 2026 04:56:20 +0100
 Subject: [PATCH] Prediction by linear extrapolation of the previous time step
@@ -43,10 +43,10 @@ iterations on a plastic cube.
  create mode 100644 tests/LinearExtrapolationPredictionTest.cxx
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 8981a28a43..3764e4760e 100644
+index 27e2adee02..91f8de3b89 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -76,6 +76,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -129,6 +129,10 @@ for a detailed description of this version.
  - `LineSearch` option of the Newton solver and of the `NewtonK0` method:
    line search by backtracking on the norm of the residual
    (Eisenstat-Walker), disabled by default
@@ -58,7 +58,7 @@ index 8981a28a43..3764e4760e 100644
    cuDSS (`CuDSSSolver`); parameter `ReuseAnalysis` of `MUMPSSolver`;
    `AbsoluteTolerance` of the Krylov solvers of hypre; options of
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index 990e80a950..a92e611a63 100644
+index 4482abb17a..ecb15fa566 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
 @@ -150,6 +150,75 @@ The following operators are available:
@@ -138,10 +138,10 @@ index 990e80a950..a92e611a63 100644
  ================
  
 diff --git a/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx b/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx
-index 1891605aae..c138fc49c7 100644
+index 0ccb60304e..7d15ac3dea 100644
 --- a/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx
 +++ b/include/MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx
-@@ -104,7 +104,42 @@ namespace mfem_mgis {
+@@ -105,7 +105,42 @@ namespace mfem_mgis {
       * \note Although the wording explicitly refers to mechanics, this equation
       * applies to all physics.
       */
@@ -186,7 +186,7 @@ index 1891605aae..c138fc49c7 100644
  
    /*!
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index 800486e1e3..feb4a3af2c 100644
+index f5ad0a74be..caef40decc 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 @@ -12,6 +12,7 @@
@@ -197,7 +197,7 @@ index 800486e1e3..feb4a3af2c 100644
  #include <functional>
  #include <vector>
  #include "mfem/general/array.hpp"
-@@ -406,10 +407,25 @@ namespace mfem_mgis {
+@@ -427,10 +428,25 @@ namespace mfem_mgis {
       * \param[in, out] ctx: execution context
       * \param[in] t: time at the beginning of the time step
       * \param[in] dt: time increment
@@ -224,7 +224,7 @@ index 800486e1e3..feb4a3af2c 100644
      //! \brief underlying finite element discretization
      FiniteElementDiscretization fe_discretization;
      //! \brief list of Dirichlet boundary conditions
-@@ -429,6 +445,25 @@ namespace mfem_mgis {
+@@ -450,6 +466,25 @@ namespace mfem_mgis {
      mfem::Vector u0;
      //! \brief unknowns at the end of the time step
      mfem::Vector u1;
@@ -251,7 +251,7 @@ index 800486e1e3..feb4a3af2c 100644
      std::unique_ptr<AbstractNonLinearSolver> solver;
  #ifdef MFEM_MGIS_HAVE_PETSC
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 617281b871..d5dda83018 100644
+index 81b082787f..52f39d3e95 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -9,6 +9,7 @@
@@ -326,10 +326,10 @@ index 617281b871..d5dda83018 100644
    /*!
     * \brief post-processing defined by an std::function
     * \tparam parallel: boolean stating if the computations are performed in
-@@ -1053,6 +1111,12 @@ namespace mfem_mgis {
-   std::optional<real>
-   NonLinearEvolutionProblemImplementation<true>::computePrediction(
-       Context& ctx, const real t, const real dt) noexcept {
+@@ -1061,6 +1119,12 @@ namespace mfem_mgis {
+           "prediction is not supported when PETSc is used");
+     }
+ #endif /* MFEM_USE_PETSC */
 +    if (this->getPredictionPolicy().strategy ==
 +        PredictionStrategy::LINEAR_EXTRAPOLATION_PREDICTION) {
 +      // no linear system is solved
@@ -339,10 +339,10 @@ index 617281b871..d5dda83018 100644
      if (this->linear_solver.get() == nullptr) {
        return ctx.registerErrorMessage("linear solver not initialized");
      }
-@@ -1523,6 +1587,12 @@ namespace mfem_mgis {
-   std::optional<real>
-   NonLinearEvolutionProblemImplementation<false>::computePrediction(
-       Context& ctx, const real t, const real dt) noexcept {
+@@ -1542,6 +1606,12 @@ namespace mfem_mgis {
+           "prediction is not supported when PETSc is used");
+     }
+ #endif /* MFEM_USE_PETSC */
 +    if (this->getPredictionPolicy().strategy ==
 +        PredictionStrategy::LINEAR_EXTRAPOLATION_PREDICTION) {
 +      // no linear system is solved
@@ -353,7 +353,7 @@ index 617281b871..d5dda83018 100644
        return ctx.registerErrorMessage("linear solver not initialized");
      }
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 238ba16cb1..a0a8301ae2 100644
+index 92d9b1cc5c..65e3e4c990 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -309,6 +309,7 @@ namespace mfem_mgis {
@@ -398,7 +398,7 @@ index 238ba16cb1..a0a8301ae2 100644
      this->selectOptionalComputations();
      const auto success = [this, &ctx, t, dt] {
        if (this->initialization_phase) {
-@@ -822,9 +842,29 @@ namespace mfem_mgis {
+@@ -827,9 +847,29 @@ namespace mfem_mgis {
  
    void NonLinearEvolutionProblemImplementationBase::setPredictionPolicy(
        const PredictionPolicy& p) noexcept {
@@ -428,7 +428,7 @@ index 238ba16cb1..a0a8301ae2 100644
    PredictionPolicy
    NonLinearEvolutionProblemImplementationBase::getPredictionPolicy()
        const noexcept {
-@@ -835,6 +875,10 @@ namespace mfem_mgis {
+@@ -858,6 +898,10 @@ namespace mfem_mgis {
        Context& ctx, const real t, const real dt) noexcept {
      CatchTimeSection(ctx, "NLEPIB::solve");
      NonLinearResolutionOutput output;
@@ -439,7 +439,7 @@ index 238ba16cb1..a0a8301ae2 100644
      // phase of accesses on the host at the beginning of the resolution, for
      // the behaviours integrated on the host, also by the assembly of the
      // residual when PETSc is used, which does not call `integrate`; the
-@@ -851,8 +895,40 @@ namespace mfem_mgis {
+@@ -874,8 +918,40 @@ namespace mfem_mgis {
          return output;
        }
      }
@@ -472,7 +472,7 @@ index 238ba16cb1..a0a8301ae2 100644
 +        // residual of the default prediction. If this residual is null, the
 +        // default prediction is the solution and was not replaced.
 +        if ((*onorm > real{0}) &&
-+            (!this->solver->setReferenceResidualNorm(ctx, *onorm))) {
++            (!this->solver->setGlobalResidualReferenceNorm(ctx, *onorm))) {
 +          output.status = false;
 +          return output;
 +        }
@@ -483,10 +483,10 @@ index 238ba16cb1..a0a8301ae2 100644
          CatchTimeSection(ctx, "NLEPIB::computePrediction");
          return this->computePrediction(ctx, t, dt);
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 033cd81597..1c1fe10cbc 100644
+index 25ac36d840..594135e073 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1552,6 +1552,37 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1640,6 +1640,37 @@ if(MFEM_MGIS_HAVE_TFEL)
                           "${fixed_point_solver_test_kernels}")
    endforeach()
  

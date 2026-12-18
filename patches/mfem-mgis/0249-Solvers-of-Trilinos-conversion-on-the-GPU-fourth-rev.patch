@@ -1,4 +1,4 @@
-From 84d8c41d1387f39ae7ae2b937c368054319eba98 Mon Sep 17 00:00:00 2001
+From f7c531415cc854ef3b3b39c6297a89b4b9c7f2b8 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 16 Oct 2026 07:21:38 +0200
 Subject: [PATCH] Solvers of Trilinos: conversion on the GPU, fourth review

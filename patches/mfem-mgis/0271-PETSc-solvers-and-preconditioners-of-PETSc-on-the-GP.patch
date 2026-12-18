@@ -1,4 +1,4 @@
-From 2d49f0fd138fbd0e0ca1304844710fc39122e947 Mon Sep 17 00:00:00 2001
+From b86b40db0de59bf19879565a8b8307bb44ce6d4d Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 17 Oct 2026 18:54:52 +0200
 Subject: [PATCH] PETSc: solvers and preconditioners of PETSc on the GPU
@@ -132,10 +132,10 @@ index b3133369ea..43b458e78e 100644
  Without options, the defaults of PETSc apply: the GMRES solver restarted
  every 30 iterations, preconditioned by an incomplete LU factorization in
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index b38b642140..17402eee42 100644
+index e429c4e27a..4ddc4fdfb3 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -178,8 +178,10 @@ mfem-mgis can be given to :cxx:`PETScLinearSolver`, and
+@@ -223,8 +223,10 @@ mfem-mgis can be given to :cxx:`PETScLinearSolver`, and
  :cxx:`PETScPreconditioner` can be used by the Krylov solvers of |MFEM|.
  For the linear elasticity, with the unknowns ordered by vector dimension,
  the rigid body modes are given to the preconditioners of PETSc (GAMG).
@@ -813,10 +813,10 @@ index d2ea23f7ee..9f08f47f04 100644
    /*!
     * \brief rigid body modes of the unknowns of a finite element space,
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index f8e21603dd..bae1203c00 100644
+index 545070814a..1ca5c5c1b0 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -2145,7 +2145,8 @@ if(MFEM_USE_MPI AND MFEM_MGIS_HAVE_PETSC)
+@@ -2233,7 +2233,8 @@ if(MFEM_USE_MPI AND MFEM_MGIS_HAVE_PETSC)
    add_test(NAME PETScSolversTestP COMMAND mpirun -n 2 ./PETScSolversTest)
    set_tests_properties(PETScSolversTest PETScSolversTestP PROPERTIES
      FAIL_REGULAR_EXPRESSION "check failed")

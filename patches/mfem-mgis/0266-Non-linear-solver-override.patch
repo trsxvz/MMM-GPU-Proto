@@ -1,4 +1,4 @@
-From d608f53828005dfc61e9617b36dce9d3f52ee390 Mon Sep 17 00:00:00 2001
+From e830d3f797797320082e3508ce07606ffc714aeb Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 16 Oct 2026 20:55:53 +0200
 Subject: [PATCH] Non linear solver override
@@ -35,8 +35,8 @@ with the utilities of TFEL, which read the descriptions: without them, any
 description is refused with another message.
 ---
  docs/source/user_guide/linear_solvers.rst     |   5 +-
- .../user_guide/nonlinear_algorithms.rst       |  55 ++++++
- .../release_notes/release_notes-1.1.0.rst     |  24 +--
+ .../user_guide/nonlinear_algorithms.rst       |  58 +++++
+ .../release_notes/release_notes-1.1.0.rst     |  24 +-
  docs/source/user_guide/tutorial.rst           |   4 +-
  include/MFEMMGIS/Config.hxx                   |  14 +-
  .../NonLinearSolverFactory.hxx                |   4 +
@@ -44,15 +44,15 @@ description is refused with another message.
  src/Config.cxx                                |  30 ++-
  src/LinearSolverModules.cxx                   |  18 ++
  src/LinearSolverModules.hxx                   |   8 +
- ...onLinearEvolutionProblemImplementation.cxx |  78 +++++++-
- ...nearEvolutionProblemImplementationBase.cxx |  35 +++-
+ ...onLinearEvolutionProblemImplementation.cxx |  78 ++++++-
+ ...nearEvolutionProblemImplementationBase.cxx |  35 ++-
  src/NonLinearSolverFactory.cxx                |  29 ++-
- ...SolverOverride.cxx => SolverOverrides.cxx} | 184 ++++++++++++++----
- ...SolverOverride.hxx => SolverOverrides.hxx} |  99 ++++++++--
- tests/CMakeLists.txt                          |  98 +++++++++-
- 16 files changed, 581 insertions(+), 110 deletions(-)
- rename src/{LinearSolverOverride.cxx => SolverOverrides.cxx} (65%)
- rename src/{LinearSolverOverride.hxx => SolverOverrides.hxx} (53%)
+ ...SolverOverride.cxx => SolverOverrides.cxx} | 216 +++++++++++++++---
+ ...SolverOverride.hxx => SolverOverrides.hxx} | 102 +++++++--
+ tests/CMakeLists.txt                          |  98 +++++++-
+ 16 files changed, 619 insertions(+), 110 deletions(-)
+ rename src/{LinearSolverOverride.cxx => SolverOverrides.cxx} (60%)
+ rename src/{LinearSolverOverride.hxx => SolverOverrides.hxx} (52%)
 
 diff --git a/docs/source/user_guide/linear_solvers.rst b/docs/source/user_guide/linear_solvers.rst
 index 67d3a5605e..b3133369ea 100644
@@ -78,13 +78,13 @@ index 67d3a5605e..b3133369ea 100644
  Linear solvers
  ==============
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index a14e7c9787..5c29e2cb4f 100644
+index c22719ddbb..40e7b7fa50 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
-@@ -531,3 +531,58 @@ with or without line search, and its trust region method, give the
- solution of the Newton solver of mfem-mgis in its 9 iterations (8 on a
- GPU), the test checking the solution and the number of iterations within
- two.
+@@ -834,3 +834,61 @@ third iteration is reached:
+    convergence requires that all the processes agree. The side effects
+    of the criteria, e.g. the manipulation of the problem parameters,
+    are not synchronized and shall be consistent across the processes.
 +
 +.. _non_linear_solver_override:
 +
@@ -113,16 +113,19 @@ index a14e7c9787..5c29e2cb4f 100644
 +:cxx:`NonLinearSolver` parameter of the program are ignored). The
 +parameters which the program gives later by :cxx:`setSolverParameters` are
 +then given to the nonlinear solver override, its own options taking
-+precedence over the parameters of the same name. If it refuses them (the
-+parameters of the program may be specific to another nonlinear solver,
-+such as the :cxx:`StagnationRelativeTolerance` option of the Newton
-+solver), it only receives the parameters accepted by all the nonlinear
-+solvers (:cxx:`VerbosityLevel`, :cxx:`RelativeTolerance`,
++precedence over the parameters of the same name; the tolerances and the
++convergence criteria of the program are also replaced by the ones of these
++options when they are mutually exclusive (see `Convergence criteria`_). If
++it refuses them (the parameters of the program may be specific to another
++nonlinear solver, such as the :cxx:`StagnationRelativeTolerance` option of
++the Newton solver), it only receives the parameters accepted by all the
++nonlinear solvers (:cxx:`VerbosityLevel`, :cxx:`RelativeTolerance`,
 +:cxx:`AbsoluteTolerance`, :cxx:`MaximumNumberOfIterations`,
-+:cxx:`DiscardLinearSolverFailure`) and the parameters also given by its
-+options. The other parameters are ignored, and reported once on the output
-+of MFEM with the reason of the refusal: an invalid value of such a
-+parameter is thus reported, not raised. An invalid value of a parameter
++:cxx:`DiscardLinearSolverFailure`, :cxx:`ConvergenceCriterion`,
++:cxx:`ConvergenceCriteria`) and the parameters also given by its options.
++The other parameters are ignored, and reported once on the output of MFEM
++with the reason of the refusal: an invalid value of such a parameter is
++thus reported, not raised. An invalid value of a parameter
 +accepted by all the nonlinear solvers is refused, and the value of a
 +parameter also given by the options of the override is replaced by the one
 +of the override. The replacement of the nonlinear solver is reported too.
@@ -141,10 +144,10 @@ index a14e7c9787..5c29e2cb4f 100644
 +parallel (:cxx:`SNES`) is refused at the construction of a sequential
 +problem.
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index 17792a749d..b38b642140 100644
+index a3799bde06..e429c4e27a 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -135,17 +135,19 @@ message. The available linear solvers and preconditioners are listed in
+@@ -180,17 +180,19 @@ message. The available linear solvers and preconditioners are listed in
  :ref:`linear_solvers`; the solvers of each library are registered by a
  module (see :ref:`linear_solver_modules`).
  
@@ -245,7 +248,7 @@ index b950630740..b7cce303e0 100644
     private:
      //! \brief default constructor
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index d179eab0c8..569101911f 100644
+index 964828e298..b3b0d14d0d 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -27,7 +27,7 @@ list(APPEND MFEMMGIS_SOURCES
@@ -257,7 +260,7 @@ index d179eab0c8..569101911f 100644
    BehaviourIntegratorBase.cxx
    BehaviourIntegratorFactory.cxx
    MatrixFreeTangentOperator.cxx
-@@ -205,7 +205,7 @@ list(APPEND MFEMMGIS_SOURCES
+@@ -209,7 +209,7 @@ list(APPEND MFEMMGIS_SOURCES
    Batch/Faltus.cxx
    Batch/GlobalStiffnessMatrix.cxx)
  
@@ -266,7 +269,7 @@ index d179eab0c8..569101911f 100644
  # before the library, whose installed configuration finds them for the
  # projects using the static library)
  set(MFEM_MGIS_HAVE_TFEL_UTILITIES OFF)
-@@ -218,7 +218,7 @@ if(MGIS_HAVE_TFEL)
+@@ -222,7 +222,7 @@ if(MGIS_HAVE_TFEL)
      set(MFEM_MGIS_HAVE_TFEL_UTILITIES ON)
    endif()
  endif()
@@ -389,7 +392,7 @@ index 869ef7425c..7897499cfd 100644
    /*!
     * \brief register a linear solver or a preconditioner in a factory, a
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index d9ee9e808f..4c0dd87326 100644
+index 091b48ba43..f6c9727067 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -41,10 +41,74 @@
@@ -488,7 +491,7 @@ index d9ee9e808f..4c0dd87326 100644
        this->petsc_solver = std::make_unique<mfem::PetscNonlinearSolver>(
            this->getFiniteElementSpace().GetComm(), *this);
        this->petsc_solver->iterative_mode = true;
-@@ -1426,7 +1496,11 @@ namespace mfem_mgis {
+@@ -1437,7 +1507,11 @@ namespace mfem_mgis {
      if (this->mgis_integrator != nullptr) {
        this->AddDomainIntegrator(this->mgis_integrator);
      }
@@ -502,7 +505,7 @@ index d9ee9e808f..4c0dd87326 100644
              p, NonLinearEvolutionProblemImplementationBase::NonLinearSolver)) {
        const auto [n, params] = extractFactoryArgument(
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 66023150af..11799735e6 100644
+index 080c5bbc6b..cfe3775150 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -25,6 +25,7 @@
@@ -621,10 +624,10 @@ index 10537f1c7f..c343ec0aa8 100644
  }  // end of namespace mfem_mgis
 \ No newline at end of file
 diff --git a/src/LinearSolverOverride.cxx b/src/SolverOverrides.cxx
-similarity index 65%
+similarity index 60%
 rename from src/LinearSolverOverride.cxx
 rename to src/SolverOverrides.cxx
-index cd4f53d1ee..a37676c4f1 100644
+index cd4f53d1ee..ddb1a9ed47 100644
 --- a/src/LinearSolverOverride.cxx
 +++ b/src/SolverOverrides.cxx
 @@ -1,14 +1,15 @@
@@ -799,7 +802,7 @@ index cd4f53d1ee..a37676c4f1 100644
  
  #endif /* MFEM_USE_MPI */
  
-@@ -294,33 +333,103 @@ namespace mfem_mgis::internals {
+@@ -294,33 +333,135 @@ namespace mfem_mgis::internals {
      return getPreconditionerOverrideStorage();
    }  // end of getPreconditionerOverride
  
@@ -821,15 +824,45 @@ index cd4f53d1ee..a37676c4f1 100644
 +    }
 +  }  // end of reportNonLinearSolverOverride
 +
++  /*!
++   * \return true if a parameter of the program configures the convergence
++   * criteria in a way which is mutually exclusive with the one chosen by the
++   * options of the non linear solver override (tolerances of the default
++   * criterion, `ConvergenceCriterion` or `ConvergenceCriteria`)
++   * \param[in] n: name of the parameter
++   * \param[in] options: options of the non linear solver override
++   */
++  static bool isExcludedByConvergenceOptions(const std::string_view n,
++                                             const Parameters& options) {
++    if ((n == "RelativeTolerance") || (n == "AbsoluteTolerance")) {
++      return contains(options, "ConvergenceCriterion") ||
++             contains(options, "ConvergenceCriteria");
++    }
++    if ((n == "ConvergenceCriterion") || (n == "ConvergenceCriteria")) {
++      return contains(options, "RelativeTolerance") ||
++             contains(options, "AbsoluteTolerance") ||
++             contains(options, n == "ConvergenceCriterion"
++                                   ? "ConvergenceCriteria"
++                                   : "ConvergenceCriterion");
++    }
++    return false;
++  }  // end of isExcludedByConvergenceOptions
++
 +  Parameters mergeNonLinearSolverOverrideOptions(const Parameters& p) {
-+    auto merged = p;
 +    const auto& o = getNonLinearSolverOverride();
-+    if (o.has_value()) {
-+      // the other options of the override were applied when it was built
-+      for (const auto& [n, v] : o->options) {
-+        if (contains(p, n)) {
-+          merged.replaceOrInsert(n, v);
-+        }
++    if (!o.has_value()) {
++      return p;
++    }
++    auto merged = Parameters{};
++    for (const auto& [n, v] : p) {
++      if (!isExcludedByConvergenceOptions(n, o->options)) {
++        merged.insert(may_throw, n, v);
++      }
++    }
++    // the other options of the override were applied when it was built
++    for (const auto& [n, v] : o->options) {
++      if (contains(p, n)) {
++        merged.replaceOrInsert(n, v);
 +      }
 +    }
 +    return merged;
@@ -839,6 +872,8 @@ index cd4f53d1ee..a37676c4f1 100644
 +  splitNonLinearSolverParameters(const Parameters& p) {
 +    auto common = getIterativeSolverParametersList();
 +    common.push_back("DiscardLinearSolverFailure");
++    common.push_back("ConvergenceCriterion");
++    common.push_back("ConvergenceCriteria");
 +    const auto& o = getNonLinearSolverOverride();
 +    auto r = std::pair<Parameters, std::vector<std::string>>{};
 +    for (const auto& [n, v] : p) {
@@ -913,7 +948,7 @@ index cd4f53d1ee..a37676c4f1 100644
      } catch (...) {
      }
    }  // end of reportPreconditionerOverride
-@@ -330,7 +439,12 @@ namespace mfem_mgis::internals {
+@@ -330,7 +471,12 @@ namespace mfem_mgis::internals {
      const auto& ls = getLinearSolverOverride();
      auto r = std::pair<std::string, Parameters>{n, p};
      if (ls.has_value()) {
@@ -928,10 +963,10 @@ index cd4f53d1ee..a37676c4f1 100644
      }
      const auto& pc = getPreconditionerOverride();
 diff --git a/src/LinearSolverOverride.hxx b/src/SolverOverrides.hxx
-similarity index 53%
+similarity index 52%
 rename from src/LinearSolverOverride.hxx
 rename to src/SolverOverrides.hxx
-index 0e6a3d5e29..4b5037df61 100644
+index 0e6a3d5e29..56f7d7a26b 100644
 --- a/src/LinearSolverOverride.hxx
 +++ b/src/SolverOverrides.hxx
 @@ -1,18 +1,20 @@
@@ -1019,7 +1054,7 @@ index 0e6a3d5e29..4b5037df61 100644
  #endif /* MFEM_USE_MPI */
    /*!
     * \return the linear solver which replaces the linear solvers of the non
-@@ -108,8 +122,53 @@ namespace mfem_mgis::internals {
+@@ -108,8 +122,56 @@ namespace mfem_mgis::internals {
    [[nodiscard]] const std::optional<FactoryArgumentOverride>&
    getPreconditionerOverride() noexcept;
    /*!
@@ -1042,7 +1077,9 @@ index 0e6a3d5e29..4b5037df61 100644
 +   * \return the parameters given by the program to its non linear solver
 +   * (`setSolverParameters`), the options of the non linear solver override
 +   * taking precedence over the parameters of the same name (its other
-+   * options were applied when it was built)
++   * options were applied when it was built). The tolerances and the
++   * convergence criteria of the program are also replaced by the ones of the
++   * options of the override when they are mutually exclusive.
 +   * \param[in] p: parameters of the program
 +   */
 +  [[nodiscard]] Parameters mergeNonLinearSolverOverrideOptions(
@@ -1050,9 +1087,10 @@ index 0e6a3d5e29..4b5037df61 100644
 +  /*!
 +   * \return the parameters accepted by all the non linear solvers
 +   * (`VerbosityLevel`, `RelativeTolerance`, `AbsoluteTolerance`,
-+   * `MaximumNumberOfIterations`, `DiscardLinearSolverFailure`) and the ones
-+   * also given by the options of the non linear solver override, then the
-+   * names of the other parameters
++   * `MaximumNumberOfIterations`, `DiscardLinearSolverFailure`,
++   * `ConvergenceCriterion`, `ConvergenceCriteria`) and the ones also given by
++   * the options of the non linear solver override, then the names of the
++   * other parameters
 +   * \param[in] p: parameters given by the program to its non linear solver
 +   */
 +  [[nodiscard]] std::pair<Parameters, std::vector<std::string>>
@@ -1075,14 +1113,14 @@ index 0e6a3d5e29..4b5037df61 100644
     * \param[in] replaced: description of the replaced linear solver
     */
    void reportLinearSolverOverride(std::string_view replaced) noexcept;
-@@ -126,4 +185,4 @@ namespace mfem_mgis::internals {
+@@ -126,4 +188,4 @@ namespace mfem_mgis::internals {
  
  }  // end of namespace mfem_mgis::internals
  
 -#endif /* LIB_MFEM_MGIS_SRC_LINEARSOLVEROVERRIDE_HXX */
 +#endif /* LIB_MFEM_MGIS_SRC_SOLVEROVERRIDES_HXX */
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 0c2f50fa69..83b393a683 100644
+index 45d139b47d..ac86f5090d 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -205,6 +205,35 @@ if(MFEM_MGIS_HAVE_TFEL)
@@ -1184,7 +1222,7 @@ index 0c2f50fa69..83b393a683 100644
  
    # ImposedPressureTest2 executable
    add_test_executable(ImposedPressureTest2)
-@@ -1553,12 +1631,22 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1641,12 +1719,22 @@ if(MFEM_MGIS_HAVE_TFEL)
      add_execution_settings_refusal_test(
        preconditioner-override "invalid preconditioner override"
        --preconditioner-override "{Name: \"HypreBoomerAMG\", Unknown: 1}")

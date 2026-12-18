@@ -5,17 +5,23 @@
  * \date   13/10/2020
  */
 
+#include <algorithm>
+#include <cmath>
+#include <tuple>
 #include <span>
 #include <algorithm>
 #include <cstddef>
 #include <limits>
 #include <utility>
+#include <vector>
 #include <variant>
 #include "mfem/general/device.hpp"
 #include "MGIS/Raise.hxx"
 #include "MGIS/Behaviour/Behaviour.hxx"
 #include "MGIS/Behaviour/Integrate.hxx"
 #include "MGIS/Behaviour/BehaviourDataView.hxx"
+#include "MGIS/Behaviour/Variable.hxx"
+#include "mfem/linalg/operator.hpp"
 #include "MGIS/Behaviour/MaterialDataView.hxx"
 #include "MGIS/Behaviour/MaterialStateManager.hxx"
 #include "MFEMMGIS/Batch/MFEMFieldOperations.hxx"
@@ -1373,6 +1379,218 @@ namespace mfem_mgis {
       const noexcept {
     return false;
   }  // end of requiresCurrentSolutionForJacobianAssembly
+
+  bool BehaviourIntegratorBase::canComputeReferenceElementaryResidualNorm()
+      const noexcept {
+    return isValid(this->reference_thermodynamic_force_amplitudes);
+  }  // end of canComputeReferenceElementaryResidualNorm
+
+  bool BehaviourIntegratorBase::setReferenceThermodynamicForceAmplitudes(
+      Context& ctx, const std::map<std::string, real>& amplitudes) noexcept {
+    if (amplitudes.empty()) {
+      return ctx.registerErrorMessage(
+          "at least one reference thermodynamic force amplitude must be "
+          "provided");
+    }
+    for (const auto& [n, amplitude] : amplitudes) {
+      if (amplitude <= real{}) {
+        return ctx.registerErrorMessage(
+            "the reference amplitude of the thermodynamic force '" + n +
+            "' must be positive");
+      }
+      if (!mgis::behaviour::contains(this->b.thermodynamic_forces, n)) {
+        return ctx.registerErrorMessage(
+            "the behaviour does not declare a thermodynamic force named '" + n +
+            "'");
+      }
+    }
+    this->reference_thermodynamic_force_amplitudes = amplitudes;
+    return true;
+  }  // end of setReferenceThermodynamicForceAmplitudes
+
+  /*!
+   * \brief rotate the thermodynamic forces of some points from the material
+   * frame to the global frame, where the computations of the behaviour can be
+   * made (see `Material::computeThermodynamicForcesInGlobalFrame`)
+   * \param[out] d: thermodynamic forces in the global frame, point by point
+   * \param[in] b: behaviour
+   * \param[in] o: thermodynamic forces in the material frame, point by point
+   * \param[in] r: rotation matrices of the points
+   * \param[in] np: number of points
+   * \param[in] nc: number of components of the thermodynamic forces
+   */
+  static void rotateThermodynamicForcesOfPoints(mfem::Vector& d,
+                                                const Behaviour& b,
+                                                const mfem::Vector& o,
+                                                const mfem::Vector& r,
+                                                const size_type np,
+                                                const size_type nc) {
+    const auto host = mgis::behaviour::isMemoryLocationAccessible(
+        b, mgis::MemoryLocation::HOST);
+    const auto l =
+        host ? mgis::MemoryLocation::HOST : getDeviceMemoryLocation();
+    const auto size = static_cast<std::size_t>(np) * nc;
+    mgis::behaviour::rotateThermodynamicForces(
+        mgis::makePointByPointFieldView(
+            std::span<real>(host ? d.HostWrite() : d.Write(), size), np, nc,
+            nc),
+        b,
+        mgis::makePointByPointFieldView(
+            std::span<const real>(host ? o.HostRead() : o.Read(), size), np, nc,
+            nc),
+        mgis::makePointByPointFieldView(
+            std::span<const real>(host ? r.HostRead() : r.Read(),
+                                  9 * static_cast<std::size_t>(np)),
+            np, 9, 9),
+        l);
+  }  // end of rotateThermodynamicForcesOfPoints
+
+  std::optional<real>
+  BehaviourIntegratorBase::computeReferenceElementaryResidualNorm(
+      Context& ctx,
+      const mfem::FiniteElement& e,
+      mfem::ElementTransformation& tr) noexcept {
+    if (!this->canComputeReferenceElementaryResidualNorm()) {
+      std::ignore = ctx.registerErrorMessage(
+          "no reference thermodynamic force amplitude has been set");
+      return {};
+    }
+    const auto& ir = this->getIntegrationRule(e, tr);
+    const auto& qspace = this->getPartialQuadratureSpace();
+    const auto stride =
+        static_cast<size_type>(this->s1.thermodynamic_forces_stride);
+    const auto eoffset = static_cast<size_type>(qspace.getOffset(tr.ElementNo));
+    const auto nq = static_cast<size_type>(ir.GetNPoints());
+    const auto& amplitudes = *(this->reference_thermodynamic_force_amplitudes);
+    // amplitude associated with each component of the thermodynamic forces
+    std::vector<real> component_amplitudes(stride);
+    auto offset = size_type{};
+    for (const auto& f : this->b.thermodynamic_forces) {
+      const auto ofsize =
+          mgis::behaviour::getVariableSize(ctx, f, this->b.hypothesis);
+      if (isInvalid(ofsize)) {
+        std::ignore = ctx.registerErrorMessage(
+            "the behaviour integrator is unable to compute the size of the "
+            "thermodynamic force '" +
+            f.name + "'");
+        return {};
+      }
+      // a thermodynamic force whose reference amplitude has not been provided
+      // does not contribute to the reference load families: its components
+      // are set to zero
+      const auto oamp = amplitudes.find(f.name);
+      const auto amplitude = oamp != amplitudes.end() ? oamp->second : real{};
+      if (offset + *ofsize > stride) {
+        std::ignore = ctx.registerErrorMessage(
+            "the sum of the sizes of the thermodynamic forces exceeds the "
+            "stride of the thermodynamic forces");
+        return {};
+      }
+      for (auto i = size_type{}; i != *ofsize; ++i) {
+        component_amplitudes[offset++] = amplitude;
+      }
+    }
+    if (offset != stride) {
+      std::ignore = ctx.registerErrorMessage(
+          "the sum of the sizes of the thermodynamic forces does not match "
+          "the stride of the thermodynamic forces");
+      return {};
+    }
+    auto norm = real{};
+    try {
+      // the thermodynamic forces are modified, then restored, on the host
+      this->synchronizeOnHost();
+      const auto size = static_cast<std::size_t>(nq) * stride;
+      // thermodynamic forces at the integration points of the element
+      const auto thforces = mgis::getPoints(
+          mgis::behaviour::getThermodynamicForcesView(this->s1), eoffset, nq);
+      // the inner forces of some orthotropic behaviours are computed from the
+      // thermodynamic forces in the global frame, kept for all the points (see
+      // `getRotatedThermodynamicForces`): the ones of the points of the
+      // element are modified, then restored, too
+      const auto rotated = this->updateRotatedThermodynamicForces();
+      auto global_thforces = mgis::FieldView<real>{};
+      auto matrices = mfem::Vector{};
+      if (rotated) {
+        auto& v = this->wks.rotated_thermodynamic_forces;
+        global_thforces = mgis::getPoints(
+            mgis::makeFieldView(
+                std::span<real>(v.HostReadWrite(),
+                                static_cast<std::size_t>(v.Size())),
+                this->layout.thermodynamic_forces,
+                static_cast<size_type>(this->n), stride),
+            eoffset, nq);
+        matrices.SetSize(static_cast<int>(9 * nq));
+        auto* const m = matrices.HostWrite();
+        for (auto q = size_type{}; q != nq; ++q) {
+          const auto r = this->getRotationMatrixAtIntegrationPoint(eoffset + q);
+          std::copy(r.begin(), r.end(), m + 9 * q);
+        }
+      }
+      auto copy = [nq, stride](auto&& d, const auto& o) {
+        for (auto q = size_type{}; q != nq; ++q) {
+          for (auto j = size_type{}; j != stride; ++j) {
+            d(q, j) = o(q, j);
+          }
+        }
+      };
+      auto make_view = [nq, stride, size](std::vector<real>& v) {
+        v.resize(size);
+        return mgis::makePointByPointFieldView(std::span<real>(v), nq, stride,
+                                               stride);
+      };
+      auto saved = std::vector<real>{};
+      auto global_saved = std::vector<real>{};
+      const auto saved_view = make_view(saved);
+      const auto global_saved_view = make_view(global_saved);
+      copy(saved_view, thforces);
+      if (rotated) {
+        copy(global_saved_view, global_thforces);
+      }
+      auto restore = [&]() noexcept {
+        copy(thforces, saved_view);
+        if (rotated) {
+          copy(global_thforces, global_saved_view);
+        }
+      };
+      try {
+        // reference load families: the k-th component of the thermodynamic
+        // forces is set to the reference amplitude associated with this
+        // component and the others are set to zero
+        auto loads = mfem::Vector(static_cast<int>(size));
+        auto global_loads = mfem::Vector(static_cast<int>(size));
+        auto elt_forces = mfem::Vector{};
+        for (auto k = size_type{}; k != stride; ++k) {
+          const auto load = mgis::makePointByPointFieldView(
+              std::span<real>(loads.HostWrite(), size), nq, stride, stride);
+          for (auto q = size_type{}; q != nq; ++q) {
+            for (auto j = size_type{}; j != stride; ++j) {
+              load(q, j) = (k == j) ? component_amplitudes[k] : real{};
+            }
+          }
+          copy(thforces, load);
+          if (rotated) {
+            rotateThermodynamicForcesOfPoints(global_loads, this->b, loads,
+                                              matrices, nq, stride);
+            copy(global_thforces,
+                 mgis::makePointByPointFieldView(
+                     std::span<const real>(global_loads.HostRead(), size), nq,
+                     stride, stride));
+          }
+          this->computeInnerForces(elt_forces, e, tr);
+          norm += std::sqrt(mfem::InnerProduct(elt_forces, elt_forces));
+        }
+      } catch (...) {
+        restore();
+        throw;
+      }
+      restore();
+    } catch (...) {
+      std::ignore = registerExceptionInErrorBacktrace(ctx);
+      return {};
+    }
+    return norm;
+  }  // end of BehaviourIntegratorBase::computeReferenceElementaryResidualNorm
 
   BehaviourIntegratorBase::~BehaviourIntegratorBase() = default;
 

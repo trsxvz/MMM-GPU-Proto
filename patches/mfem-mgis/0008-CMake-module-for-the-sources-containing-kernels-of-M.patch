@@ -1,4 +1,4 @@
-From 6b4f1da261df41942749d32aff8ead47bd769bd6 Mon Sep 17 00:00:00 2001
+From 708fc6c6461ec0ee4787b0af620202c3d9417bde Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 13:58:04 +0200
 Subject: [PATCH] CMake: module for the sources containing kernels of MFEM
@@ -365,10 +365,10 @@ index 7a8a9fa252..9a38c60160 100644
  if (NOT TARGET mgis::MFrontGenericInterface)
    set(_MGIS_MODULE_PATH "@MFrontGenericInterface_DIR@")
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 069ff51c03..700de80173 100644
+index d78efc34ef..08c101cee8 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -770,37 +770,47 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -858,37 +858,47 @@ if(MFEM_MGIS_HAVE_TFEL)
          "$<TARGET_FILE:BehaviourTest>")
    endif()
  

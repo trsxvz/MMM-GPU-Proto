@@ -1,9 +1,10 @@
-From d3c44b92cb4906eff6fa4ee1f4d2bdb8023f01d5 Mon Sep 17 00:00:00 2001
+From 23fdb67a112f438223e059f42fc40df6682db7dc Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 21 Nov 2026 08:23:08 +0100
 Subject: [PATCH] Stiffness matrices on a device: number of nodes per thread of
  the kernel as a variable of the namespace, which clang (HIP) can use as the
  size of an array of the kernel
+
 ---
  src/Batch/StiffnessMatricesKernels.cxx | 35 +++++++++++++++++---------
  1 file changed, 23 insertions(+), 12 deletions(-)

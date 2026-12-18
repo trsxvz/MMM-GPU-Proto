@@ -1,4 +1,4 @@
-From ae412c89d63b50e50f75ae3bf1b7fa346abec8e0 Mon Sep 17 00:00:00 2001
+From 0066aace13e5b9f65d09cdd3d0d897fe074e3291 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 21 Nov 2026 00:28:08 +0100
 Subject: [PATCH] Stiffness matrices on a device: products K B computed once

@@ -1,4 +1,4 @@
-From 8c6815c0057a228f08e99f430e91ab1f064c2bac Mon Sep 17 00:00:00 2001
+From ace1bb8bfc91502c7a19c7c8cae258396629a60e Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 2 Dec 2026 18:23:22 +0100
 Subject: [PATCH] Polycrystal: iterations of the fixed point tests in float
@@ -17,7 +17,7 @@ of the iteration 3 in double as before.
  1 file changed, 12 insertions(+), 3 deletions(-)
 
 diff --git a/polycrystal/CMakeLists.txt b/polycrystal/CMakeLists.txt
-index b398c376..20edb507 100755
+index b398c37..20edb50 100755
 --- a/polycrystal/CMakeLists.txt
 +++ b/polycrystal/CMakeLists.txt
 @@ -172,7 +172,16 @@ set_tests_properties(UniaxialPolycrystalTest-MaximumIterations PROPERTIES
@@ -57,5 +57,5 @@ index b398c376..20edb507 100755
  # the acceleration requires the FixedPoint non linear solver (the unknown
  # accelerations and options are refused by mfem-mgis, whose tests check it)
 -- 
-2.34.1
+2.43.0
 

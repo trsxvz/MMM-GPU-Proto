@@ -1,4 +1,4 @@
-From 21a07fdf1345a09a767cbad12ad9596ac51b867d Mon Sep 17 00:00:00 2001
+From d8e15ed5f936c76e471c9138b690d6eaa4f15787 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 21:44:47 +0200
 Subject: [PATCH] Kernels: pattern of the tangent operator built from the
@@ -376,7 +376,7 @@ index b117c1dc6b..ab765e3abc 100644
        return false;
      }
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 0bff23e114..fd29bee420 100644
+index 9d4177c12d..0e6a585c73 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -439,19 +439,25 @@ namespace mfem_mgis {
@@ -409,7 +409,7 @@ index 0bff23e114..fd29bee420 100644
      raiseOnFailureOnAnyProcess(fed, ctx, success,
                                 "computation of the tangent operator");
    }  // end of assembleStiffnessMatrixByKernels
-@@ -571,14 +577,13 @@ namespace mfem_mgis {
+@@ -582,14 +588,13 @@ namespace mfem_mgis {
      }
      const auto only_mfem_mgis =
          isTheOnlyIntegrator(*this, this->mgis_integrator);
@@ -429,7 +429,7 @@ index 0bff23e114..fd29bee420 100644
        auto* const pfes = this->ParFESpace();
        this->pGrad.Clear();
        mfem::OperatorHandle dA(this->pGrad.Type());
-@@ -599,17 +604,11 @@ namespace mfem_mgis {
+@@ -610,17 +615,11 @@ namespace mfem_mgis {
        }
        return *(this->pGrad.Ptr());
      }
@@ -452,7 +452,7 @@ index 0bff23e114..fd29bee420 100644
      return mfem_mgis::NonlinearForm<true>::GetGradient(u);
    }  // end of GetGradient
  
-@@ -899,11 +898,10 @@ namespace mfem_mgis {
+@@ -921,11 +920,10 @@ namespace mfem_mgis {
      }
      const auto only_mfem_mgis =
          isTheOnlyIntegrator(*this, this->mgis_integrator);
@@ -466,7 +466,7 @@ index 0bff23e114..fd29bee420 100644
        // as `mfem::NonlinearForm::GetGradient`, the elimination of the
        // essential degrees of freedom giving the same result as
        // `EliminateRowCol`, the pattern of the matrix being symmetric
-@@ -925,13 +923,9 @@ namespace mfem_mgis {
+@@ -947,13 +945,9 @@ namespace mfem_mgis {
        static_cast<void>(mGrad->HostReadData());
        return *mGrad;
      }

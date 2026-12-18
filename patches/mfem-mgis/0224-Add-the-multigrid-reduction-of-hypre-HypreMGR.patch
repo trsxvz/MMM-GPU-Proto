@@ -1,4 +1,4 @@
-From 537c0f5428e1d22001a2d655f1d3e235de1dcf7b Mon Sep 17 00:00:00 2001
+From 8fa7901b2267ef96e1565729859e2fde9e214013 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 13:01:41 +0200
 Subject: [PATCH] Add the multigrid reduction of hypre (HypreMGR)
@@ -125,10 +125,10 @@ index 80ad8b9053..51f4513d28 100644
  
  Linear solvers and preconditioners of PETSc
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index a312e5a32e..ff6191852f 100644
+index 6e620c191d..ec1741b9dd 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -169,9 +169,11 @@ Solvers and preconditioners of hypre
+@@ -214,9 +214,11 @@ Solvers and preconditioners of hypre
  
  The BiCGSTAB, COGMRES and LGMRES Krylov solvers of hypre, its hybrid
  solver (diagonal scaling, then BoomerAMG when the convergence is slow),
@@ -532,10 +532,10 @@ index 5746c40d5e..d398245b58 100644
  
  #endif /* MFEM_USE_MPI */
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 907995f9d9..cce18d3d26 100644
+index f6ce790510..5e1f5ed86c 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1813,6 +1813,30 @@ if(((MFEM_USE_CUDA STREQUAL "YES") OR (MFEM_USE_HIP STREQUAL "YES")) AND
+@@ -1901,6 +1901,30 @@ if(((MFEM_USE_CUDA STREQUAL "YES") OR (MFEM_USE_HIP STREQUAL "YES")) AND
      FAIL_REGULAR_EXPRESSION "check failed" RESOURCE_LOCK gpu TIMEOUT 300)
  endif()
  

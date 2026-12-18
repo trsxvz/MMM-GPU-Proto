@@ -1,4 +1,4 @@
-From 4d12cb90d871a4785e65e52d0de99416b85828cd Mon Sep 17 00:00:00 2001
+From dfcce58c1f934906faa44e90d1f8d68ec5224f6f Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 9 Nov 2026 23:12:31 +0100
 Subject: [PATCH] Material managers: one layout per array
@@ -44,13 +44,13 @@ differ. Python bindings: both layout structures are exposed.
  .../MGIS/Behaviour/MaterialDataManager.hxx    | 112 ++++++++++--
  .../Behaviour/MaterialFunctionManager.hxx     |  88 ++++-----
  .../Behaviour/MaterialFunctionManager.ixx     | 172 ++++++++----------
- .../MGIS/Behaviour/MaterialStateManager.hxx   | 115 +++++++++---
+ .../MGIS/Behaviour/MaterialStateManager.hxx   | 117 +++++++++---
  src/FiniteStrainSupport.cxx                   |   7 +-
  src/Integrate.cxx                             |  45 ++++-
  src/MaterialDataManager.cxx                   |  17 +-
  src/MaterialDataView.cxx                      |  22 +--
  src/MaterialStateManager.cxx                  | 113 +++++++-----
- 17 files changed, 520 insertions(+), 278 deletions(-)
+ 17 files changed, 521 insertions(+), 279 deletions(-)
 
 diff --git a/bindings/c/include/MGIS/Behaviour/MaterialDataManager.h b/bindings/c/include/MGIS/Behaviour/MaterialDataManager.h
 index 625da3aa..6b43eb98 100644
@@ -137,7 +137,7 @@ index 3d0f0b13..a5ee978c 100644
             : MGIS_BV_COMPONENT_BY_COMPONENT;
    return mgis_report_success();
 diff --git a/bindings/python/src/MaterialDataManager.cxx b/bindings/python/src/MaterialDataManager.cxx
-index 8fad71a0..b3c4232e 100644
+index 8342b328..2c08b43d 100644
 --- a/bindings/python/src/MaterialDataManager.cxx
 +++ b/bindings/python/src/MaterialDataManager.cxx
 @@ -13,6 +13,7 @@
@@ -148,14 +148,18 @@ index 8fad71a0..b3c4232e 100644
  #include <pybind11/stl.h>
  #include "MGIS/Python/NumPySupport.hxx"
  #include "MGIS/Behaviour/Behaviour.hxx"
-@@ -78,9 +79,26 @@ void declareMaterialDataManager(pybind11::module_& m) {
+@@ -111,6 +112,7 @@ void declareMaterialDataManager(pybind11::module_& m) {
    using mgis::behaviour::Behaviour;
    using mgis::behaviour::MaterialDataManager;
    using mgis::behaviour::MaterialDataManagerInitializer;
 +  using mgis::behaviour::MaterialDataManagerLayout;
+   using mgis::behaviour::UpdateArguments;
    // pointers to free functions to disambiguate the function resolution
    void (*ptr_update)(MaterialDataManager&) = &mgis::behaviour::update;
-   void (*ptr_revert)(MaterialDataManager&) = &mgis::behaviour::revert;
+@@ -125,6 +127,22 @@ void declareMaterialDataManager(pybind11::module_& m) {
+                     &UpdateArguments::zero_tangent_operator_blocks,
+                     "boolean stating if the tangent operator blocks must be "
+                     "zeroed");
 +  // layouts of the arrays of a material data manager
 +  pybind11::class_<MaterialDataManagerLayout>(m, "MaterialDataManagerLayout")
 +      .def(pybind11::init<>())
@@ -175,19 +179,19 @@ index 8fad71a0..b3c4232e 100644
    // exporting the MaterialDataManager class
    pybind11::class_<MaterialDataManagerInitializer>(
        m, "MaterialDataManagerInitializer")
-@@ -93,7 +111,9 @@ void declareMaterialDataManager(pybind11::module_& m) {
-                     "initializer of the state at the end of the time step "
-                     "(the arrays bound through it must be kept alive by the "
-                     "caller)")
+@@ -134,7 +152,9 @@ void declareMaterialDataManager(pybind11::module_& m) {
+                     "step")
+       .def_readonly("s1", &MaterialDataManagerInitializer::s1,
+                     "initializer of the state at the end of the time step")
 -      .def_readwrite("layout", &MaterialDataManagerInitializer::layout)
 +      .def_readwrite("layout", &MaterialDataManagerInitializer::layout,
 +                     "layouts of the arrays (a FieldLayout gives the same "
 +                     "layout to all the arrays)")
        .def("bindTangentOperator",
-            &MaterialDataManagerInitializer_bindTangentOperator,
-            "use the given array to store the tangent operator blocks",
+            &MaterialDataManagerInitializer_bindTangentOperator, "K"_a,
+            "use the given array to store the tangent operator blocks")
 diff --git a/bindings/python/src/MaterialStateManager.cxx b/bindings/python/src/MaterialStateManager.cxx
-index 1ec0d21c..8fd0031c 100644
+index 1017a3a3..d772b1d4 100644
 --- a/bindings/python/src/MaterialStateManager.cxx
 +++ b/bindings/python/src/MaterialStateManager.cxx
 @@ -13,6 +13,7 @@
@@ -197,16 +201,16 @@ index 1ec0d21c..8fd0031c 100644
 +#include <pybind11/operators.h>
  #include <pybind11/stl.h>
  #include "MGIS/Raise.hxx"
- #include "MGIS/Python/NumPySupport.hxx"
-@@ -257,6 +258,7 @@ void declareMaterialStateManager(pybind11::module_& m) {
+ #include "MGIS/Context.hxx"
+@@ -327,6 +328,7 @@ void declareMaterialStateManager(pybind11::module_& m) {
    using mgis::behaviour::Behaviour;
    using mgis::behaviour::MaterialStateManager;
    using mgis::behaviour::MaterialStateManagerInitializer;
 +  using mgis::behaviour::MaterialStateManagerLayout;
-   // documentation of the overloads taking a storage mode
-   const auto* const storage_mode_doc =
-       "with EXTERNAL_STORAGE, the given array is used without copy: it must "
-@@ -310,6 +312,20 @@ void declareMaterialStateManager(pybind11::module_& m) {
+   // pointers to free functions to disambiguate the function resolution
+   bool (*isMaterialPropertyDefined_ptr)(const MaterialStateManager&,
+                                         std::string_view) =
+@@ -420,6 +422,20 @@ void declareMaterialStateManager(pybind11::module_& m) {
        .value("POINT_BY_POINT", mgis::FieldLayout::POINT_BY_POINT)
        .value("COMPONENT_BY_COMPONENT",
               mgis::FieldLayout::COMPONENT_BY_COMPONENT);
@@ -370,7 +374,7 @@ index 468ad1f6..cfdc808a 100644
     * \param[in,out] m: material data manager
     * \param[in] n: name of the post-processing
 diff --git a/include/MGIS/Behaviour/MaterialDataManager.hxx b/include/MGIS/Behaviour/MaterialDataManager.hxx
-index 186db36d..90d6d050 100644
+index 41f105bf..bd9c7b9d 100644
 --- a/include/MGIS/Behaviour/MaterialDataManager.hxx
 +++ b/include/MGIS/Behaviour/MaterialDataManager.hxx
 @@ -35,6 +35,73 @@ namespace mgis::behaviour {
@@ -447,7 +451,7 @@ index 186db36d..90d6d050 100644
    /*!
     * \brief a structure in charge of holding information on how a material
     * data manager shall be initialized.
-@@ -82,14 +149,22 @@ namespace mgis::behaviour {
+@@ -98,14 +165,22 @@ namespace mgis::behaviour {
       */
      MemoryLocation location = MemoryLocation::HOST;
      /*!
@@ -477,8 +481,8 @@ index 186db36d..90d6d050 100644
      /*!
       * \brief memory resource used to allocate the arrays which are not given
       * by this initializer (states, tangent operators, speed of sound). If
-@@ -169,8 +244,9 @@ namespace mgis::behaviour {
-      * \param[in] m: memory view
+@@ -188,8 +263,9 @@ namespace mgis::behaviour {
+      * the memory alive.
       *
       * \note the array must be located in the memory location of the manager
 -     * and stored in its layout (only its size is checked). This method calls
@@ -487,9 +491,9 @@ index 186db36d..90d6d050 100644
 +     * is checked). This method calls `releaseArrayOfTangentOperatorBlocks`
 +     * before using the external memory.
       */
-     void useExternalArrayOfTangentOperatorBlocks(std::span<real>);
-     /*!
-@@ -238,7 +314,8 @@ namespace mgis::behaviour {
+     void useExternalArrayOfTangentOperatorBlocks(std::span<real>,
+                                                  std::shared_ptr<void> = {});
+@@ -262,7 +338,8 @@ namespace mgis::behaviour {
      MaterialStateManager s1;
      /*!
       * \brief view of the stiffness matrices, if required, stored in the
@@ -499,7 +503,7 @@ index 186db36d..90d6d050 100644
       */
      std::span<real> K;
      /*!
-@@ -273,10 +350,10 @@ namespace mgis::behaviour {
+@@ -297,10 +374,10 @@ namespace mgis::behaviour {
      const size_type n;
      //! \brief location of the arrays (see `MaterialDataManagerInitializer`)
      const MemoryLocation memory_location = MemoryLocation::HOST;
@@ -513,7 +517,7 @@ index 186db36d..90d6d050 100644
       * size of K is K_stride times the number of integration points). With the
       * `COMPONENT_BY_COMPONENT` layout, `K_stride` is not the stride between
       * two points: see `getTangentOperatorBlocksView`.
-@@ -452,9 +529,10 @@ namespace mgis::behaviour {
+@@ -486,9 +563,10 @@ namespace mgis::behaviour {
  #endif /* MGIS_HAVE_HDF5 */
  
    /*!
@@ -527,7 +531,7 @@ index 186db36d..90d6d050 100644
     * \param[in] m: material data manager
     */
    MGIS_EXPORT FieldView<real> getTangentOperatorBlocksView(
-@@ -465,7 +543,7 @@ namespace mgis::behaviour {
+@@ -499,7 +577,7 @@ namespace mgis::behaviour {
    /*!
     * \return a view on a tangent operator block, i.e. the derivative of the
     * first variable with respect to the second one, stored row by row at each
@@ -537,7 +541,7 @@ index 186db36d..90d6d050 100644
     * \param[in] v1: name of the first variable
     * \param[in] v2: name of the second variable
 diff --git a/include/MGIS/Behaviour/MaterialFunctionManager.hxx b/include/MGIS/Behaviour/MaterialFunctionManager.hxx
-index 450aacb2..aeed3b6f 100644
+index 572853e9..49d6f381 100644
 --- a/include/MGIS/Behaviour/MaterialFunctionManager.hxx
 +++ b/include/MGIS/Behaviour/MaterialFunctionManager.hxx
 @@ -187,9 +187,9 @@ namespace mgis::behaviour {
@@ -545,11 +549,11 @@ index 450aacb2..aeed3b6f 100644
     * \param[in] n: name of the gradient
     * \param[in] ts: time step stage
 -   * \note if the layout of the manager is `COMPONENT_BY_COMPONENT`, only the
--   * scalar variables are accepted: see the `getStridedCoalesced*` functions
+-   * scalar variables are accepted: see the `getStrided*` functions
 -   * for the other ones.
 +   * \note if the layout of the array of the variable is
 +   * `COMPONENT_BY_COMPONENT`, only the scalar variables are accepted: see the
-+   * `getStridedCoalesced*` functions for the other ones.
++   * `getStrided*` functions for the other ones.
     */
    template <mgis::function::LinearElementSpaceConcept SpaceType>
    std::optional<
@@ -558,11 +562,11 @@ index 450aacb2..aeed3b6f 100644
     * \param[in] n: name of the gradient
     * \param[in] ts: time step stage
 -   * \note if the layout of the manager is `COMPONENT_BY_COMPONENT`, only the
--   * scalar variables are accepted: see the `getStridedCoalesced*` functions
+-   * scalar variables are accepted: see the `getStrided*` functions
 -   * for the other ones.
 +   * \note if the layout of the array of the variable is
 +   * `COMPONENT_BY_COMPONENT`, only the scalar variables are accepted: see the
-+   * `getStridedCoalesced*` functions for the other ones.
++   * `getStrided*` functions for the other ones.
     */
    template <mgis::function::LinearElementSpaceConcept SpaceType>
    std::optional<mgis::function::FunctionView<
@@ -571,11 +575,11 @@ index 450aacb2..aeed3b6f 100644
     * \param[in] n: name of the gradient
     * \param[in] ts: time step stage
 -   * \note if the layout of the manager is `COMPONENT_BY_COMPONENT`, only the
--   * scalar variables are accepted: see the `getStridedCoalesced*` functions
+-   * scalar variables are accepted: see the `getStrided*` functions
 -   * for the other ones.
 +   * \note if the layout of the array of the variable is
 +   * `COMPONENT_BY_COMPONENT`, only the scalar variables are accepted: see the
-+   * `getStridedCoalesced*` functions for the other ones.
++   * `getStrided*` functions for the other ones.
     */
    template <size_type N, mgis::function::LinearElementSpaceConcept SpaceType>
    std::optional<mgis::function::FunctionView<
@@ -584,11 +588,11 @@ index 450aacb2..aeed3b6f 100644
     * \param[in] n: name of the gradient
     * \param[in] ts: time step stage
 -   * \note if the layout of the manager is `COMPONENT_BY_COMPONENT`, only the
--   * scalar variables are accepted: see the `getStridedCoalesced*` functions
+-   * scalar variables are accepted: see the `getStrided*` functions
 -   * for the other ones.
 +   * \note if the layout of the array of the variable is
 +   * `COMPONENT_BY_COMPONENT`, only the scalar variables are accepted: see the
-+   * `getStridedCoalesced*` functions for the other ones.
++   * `getStrided*` functions for the other ones.
     */
    template <size_type N, mgis::function::LinearElementSpaceConcept SpaceType>
    std::optional<mgis::function::FunctionView<
@@ -597,11 +601,11 @@ index 450aacb2..aeed3b6f 100644
     * \param[in] n: name of the thermodynamic force
     * \param[in] ts: time step stage
 -   * \note if the layout of the manager is `COMPONENT_BY_COMPONENT`, only the
--   * scalar variables are accepted: see the `getStridedCoalesced*` functions
+-   * scalar variables are accepted: see the `getStrided*` functions
 -   * for the other ones.
 +   * \note if the layout of the array of the variable is
 +   * `COMPONENT_BY_COMPONENT`, only the scalar variables are accepted: see the
-+   * `getStridedCoalesced*` functions for the other ones.
++   * `getStrided*` functions for the other ones.
     */
    template <mgis::function::LinearElementSpaceConcept SpaceType>
    std::optional<
@@ -610,11 +614,11 @@ index 450aacb2..aeed3b6f 100644
     * \param[in] n: name of the thermodynamic force
     * \param[in] ts: time step stage
 -   * \note if the layout of the manager is `COMPONENT_BY_COMPONENT`, only the
--   * scalar variables are accepted: see the `getStridedCoalesced*` functions
+-   * scalar variables are accepted: see the `getStrided*` functions
 -   * for the other ones.
 +   * \note if the layout of the array of the variable is
 +   * `COMPONENT_BY_COMPONENT`, only the scalar variables are accepted: see the
-+   * `getStridedCoalesced*` functions for the other ones.
++   * `getStrided*` functions for the other ones.
     */
    template <mgis::function::LinearElementSpaceConcept SpaceType>
    std::optional<mgis::function::FunctionView<
@@ -623,11 +627,11 @@ index 450aacb2..aeed3b6f 100644
     * \param[in] n: name of the thermodynamic force
     * \param[in] ts: time step stage
 -   * \note if the layout of the manager is `COMPONENT_BY_COMPONENT`, only the
--   * scalar variables are accepted: see the `getStridedCoalesced*` functions
+-   * scalar variables are accepted: see the `getStrided*` functions
 -   * for the other ones.
 +   * \note if the layout of the array of the variable is
 +   * `COMPONENT_BY_COMPONENT`, only the scalar variables are accepted: see the
-+   * `getStridedCoalesced*` functions for the other ones.
++   * `getStrided*` functions for the other ones.
     */
    template <size_type N, mgis::function::LinearElementSpaceConcept SpaceType>
    std::optional<mgis::function::FunctionView<
@@ -636,11 +640,11 @@ index 450aacb2..aeed3b6f 100644
     * \param[in] n: name of the thermodynamic force
     * \param[in] ts: time step stage
 -   * \note if the layout of the manager is `COMPONENT_BY_COMPONENT`, only the
--   * scalar variables are accepted: see the `getStridedCoalesced*` functions
+-   * scalar variables are accepted: see the `getStrided*` functions
 -   * for the other ones.
 +   * \note if the layout of the array of the variable is
 +   * `COMPONENT_BY_COMPONENT`, only the scalar variables are accepted: see the
-+   * `getStridedCoalesced*` functions for the other ones.
++   * `getStrided*` functions for the other ones.
     */
    template <size_type N, mgis::function::LinearElementSpaceConcept SpaceType>
    std::optional<mgis::function::FunctionView<
@@ -649,11 +653,11 @@ index 450aacb2..aeed3b6f 100644
     * \param[in] n: name of the internal state variable
     * \param[in] ts: time step stage
 -   * \note if the layout of the manager is `COMPONENT_BY_COMPONENT`, only the
--   * scalar variables are accepted: see the `getStridedCoalesced*` functions
+-   * scalar variables are accepted: see the `getStrided*` functions
 -   * for the other ones.
 +   * \note if the layout of the array of the variable is
 +   * `COMPONENT_BY_COMPONENT`, only the scalar variables are accepted: see the
-+   * `getStridedCoalesced*` functions for the other ones.
++   * `getStrided*` functions for the other ones.
     */
    template <mgis::function::LinearElementSpaceConcept SpaceType>
    std::optional<
@@ -662,11 +666,11 @@ index 450aacb2..aeed3b6f 100644
     * \param[in] n: name of the internal state variable
     * \param[in] ts: time step stage
 -   * \note if the layout of the manager is `COMPONENT_BY_COMPONENT`, only the
--   * scalar variables are accepted: see the `getStridedCoalesced*` functions
+-   * scalar variables are accepted: see the `getStrided*` functions
 -   * for the other ones.
 +   * \note if the layout of the array of the variable is
 +   * `COMPONENT_BY_COMPONENT`, only the scalar variables are accepted: see the
-+   * `getStridedCoalesced*` functions for the other ones.
++   * `getStrided*` functions for the other ones.
     */
    template <mgis::function::LinearElementSpaceConcept SpaceType>
    std::optional<mgis::function::FunctionView<
@@ -675,11 +679,11 @@ index 450aacb2..aeed3b6f 100644
     * \param[in] n: name of the internal state variable
     * \param[in] ts: time step stage
 -   * \note if the layout of the manager is `COMPONENT_BY_COMPONENT`, only the
--   * scalar variables are accepted: see the `getStridedCoalesced*` functions
+-   * scalar variables are accepted: see the `getStrided*` functions
 -   * for the other ones.
 +   * \note if the layout of the array of the variable is
 +   * `COMPONENT_BY_COMPONENT`, only the scalar variables are accepted: see the
-+   * `getStridedCoalesced*` functions for the other ones.
++   * `getStrided*` functions for the other ones.
     */
    template <size_type N, mgis::function::LinearElementSpaceConcept SpaceType>
    std::optional<mgis::function::FunctionView<
@@ -688,11 +692,11 @@ index 450aacb2..aeed3b6f 100644
     * \param[in] n: name of the internal state variable
     * \param[in] ts: time step stage
 -   * \note if the layout of the manager is `COMPONENT_BY_COMPONENT`, only the
--   * scalar variables are accepted: see the `getStridedCoalesced*` functions
+-   * scalar variables are accepted: see the `getStrided*` functions
 -   * for the other ones.
 +   * \note if the layout of the array of the variable is
 +   * `COMPONENT_BY_COMPONENT`, only the scalar variables are accepted: see the
-+   * `getStridedCoalesced*` functions for the other ones.
++   * `getStrided*` functions for the other ones.
     */
    template <size_type N, mgis::function::LinearElementSpaceConcept SpaceType>
    std::optional<mgis::function::FunctionView<
@@ -703,11 +707,11 @@ index 450aacb2..aeed3b6f 100644
 -   * i.e. for a material function manager whose layout is `POINT_BY_POINT`,
 -   * or for scalar variables. The functions below return views on the values
 -   * stored component by component (layout `COMPONENT_BY_COMPONENT`), i.e.
--   * views with a strided coalesced memory access.
+-   * views with a strided memory access.
 +   * i.e. for an array whose layout is `POINT_BY_POINT`, or for scalar
 +   * variables. The functions below return views on the values stored
 +   * component by component (layout `COMPONENT_BY_COMPONENT`), i.e. views
-+   * with a strided coalesced memory access.
++   * with a strided memory access.
     */
  
    //! \brief a simple alias
@@ -721,7 +725,7 @@ index 450aacb2..aeed3b6f 100644
     * \param[in] m: material function manager
     * \param[in] n: name of the gradient
 @@ -446,7 +446,8 @@ namespace mgis::behaviour {
-                               const TimeStepStage = ets);
+       const TimeStepStage = ets);
    /*!
     * \return the thermodynamic force associated with the given name, for a
 -   * material function manager whose layout is `COMPONENT_BY_COMPONENT`
@@ -730,8 +734,8 @@ index 450aacb2..aeed3b6f 100644
     * \param[in] eh: error handler
     * \param[in] m: material function manager
     * \param[in] n: name of the thermodynamic force
-@@ -470,7 +471,8 @@ namespace mgis::behaviour {
-       const TimeStepStage = ets);
+@@ -469,7 +470,8 @@ namespace mgis::behaviour {
+                                const TimeStepStage = ets);
    /*!
     * \return the internal state variable associated with the given name, for
 -   * a material function manager whose layout is `COMPONENT_BY_COMPONENT`
@@ -741,7 +745,7 @@ index 450aacb2..aeed3b6f 100644
     * \param[in] m: material function manager
     * \param[in] n: name of the internal state variable
 diff --git a/include/MGIS/Behaviour/MaterialFunctionManager.ixx b/include/MGIS/Behaviour/MaterialFunctionManager.ixx
-index ccba1e35..bf32c9d8 100644
+index fb8d85b2..7c00d44b 100644
 --- a/include/MGIS/Behaviour/MaterialFunctionManager.ixx
 +++ b/include/MGIS/Behaviour/MaterialFunctionManager.ixx
 @@ -163,21 +163,20 @@ namespace mgis::behaviour {
@@ -763,13 +767,13 @@ index ccba1e35..bf32c9d8 100644
 -     * \param[in] l: layout of the values. The views of `mgis::function`
 -     * with a dynamic stride describe values stored point by point: the
 -     * variables with several components stored component by component are
--     * refused (see `makeStridedCoalescedFunctionView`)
+-     * refused (see `makeStridedFunctionView`)
       * \param[in] emsg1: error message, followed by the name of the variable
       * \param[in] emsg2: error message, if the error handler is not a context
 +     * \note the views of `mgis::function` with a dynamic stride describe
 +     * values whose components are contiguous at each point: the variables
 +     * with several components stored component by component are refused
-+     * (see `makeStridedCoalescedFunctionView`)
++     * (see `makeStridedFunctionView`)
       */
      template <size_type N, mgis::function::LinearElementSpaceConcept SpaceType>
      std::optional<mgis::function::FunctionView<
@@ -804,14 +808,14 @@ index ccba1e35..bf32c9d8 100644
 -      if ((l == FieldLayout::COMPONENT_BY_COMPONENT) &&
 -          (getSpaceSize(qspace) != 0)) {
 -        // the values of a scalar variable are contiguous; the other
--        // variables require a view with a strided coalesced memory access
+-        // variables require a view with a strided memory access
 -        if (vs != 1) {
 -          return registerErrorMessage(
 -              eh, n,
 -              "the values are stored component by component (see the "
--              "getStridedCoalesced* functions) for variable",
+-              "getStrided* functions) for variable",
 -              "the values are stored component by component (see the "
--              "getStridedCoalesced* functions)");
+-              "getStrided* functions)");
 -        }
 -        vo *= static_cast<size_type>(getSpaceSize(qspace));
 -        stride = 1;
@@ -826,15 +830,15 @@ index ccba1e35..bf32c9d8 100644
          }
        }
 +      // the values of a scalar variable are contiguous; the other
-+      // variables require a view with a strided coalesced memory access if
++      // variables require a view with a strided memory access if
 +      // they are stored component by component
 +      if ((vs != 1) && (!values.hasContiguousComponents())) {
 +        return registerErrorMessage(
 +            eh, n,
 +            "the values are stored component by component (see the "
-+            "getStridedCoalesced* functions) for variable",
++            "getStrided* functions) for variable",
 +            "the values are stored component by component (see the "
-+            "getStridedCoalesced* functions)");
++            "getStrided* functions)");
 +      }
 +      const auto vv = getComponents(values, vo, vs);
        if constexpr (N == dynamic_extent) {
@@ -866,7 +870,7 @@ index ccba1e35..bf32c9d8 100644
 -     * \param[in] l: layout of the values. The views of `mgis::function`
 -     * with a dynamic stride describe values stored point by point: the
 -     * variables with several components stored component by component are
--     * refused (see `makeStridedCoalescedFunctionView`)
+-     * refused (see `makeStridedFunctionView`)
       * \param[in] emsg1: error message, followed by the name of the variable
       * \param[in] emsg2: error message, if the error handler is not a context
       */
@@ -901,14 +905,14 @@ index ccba1e35..bf32c9d8 100644
 -      if ((l == FieldLayout::COMPONENT_BY_COMPONENT) &&
 -          (getSpaceSize(qspace) != 0)) {
 -        // the values of a scalar variable are contiguous; the other
--        // variables require a view with a strided coalesced memory access
+-        // variables require a view with a strided memory access
 -        if (vs != 1) {
 -          return registerErrorMessage(
 -              eh, n,
 -              "the values are stored component by component (see the "
--              "getStridedCoalesced* functions) for variable",
+-              "getStrided* functions) for variable",
 -              "the values are stored component by component (see the "
--              "getStridedCoalesced* functions)");
+-              "getStrided* functions)");
 -        }
 -        vo *= static_cast<size_type>(getSpaceSize(qspace));
 -        stride = 1;
@@ -923,15 +927,15 @@ index ccba1e35..bf32c9d8 100644
          }
        }
 +      // the values of a scalar variable are contiguous; the other
-+      // variables require a view with a strided coalesced memory access if
++      // variables require a view with a strided memory access if
 +      // they are stored component by component
 +      if ((vs != 1) && (!values.hasContiguousComponents())) {
 +        return registerErrorMessage(
 +            eh, n,
 +            "the values are stored component by component (see the "
-+            "getStridedCoalesced* functions) for variable",
++            "getStrided* functions) for variable",
 +            "the values are stored component by component (see the "
-+            "getStridedCoalesced* functions)");
++            "getStrided* functions)");
 +      }
 +      const auto vv = getComponents(values, vo, vs);
        if constexpr (N == dynamic_extent) {
@@ -1062,80 +1066,80 @@ index ccba1e35..bf32c9d8 100644
 -      const auto ne = static_cast<size_type>(getSpaceSize(qspace));
        const auto vo = getVariableOffset(variables, n, h);
 +      const auto vv = getComponents(values, vo, N);
-       return StridedCoalescedFunctionView<N, SpaceType, is_mutable>(
+       return StridedFunctionView<N, SpaceType, is_mutable>(
 -          qspace, values.subspan(vo * ne, N * ne));
 +          qspace, vv.getValues().first(N * ne));
-     }  // end of makeStridedCoalescedFunctionView
+     }  // end of makeStridedFunctionView
  
    }  // end of namespace internals
 @@ -560,8 +542,8 @@ namespace mgis::behaviour {
-                               const TimeStepStage ts) {
+       const TimeStepStage ts) {
      auto& s = (ts == ets) ? m.s1 : m.s0;
-     return internals::makeStridedCoalescedFunctionView<N, true, SpaceType>(
+     return internals::makeStridedFunctionView<N, true, SpaceType>(
 -        eh, m.getSharedSpace(), m.b.gradients, s.gradients, n, m.b.hypothesis,
 -        s.layout, "no gradient named", "no gradient with the given name");
 +        eh, m.getSharedSpace(), m.b.gradients, getGradientsView(s), n,
 +        m.b.hypothesis, "no gradient named", "no gradient with the given name");
-   }  // end of getStridedCoalescedGradient
+   }  // end of getStridedGradient
  
    template <size_type N, mgis::function::LinearElementSpaceConcept SpaceType>
 @@ -572,9 +554,8 @@ namespace mgis::behaviour {
-                               const TimeStepStage ts) {
+       const TimeStepStage ts) {
      const auto& s = (ts == ets) ? m.s1 : m.s0;
-     return internals::makeStridedCoalescedFunctionView<N, false, SpaceType>(
+     return internals::makeStridedFunctionView<N, false, SpaceType>(
 -        eh, m.getSharedSpace(), m.b.gradients,
 -        std::span<const real>(s.gradients), n, m.b.hypothesis, s.layout,
 -        "no gradient named", "no gradient with the given name");
 +        eh, m.getSharedSpace(), m.b.gradients, getGradientsView(s), n,
 +        m.b.hypothesis, "no gradient named", "no gradient with the given name");
-   }  // end of getStridedCoalescedGradient
+   }  // end of getStridedGradient
  
    template <size_type N, mgis::function::LinearElementSpaceConcept SpaceType>
 @@ -586,7 +567,7 @@ namespace mgis::behaviour {
      auto& s = (ts == ets) ? m.s1 : m.s0;
-     return internals::makeStridedCoalescedFunctionView<N, true, SpaceType>(
+     return internals::makeStridedFunctionView<N, true, SpaceType>(
          eh, m.getSharedSpace(), m.b.thermodynamic_forces,
 -        s.thermodynamic_forces, n, m.b.hypothesis, s.layout,
 +        getThermodynamicForcesView(s), n, m.b.hypothesis,
          "no thermodynamic force named",
          "no thermodynamic force with the given name");
-   }  // end of getStridedCoalescedThermodynamicForce
-@@ -601,8 +582,8 @@ namespace mgis::behaviour {
+   }  // end of getStridedThermodynamicForce
+@@ -600,8 +581,8 @@ namespace mgis::behaviour {
      const auto& s = (ts == ets) ? m.s1 : m.s0;
-     return internals::makeStridedCoalescedFunctionView<N, false, SpaceType>(
+     return internals::makeStridedFunctionView<N, false, SpaceType>(
          eh, m.getSharedSpace(), m.b.thermodynamic_forces,
 -        std::span<const real>(s.thermodynamic_forces), n, m.b.hypothesis,
 -        s.layout, "no thermodynamic force named",
 +        getThermodynamicForcesView(s), n, m.b.hypothesis,
 +        "no thermodynamic force named",
          "no thermodynamic force with the given name");
-   }  // end of getStridedCoalescedThermodynamicForce
+   }  // end of getStridedThermodynamicForce
  
-@@ -615,8 +596,8 @@ namespace mgis::behaviour {
-       const TimeStepStage ts) {
+@@ -613,8 +594,8 @@ namespace mgis::behaviour {
+                                   const TimeStepStage ts) {
      auto& s = (ts == ets) ? m.s1 : m.s0;
-     return internals::makeStridedCoalescedFunctionView<N, true, SpaceType>(
+     return internals::makeStridedFunctionView<N, true, SpaceType>(
 -        eh, m.getSharedSpace(), m.b.isvs, s.internal_state_variables, n,
 -        m.b.hypothesis, s.layout, "no internal state variable named",
 +        eh, m.getSharedSpace(), m.b.isvs, getInternalStateVariablesView(s), n,
 +        m.b.hypothesis, "no internal state variable named",
          "no internal state variable with the given name");
-   }  // end of getStridedCoalescedInternalStateVariable
+   }  // end of getStridedInternalStateVariable
  
-@@ -629,9 +610,8 @@ namespace mgis::behaviour {
-       const TimeStepStage ts) {
+@@ -626,9 +607,8 @@ namespace mgis::behaviour {
+                                   const TimeStepStage ts) {
      const auto& s = (ts == ets) ? m.s1 : m.s0;
-     return internals::makeStridedCoalescedFunctionView<N, false, SpaceType>(
+     return internals::makeStridedFunctionView<N, false, SpaceType>(
 -        eh, m.getSharedSpace(), m.b.isvs,
 -        std::span<const real>(s.internal_state_variables), n, m.b.hypothesis,
 -        s.layout, "no internal state variable named",
 +        eh, m.getSharedSpace(), m.b.isvs, getInternalStateVariablesView(s), n,
 +        m.b.hypothesis, "no internal state variable named",
          "no internal state variable with the given name");
-   }  // end of getStridedCoalescedInternalStateVariable
+   }  // end of getStridedInternalStateVariable
  
 diff --git a/include/MGIS/Behaviour/MaterialStateManager.hxx b/include/MGIS/Behaviour/MaterialStateManager.hxx
-index e7b763f9..7f57d68e 100644
+index 812d3c41..ea10656f 100644
 --- a/include/MGIS/Behaviour/MaterialStateManager.hxx
 +++ b/include/MGIS/Behaviour/MaterialStateManager.hxx
 @@ -48,6 +48,56 @@ namespace mgis::behaviour {
@@ -1195,7 +1199,7 @@ index e7b763f9..7f57d68e 100644
    /*!
     * \brief a structure in charge of holding information on how a material
     * state manager shall be initialized.
-@@ -232,7 +282,7 @@ namespace mgis::behaviour {
+@@ -263,7 +313,7 @@ namespace mgis::behaviour {
                           const MaterialStateManagerInitializer&,
                           const MemoryLocation,
                           std::pmr::memory_resource* const,
@@ -1204,7 +1208,7 @@ index e7b763f9..7f57d68e 100644
      //
      MaterialStateManager(MaterialStateManager&&) = delete;
      MaterialStateManager(const MaterialStateManager&) = delete;
-@@ -242,11 +292,18 @@ namespace mgis::behaviour {
+@@ -273,11 +323,18 @@ namespace mgis::behaviour {
      ~MaterialStateManager();
      //! \brief view to the values of the gradients
      std::span<mgis::real> gradients;
@@ -1225,7 +1229,7 @@ index e7b763f9..7f57d68e 100644
      const size_type thermodynamic_forces_stride;
      /*!
       * \brief view to the values to the stored energy.
-@@ -283,9 +340,9 @@ namespace mgis::behaviour {
+@@ -314,9 +371,9 @@ namespace mgis::behaviour {
      //! \brief view to the values of the internal state variables
      std::span<mgis::real> internal_state_variables;
      /*!
@@ -1238,7 +1242,7 @@ index e7b763f9..7f57d68e 100644
       */
      const size_type internal_state_variables_stride;
      /*!
-@@ -315,15 +372,15 @@ namespace mgis::behaviour {
+@@ -346,15 +403,15 @@ namespace mgis::behaviour {
       * \brief layout of the arrays of the gradients, of the thermodynamic
       * forces and of the internal state variables, and of the values given
       * at each point (by a `std::span`, or copied with the `LOCAL_STORAGE`
@@ -1249,6 +1253,8 @@ index e7b763f9..7f57d68e 100644
 -     * not the stride between two points. The functions `getGradientsView`,
 -     * `getGradientView`, etc. give views on the arrays which account for the
 -     * layout.
+-     */
+-    const FieldLayout layout = FieldLayout::POINT_BY_POINT;
 +     * mode) for an external state variable with several components (see
 +     * `MaterialStateManagerLayout`). With the `COMPONENT_BY_COMPONENT`
 +     * layout, the `j`-th component of the `i`-th point of the gradients is
@@ -1256,13 +1262,12 @@ index e7b763f9..7f57d68e 100644
 +     * the number of values of a point, but are not the stride between two
 +     * points. The functions `getGradientsView`, `getGradientView`, etc. give
 +     * views on the arrays which account for the layouts.
-      */
--    const FieldLayout layout = FieldLayout::POINT_BY_POINT;
++     */
 +    const MaterialStateManagerLayout layout = {};
  
     private:
      //! \brief value of the gradients, if hold internally
-@@ -535,8 +592,8 @@ namespace mgis::behaviour {
+@@ -571,8 +628,8 @@ namespace mgis::behaviour {
     * \param[out] m: material state manager
     * \param[in] n: name
     * \param[in] v: values, for all the integration points, stored in the
@@ -1273,7 +1278,7 @@ index e7b763f9..7f57d68e 100644
     * \param[in] s: storage mode
     * \param[in] p: update policy
     * \param[in] h: clean-up hook, called once when the given values are no
-@@ -574,8 +631,8 @@ namespace mgis::behaviour {
+@@ -610,8 +667,8 @@ namespace mgis::behaviour {
     * \param[out] m: material state manager
     * \param[in] n: name
     * \param[in] v: values, for all the integration points, stored in the
@@ -1284,7 +1289,7 @@ index e7b763f9..7f57d68e 100644
     * \param[in] s: storage mode
     * \param[in] p: update policy
     * \param[in] h: clean-up hook, called once when the given values are no
-@@ -599,8 +656,8 @@ namespace mgis::behaviour {
+@@ -635,8 +692,8 @@ namespace mgis::behaviour {
     * \param[out] m: material state manager
     * \param[in] n: name
     * \param[in] v: values, for all the integration points, stored in the
@@ -1295,7 +1300,7 @@ index e7b763f9..7f57d68e 100644
     * \param[in] s: storage mode
     * \param[in] p: update policy
     *
-@@ -660,7 +717,7 @@ namespace mgis::behaviour {
+@@ -696,7 +753,7 @@ namespace mgis::behaviour {
        Context&, const MaterialStateManager&, std::string_view) MGIS_NOEXCEPT;
    /*!
     * \brief update the values of a state from another state. The states must
@@ -1304,7 +1309,7 @@ index e7b763f9..7f57d68e 100644
     * \param[out] o: output state
     * \param[in] i: input state
     * \note the copies are performed on the host: the update fails if one of
-@@ -670,7 +727,7 @@ namespace mgis::behaviour {
+@@ -706,7 +763,7 @@ namespace mgis::behaviour {
                                  const MaterialStateManager&);
    /*!
     * \brief update the values of a state from another state. The states must
@@ -1313,7 +1318,7 @@ index e7b763f9..7f57d68e 100644
     * \param[out] o: output state
     * \param[in] i: input state
     * \note the copies are performed on the host: the update fails if one of
-@@ -684,7 +741,7 @@ namespace mgis::behaviour {
+@@ -720,7 +777,7 @@ namespace mgis::behaviour {
     * \brief update the values of a state from another state, the arrays of
     * the states and the values given by the calling code being copied by the
     * given operations (see the list below). The states must have the same
@@ -1322,7 +1327,7 @@ index e7b763f9..7f57d68e 100644
     *
     * The procedure is the one of the other overloads, which use
     * `HostFieldOperations`:
-@@ -727,7 +784,7 @@ namespace mgis::behaviour {
+@@ -763,7 +820,7 @@ namespace mgis::behaviour {
     * the states (gradients, thermodynamic forces, internal state variables,
     * energies). The calling code copies these arrays, for instance on their
     * copies on a device (see `update(const MaterialDataView&,
@@ -1331,7 +1336,7 @@ index e7b763f9..7f57d68e 100644
     * `updateValues`.
     * \return true on success
     * \param[in, out] ctx: execution context
-@@ -749,8 +806,8 @@ namespace mgis::behaviour {
+@@ -785,8 +842,8 @@ namespace mgis::behaviour {
     * \param[in] n: name of the internal state variable
     *
     * \note the output buffer must be allocated properly. The values are
@@ -1342,7 +1347,7 @@ index e7b763f9..7f57d68e 100644
     * \note the values are read on the host: an exception is thrown if the
     * internal state variables are located in the memory of a device.
     */
-@@ -791,9 +848,9 @@ namespace mgis::behaviour {
+@@ -827,9 +884,9 @@ namespace mgis::behaviour {
        FieldOperations&);
  
    /*
@@ -1461,10 +1466,10 @@ index 99e3dcbb..d1a01594 100644
  
    /*!
 diff --git a/src/MaterialDataManager.cxx b/src/MaterialDataManager.cxx
-index 19833fdd..e9a911ab 100644
+index 930ad15b..40013a17 100644
 --- a/src/MaterialDataManager.cxx
 +++ b/src/MaterialDataManager.cxx
-@@ -93,8 +93,18 @@ namespace mgis::behaviour {
+@@ -94,8 +94,18 @@ namespace mgis::behaviour {
        const Behaviour& behaviour,
        const size_type s,
        const MaterialDataManagerInitializer& i)
@@ -1485,7 +1490,7 @@ index 19833fdd..e9a911ab 100644
          n(s),
          memory_location(i.location),
          layout(i.layout),
-@@ -391,7 +401,8 @@ namespace mgis::behaviour {
+@@ -398,7 +408,8 @@ namespace mgis::behaviour {
      if (m.K.empty()) {
        return FieldView<ValueType>{};
      }
@@ -1547,10 +1552,10 @@ index db6f3c04..9d22b863 100644
      v.batch_execution_policy = m.batch_execution_policy;
      return v;
 diff --git a/src/MaterialStateManager.cxx b/src/MaterialStateManager.cxx
-index 124a0fe8..682eb543 100644
+index db64cc0b..adb4e5b7 100644
 --- a/src/MaterialStateManager.cxx
 +++ b/src/MaterialStateManager.cxx
-@@ -119,7 +119,7 @@ namespace mgis::behaviour {
+@@ -135,7 +135,7 @@ namespace mgis::behaviour {
        const MaterialStateManagerInitializer& i,
        const MemoryLocation l,
        std::pmr::memory_resource* const r,
@@ -1559,7 +1564,7 @@ index 124a0fe8..682eb543 100644
        : gradients_stride(
              getArraySize(behaviour.gradients, behaviour.hypothesis)),
          thermodynamic_forces_stride(
-@@ -776,14 +776,16 @@ namespace mgis::behaviour {
+@@ -825,14 +825,16 @@ namespace mgis::behaviour {
        if ((values.size() != to_v.size()) &&
            (values.size() * o.n == to_v.size())) {
          // duplicate the uniform values at each point, in the layout of the
@@ -1578,7 +1583,7 @@ index 124a0fe8..682eb543 100644
          for (size_type idx = 0; idx != o.n; ++idx) {
            for (size_type c = 0; c != nc; ++c) {
              v(idx, c) = values[c];
-@@ -1200,7 +1202,8 @@ namespace mgis::behaviour {
+@@ -1258,7 +1260,8 @@ namespace mgis::behaviour {
            "extractInternalStateVariable: "
            "unmatched number of integration points");
      }
@@ -1588,7 +1593,7 @@ index 124a0fe8..682eb543 100644
    }  // end of extractInternalStateVariable
  
    void extractInternalStateVariable(
-@@ -1229,93 +1232,106 @@ namespace mgis::behaviour {
+@@ -1287,93 +1290,106 @@ namespace mgis::behaviour {
      ops.copy(o, v);
    }  // end of extractInternalStateVariable
  
@@ -1722,7 +1727,7 @@ index 124a0fe8..682eb543 100644
    }
  
  #ifdef MGIS_HAVE_HDF5
-@@ -1464,10 +1480,12 @@ namespace mgis::behaviour {
+@@ -1522,10 +1538,12 @@ namespace mgis::behaviour {
        return write(ctx, g, n, std::get<real>(f.value), opts.allow_overwrite);
      } else if (std::holds_alternative<std::span<real>>(f.value)) {
        return writePointByPoint(ctx, g, n, std::get<std::span<real>>(f.value),
@@ -1737,7 +1742,7 @@ index 124a0fe8..682eb543 100644
    }  // end of save
  
    /*!
-@@ -1495,7 +1513,8 @@ namespace mgis::behaviour {
+@@ -1553,7 +1571,8 @@ namespace mgis::behaviour {
      }
      if (std::holds_alternative<std::span<const real>>(f)) {
        return writePointByPoint(ctx, g, n, std::get<std::span<const real>>(f),
@@ -1747,7 +1752,7 @@ index 124a0fe8..682eb543 100644
      }
      return save(ctx, g, n,
                  std::get<MaterialStateManager::MutableFieldHolder>(f), s, nc,
-@@ -1527,16 +1546,18 @@ namespace mgis::behaviour {
+@@ -1585,16 +1604,18 @@ namespace mgis::behaviour {
      }
      if ((opts.save_gradients) && (!s.b.gradients.empty())) {
        if (!writePointByPoint(ctx, g, "gradients", s.gradients, s.n,
@@ -1770,7 +1775,7 @@ index 124a0fe8..682eb543 100644
          return false;
        }
      }
-@@ -1561,7 +1582,8 @@ namespace mgis::behaviour {
+@@ -1619,7 +1640,8 @@ namespace mgis::behaviour {
      if (!s.b.isvs.empty()) {
        if (!writePointByPoint(ctx, g, "internal_state_variables",
                               s.internal_state_variables, s.n,
@@ -1780,7 +1785,7 @@ index 124a0fe8..682eb543 100644
                               opts.allow_overwrite)) {
          return false;
        }
-@@ -1811,7 +1833,7 @@ namespace mgis::behaviour {
+@@ -1869,7 +1891,7 @@ namespace mgis::behaviour {
      }
      if ((opts.restore_gradients) && (!s.b.gradients.empty())) {
        if (!readPointByPoint(ctx, s.gradients, g, "gradients", s.n,
@@ -1789,7 +1794,7 @@ index 124a0fe8..682eb543 100644
          return ctx.registerErrorMessage("restoring gradients failed");
        }
      }
-@@ -1819,7 +1841,8 @@ namespace mgis::behaviour {
+@@ -1877,7 +1899,8 @@ namespace mgis::behaviour {
          (!s.b.thermodynamic_forces.empty())) {
        if (!readPointByPoint(ctx, s.thermodynamic_forces, g,
                              "thermodynamic_forces", s.n,
@@ -1799,7 +1804,7 @@ index 124a0fe8..682eb543 100644
          return ctx.registerErrorMessage(
              "restoring thermodynamic forces failed");
        }
-@@ -1837,7 +1860,8 @@ namespace mgis::behaviour {
+@@ -1895,7 +1918,8 @@ namespace mgis::behaviour {
      if ((opts.restore_internal_state_variables) && (!s.b.isvs.empty())) {
        if (!readPointByPoint(ctx, s.internal_state_variables, g,
                              "internal_state_variables", s.n,
@@ -1809,7 +1814,7 @@ index 124a0fe8..682eb543 100644
          return ctx.registerErrorMessage(
              "restoring internal state variables failed");
        }
-@@ -1878,7 +1902,7 @@ namespace mgis::behaviour {
+@@ -1936,7 +1960,7 @@ namespace mgis::behaviour {
          if (std::holds_alternative<MutableFieldHolder>(f)) {
            auto& mfh = std::get<MutableFieldHolder>(f);
            if (!restoreMutableFieldHolder(ctx, mfh, *ogmp, mp.name, s.n, *ovsize,
@@ -1818,7 +1823,7 @@ index 124a0fe8..682eb543 100644
              return ctx.registerErrorMessage("restoring material property '" +
                                              mp.name + "' failed");
            }
-@@ -1917,7 +1941,8 @@ namespace mgis::behaviour {
+@@ -1975,7 +1999,8 @@ namespace mgis::behaviour {
          if (std::holds_alternative<MutableFieldHolder>(f)) {
            auto& mfh = std::get<MutableFieldHolder>(f);
            if (!restoreMutableFieldHolder(ctx, mfh, *ogesv, esv.name, s.n,

@@ -34,8 +34,8 @@ behaviour, functions that process a whole batch of points.
   A batch is described by a structure. Each group of variables is a
   field: a pointer, a stride between points and a stride between
   components. Two strides cover both useful layouts: point by point
-  (the layout of MGIS) and component by component (coalesced accesses
-  on the GPU). Material properties and external variables can also be
+  (the layout of MGIS) and component by component (contiguous accesses of
+  the threads of the GPU). Material properties and external variables can also be
   given variable by variable, each one uniform or given per point.
 - **Work at one point written once**, as templates usable on the host
   and on the GPU (`MFront/GenericParallelBehaviour/Integrate.hxx`). The
@@ -49,7 +49,7 @@ behaviour, functions that process a whole batch of points.
 
 | Backend | Primitive | Execution queue | Asynchronous |
 |---|---|---|---|
-| `cuda`, `hip` | one thread per point, warp vote, atomics only on an event | stream | yes |
+| `cuda`, `hip` | one thread per point, atomics only on an event | stream | yes |
 | `stlpar` | `std::transform_reduce` over a counting iterator | none | no |
 | `kokkos` | `Kokkos::parallel_for`, atomics only on an event | execution space instance | yes |
 | `raja` | `RAJA::forall`, atomics only on an event | resource of camp | yes |
@@ -103,15 +103,20 @@ behaviour, functions that process a whole batch of points.
 
 ### The `generic-parallel` interface for material properties
 
-This interface already existed in TFEL. The prototype extends it to
-offer the same possibilities as the interface for behaviours:
+This interface already existed in TFEL. The prototype extended it to
+offer the same possibilities as the interface for behaviours. Most of
+this work has been reviewed and is now in TFEL 5.2 (pull requests #1088,
+#1415, #1518 and #1520), on which the prototype is based. What the
+prototype still adds: the `raja`, `openmp` and `openacc` backends, the
+functions of the `generic` interface in the same library, the numerical
+type and the laws called in device code. The interface as a whole:
 
-- `kokkos`, `raja`, `openmp` and `openacc` backends, added to `cuda`,
-  `hip`, `stlpar` and `sycl`;
+- `kokkos`, `arcane`, `raja`, `openmp` and `openacc` backends, added to
+  `cuda`, `hip`, `stlpar` and `sycl`;
 - properties defined by data or calling other laws, usable on CUDA and
   HIP;
 - one function per property, `<name>_generic_parallel`, taking the data
-  of a batch (version 4 of the functions): number of points, output and
+  of a batch (version 1 of the functions): number of points, output and
   arguments with a stride, out-of-bounds policy, optional statuses of the
   points, statistics and execution policy with the same meaning as for
   behaviours. The signature is the same for all backends;
@@ -244,11 +249,10 @@ compilation and linking only).
   arrays of the `MaterialDataManager`.
 - **Models** of the `generic-parallel` interface are used exactly like
   behaviours.
-- **Material properties**: loading of `generic-parallel` properties
-  (version 3 of the functions, two independent tests: functions of
-  batches if the library exports their version, function of one point
-  for the `generic` interface) and an `evaluate` function on a batch of
-  points, each input uniform or given per point.
+- **Material properties**: an `evaluate` function on a batch of points,
+  each input uniform or given per point, with an execution policy. The
+  loading of the `generic-parallel` properties is in MGIS 3.2 (pull
+  requests #321 and #431).
 - **Memory.** The caller declares where its arrays are
   (`HOST`, `DEVICE` or `SHARED`). MGIS compares this location with the
   memory space of the library, so it needs no list of backends. Functions

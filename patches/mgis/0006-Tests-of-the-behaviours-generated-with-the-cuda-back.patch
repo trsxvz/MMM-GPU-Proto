@@ -1,4 +1,4 @@
-From b96d7a68d1278c8d3b27f3029018334a6e1f20b7 Mon Sep 17 00:00:00 2001
+From 3161516a68ca86ad651ed014912779a764bb8210 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 8 Oct 2026 06:13:18 +0200
 Subject: [PATCH] Tests of the behaviours generated with the cuda backend
@@ -20,10 +20,10 @@ by the material state manager is refused.
  create mode 100644 tests/GenericParallelCUDATest.cxx
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index fbb4fa1f..88fa6483 100644
+index eb7ef7cd..a1d88fc0 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -29,6 +29,10 @@ endif()
+@@ -37,6 +37,10 @@ set(CPACK_COMPONENT_MGIS_DESCRIPTION
  
  # enable tests
  option(enable-testing "" ON)
@@ -81,10 +81,10 @@ index 81be4a16..c9546042 100644
      # the parallel algorithms of libstdc++ use TBB
      find_library(MGIS_TBB_LIBRARY tbb)
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 298cd246..9df78ed6 100644
+index 97dc4eff..b5ec1478 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -175,6 +175,30 @@ if(MGIS_HAVE_MFRONT_SUPPORT)
+@@ -197,6 +197,30 @@ if(MGIS_HAVE_MFRONT_SUPPORT)
      PROPERTY DEPENDS GenericParallelBehaviourTest BehaviourTest)
    set_test_environment(GenericParallelIntegrateTest)
  
@@ -114,7 +114,7 @@ index 298cd246..9df78ed6 100644
 +
    # Tests that depend on behaviour libraries
    add_library_test_with_tfel_version(LoadMaterialPropertyTest LoadMaterialPropertyTest.cxx MaterialPropertyTest)
- 
+   if(MGIS_HAVE_GENERIC_PARALLEL_MATERIAL_PROPERTIES)
 diff --git a/tests/GenericParallelCUDATest.cxx b/tests/GenericParallelCUDATest.cxx
 new file mode 100644
 index 00000000..f1af8001

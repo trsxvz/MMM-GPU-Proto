@@ -1,4 +1,4 @@
-From b3809506468358c38daf4f4b170f5f0fbd62c81b Mon Sep 17 00:00:00 2001
+From 83cd0bbbb3e2a929cd594efa2152609a8da19aaf Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 13:01:14 +0200
 Subject: [PATCH] Generic test of the linear solvers on the elasticity:
@@ -21,10 +21,10 @@ the weaker checks of the linear elasticity.
  2 files changed, 75 insertions(+), 44 deletions(-)
 
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index cdc9b04580..907995f9d9 100644
+index c8838c0671..f6ce790510 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1640,43 +1640,32 @@ endif(MFEM_USE_MPI)
+@@ -1728,43 +1728,32 @@ endif(MFEM_USE_MPI)
  # preconditioner registered in the factories (generic test, see the test)
  add_test_executable(LinearSolverFactoriesTest)
  add_test(NAME LinearSolverFactoriesTest COMMAND LinearSolverFactoriesTest)

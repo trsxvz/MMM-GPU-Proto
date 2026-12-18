@@ -16,6 +16,7 @@
 #include <vector>
 #include <iomanip>
 #include <utility>
+#include <optional>
 #include <string_view>
 #include <algorithm>
 #include "petscsnes.h"
@@ -59,6 +60,23 @@ namespace mfem_mgis::internals {
     //! \brief solution
     mutable mfem::Vector solution;
   };  // end of struct ProblemLinearSolverPreconditioner
+
+  //! \return if an operator is an assembled matrix of hypre or of PETSc
+  [[nodiscard]] static bool isParallelMatrix(const mfem::Operator& op) {
+    return (dynamic_cast<const mfem::HypreParMatrix*>(&op) != nullptr) ||
+           (dynamic_cast<const mfem::PetscParMatrix*>(&op) != nullptr);
+  }  // end of isParallelMatrix
+
+  /*!
+   * \return if the product by the transpose of a tangent operator is
+   * available, i.e. if it is an assembled matrix, in the numbering of the
+   * space or in another one
+   * \param[in] op: tangent operator
+   */
+  [[nodiscard]] static bool hasTransposedProduct(const mfem::Operator& op) {
+    const auto* const n = dynamic_cast<const NumberedOperator*>(&op);
+    return isParallelMatrix((n != nullptr) ? n->getOperator() : op);
+  }  // end of hasTransposedProduct
 
   //! \brief factory of the shell preconditioners of PETSc
   struct ProblemLinearSolverFactory final
@@ -132,17 +150,17 @@ namespace mfem_mgis::internals {
           tangent_operator(s) {}
     /*!
      * \brief create the SNES of MFEM, with the options of PETSc
-     * \param[in] t: tolerance on the norm of the residual
      * \param[in] u0: initial guess
      * \param[in] r0: residual at the initial guess, given to SNES at its
      * first evaluation of the residual, instead of integrating the
      * behaviours again
      * \param[in] norm: norm of the residual at the initial guess
+     * \param[in] n: number of iterations already made
      */
-    void initialize(const real t,
-                    const mfem::Vector& u0,
+    void initialize(const mfem::Vector& u0,
                     const mfem::Vector& r0,
-                    const real norm) {
+                    const real norm,
+                    const int n) {
       const auto& s = this->solver;
       auto ctx = Context{};
       if (!this->options.setOptions(ctx, s.options)) {
@@ -180,12 +198,12 @@ namespace mfem_mgis::internals {
       // default by the debug builds of PETSc
       check(SNESSetCheckJacobianDomainError(*(this->snes), PETSC_TRUE),
             "SNESSetCheckJacobianDomainError");
-      this->tolerance = t;
       this->initial_unknowns = u0;
       this->initial_residual = r0;
       this->initial_residual_available = true;
       this->window_norm = norm;
       this->last_norm = norm;
+      this->previous_iterations = n;
     }  // end of initialize
     /*!
      * \brief solve the non linear problem
@@ -216,6 +234,7 @@ namespace mfem_mgis::internals {
       // stops the program on an invalid option)
       check(SNESSetFromOptions(*(this->snes)),
             "SNESSetFromOptions (invalid option of PETSc ?)");
+      this->disableAbsoluteToleranceOfLineSearch();
       // the trust region methods multiply the residual by the transposed
       // tangent operator, which is not available without assembly (see
       // `GetGradient`)
@@ -234,6 +253,41 @@ namespace mfem_mgis::internals {
       return reason;
     }  // end of solve
     /*!
+     * \brief set to zero the absolute tolerance of the line search `cp`,
+     * unless the options give it. This line search stops the resolution if
+     * the product of the residual by the correction is below this tolerance
+     * (1e-15 by default, in the units of the problem), without checking the
+     * convergence criteria
+     */
+    void disableAbsoluteToleranceOfLineSearch() {
+      auto line_search = SNESLineSearch{};
+      check(SNESGetLineSearch(*(this->snes), &line_search),
+            "SNESGetLineSearch");
+      auto is_cp = PetscBool{};
+      check(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(line_search),
+                                   SNESLINESEARCHCP, &is_cp),
+            "PetscObjectTypeCompare");
+      auto given = PetscBool{};
+      check(PetscOptionsHasName(nullptr, this->options.prefix.c_str(),
+                                "-snes_linesearch_atol", &given),
+            "PetscOptionsHasName");
+      if ((!is_cp) || given) {
+        return;
+      }
+      auto minimum_step = PetscReal{};
+      auto maximum_step = PetscReal{};
+      auto rtol = PetscReal{};
+      auto atol = PetscReal{};
+      auto ltol = PetscReal{};
+      auto n = PetscInt{};
+      check(SNESLineSearchGetTolerances(line_search, &minimum_step,
+                                        &maximum_step, &rtol, &atol, &ltol, &n),
+            "SNESLineSearchGetTolerances");
+      check(SNESLineSearchSetTolerances(line_search, minimum_step, maximum_step,
+                                        rtol, 0, ltol, n),
+            "SNESLineSearchSetTolerances");
+    }  // end of disableAbsoluteToleranceOfLineSearch
+    /*!
      * \brief compute the residual, called by SNES. A failure of the
      * integration of the behaviours is reported to SNES as a domain error,
      * the residual being filled with NaN (a norm which no criterion
@@ -247,6 +301,7 @@ namespace mfem_mgis::internals {
         const auto& u = this->unknowns;
         this->last_unknowns = u;
         this->last_evaluation_succeeded = false;
+        this->criteria_checked = false;
         // first evaluation, at the initial guess (collective test)
         if (this->initial_residual_available) {
           this->initial_residual_available = false;
@@ -313,16 +368,17 @@ namespace mfem_mgis::internals {
                 return false;
               }
               j = &(s.getJacobian(u));
-              if ((tr) && (dynamic_cast<mfem::HypreParMatrix*>(j) == nullptr)) {
+              if ((tr) && (!hasTransposedProduct(*j))) {
                 throw CollectiveFailure(
                     "SNES: the trust region methods require an assembled "
                     "tangent operator");
               }
               if (s.petsc_linear_solver) {
-                if (dynamic_cast<mfem::HypreParMatrix*>(j) == nullptr) {
+                if (!isParallelMatrix(*j)) {
                   throw CollectiveFailure(
                       "SNES: the linear solvers of PETSc require an assembled "
-                      "tangent operator");
+                      "tangent operator, in the numbering 'Native' of the "
+                      "unknowns (LinearSystemNumbering)");
                 }
               } else {
                 s.prec->SetOperator(*j);
@@ -341,8 +397,12 @@ namespace mfem_mgis::internals {
             // this matrix to SNES with its near null space), the solvers of
             // PETSc computing on the host (see `makeHostMatrix` and the
             // description of PETScLinearSolvers.cxx)
-            this->petsc_tangent_operator =
-                makeHostMatrix(this->communicator, *j);
+            // A matrix of PETSc is copied before its conversion, which is
+            // made in place: the problem keeps it for the next assemblies
+            const auto* const a = dynamic_cast<const mfem::PetscParMatrix*>(j);
+            const auto copy = (a != nullptr) ? copyMatrix(*a) : nullptr;
+            this->petsc_tangent_operator = makeHostMatrix(
+                this->communicator, (copy != nullptr) ? *copy : *j);
             if ((s.rigid_body_modes) && (!this->rigid_body_modes_computed)) {
               this->rigid_body_modes.initialize(*(s.fespace));
               this->rigid_body_modes_computed = true;
@@ -440,10 +500,40 @@ namespace mfem_mgis::internals {
     mutable int number_of_evaluations = 0;
     //! \brief number of updates of the tangent operator
     mutable int number_of_setups = 0;
+    /*!
+     * \brief if true, the resolution has converged at the last convergence
+     * test (convergence criteria satisfied, or stagnation)
+     */
+    bool converged = false;
+    /*!
+     * \brief if true, the convergence criteria were checked since the last
+     * evaluation of the residual
+     */
+    mutable bool criteria_checked = false;
     //! \brief if true, the stagnation of the residual stopped SNES
     bool stagnated = false;
+    /*!
+     * \brief if true, an additional convergence criterion was not satisfied
+     * at one of the iterations: it may have changed the problem, SNES still
+     * using the residual computed before (see
+     * `NonLinearSolverBase::mayResidualBeOutdated`)
+     */
+    bool refused = false;
+    /*!
+     * \brief if true, the resolution was stopped because an additional
+     * convergence criterion changed the residual at the current iterate. The
+     * behaviours were integrated again at this iterate.
+     */
+    bool changed = false;
     //! \brief norm of the residual given to the last convergence test
     real last_norm = 0;
+    //! \brief unknowns given to the convergence criteria
+    mutable mfem::Vector tested_unknowns;
+    /*!
+     * \brief residual given to the convergence criteria, to which SNES
+     * compares the next ones
+     */
+    mutable mfem::Vector tested_residual;
 
    private:
     /*!
@@ -458,10 +548,86 @@ namespace mfem_mgis::internals {
       }
     }  // end of check
     /*!
+     * \return true if the resolution has converged at the current iterate of
+     * SNES (see `NonLinearSolverBase::checkConvergence`)
+     * \param[in] snes: SNES
+     * \param[in] norm: norm of the residual
+     * \param[in] it: iteration number
+     * \param[in] stagnation: if true, the stagnation of the residual is
+     * accepted
+     */
+    [[nodiscard]] bool checkCurrentIterate(SNES snes,
+                                           const real norm,
+                                           const PetscInt it,
+                                           const bool stagnation) const {
+      auto u = Vec{};
+      auto r = Vec{};
+      check(SNESGetSolution(snes, &u), "SNESGetSolution");
+      check(SNESGetFunction(snes, &r, nullptr, nullptr), "SNESGetFunction");
+      const auto pu = mfem::PetscParVector(u, true);
+      const auto pr = mfem::PetscParVector(r, true);
+      copyFromPETSc(pu, this->tested_unknowns);
+      copyFromPETSc(pr, this->tested_residual);
+      this->criteria_checked = true;
+      return this->solver.checkConvergence(
+          this->tested_residual, norm, this->tested_unknowns,
+          static_cast<size_type>(it), stagnation);
+    }  // end of checkCurrentIterate
+    /*!
+     * \brief evaluate again the residual at the last iterate checked by
+     * `checkCurrentIterate`
+     * \return true if an additional convergence criterion changed it, nothing
+     * on failure
+     * \param[in] norm: norm of the residual
+     */
+    [[nodiscard]] std::optional<bool> hasProblemChanged(const real norm) const {
+      const auto& s = this->solver;
+      const auto& u = this->tested_unknowns;
+      auto& r = this->residual;
+      this->last_unknowns = u;
+      this->last_evaluation_succeeded = false;
+      r.UseDevice(true);
+      r.SetSize(u.Size());
+      if (!s.callAndHandleFailures([&s, &u, &r] {
+            if (!s.processNewUnknownsEstimate(u)) {
+              return false;
+            }
+            s.computeResidual(r, u);
+            return true;
+          })) {
+        return {};
+      }
+      ++(this->number_of_evaluations);
+      this->last_evaluation_succeeded = true;
+      return s.hasResidualChanged(r, this->tested_residual, norm);
+    }  // end of hasProblemChanged
+    /*!
+     * \brief stop SNES if the problem was changed by an additional
+     * convergence criterion, SNES using the residual computed before. A new
+     * resolution is then made (see `PETScSNESSolver::Mult`).
+     * \param[in] norm: norm of the residual
+     * \param[in] it: iteration
+     * \param[out] reason: reason of the end of the resolution
+     */
+    void stopIfProblemChanged(const real norm,
+                              const PetscInt it,
+                              SNESConvergedReason* const reason) {
+      this->verified_iteration = it;
+      const auto c = this->hasProblemChanged(norm);
+      if (!c.has_value()) {
+        *reason = SNES_DIVERGED_FUNCTION_DOMAIN;
+        return;
+      }
+      if (*c) {
+        this->changed = true;
+        *reason = SNES_BREAKOUT_INNER_ITER;
+      }
+    }  // end of stopIfProblemChanged
+    /*!
      * \brief convergence test of SNES (see `PETScSNESSolver`)
      * \return 0
      */
-    static PetscErrorCode checkConvergence(SNES,
+    static PetscErrorCode checkConvergence(SNES snes,
                                            PetscInt it,
                                            PetscReal,
                                            PetscReal,
@@ -487,9 +653,11 @@ namespace mfem_mgis::internals {
           s.iterations_information.push_back(iteration);
         }
         if (s.shallPrint()) {
-          s.getLogStream() << "SNES, iteration " << std::setw(2) << it
+          s.getLogStream() << "SNES, iteration " << std::setw(2)
+                           << it + i.previous_iterations
                            << " : ||r|| = " << norm << ", ||r||/||r_0|| = "
-                           << norm / (*(s.reference_residual_norm)) << '\n';
+                           << norm / (*(s.global_residual_reference_norm))
+                           << '\n';
         }
       } catch (...) {
       }
@@ -497,8 +665,24 @@ namespace mfem_mgis::internals {
         *reason = SNES_DIVERGED_FNORM_NAN;
         return 0;
       }
-      if (norm <= i.tolerance) {
-        *reason = SNES_CONVERGED_FNORM_ABS;
+      if (it == 0) {
+        // the criteria are checked at the initial guess before the
+        // resolution (see `PETScSNESSolver::Mult`)
+        return 0;
+      }
+      if (i.refused_iteration == it) {
+        // a step rejected by a trust region method, the norm of the residual
+        // being the one computed before an additional criterion refused the
+        // convergence. This norm is not checked again. The step may have been
+        // rejected because the criterion changed the problem
+        i.converged = false;
+        if (i.verified_iteration != it) {
+          try {
+            i.stopIfProblemChanged(norm, it, reason);
+          } catch (...) {
+            *reason = SNES_DIVERGED_FUNCTION_DOMAIN;
+          }
+        }
         return 0;
       }
       // stagnation of the residual at the floor of the rounding errors:
@@ -511,14 +695,39 @@ namespace mfem_mgis::internals {
       } else if (new_iteration) {
         ++(i.iterations_without_decrease);
       }
-      if ((i.iterations_without_decrease >= 3) &&
-          (norm <=
-           s.stagnation_relative_tolerance * (*(s.reference_residual_norm)))) {
-        i.stagnated = true;
+      const auto stagnation =
+          (i.iterations_without_decrease >= 3) &&
+          s.isStagnationAllowed(norm, s.stagnation_relative_tolerance);
+      try {
+        i.converged = i.checkCurrentIterate(
+            snes, norm, it + i.previous_iterations, stagnation);
+      } catch (...) {
+        *reason = SNES_DIVERGED_FUNCTION_DOMAIN;
+        return 0;
+      }
+      if (i.converged) {
+        i.stagnated = stagnation && (norm > s.getResidualNormGoal());
         *reason = SNES_CONVERGED_FNORM_ABS;
         return 0;
       }
-      if (it >= s.max_iter) {
+      if (s.mayResidualBeOutdated()) {
+        i.refused = true;
+        i.refused_iteration = it;
+        if (s.isConvergenceRefused() ||
+            s.isStagnationAllowed(norm, s.stagnation_relative_tolerance)) {
+          // SNES would find no step which decreases this residual if the
+          // criterion changed the problem
+          try {
+            i.stopIfProblemChanged(norm, it, reason);
+          } catch (...) {
+            *reason = SNES_DIVERGED_FUNCTION_DOMAIN;
+          }
+          if (*reason != SNES_CONVERGED_ITERATING) {
+            return 0;
+          }
+        }
+      }
+      if (it + i.previous_iterations >= s.max_iter) {
         *reason = SNES_DIVERGED_MAX_IT;
       }
       return 0;
@@ -548,8 +757,6 @@ namespace mfem_mgis::internals {
 
     //! \brief SNES of MFEM
     std::unique_ptr<mfem::PetscNonlinearSolver> snes;
-    //! \brief tolerance on the norm of the residual
-    real tolerance = 0;
     //! \brief initial guess
     mfem::Vector initial_unknowns;
     //! \brief residual at the initial guess
@@ -572,6 +779,18 @@ namespace mfem_mgis::internals {
     int iterations_without_decrease = 0;
     //! \brief last iteration given to the convergence test
     PetscInt last_iteration = 0;
+    /*!
+     * \brief last iteration at which an additional convergence criterion was
+     * not satisfied (see `refused`)
+     */
+    PetscInt refused_iteration = -1;
+    /*!
+     * \brief last iteration at which the residual was evaluated again (see
+     * `stopIfProblemChanged`)
+     */
+    PetscInt verified_iteration = -1;
+    //! \brief number of iterations made before the ones of this SNES
+    int previous_iterations = 0;
     //! \brief if true, the method of SNES is a trust region method
     bool trust_region = false;
   };  // end of struct PETScSNESSolverImplementation
@@ -604,14 +823,12 @@ namespace mfem_mgis::internals {
   void TangentOperatorForPETSc::MultTranspose(const mfem::Vector& px,
                                               mfem::Vector& py) const {
     try {
-      const auto* const a =
-          dynamic_cast<const mfem::HypreParMatrix*>(this->tangent);
-      if (a != nullptr) {
-        const auto success = this->solver.callAndHandleFailures([this, a, &px] {
+      if (hasTransposedProduct(*(this->tangent))) {
+        const auto success = this->solver.callAndHandleFailures([this, &px] {
           PETScSNESSolverImplementation::copyFromPETSc(px, this->x);
           this->y.UseDevice(true);
           this->y.SetSize(this->Width());
-          a->MultTranspose(this->x, this->y);
+          this->tangent->MultTranspose(this->x, this->y);
           return true;
         });
         if (success) {
@@ -690,89 +907,143 @@ namespace mfem_mgis::internals {
     this->final_norm = std::numeric_limits<real>::max();
     auto& log = this->getLogStream();
     const auto shall_print = this->shallPrint();
-    // initial residual
     auto& r = this->getWorkVector(WorkVector::RESIDUAL, this->Height());
     r.UseDevice(true);
-    const auto initialized = this->callAndHandleFailures([this, &x, &r] {
-      if (!this->processNewUnknownsEstimate(x)) {
-        return false;
-      }
-      this->computeResidual(r, x);
-      return true;
-    });
-    if (!initialized) {
-      return;
-    }
-    const auto norm = this->Norm(r);
-    if (!this->reference_residual_norm.has_value()) {
-      this->reference_residual_norm = norm;
-    }
-    this->initial_norm = *(this->reference_residual_norm);
-    if (shall_print) {
-      log << "SNES, initial residual : ||r|| = " << norm
-          << ", ||r||/||r_0|| = " << norm / (*(this->reference_residual_norm))
-          << '\n';
-    }
-    const auto tolerance =
-        std::max(this->rel_tol * (*(this->reference_residual_norm)),
-                 static_cast<real>(this->abs_tol));
-    if (norm <= tolerance) {
-      this->converged = 1;
-      this->final_norm = norm;
-      return;
-    }
-    // resolution
-    auto i = std::unique_ptr<PETScSNESSolverImplementation>{};
-    auto reason = SNESConvergedReason{};
-    auto iterations = int{};
-    const auto solved = this->callAndHandleFailures([&] {
-      i = std::make_unique<PETScSNESSolverImplementation>(*this,
-                                                          this->GetComm());
-      i->initialize(tolerance, x, r, norm);
-      reason = i->solve(x, iterations);
-      return true;
-    });
-    if (!solved) {
-      return;
-    }
-    this->final_iter = iterations;
-    // the behaviours are integrated again if the last evaluation of the
-    // residual failed or was not made at the solution (a trial point of the
-    // line search)
-    const auto evaluated_at_solution =
-        (i->last_evaluation_succeeded) &&
-        (!(i->getMaximumDifference(x, i->last_unknowns) > 0));
-    if (!evaluated_at_solution) {
-      const auto updated = this->callAndHandleFailures([this, &x, &r] {
-        if (!this->processNewUnknownsEstimate(x)) {
+    // computes the residual at the current estimate, the behaviours being
+    // integrated or not
+    auto evaluate = [this, &x, &r](const bool integrate) {
+      return this->callAndHandleFailures([this, &x, &r, integrate] {
+        if (integrate && (!this->processNewUnknownsEstimate(x))) {
           return false;
         }
         this->computeResidual(r, x);
         return true;
       });
-      if (!updated) {
+    };
+    // initial residual
+    if (!evaluate(true)) {
+      return;
+    }
+    auto norm = this->Norm(r);
+    if (!isValid(this->global_residual_reference_norm)) {
+      this->global_residual_reference_norm = norm;
+    }
+    this->initial_norm = *(this->global_residual_reference_norm);
+    if (shall_print) {
+      log << "SNES, initial residual : ||r|| = " << norm
+          << ", ||r||/||r_0|| = "
+          << norm / (*(this->global_residual_reference_norm)) << '\n';
+    }
+    if (this->checkConvergence(r, norm, x, 0)) {
+      this->converged = 1;
+      this->final_norm = norm;
+      return;
+    }
+    if (this->mayResidualBeOutdated()) {
+      if (!evaluate(true)) {
         return;
       }
-      this->final_norm = this->Norm(r);
-    } else {
-      // the residual of the last evaluation is the one of the solution:
-      // its norm is the last one given to the convergence test
-      this->final_norm = i->last_norm;
+      norm = this->Norm(r);
     }
-    const auto stagnation =
-        this->final_norm <= this->stagnation_relative_tolerance *
-                                (*(this->reference_residual_norm));
-    // the positive reasons of SNES which the convergence test does not give
-    // (for instance the convergence on the length of the step of the
-    // method ksponly) are not accepted if the residual is too large
-    this->converged = (this->final_norm <= tolerance) || stagnation;
-    if (shall_print) {
-      log << "SNES : " << SNESConvergedReasons[reason] << " after "
-          << iterations << " iterations (" << i->number_of_setups
-          << " updates of the tangent operator"
-          << (i->stagnated ? ", stagnation of the residual" : "")
-          << "), ||r|| = " << this->final_norm << " (tolerance " << tolerance
-          << ")" << (this->converged ? "" : ", not converged") << "\n\n";
+    // resolution. SNES compares the norms of the residual (line search, trust
+    // region). If it stops, a new resolution starts from the current estimate
+    // if an additional criterion changed the problem, SNES using the residual
+    // computed before, or if the residual is accepted, the convergence being
+    // only refused by an additional criterion. Each resolution is counted as
+    // one iteration at least
+    auto iterations = int{};
+    while (true) {
+      auto i = std::unique_ptr<PETScSNESSolverImplementation>{};
+      auto reason = SNESConvergedReason{};
+      auto n = int{};
+      const auto solved = this->callAndHandleFailures([&] {
+        i = std::make_unique<PETScSNESSolverImplementation>(*this,
+                                                            this->GetComm());
+        i->initialize(x, r, norm, iterations);
+        reason = i->solve(x, n);
+        return true;
+      });
+      if (!solved) {
+        return;
+      }
+      iterations += n;
+      this->final_iter = iterations;
+      // the criteria were checked at the solution by the convergence test of
+      // SNES, unless the last evaluation of the residual failed or was not
+      // made at the solution (a trial point of the line search), or if SNES
+      // stopped without testing it (for instance the convergence on the
+      // length of the step of the method ksponly)
+      const auto evaluated_at_solution =
+          (i->last_evaluation_succeeded) &&
+          (!(i->getMaximumDifference(x, i->last_unknowns) > 0));
+      const auto checked = evaluated_at_solution && i->criteria_checked;
+      const auto outdated =
+          checked && this->mayResidualBeOutdated() && (!i->changed);
+      this->converged = checked && i->converged;
+      auto changed = i->changed;
+      // true if the residual of the current estimate is accepted
+      auto accepted = false;
+      if (this->converged) {
+        // the residual of the last evaluation is the one of the solution: its
+        // norm is the last one given to the convergence test
+        norm = i->last_norm;
+      } else {
+        // the norm is the one of the residual at the solution, the behaviours
+        // being integrated again if required
+        if (!evaluate((!evaluated_at_solution) || outdated)) {
+          return;
+        }
+        norm = this->Norm(r);
+        if (i->refused) {
+          // SNES may have used the residual of another problem
+          changed = changed ||
+                    (i->getMaximumDifference(x, i->tested_unknowns) > 0) ||
+                    this->hasResidualChanged(r, i->tested_residual, norm);
+        }
+        // a resolution stopped by SNES for another reason (failure of the
+        // line search) is accepted if the residual is lower than the floor of
+        // the rounding errors
+        const auto stagnation = this->isStagnationAllowed(
+            norm, this->stagnation_relative_tolerance);
+        if ((!i->changed) && (stagnation || (!checked) || outdated)) {
+          this->converged =
+              this->checkConvergence(r, norm, x, iterations, stagnation);
+          accepted = this->isConvergenceRefused();
+          if (this->mayResidualBeOutdated()) {
+            // this check may have changed the problem
+            const auto previous = mfem::Vector(r);
+            if (!evaluate(true)) {
+              return;
+            }
+            norm = this->Norm(r);
+            changed = changed || this->hasResidualChanged(r, previous, norm);
+          }
+        }
+      }
+      this->final_norm = norm;
+      if (shall_print) {
+        log << "SNES : " << SNESConvergedReasons[reason] << " after "
+            << iterations << " iterations (" << i->number_of_setups
+            << " updates of the tangent operator"
+            << (i->stagnated ? ", stagnation of the residual" : "")
+            << "), ||r|| = " << this->final_norm
+            << (this->converged ? "" : ", not converged") << "\n\n";
+      }
+      if (this->converged || (!(accepted || changed)) ||
+          (reason == SNES_DIVERGED_LINEAR_SOLVE) || (!std::isfinite(norm))) {
+        return;
+      }
+      if (n == 0) {
+        this->final_iter = ++iterations;
+      }
+      if (iterations >= this->max_iter) {
+        return;
+      }
+      if (shall_print) {
+        log << "SNES, new resolution from the current estimate, as required "
+               "by the additional convergence criteria : ||r|| = "
+            << norm << '\n';
+      }
     }
   }  // end of Mult
 
@@ -820,6 +1091,9 @@ namespace mfem_mgis::internals {
             "' of the preconditioner of PETSc is refused with the linear "
             "solver of the problem (option LinearSolver set to 'Problem')");
       }
+    }
+    if (!this->checkStagnationOption(ctx, params)) {
+      return false;
     }
     const auto ostagnation = get_if<double>(
         ctx, params, "StagnationRelativeTolerance",

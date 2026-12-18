@@ -1,4 +1,4 @@
-From 0fd09c854124e9dc9d637ab9b6750a272d1f7997 Mon Sep 17 00:00:00 2001
+From bff7b165b751b635059bf5db0b70854b1767def1 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 07:27:07 +0200
 Subject: [PATCH] Batch: regularization of Faltus et al. by kernels
@@ -55,7 +55,7 @@ the deformation gradient is not given by the unknowns.
  create mode 100644 src/Batch/FaltusKernels.hxx
 
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index f5d43d022a..b3d6382cd3 100644
+index 1879779921..f9416a4bab 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
 @@ -43,6 +43,7 @@ mfem_mgis_header(MFEMMGIS/Batch Gradients.hxx)
@@ -1994,10 +1994,10 @@ index a28816329d..658778a26b 100644
     * \return the value of the shape function of a node at a point if the
     * operator `B` of the given kind of gradients depends on it (transient
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index ea8917e06a..05eb8fc721 100644
+index 652452ae14..0e0ac1ea76 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -160,6 +160,7 @@ set(MFEMMGIS_DEVICE_SOURCES
+@@ -164,6 +164,7 @@ set(MFEMMGIS_DEVICE_SOURCES
    Batch/InnerForcesKernels.cxx
    Batch/StiffnessMatricesKernels.cxx
    Batch/FBarKernels.cxx
@@ -2005,7 +2005,7 @@ index ea8917e06a..05eb8fc721 100644
    Batch/ElementsGeometryKernels.cxx)
  # conversions of the vectors exchanged with AmgX in single precision
  if(MFEM_MGIS_HAVE_AMGX)
-@@ -178,7 +179,8 @@ list(APPEND MFEMMGIS_SOURCES
+@@ -182,7 +183,8 @@ list(APPEND MFEMMGIS_SOURCES
    Batch/Gradients.cxx
    Batch/InnerForces.cxx
    Batch/StiffnessMatrices.cxx
@@ -2064,7 +2064,7 @@ index 76f15dd35b..f4f4d82655 100644
        }
      }
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index baeb16d7b3..b8dcb5cb0d 100644
+index 33e83e9b9b..ef3d856a5d 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -515,6 +515,11 @@ namespace mfem_mgis {

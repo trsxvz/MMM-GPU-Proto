@@ -1,4 +1,4 @@
-From e7539bdd7e83dc729565a74f3f0eb9c5b71ab568 Mon Sep 17 00:00:00 2001
+From fd5ead539a16b2233850a6f196864c6af9e10840 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 19:53:07 +0200
 Subject: [PATCH] Gradients and inner forces computed by kernels
@@ -90,7 +90,7 @@ expected refusals fail (heat transfer, micromorphic damage).
  create mode 100644 tests/GradientsKernelsTest.cxx
 
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index fb2a325d9e..774fb3b732 100644
+index 45127214d2..b4aa5a9156 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
 @@ -36,6 +36,10 @@ mfem_mgis_header(MFEMMGIS MaterialArrays.hxx)
@@ -105,11 +105,11 @@ index fb2a325d9e..774fb3b732 100644
  mfem_mgis_header(MFEMMGIS MultiMaterialNonLinearIntegrator.hxx)
  mfem_mgis_header(MFEMMGIS AbstractBehaviourIntegrator.hxx)
 diff --git a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-index 3a0b4d355c..751ca04e07 100644
+index 11b4abf4d5..c90f0dd72f 100644
 --- a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
 +++ b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-@@ -13,6 +13,8 @@
- #include <memory>
+@@ -14,6 +14,8 @@
+ #include <optional>
  #include "MFEMMGIS/Config.hxx"
  #include "MFEMMGIS/TimeStepStage.hxx"
 +#include "MFEMMGIS/Batch/Gradients.hxx"
@@ -117,7 +117,7 @@ index 3a0b4d355c..751ca04e07 100644
  
  namespace mfem_mgis {
  
-@@ -131,6 +133,43 @@ namespace mfem_mgis {
+@@ -132,6 +134,43 @@ namespace mfem_mgis {
       * \note the default implementation returns false
       */
      [[nodiscard]] virtual bool integrateBatch(const IntegrationType it);
@@ -557,10 +557,10 @@ index 8dfc380f81..63c35fa28b 100644
      [[nodiscard]] bool addBoundaryCondition(
          Context& ctx,
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index f9ee48944c..1fec9fa1cd 100644
+index dbd3d48b85..45e1a04f59 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -66,6 +66,32 @@ namespace mfem_mgis {
+@@ -67,6 +67,32 @@ namespace mfem_mgis {
       * `MFEM_MGIS_BEHAVIOUR_INTEGRATION`, if defined.
       */
      static const char* const BehaviourIntegration;
@@ -593,7 +593,7 @@ index f9ee48944c..1fec9fa1cd 100644
      //! \return the list of valid parameters
      static std::vector<std::string> getParametersList();
      /*!
-@@ -280,6 +306,13 @@ namespace mfem_mgis {
+@@ -301,6 +327,13 @@ namespace mfem_mgis {
      const Hypothesis hypothesis;
      //! \brief if true, the behaviours are integrated by batches
      const bool batch_integration;
@@ -790,10 +790,10 @@ index 3a454fe386..1ade27a1f3 100644
    void StandardBehaviourIntegratorCRTPBase<Child>::implementUpdateResidual(
        mfem::Vector &Fe,
 diff --git a/src/AbstractBehaviourIntegrator.cxx b/src/AbstractBehaviourIntegrator.cxx
-index 985752503c..01c4f23081 100644
+index 6c79365a17..4f32845727 100644
 --- a/src/AbstractBehaviourIntegrator.cxx
 +++ b/src/AbstractBehaviourIntegrator.cxx
-@@ -38,6 +38,25 @@ namespace mfem_mgis {
+@@ -39,6 +39,25 @@ namespace mfem_mgis {
      return false;
    }  // end of integrateBatch
  
@@ -1629,10 +1629,10 @@ index 0000000000..95cf185d90
 +
 +#endif /* LIB_MFEM_MGIS_SRC_BATCH_INNERFORCESKERNELS_HXX */
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index a371cbaca4..3f068d25a5 100644
+index f22c877378..8c63dceda7 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -147,17 +147,23 @@ endif(MGIS_FUNCTION_SUPPORT AND MGIS_HAVE_TFEL)
+@@ -151,17 +151,23 @@ endif(MGIS_FUNCTION_SUPPORT AND MGIS_HAVE_TFEL)
  # code when MFEM is compiled with CUDA). The compilation of kernels of MFEM
  # compiled with HIP is not supported yet: those sources are then left out.
  set(MFEMMGIS_DEVICE_SOURCES
@@ -1812,7 +1812,7 @@ index 2dabfca07b..364f0395bb 100644
      checkIfBehaviourIntegratorsAreDefined(this->behaviour_integrators,
                                            "AssembleElementVector", m);
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 778f2e7b17..07f04d4e24 100644
+index e61790e1ba..4991b39ea4 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -41,24 +41,39 @@ namespace mfem_mgis {
@@ -1898,7 +1898,7 @@ index 778f2e7b17..07f04d4e24 100644
  #ifdef MFEM_USE_MPI
  
    NonLinearEvolutionProblemImplementation<true>::
-@@ -400,7 +447,14 @@ namespace mfem_mgis {
+@@ -411,7 +458,14 @@ namespace mfem_mgis {
  
    void NonLinearEvolutionProblemImplementation<true>::Mult(
        const mfem::Vector& u, mfem::Vector& r) const {
@@ -1914,7 +1914,7 @@ index 778f2e7b17..07f04d4e24 100644
    }  // end of Mult
  
    bool NonLinearEvolutionProblemImplementation<true>::addBoundaryCondition(
-@@ -562,7 +616,8 @@ namespace mfem_mgis {
+@@ -573,7 +627,8 @@ namespace mfem_mgis {
      mfem::Vector ue;
      bool success = true;
      if (this->batch_integration) {
@@ -1924,7 +1924,7 @@ index 778f2e7b17..07f04d4e24 100644
      } else {
        for (size_type i = 0; success && (i != fespace.GetNE()); ++i) {
          const auto& e = *(fespace.GetFE(i));
-@@ -661,6 +716,17 @@ namespace mfem_mgis {
+@@ -683,6 +738,17 @@ namespace mfem_mgis {
      return oresult->initial_residual_norm;
    }  // end of computePrediction
  
@@ -1942,7 +1942,7 @@ index 778f2e7b17..07f04d4e24 100644
    bool NonLinearEvolutionProblemImplementation<false>::addBoundaryCondition(
        Context& ctx,
        std::unique_ptr<AbstractDirichletBoundaryCondition> bc) noexcept {
-@@ -820,7 +886,8 @@ namespace mfem_mgis {
+@@ -842,7 +908,8 @@ namespace mfem_mgis {
      mfem::Array<int> vdofs;
      mfem::Vector ue;
      if (this->batch_integration) {
@@ -1953,7 +1953,7 @@ index 778f2e7b17..07f04d4e24 100644
          return false;
        }
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index e062815d2e..68565ff2ba 100644
+index 0223e0986e..4e6dc50709 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -34,13 +34,22 @@ namespace mfem_mgis {
@@ -2457,10 +2457,10 @@ index 73101be3e0..08a5c91b80 100644
    // the integration point by point of the behaviour generated by the generic
    // interface, whose inner forces are computed with the rotations of one
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index ce7ccaebf8..d7f4dd0b98 100644
+index 1fa638d04e..a3e20b8db9 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -853,6 +853,28 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -941,6 +941,28 @@ if(MFEM_MGIS_HAVE_TFEL)
      endif()
    endif()
  

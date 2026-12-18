@@ -1,4 +1,4 @@
-From eb6875acb6d41fda5d0389d487a1f0fd8084bd40 Mon Sep 17 00:00:00 2001
+From 48ef4bc4b50fb23fe10ec376c40cb032ea0cd539 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 9 Nov 2026 23:02:39 +0100
 Subject: [PATCH] FieldView: arrays with a padding
@@ -19,7 +19,7 @@ padding of the arrays of the material managers.
  2 files changed, 46 insertions(+), 9 deletions(-)
 
 diff --git a/include/MGIS/FieldView.hxx b/include/MGIS/FieldView.hxx
-index 48d562bf..5a41c3bb 100644
+index 2ebf9bee..fe45954a 100644
 --- a/include/MGIS/FieldView.hxx
 +++ b/include/MGIS/FieldView.hxx
 @@ -23,7 +23,9 @@ namespace mgis {

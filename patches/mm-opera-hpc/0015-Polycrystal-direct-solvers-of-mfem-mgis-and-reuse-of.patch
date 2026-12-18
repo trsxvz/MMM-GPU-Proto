@@ -1,4 +1,4 @@
-From 1503106ad930e9957f8ff1ca450c94d2b2aad969 Mon Sep 17 00:00:00 2001
+From 6e4dd728e0a4b33c72a114dc763c7629e85578db Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 12 Oct 2026 07:39:45 +0200
 Subject: [PATCH] Polycrystal: direct solvers of mfem-mgis and reuse of their

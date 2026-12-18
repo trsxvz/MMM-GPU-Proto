@@ -1,4 +1,4 @@
-From bd0632ce18ff218daffe506fafbc1ee35ff98044 Mon Sep 17 00:00:00 2001
+From f3d7c4b09a8272d4f7c5d09f73c739dd4bdd18b8 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 12:46:57 +0200
 Subject: [PATCH] Krylov solvers of hypre: absolute tolerance
@@ -20,10 +20,10 @@ much larger than the initial residual, each solver stops at once.
  create mode 100644 tests/HypreKrylovAbsoluteToleranceTest.cxx
 
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index 90b75cea77..1a53203b73 100644
+index a5b9da3116..917c26da57 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -446,6 +446,7 @@ namespace mfem_mgis {
+@@ -448,6 +448,7 @@ namespace mfem_mgis {
        const char* const Preconditioner = "Preconditioner";
        const auto allowed_parameters = std::vector<std::string>{
            Problem::SolverVerbosityLevel, SolverTolerance,
@@ -31,7 +31,7 @@ index 90b75cea77..1a53203b73 100644
            Problem::SolverMaximumNumberOfIterations, Preconditioner};
        auto s = std::make_unique<mfem::HyprePCG>(fespace.GetComm());
        s->iterative_mode = false;
-@@ -459,6 +460,14 @@ namespace mfem_mgis {
+@@ -461,6 +462,14 @@ namespace mfem_mgis {
          }
          s->SetPrintLevel(*olvl);
        }
@@ -46,7 +46,7 @@ index 90b75cea77..1a53203b73 100644
        if (contains(params, SolverTolerance)) {
          const auto otol = get<double>(ctx, params, SolverTolerance);
          if (isInvalid(otol)) {
-@@ -509,6 +518,7 @@ namespace mfem_mgis {
+@@ -511,6 +520,7 @@ namespace mfem_mgis {
        const char* const Krylov_Dimension = "KDim";
        const auto allowed_parameters = std::vector<std::string>{
            Problem::SolverVerbosityLevel, SolverTolerance,
@@ -54,7 +54,7 @@ index 90b75cea77..1a53203b73 100644
            Problem::SolverMaximumNumberOfIterations, Preconditioner,
            Krylov_Dimension};
        auto s = std::make_unique<mfem::HypreGMRES>(fespace.GetComm());
-@@ -592,6 +602,7 @@ namespace mfem_mgis {
+@@ -594,6 +604,7 @@ namespace mfem_mgis {
        const char* const Krylov_Dimension = "KDim";
        const auto allowed_parameters = std::vector<std::string>{
            Problem::SolverVerbosityLevel, SolverTolerance,
@@ -62,7 +62,7 @@ index 90b75cea77..1a53203b73 100644
            Problem::SolverMaximumNumberOfIterations, Preconditioner,
            Krylov_Dimension};
        auto s = std::make_unique<mfem::HypreFGMRES>(fespace.GetComm());
-@@ -612,7 +623,8 @@ namespace mfem_mgis {
+@@ -614,7 +625,8 @@ namespace mfem_mgis {
          if (isInvalid(otol)) {
            return {};
          }
@@ -73,10 +73,10 @@ index 90b75cea77..1a53203b73 100644
        if (contains(params, SolverTolerance)) {
          const auto otol = get<double>(ctx, params, SolverTolerance);
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 4f9e9c8bf3..d1a1350f41 100644
+index f4806b010a..9a8f68a4af 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -774,6 +774,9 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -862,6 +862,9 @@ if(MFEM_MGIS_HAVE_TFEL)
    if(MFEM_USE_MPI)
      add_test_executable(HypreBoomerAMGTest)
      add_test(NAME HypreBoomerAMGTestP COMMAND mpirun -n 2 ./HypreBoomerAMGTest)

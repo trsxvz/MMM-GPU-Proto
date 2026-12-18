@@ -1,4 +1,4 @@
-From 033542837cdfb0373d1642abf9e0f17e21efc854 Mon Sep 17 00:00:00 2001
+From 737682b357908cb2c1695303f156797b2f90cb5e Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 11:12:03 +0200
 Subject: [PATCH] Test and document the nodal blocks of the operator applied
@@ -94,10 +94,10 @@ index ae379a0621..d39845b52c 100644
    applied by batched products, by default) or :cxx:`LU` (the LU factors are
    applied by batched solves);
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index ce4a08f2cc..0dabdc084b 100644
+index 4e1a54d543..18a59d4118 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -203,7 +203,8 @@ Jacobi preconditioner by nodal blocks
+@@ -248,7 +248,8 @@ Jacobi preconditioner by nodal blocks
  The :cxx:`NodalBlockJacobi` preconditioner inverts the blocks of the
  matrix which couple the components of the unknown at each node, with the
  batched dense linear algebra of :code:`MFEM` (native kernels, cuBLAS or

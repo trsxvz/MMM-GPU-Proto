@@ -31,7 +31,12 @@ namespace mfem_mgis {
     auto or_raise = ctx.getThrowingFailureHandler();
     checkParameters(throwing, params,
                     {"OutputFileName", "Materials", "Results",
-                     "ExecuteInitialPostProcessing", "SinglePrecision"});
+                     "ExecuteInitialPostProcessing", "HighOrderOutput",
+                     "SinglePrecision"});
+    if (contains(params, "HighOrderOutput")) {
+      this->exporter.SetHighOrderOutput(
+          get<bool>(throwing, params, "HighOrderOutput"));
+    }
     // values written in single precision (Float32) instead of double
     // precision (Float64)
     if (get_if<bool>(throwing, params, "SinglePrecision", false)) {

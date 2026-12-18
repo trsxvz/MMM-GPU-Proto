@@ -1,4 +1,4 @@
-From 906cb06d0038ce8175863a36ec153e037cf7fc4d Mon Sep 17 00:00:00 2001
+From 245c3d8c77992452737b11fd0a8ef4d0327476ec Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 22:43:10 +0200
 Subject: [PATCH] UniaxialPolycrystal: default options of mfem-mgis (device of

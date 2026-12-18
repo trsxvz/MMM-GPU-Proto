@@ -1,0 +1,14 @@
+// Compilation of the tests of the cuda-nvcc configuration: the
+// libraries and the comparison program are compiled, but not run, since the
+// execution of the tests on the GPUs is disabled (see test.check).
+@Requires {"mfront::behaviour::generic-parallel_interface::supported_configuration::cuda-nvcc",
+            "mfront::linear_system_solver::tdls"};
+@Requires {"tfel::material_environment::no_gpu_runner"};
+
+@Environment {"LD_LIBRARY_PATH": "src:reference/src"};
+// behaviours using the TDLS linear system solver
+@Command "sh ../../build-libraries.sh @mfront@ config-cuda-nvcc.json ImplicitNortonTDLS";
+@Command "@TFEL_NVCC_COMPILER@ @TFEL_NVCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@ -x cu -I @TFEL_INCLUDE_DIR@ ../../compare.cxx -o compare -L@TFEL_LIBRARY_DIR@ -lMFrontGenericParallelRuntime -ldl";
+
+@CleanFiles {"compare"};
+@CleanDirectories {"include", "src", "reference"};

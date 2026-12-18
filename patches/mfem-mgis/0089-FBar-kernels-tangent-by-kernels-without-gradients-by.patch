@@ -1,4 +1,4 @@
-From ff2ef2c745462126155a73de44322995105b174d Mon Sep 17 00:00:00 2001
+From 37210af35f69603228049ef776f4f6fecc11e882 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 05:03:39 +0200
 Subject: [PATCH] FBar kernels: tangent by kernels without gradients by kernels
@@ -101,10 +101,10 @@ index 7c38733309..2d9776d547 100644
       * \brief compute the gradients of all the behaviour integrators by
       * kernels (first step of the integration by batches, replacing the calls
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index a80e238462..43ecd61e58 100644
+index 28e432c06a..16d3a71e30 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -124,8 +124,10 @@ namespace mfem_mgis {
+@@ -125,8 +125,10 @@ namespace mfem_mgis {
       * operator; the non linear form must only contain the integrator of
       * mfem-mgis). `Kernels` and `MatrixFree` are supported for the same
       * behaviour integrators and meshes as for `GradientsComputation`, not
@@ -232,7 +232,7 @@ index db7d488af3..76f15dd35b 100644
        Context& ctx) const noexcept {
      auto ctx2 = Context{};
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 1ec984a688..baeb16d7b3 100644
+index 94be2169a8..33e83e9b9b 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -510,6 +510,11 @@ namespace mfem_mgis {

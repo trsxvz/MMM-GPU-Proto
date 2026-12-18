@@ -1,4 +1,4 @@
-From 62e49f6dc799f839a34e884e63cf5fab817b24c6 Mon Sep 17 00:00:00 2001
+From 3aded4937a45ef3e1b9b2c4bb602b8e9515f08c8 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 12 Nov 2026 16:16:04 +0100
 Subject: [PATCH] Functions: [[nodiscard]] before MGIS_HOST_DEVICE

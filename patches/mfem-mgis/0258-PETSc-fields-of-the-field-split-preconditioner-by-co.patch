@@ -1,4 +1,4 @@
-From ce8fa629515e55cfb9e2377f7d1a506fc161553e Mon Sep 17 00:00:00 2001
+From 7b57bb485ae0c5ba62ee47e95502e39c9cdcaa94 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 16 Oct 2026 16:00:43 +0200
 Subject: [PATCH] PETSc: fields of the field split preconditioner by component
@@ -87,10 +87,10 @@ index 3058b9f5f9..b1809159a8 100644
  parameter of :cxx:`PETScLinearSolver`:
  
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index 3f6168a2a2..d847bc0d93 100644
+index d6c9ae5d7e..97e8d6ff9a 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -164,8 +164,11 @@ mfem-mgis can be given to :cxx:`PETScLinearSolver`, and
+@@ -209,8 +209,11 @@ mfem-mgis can be given to :cxx:`PETScLinearSolver`, and
  :cxx:`PETScPreconditioner` can be used by the Krylov solvers of |MFEM|.
  For the linear elasticity, with the unknowns ordered by vector dimension,
  the rigid body modes are given to the preconditioners of PETSc (GAMG).

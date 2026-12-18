@@ -1,4 +1,4 @@
-From de8248eaef76c5d572ef5101c4c9ce4c6d25ddbd Mon Sep 17 00:00:00 2001
+From 45d042b3e12cd8f924c67de27d74a2337278f6c5 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 22:57:20 +0200
 Subject: [PATCH] AmgX: solvers built on the C interface of AmgX
@@ -1206,10 +1206,10 @@ index a87c8e8963..dbf58ab332 100644
  
  #endif /* LIB_MFEM_MGIS_SRC_AMGXSOLVERS_HXX */
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index bf3389c539..2a891e1aa8 100644
+index f07e730738..4fb3b4f42d 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -160,6 +160,10 @@ set(MFEMMGIS_DEVICE_SOURCES
+@@ -164,6 +164,10 @@ set(MFEMMGIS_DEVICE_SOURCES
    Batch/InnerForcesKernels.cxx
    Batch/StiffnessMatricesKernels.cxx
    Batch/ElementsGeometryKernels.cxx)
@@ -1220,7 +1220,7 @@ index bf3389c539..2a891e1aa8 100644
  if(MFEM_USE_HIP STREQUAL "YES")
    message(STATUS "mfem-mgis: MFEM compiled with HIP, the sources containing "
            "kernels of MFEM are not compiled (${MFEMMGIS_DEVICE_SOURCES})")
-@@ -185,6 +189,17 @@ endif()
+@@ -189,6 +193,17 @@ endif()
  if(MFEM_USE_CUDA STREQUAL "YES")
    target_link_libraries(MFEMMGIS PUBLIC CUDA::cudart)
  endif()
@@ -1239,10 +1239,10 @@ index bf3389c539..2a891e1aa8 100644
   target_compile_definitions(MFEMMGIS PUBLIC 
     MFEMMGIS_HAVE_GSLIBGRIDFUNCTIONINTERPOLATOR)
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index 9211226fa5..a45f9d56ab 100644
+index 8130c31d45..6c76603e84 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -712,17 +712,18 @@ namespace mfem_mgis {
+@@ -714,17 +714,18 @@ namespace mfem_mgis {
        return std::make_unique<ChebyshevSmoother>(*oorder, *oiterations);
  #endif /* MFEM_USE_MPI */
      } else if (*oname == "AmgX") {
@@ -1265,7 +1265,7 @@ index 9211226fa5..a45f9d56ab 100644
      } else if (*oname == "HypreBoomerAMG") {
        if constexpr (parallel) {
          const auto oparams =
-@@ -1225,7 +1226,7 @@ namespace mfem_mgis {
+@@ -1246,7 +1247,7 @@ namespace mfem_mgis {
                  buildIterativeSolverGenerator<parallel, mfem::MINRESSolver>()));
      check(f.add(ctx, "SLISolver",
                  buildIterativeSolverGenerator<parallel, mfem::SLISolver>()));
@@ -1274,7 +1274,7 @@ index 9211226fa5..a45f9d56ab 100644
      // cycles of the algebraic multigrid of AmgX (approximate solver, as
      // `HypreBoomerAMG`) and conjugate gradient of AmgX
      check(f.add(ctx, "AmgX",
-@@ -1252,7 +1253,7 @@ namespace mfem_mgis {
+@@ -1273,7 +1274,7 @@ namespace mfem_mgis {
                        std::move(s),
                        std::unique_ptr<LinearSolverPreconditioner>{}};
                  }));
@@ -1605,10 +1605,10 @@ index 12925526c4..c9be08b373 100644
    if (rank == 0) {
      std::cout << (failures == 0 ? "success" : "failure") << '\n';
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index e411d1913e..30a481f75f 100644
+index bfc020a31c..6849620749 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1106,21 +1106,21 @@ endif(MFEM_USE_MPI)
+@@ -1194,21 +1194,21 @@ endif(MFEM_USE_MPI)
  
  # AmgXSolverTest executable: solvers of AmgX built by the factory of linear
  # solvers. AmgX computes on the GPU whatever the device of MFEM: the tests

@@ -1,4 +1,4 @@
-From 04b723bef5e4f832f1f1b6fdcbe92c3d587c2294 Mon Sep 17 00:00:00 2001
+From d428f4b64b42e2c8588cf102e515343c3747471f Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 20:49:41 +0200
 Subject: [PATCH] PETSc copy and BoomerAMG elasticity: remarks of the review
@@ -47,10 +47,10 @@ index 6fa88ab32f..fdac487883 100644
  | ``VerbosityLevel``             | Define the verbosity of the solver. [int: 0,1]                                                                |
  +--------------------------------+---------------------------------------------------------------------------------------------------------------+
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index e0fe5a66b3..7501df4c0e 100644
+index eeda34d77c..443a2c6bbb 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
-@@ -481,20 +481,21 @@ systems:
+@@ -483,20 +483,21 @@ systems:
    convergence (the linear solvers of mfem-mgis having no transposed
    application, the Krylov solvers which need it fail);
  - :cxx:`PETSc`: the tangent operator, which must then be assembled, is
@@ -77,10 +77,10 @@ index e0fe5a66b3..7501df4c0e 100644
  memory :code:`MFEM` places in the vectors of :code:`PETSc`, were left by
  :code:`MFEM` 4.10 in states unknown to its memory manager (with the memory
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index e0dff3a4e9..2ccbebabbc 100644
+index 313a66dcb9..847dc93335 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -183,7 +183,10 @@ and transposed interpolations kept. The values of the
+@@ -228,7 +228,10 @@ and transposed interpolations kept. The values of the
  :cxx:`StrengthThreshold` option of BoomerAMG out of :math:`[0, 1]` and the
  Krylov dimensions of :cxx:`HypreFGMRES` lower than one are now refused, as
  well as the :cxx:`Elasticity` strategy of BoomerAMG for unknowns whose
@@ -144,10 +144,10 @@ index c54d917462..0c262b3075 100644
        // the elasticity version of BoomerAMG requires Ordering::byVDIM, and
        // is not supported by hypre when it computes on a GPU
 diff --git a/src/PETScSNESSolver.cxx b/src/PETScSNESSolver.cxx
-index 057465b09f..2ad71ffa43 100644
+index ac5b84f5c0..627bcde307 100644
 --- a/src/PETScSNESSolver.cxx
 +++ b/src/PETScSNESSolver.cxx
-@@ -291,10 +291,10 @@ namespace mfem_mgis::internals {
+@@ -289,10 +289,10 @@ namespace mfem_mgis::internals {
       * \param[in] u: unknowns
       */
      mfem::Operator& GetGradient(const mfem::Vector& pu) const override {
@@ -163,7 +163,7 @@ index 057465b09f..2ad71ffa43 100644
          copyFromPETSc(pu, this->jacobian_unknowns);
          const auto& u = this->jacobian_unknowns;
 diff --git a/src/PETScSNESSolver.hxx b/src/PETScSNESSolver.hxx
-index a45a63b7e6..e524a60f51 100644
+index b6814ce3d2..310b7b7e05 100644
 --- a/src/PETScSNESSolver.hxx
 +++ b/src/PETScSNESSolver.hxx
 @@ -44,12 +44,12 @@ namespace mfem_mgis::internals {
@@ -182,7 +182,7 @@ index a45a63b7e6..e524a60f51 100644
     *
     * The residual is the one of the problem. A failure of the integration of
     * the behaviours is reported to SNES as a domain error: the backtracking
-@@ -70,8 +70,8 @@ namespace mfem_mgis::internals {
+@@ -69,8 +69,8 @@ namespace mfem_mgis::internals {
     * their last integration was made elsewhere (a trial point of the line
     * search), so that the state of the materials matches the solution.
     *

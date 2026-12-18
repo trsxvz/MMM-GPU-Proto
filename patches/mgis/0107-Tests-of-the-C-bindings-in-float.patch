@@ -1,0 +1,368 @@
+From cbd009d7a006583d33012153b43736c40d7ddba6 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Fri, 18 Dec 2026 17:19:53 +0100
+Subject: [PATCH] Tests of the C bindings in float
+
+The tests of the C bindings were only written for the double numerical
+type: three of them did not compile in float (the default value of a
+parameter is returned in double), and ten had tolerances that float can't
+reach. As for the C++ tests, the tolerances are given for each type
+(Tolerance.h), unchanged in double.
+
+Float, with the C bindings: 81 tests out of 81.
+---
+ ...nitializeFunctionAndPostProcessingTest-c.c |  5 +--
+ bindings/c/tests/IntegrateTest-c.c            |  7 ++++-
+ bindings/c/tests/IntegrateTest2-c.c           |  9 ++++--
+ bindings/c/tests/IntegrateTest3-c.c           |  9 ++++--
+ bindings/c/tests/IntegrateTest4-c.c           |  5 +--
+ bindings/c/tests/IntegrateTest5-c.c           |  5 +--
+ bindings/c/tests/LayoutTest-c.c               |  9 ++++--
+ bindings/c/tests/ParameterTest-c.c            |  5 +--
+ bindings/c/tests/StateTest-c.c                |  5 +--
+ bindings/c/tests/StateTest2-c.c               |  5 +--
+ bindings/c/tests/Tolerance.h                  | 31 +++++++++++++++++++
+ 11 files changed, 76 insertions(+), 19 deletions(-)
+ create mode 100644 bindings/c/tests/Tolerance.h
+
+diff --git a/bindings/c/tests/InitializeFunctionAndPostProcessingTest-c.c b/bindings/c/tests/InitializeFunctionAndPostProcessingTest-c.c
+index 0e731c5a..c17bedb4 100644
+--- a/bindings/c/tests/InitializeFunctionAndPostProcessingTest-c.c
++++ b/bindings/c/tests/InitializeFunctionAndPostProcessingTest-c.c
+@@ -20,6 +20,7 @@
+ #include "MGIS/Behaviour/BehaviourData.h"
+ #include "MGIS/Behaviour/MaterialDataManager.h"
+ #include "MGIS/Behaviour/Integrate.h"
++#include "Tolerance.h"
+ 
+ int test_status = EXIT_SUCCESS;
+ 
+@@ -44,7 +45,7 @@ static void test_initialize_function(const char* const l) {
+   const mgis_real pr2 = -2e5;
+   /* an input per integration point */
+   const mgis_real prs[3] = {-1.2e5, -2.4e5, -3.6e5};
+-  const mgis_real eps = -30 * pr * DBL_EPSILON;
++  const mgis_real eps = -30 * pr * tolerance(DBL_EPSILON, FLT_EPSILON);
+   mgis_bv_Behaviour* b;
+   mgis_bv_BehaviourData* d;
+   mgis_bv_BehaviourDataView v;
+@@ -164,7 +165,7 @@ static void test_post_processing(const char* const l) {
+   const char* const p = "PrincipalStrain";
+   const mgis_real e[6] = {1.3e-2, 1.2e-2, 1.4e-2, 0., 0., 0.};
+   const mgis_real e2[3] = {1.2e-2, 1.3e-2, 1.4e-2};
+-  const mgis_real eps = 10 * DBL_EPSILON;
++  const mgis_real eps = 10 * tolerance(DBL_EPSILON, FLT_EPSILON);
+   mgis_bv_Behaviour* b;
+   mgis_bv_BehaviourData* d;
+   mgis_bv_BehaviourDataView v;
+diff --git a/bindings/c/tests/IntegrateTest-c.c b/bindings/c/tests/IntegrateTest-c.c
+index fa3fc228..b160cda4 100644
+--- a/bindings/c/tests/IntegrateTest-c.c
++++ b/bindings/c/tests/IntegrateTest-c.c
+@@ -20,6 +20,7 @@
+ #include "MGIS/Behaviour/BehaviourData.h"
+ #include "MGIS/Behaviour/BehaviourDataView.h"
+ #include "MGIS/Behaviour/Integrate.h"
++#include "Tolerance.h"
+ 
+ int test_status = EXIT_SUCCESS;
+ 
+@@ -107,8 +108,12 @@ int main(const int argc, const char* const* argv) {
+     *e += de;
+     p[i + 1] = *p1;
+   }
++  /* in float, the error is bounded by the convergence criterion of the
++     behaviour, accumulated over the first steps (see
++     tests/IntegrateTest.cxx) */
++  const mgis_real eps = tolerance(1.e-12, 1.e-5);
+   for (i = 0; i != 21; ++i) {
+-    if (fabs(p[i] - p_ref[i]) > 1.e-12) {
++    if (fabs(p[i] - p_ref[i]) > eps) {
+       fprintf(stderr,
+               "IntegrateTest-c: invalid value for "
+               "the equivalent viscoplastic strain "
+diff --git a/bindings/c/tests/IntegrateTest2-c.c b/bindings/c/tests/IntegrateTest2-c.c
+index 4ff332d2..80c45eaf 100644
+--- a/bindings/c/tests/IntegrateTest2-c.c
++++ b/bindings/c/tests/IntegrateTest2-c.c
+@@ -17,6 +17,7 @@
+ #include <stdlib.h>
+ #include "MGIS/Behaviour/MaterialDataManager.h"
+ #include "MGIS/Behaviour/Integrate.h"
++#include "Tolerance.h"
+ 
+ int test_status = EXIT_SUCCESS;
+ mgis_bv_Behaviour* b = NULL;
+@@ -132,8 +133,12 @@ int main(const int argc, const char* const* argv) {
+   }
+   check_status(mgis_bv_free_behaviour(&b));
+   check_status(mgis_bv_free_material_data_manager(&m));
++  /* in float, the error is bounded by the convergence criterion of the
++     behaviour, accumulated over the first steps (see
++     tests/IntegrateTest.cxx) */
++  const mgis_real eps = tolerance(1.e-12, 1.e-5);
+   for (i = 0; i != 21; ++i) {
+-    if (fabs(pi[i] - p_ref[i]) > 1.e-12) {
++    if (fabs(pi[i] - p_ref[i]) > eps) {
+       fprintf(stderr,
+               "IntegrateTest: invalid value for the equivalent "
+               "viscoplastic strain at the first integration point"
+@@ -141,7 +146,7 @@ int main(const int argc, const char* const* argv) {
+               p_ref[i], pi[i]);
+       return EXIT_FAILURE;
+     } 
+-    if (fabs(pe[i] - p_ref[i]) > 1.e-12) {
++    if (fabs(pe[i] - p_ref[i]) > eps) {
+       fprintf(stderr,
+               "IntegrateTest: invalid value for the equivalent "
+               "viscoplastic strain at the last integration point"
+diff --git a/bindings/c/tests/IntegrateTest3-c.c b/bindings/c/tests/IntegrateTest3-c.c
+index b3116ba0..56c11269 100644
+--- a/bindings/c/tests/IntegrateTest3-c.c
++++ b/bindings/c/tests/IntegrateTest3-c.c
+@@ -18,6 +18,7 @@
+ #include "MGIS/ThreadPool.h"
+ #include "MGIS/Behaviour/MaterialDataManager.h"
+ #include "MGIS/Behaviour/Integrate.h"
++#include "Tolerance.h"
+ 
+ int test_status = EXIT_SUCCESS;
+ mgis_bv_Behaviour* b = NULL;
+@@ -132,8 +133,12 @@ int main(const int argc, const char* const* argv) {
+   check_status(mgis_bv_free_behaviour(&b));
+   check_status(mgis_bv_free_material_data_manager(&m));
+   check_status(mgis_free_thread_pool(&p));
++  /* in float, the error is bounded by the convergence criterion of the
++     behaviour, accumulated over the first steps (see
++     tests/IntegrateTest.cxx) */
++  const mgis_real eps = tolerance(1.e-12, 1.e-5);
+   for (i = 0; i != 21; ++i) {
+-    if (fabs(pi[i] - p_ref[i]) > 1.e-12) {
++    if (fabs(pi[i] - p_ref[i]) > eps) {
+       fprintf(stderr,
+               "IntegrateTest: invalid value for the equivalent "
+               "viscoplastic strain at the first integration point"
+@@ -141,7 +146,7 @@ int main(const int argc, const char* const* argv) {
+               p_ref[i], pi[i]);
+       return EXIT_FAILURE;
+     } 
+-    if (fabs(pe[i] - p_ref[i]) > 1.e-12) {
++    if (fabs(pe[i] - p_ref[i]) > eps) {
+       fprintf(stderr,
+               "IntegrateTest: invalid value for the equivalent "
+               "viscoplastic strain at the last integration point"
+diff --git a/bindings/c/tests/IntegrateTest4-c.c b/bindings/c/tests/IntegrateTest4-c.c
+index da7b3914..b384fd85 100644
+--- a/bindings/c/tests/IntegrateTest4-c.c
++++ b/bindings/c/tests/IntegrateTest4-c.c
+@@ -19,6 +19,7 @@
+ #include "MGIS/Model/Model.h"
+ #include "MGIS/Behaviour/MaterialDataManager.h"
+ #include "MGIS/Behaviour/Integrate.h"
++#include "Tolerance.h"
+ 
+ int test_status = EXIT_SUCCESS;
+ mgis_model_Model* model = NULL;
+@@ -47,7 +48,7 @@ int main(const int argc, const char* const* argv) {
+   if (check(argc == 2, "expected two arguments") == 0) {
+     return EXIT_FAILURE;
+   }
+-  const mgis_real eps = 1e-10;
++  const mgis_real eps = tolerance(1e-10, 1.2e-6);
+   const mgis_real dt =0.1;
+   mgis_size_type o;
+   mgis_real* isvs0; /* internal state variables at the beginning of the time step */
+@@ -62,7 +63,7 @@ int main(const int argc, const char* const* argv) {
+   mgis_size_type ni,ne;
+   mgis_size_type idx;
+   mgis_size_type i;
+-  mgis_real A;
++  double A;
+   mgis_real t;
+   mgis_real x_ref;
+   int r;
+diff --git a/bindings/c/tests/IntegrateTest5-c.c b/bindings/c/tests/IntegrateTest5-c.c
+index 2629faf3..89e457dd 100644
+--- a/bindings/c/tests/IntegrateTest5-c.c
++++ b/bindings/c/tests/IntegrateTest5-c.c
+@@ -19,6 +19,7 @@
+ #include "MGIS/Model/Model.h"
+ #include "MGIS/Behaviour/BehaviourData.h"
+ #include "MGIS/Behaviour/Integrate.h"
++#include "Tolerance.h"
+ 
+ int test_status = EXIT_SUCCESS;
+ mgis_model_Model* model = NULL;
+@@ -45,7 +46,7 @@ int main(const int argc, const char* const* argv) {
+   if (check(argc == 2, "expected two arguments") == 0) {
+     return EXIT_FAILURE;
+   }
+-  const mgis_real eps = 1e-10;
++  const mgis_real eps = tolerance(1e-10, 1.2e-6);
+   const mgis_real dt =0.1;
+   mgis_bv_BehaviourDataView v;
+   mgis_size_type o;
+@@ -57,7 +58,7 @@ int main(const int argc, const char* const* argv) {
+   mgis_real* x;
+   mgis_size_type idx;
+   mgis_size_type i;
+-  mgis_real A;
++  double A;
+   mgis_real t;
+   mgis_real x_ref;
+   int r;
+diff --git a/bindings/c/tests/LayoutTest-c.c b/bindings/c/tests/LayoutTest-c.c
+index 2e898030..9a45ff2d 100644
+--- a/bindings/c/tests/LayoutTest-c.c
++++ b/bindings/c/tests/LayoutTest-c.c
+@@ -19,6 +19,7 @@
+ #include "MGIS/ThreadPool.h"
+ #include "MGIS/Behaviour/MaterialDataManager.h"
+ #include "MGIS/Behaviour/Integrate.h"
++#include "Tolerance.h"
+ 
+ int test_status = EXIT_SUCCESS;
+ mgis_bv_Behaviour* b = NULL;
+@@ -225,8 +226,12 @@ int main(const int argc, const char* const* argv) {
+   check_status(mgis_bv_free_material_data_manager(&m));
+   check_status(mgis_bv_free_material_data_manager_initializer(&mi));
+   check_status(mgis_free_thread_pool(&p));
++  /* in float, the error is bounded by the convergence criterion of the
++     behaviour, accumulated over the first steps (see
++     tests/IntegrateTest.cxx) */
++  const mgis_real eps = tolerance(1.e-12, 1.e-5);
+   for (i = 0; i != 21; ++i) {
+-    if (fabs(pi[i] - p_ref[i]) > 1.e-12) {
++    if (fabs(pi[i] - p_ref[i]) > eps) {
+       fprintf(stderr,
+               "LayoutTest: invalid value for the equivalent "
+               "viscoplastic strain at the first integration point"
+@@ -234,7 +239,7 @@ int main(const int argc, const char* const* argv) {
+               p_ref[i], pi[i]);
+       return EXIT_FAILURE;
+     }
+-    if (fabs(pe[i] - p_ref[i]) > 1.e-12) {
++    if (fabs(pe[i] - p_ref[i]) > eps) {
+       fprintf(stderr,
+               "LayoutTest: invalid value for the equivalent "
+               "viscoplastic strain at the first integration point"
+diff --git a/bindings/c/tests/ParameterTest-c.c b/bindings/c/tests/ParameterTest-c.c
+index 54fb21e8..0b9d7b8b 100644
+--- a/bindings/c/tests/ParameterTest-c.c
++++ b/bindings/c/tests/ParameterTest-c.c
+@@ -17,6 +17,7 @@
+ #include <string.h>
+ #include <stdlib.h>
+ #include "MGIS/Behaviour/Integrate.h"
++#include "Tolerance.h"
+ 
+ int test_status = EXIT_SUCCESS;
+ 
+@@ -49,7 +50,7 @@ static int check_string(const char* const s1,
+ int main(const int argc, const char* const* argv) {
+   const mgis_real yg = 150e9;
+   const mgis_real nu = 0.3;
+-  const mgis_real eps = 1.e-14;
++  const mgis_real eps = tolerance(1.e-14, 1.e-6);
+   mgis_bv_Behaviour* b;
+   if (check(argc == 2, "expected two arguments") == 0) {
+     return EXIT_FAILURE;
+@@ -77,7 +78,7 @@ int main(const int argc, const char* const* argv) {
+   check_status(mgis_bv_behaviour_get_number_of_parameters(&nparams, b));
+   if (check(nparams == 6u, "invalid number of parameters")) {
+     const char* n;
+-    mgis_real v;
++    double v;
+     check_status(mgis_bv_behaviour_get_parameter_name(&n, b, 0));
+     check(strcmp(n, "YoungModulus") == 0, "invalid first parameter");
+     check_status(mgis_bv_behaviour_get_parameter_default_value(&v, b, n));
+diff --git a/bindings/c/tests/StateTest-c.c b/bindings/c/tests/StateTest-c.c
+index f3d6cb45..9a5a6277 100644
+--- a/bindings/c/tests/StateTest-c.c
++++ b/bindings/c/tests/StateTest-c.c
+@@ -19,6 +19,7 @@
+ #include "MGIS/Behaviour/State.h"
+ #include "MGIS/Behaviour/Behaviour.h"
+ #include "MGIS/Behaviour/BehaviourData.h"
++#include "Tolerance.h"
+ 
+ int test_status = EXIT_SUCCESS;
+ 
+@@ -58,10 +59,10 @@ int main(const int argc, const char* const* argv) {
+   check_status(mgis_bv_update_behaviour_data(d));
+   check_status(
+       mgis_bv_state_get_external_state_variable_by_name(&T, s0, "Temperature"));
+-  check(fabs(*T - 293.15) < 1e-8,"invalid temperature value");
++  check(fabs(*T - 293.15) < tolerance(1e-8, 1e-4),"invalid temperature value");
+   check_status(
+       mgis_bv_state_get_external_state_variable_by_name(&T, s1, "Temperature"));
+-  check(fabs(*T - 293.15) < 1e-8,"invalid temperature value");
++  check(fabs(*T - 293.15) < tolerance(1e-8, 1e-4),"invalid temperature value");
+   check_status(mgis_bv_free_behaviour_data(&d));
+   check_status(mgis_bv_free_behaviour(&b));
+   return test_status;
+diff --git a/bindings/c/tests/StateTest2-c.c b/bindings/c/tests/StateTest2-c.c
+index 3714c028..1af961ee 100644
+--- a/bindings/c/tests/StateTest2-c.c
++++ b/bindings/c/tests/StateTest2-c.c
+@@ -19,6 +19,7 @@
+ #include "MGIS/Behaviour/State.h"
+ #include "MGIS/Behaviour/Behaviour.h"
+ #include "MGIS/Behaviour/BehaviourData.h"
++#include "Tolerance.h"
+ 
+ int test_status = EXIT_SUCCESS;
+ 
+@@ -58,10 +59,10 @@ int main(const int argc, const char* const* argv) {
+   check_status(mgis_bv_revert_behaviour_data(d));
+   check_status(
+       mgis_bv_state_get_external_state_variable_by_name(&T, s0, "Temperature"));
+-  check(fabs(*T - 293.15) < 1e-8,"invalid temperature value");
++  check(fabs(*T - 293.15) < tolerance(1e-8, 1e-4),"invalid temperature value");
+   check_status(
+       mgis_bv_state_get_external_state_variable_by_name(&T, s1, "Temperature"));
+-  check(fabs(*T - 293.15) < 1e-8, "invalid temperature value");
++  check(fabs(*T - 293.15) < tolerance(1e-8, 1e-4), "invalid temperature value");
+   check_status(mgis_bv_free_behaviour_data(&d));
+   check_status(mgis_bv_free_behaviour(&b));
+   return test_status;
+diff --git a/bindings/c/tests/Tolerance.h b/bindings/c/tests/Tolerance.h
+new file mode 100644
+index 00000000..b6ed0b12
+--- /dev/null
++++ b/bindings/c/tests/Tolerance.h
+@@ -0,0 +1,31 @@
++/*!
++ * \file   bindings/c/tests/Tolerance.h
++ * \brief  This file defines a function giving the tolerances of the tests
++ * for the numerical type of MGIS (see also `tests/Tolerance.hxx`).
++ * \date   18/12/2026
++ * \copyright Use, modification and distribution are subject
++ * to one of the following licences:
++ * - GNU Lesser General Public License (LGPL), Version 3.0. (See accompanying
++ *   file LGPL-3.0.txt)
++ * - CECILL-C,  Version 1.0 (See accompanying files
++ *   CeCILL-C_V1-en.txt and CeCILL-C_V1-fr.txt).
++ */
++
++#ifndef LIB_MGIS_BINDINGS_C_TESTS_TOLERANCE_H
++#define LIB_MGIS_BINDINGS_C_TESTS_TOLERANCE_H
++
++#include "MGIS/Config.h"
++
++/*!
++ * \return the tolerance of a test for the numerical type of MGIS: the first
++ * argument for double, the second one otherwise
++ * \param[in] for_double: tolerance for the double numerical type
++ * \param[in] for_float: tolerance for the float numerical type
++ */
++static inline mgis_real tolerance(const double for_double,
++                                  const double for_float) {
++  return (mgis_real)(sizeof(mgis_real) == sizeof(double) ? for_double
++                                                         : for_float);
++}  // end of tolerance
++
++#endif /* LIB_MGIS_BINDINGS_C_TESTS_TOLERANCE_H */
+-- 
+2.43.0
+

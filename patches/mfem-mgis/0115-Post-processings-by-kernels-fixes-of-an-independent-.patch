@@ -1,4 +1,4 @@
-From 8b15eeaeb3fd680a9b9dfdebcb54909128668cc2 Mon Sep 17 00:00:00 2001
+From 9ca3a750d885feff7b3e5d57a6d13139d9bf455d Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 21:06:44 +0200
 Subject: [PATCH] Post-processings by kernels: fixes of an independent review
@@ -180,10 +180,10 @@ index f611d8b873..73ed0471af 100644
  }  // end of namespace mfem_mgis::batch
  
 diff --git a/src/AbstractBehaviourIntegrator.cxx b/src/AbstractBehaviourIntegrator.cxx
-index 0d2dfdf50d..d0885f6b88 100644
+index 9d53d1e675..9f3d109593 100644
 --- a/src/AbstractBehaviourIntegrator.cxx
 +++ b/src/AbstractBehaviourIntegrator.cxx
-@@ -164,8 +164,10 @@ namespace mfem_mgis {
+@@ -165,8 +165,10 @@ namespace mfem_mgis {
      const auto& fespace = qspace.getFiniteElementDiscretization()
                                .getFiniteElementSpace<parallel>();
      auto ctx = Context{};
@@ -761,10 +761,10 @@ index 67d8f493ef..d28cc6cf87 100644
        mass_rule =
            &(mfem::IntRules.Get(fe.GetGeomType(), 2 * fe.GetOrder() + ow));
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 72458aace2..412cd81085 100644
+index 21697e99f5..98d811241b 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -652,6 +652,13 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -740,6 +740,13 @@ if(MFEM_MGIS_HAVE_TFEL)
    add_post_processings_kernels_test(hexahedra cube_2mat_per.mesh Tridimensional)
    add_post_processings_kernels_test(tetrahedra beam-tet.mesh Tridimensional)
    add_post_processings_kernels_test(quadrangles bar.msh PlaneStrain)

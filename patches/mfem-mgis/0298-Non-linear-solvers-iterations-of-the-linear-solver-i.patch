@@ -1,4 +1,4 @@
-From a8641efbae6d1ec925b79aee4f1b7e59fc911d00 Mon Sep 17 00:00:00 2001
+From f9fc8f460bbe55f5ab711ff94c0f75a62db12095 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 15 Nov 2026 18:43:48 +0100
 Subject: [PATCH] Non linear solvers: iterations of the linear solver in the
@@ -35,10 +35,10 @@ step are the ones recorded, in the same order.
  4 files changed, 62 insertions(+), 2 deletions(-)
 
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index 91714d6815..e48fa43902 100644
+index 45ec60afcc..89731fbe1a 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
-@@ -478,6 +478,12 @@ The other options are the ones of the iterative solvers
+@@ -484,6 +484,12 @@ The other options are the ones of the iterative solvers
  :cxx:`MaximumNumberOfIterations`, :cxx:`VerbosityLevel`) and
  :cxx:`DiscardLinearSolverFailure`.
  
@@ -52,7 +52,7 @@ index 91714d6815..e48fa43902 100644
  and of the :cxx:`NewtonK0` method can be adapted to the decrease of the
  residual (option :cxx:`AdaptiveLinearSolverTolerance`, see
 diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
-index bae80d2a2e..954bcf812c 100644
+index 2e27e8cdf7..e8ac3614d1 100644
 --- a/src/FixedPointSolver.cxx
 +++ b/src/FixedPointSolver.cxx
 @@ -743,6 +743,13 @@ namespace mfem_mgis {
@@ -70,10 +70,10 @@ index bae80d2a2e..954bcf812c 100644
          add_iteration_information(norm, false);
          break;
 diff --git a/src/NewtonSolver.cxx b/src/NewtonSolver.cxx
-index 6bca09e572..83cd52848f 100644
+index af4f2dab09..d1a1a9141d 100644
 --- a/src/NewtonSolver.cxx
 +++ b/src/NewtonSolver.cxx
-@@ -256,6 +256,13 @@ namespace mfem_mgis {
+@@ -251,6 +251,13 @@ namespace mfem_mgis {
        if (t != nullptr) {
          linear_residual_norm = t->getLinearResidualNorm();
        }

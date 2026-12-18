@@ -1,4 +1,4 @@
-From 88c7e1ee5beb6dee65769aaca24161f87057277f Mon Sep 17 00:00:00 2001
+From b5e5e7bbee4d923a9155d9099a995594454c5d2d Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 14 Nov 2026 02:40:22 +0100
 Subject: [PATCH] FixedPoint solver: line search of the NewtonK0 method
@@ -43,10 +43,10 @@ although the norm of its residual would be accepted.
  8 files changed, 537 insertions(+), 42 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index d27f229499..8981a28a43 100644
+index 845bdc79e9..27e2adee02 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -73,8 +73,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -126,8 +126,9 @@ for a detailed description of this version.
    `Steffensen`, `Cast3M`...)
  - `AdaptiveLinearSolverTolerance` option (Eisenstat-Walker) of the Newton
    solver and of the `NewtonK0` method
@@ -83,7 +83,7 @@ index d939820dad..886eb6c538 100644
  - Option name: ``LineSearch``, with the value ``None`` (default) or
    ``Backtracking``, possibly with options.
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index 0bc70b5b5d..990e80a950 100644
+index 2b7d8e354a..4482abb17a 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
 @@ -205,7 +205,8 @@ Line search
@@ -96,7 +96,7 @@ index 0bc70b5b5d..990e80a950 100644
  globalizes the method by a line search on the norm of the residual, the
  backtracking of the inexact Newton methods of Eisenstat and Walker
  :cite:`eisenstat_globally_1994,eisenstat_choosing_1996`, also used by NITSOL
-@@ -408,6 +409,16 @@ estimate is replaced by the middle of this estimate and of the previous
+@@ -414,6 +415,16 @@ estimate is replaced by the middle of this estimate and of the previous
  one, ten times at most. The iterations stop if the norm of the residual is
  not finite.
  
@@ -184,7 +184,7 @@ index ddaec94bd7..010cecf022 100644
    struct MFEM_MGIS_EXPORT LineSearch {
      //! \brief methods
 diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
-index 425ac617f2..5d7425dc80 100644
+index 0b75b8da90..68159cc47a 100644
 --- a/src/FixedPointSolver.cxx
 +++ b/src/FixedPointSolver.cxx
 @@ -136,7 +136,8 @@ namespace mfem_mgis {
@@ -226,7 +226,7 @@ index 425ac617f2..5d7425dc80 100644
      this->elastic_operator_by_integration = new_by_integration;
      this->elastic_operator_assembled_once = new_once;
      if (new_linear_solver.has_value()) {
-@@ -620,12 +636,17 @@ namespace mfem_mgis {
+@@ -621,12 +637,17 @@ namespace mfem_mgis {
      // its residual, if computed (see `AdaptiveLinearSolverTolerance`)
      auto linear_solver_tolerance = std::optional<real>{};
      auto linear_residual_norm = std::optional<real>{};
@@ -324,10 +324,10 @@ index 425ac617f2..5d7425dc80 100644
        if (this->acceleration != nullptr) {
          auto profiler_acceleration =
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 5542bdb49f..033cd81597 100644
+index 59cdbcb6b6..25ac36d840 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1466,11 +1466,15 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1554,11 +1554,15 @@ if(MFEM_MGIS_HAVE_TFEL)
    add_test(NAME FixedPointSolverTest
             COMMAND FixedPointSolverTest
                     --mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh
@@ -343,7 +343,7 @@ index 5542bdb49f..033cd81597 100644
                       --library $<TARGET_FILE:BehaviourTest>)
      set_tests_properties(FixedPointSolverTestP
                           PROPERTIES ENVIRONMENT OMP_NUM_THREADS=1)
-@@ -1486,6 +1490,8 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1574,6 +1578,8 @@ if(MFEM_MGIS_HAVE_TFEL)
      add_test(NAME FixedPointSolverTest-kernels-${_device}
               COMMAND FixedPointSolverTest --device ${_device}
                       --mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh
@@ -352,7 +352,7 @@ index 5542bdb49f..033cd81597 100644
                       --library $<TARGET_FILE:BehaviourTest>)
      set_tests_properties(FixedPointSolverTest-kernels-${_device}
                           PROPERTIES ENVIRONMENT
-@@ -1504,6 +1510,8 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1592,6 +1598,8 @@ if(MFEM_MGIS_HAVE_TFEL)
      add_test(NAME FixedPointSolverTest-kernels-ordered-${_device}
               COMMAND FixedPointSolverTest --device ${_device}
                       --mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh

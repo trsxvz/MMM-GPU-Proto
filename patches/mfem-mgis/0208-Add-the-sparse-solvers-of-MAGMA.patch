@@ -1,4 +1,4 @@
-From c1c38fcc791bf7c5ec92b02865b1b08f3352cd45 Mon Sep 17 00:00:00 2001
+From 8baa83c70df4f6ee0a40bdbae5f5be38c190055e Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 11:11:29 +0200
 Subject: [PATCH] Add the sparse solvers of MAGMA
@@ -137,7 +137,7 @@ index 4a2bb7ad9c..4dd0dd9231 100644
                           MGIS_HAVE_TFEL
  
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 5cb5d2b815..4b87704cbd 100644
+index b3cae6848a..130d2cda1c 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -61,6 +61,7 @@ list(APPEND MFEMMGIS_SOURCES
@@ -148,7 +148,7 @@ index 5cb5d2b815..4b87704cbd 100644
    GinkgoLinearSolvers.cxx
    AmgXSolvers.cxx
    HypreMatrixPattern.cxx
-@@ -234,6 +235,13 @@ if(MFEM_MGIS_HAVE_AMGX)
+@@ -238,6 +239,13 @@ if(MFEM_MGIS_HAVE_AMGX)
                   AMGX::amgxsh ${_libraries})
    endforeach(_property)
  endif()

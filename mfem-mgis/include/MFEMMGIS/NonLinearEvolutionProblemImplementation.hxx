@@ -170,9 +170,18 @@ namespace mfem_mgis {
     /*!
      * \brief select the type of the parallel matrices of the assembled
      * tangent operator from the `TangentOperatorFormat` parameter and from
-     * the linear solver (called each time the linear solver is set)
+     * the linear solvers which receive it (called each time the linear solver
+     * is set and before each assembly)
      */
-    void selectTangentOperatorType();
+    void selectTangentOperatorType() const;
+    /*!
+     * \return the tangent operator on the true degrees of freedom assembled
+     * by the element loop of MFEM, the essential degrees of freedom being
+     * eliminated
+     * \param[in] u: unknowns (true degrees of freedom)
+     */
+    [[nodiscard]] mfem::Operator& assembleTangentOperatorByElements(
+        const mfem::Vector& u) const;
     /*!
      * \return the tangent operator on the true degrees of freedom, the
      * stiffness matrices of the elements being computed and assembled by

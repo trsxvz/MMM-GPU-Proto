@@ -1,4 +1,4 @@
-From b0631dcdb7f1b01990fdfcb78540169558ba43d8 Mon Sep 17 00:00:00 2001
+From 4a4a1cca6a29c01c951320411c92fd12da948eec Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 01:47:22 +0200
 Subject: [PATCH] Kernels: derivatives of the unknowns and fused action of the
@@ -42,10 +42,10 @@ Subject: [PATCH] Kernels: derivatives of the unknowns and fused action of the
  17 files changed, 329 insertions(+), 279 deletions(-)
 
 diff --git a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-index 7300080603..09b727824b 100644
+index f2b6133df5..5e7c5878af 100644
 --- a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
 +++ b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-@@ -213,21 +213,21 @@ namespace mfem_mgis {
+@@ -214,21 +214,21 @@ namespace mfem_mgis {
      /*!
       * \brief add the action of the stiffness matrices of all the elements,
       * computed by kernels from the tangent operator blocks without
@@ -188,10 +188,10 @@ index f3517fceae..237670575f 100644
  
    /*!
 diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-index 5550fad3df..3368aa5158 100644
+index caefb38547..c8dac40dc4 100644
 --- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
 +++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-@@ -346,17 +346,6 @@ namespace mfem_mgis {
+@@ -354,17 +354,6 @@ namespace mfem_mgis {
         * `integrateBatch` (integration on the device)
         */
        std::vector<mfem::Vector> device_inputs;
@@ -291,10 +291,10 @@ index c32cea6a54..1d92954e39 100644
      } catch (std::exception &e) {
        return ctx.registerErrorMessage(
 diff --git a/src/AbstractBehaviourIntegrator.cxx b/src/AbstractBehaviourIntegrator.cxx
-index 2915cc227a..7be39e0498 100644
+index 73f61229fe..b942c6d6da 100644
 --- a/src/AbstractBehaviourIntegrator.cxx
 +++ b/src/AbstractBehaviourIntegrator.cxx
-@@ -74,7 +74,7 @@ namespace mfem_mgis {
+@@ -75,7 +75,7 @@ namespace mfem_mgis {
    bool AbstractBehaviourIntegrator::addTangentOperatorActionByKernels(
        Context& ctx,
        mfem::Vector&,

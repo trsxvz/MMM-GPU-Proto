@@ -1,4 +1,4 @@
-From 5f88c923b4ba025d17c7a15dbe65bf6a6761b483 Mon Sep 17 00:00:00 2001
+From 846a0b6c5b8f639b564fd8b7edca3360fda3ab9e Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 14 Oct 2026 04:01:39 +0200
 Subject: [PATCH] Measures and integrals summed in double, checked against MFEM
@@ -42,10 +42,10 @@ index cd9dc213e8..77c8316f07 100644
     * \param[in] qs: partial quadrature space. All its elements must use the
     * integration rule of the geometric data.
 diff --git a/src/AbstractBehaviourIntegrator.cxx b/src/AbstractBehaviourIntegrator.cxx
-index 73fb193832..2c31860801 100644
+index b12ec6e5ec..bf5ac2a9c0 100644
 --- a/src/AbstractBehaviourIntegrator.cxx
 +++ b/src/AbstractBehaviourIntegrator.cxx
-@@ -192,14 +192,15 @@ namespace mfem_mgis {
+@@ -193,14 +193,15 @@ namespace mfem_mgis {
      if (rk.has_value()) {
        return *rk;
      }
@@ -63,7 +63,7 @@ index 73fb193832..2c31860801 100644
    }  // end of BehaviourIntegrator_computeMeasure
  
    real computeMeasure(const AbstractBehaviourIntegrator& bi) {
-@@ -228,7 +229,8 @@ namespace mfem_mgis {
+@@ -229,7 +230,8 @@ namespace mfem_mgis {
        return *rk;
      }
      const auto* const values = f.getValues().data() + f.getDataOffset();
@@ -73,7 +73,7 @@ index 73fb193832..2c31860801 100644
      if (f.getDataStride() == 1) {
        auto integrate = [&r, &bi, values](const mfem::FiniteElement&,
                                           mfem::ElementTransformation& tr,
-@@ -249,7 +251,7 @@ namespace mfem_mgis {
+@@ -250,7 +252,7 @@ namespace mfem_mgis {
        };
        performLoopOverIntegrationPoints<parallel>(integrate, bi);
      }

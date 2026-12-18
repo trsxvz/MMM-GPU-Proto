@@ -1,4 +1,4 @@
-From 9237bd8f0fc350d33aea5c2ec790627ffba4c30d Mon Sep 17 00:00:00 2001
+From 0cbabbf9a5b7f59eea95926ee4869166505723cd Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 06:41:38 +0200
 Subject: [PATCH] Heat transfer by kernels: review (all components tested, skew
@@ -298,7 +298,7 @@ index 47b9f7faec..58dc114479 100644
    }  // end of setExternalStateVariablesFromUnknownsValues
  
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 0400686baf..08315f86d9 100644
+index 4c204700f2..3e09335f2c 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -72,6 +72,7 @@ if(MFEM_MGIS_HAVE_TFEL)
@@ -309,7 +309,7 @@ index 0400686baf..08315f86d9 100644
      UO2Shrinkage_RAPHAEL2008
      FailingIsotropicLinearElasticity
      OrthotropicSaintVenantKirchhoffElasticity)
-@@ -787,7 +788,8 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -875,7 +876,8 @@ if(MFEM_MGIS_HAVE_TFEL)
                       FailingIsotropicLinearElasticity
                       OrthotropicElasticity
                       OrthotropicSaintVenantKirchhoffElasticity
@@ -319,7 +319,7 @@ index 0400686baf..08315f86d9 100644
      list(APPEND batch_integration_test_behaviours
           "${CMAKE_CURRENT_SOURCE_DIR}/${_behaviour}.mfront")
    endforeach()
-@@ -878,23 +880,27 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -966,23 +968,27 @@ if(MFEM_MGIS_HAVE_TFEL)
    add_test_executable(HeatTransferKernelsTest)
    set(heat_transfer_kernels_test_arguments
        --mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh

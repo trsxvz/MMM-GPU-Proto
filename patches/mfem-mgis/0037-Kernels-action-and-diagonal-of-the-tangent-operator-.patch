@@ -1,4 +1,4 @@
-From 3ec9175b74ca060abff64352955f2716a1cecaef Mon Sep 17 00:00:00 2001
+From 79d9a2c679db959808134d38829455791c52fc97 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 23:54:43 +0200
 Subject: [PATCH] Kernels: action and diagonal of the tangent operator without
@@ -50,10 +50,10 @@ product by the matrix assembled by MFEM and its diagonal.
  14 files changed, 853 insertions(+), 138 deletions(-)
 
 diff --git a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-index 573aeea968..7300080603 100644
+index 5a0a8081c5..f2b6133df5 100644
 --- a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
 +++ b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-@@ -210,6 +210,37 @@ namespace mfem_mgis {
+@@ -211,6 +211,37 @@ namespace mfem_mgis {
          Context&,
          const batch::AssembledStiffnessMatrix&,
          const batch::ElementsGeometrySet&) noexcept;
@@ -186,10 +186,10 @@ index de3bada519..f3517fceae 100644
     * \brief sparse matrix in which the stiffness matrices of the elements are
     * assembled by kernels (see `addStiffnessMatrices`)
 diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-index e557172fc2..58cdd2b1d4 100644
+index b575dc0715..a563215ec8 100644
 --- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
 +++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-@@ -342,6 +342,17 @@ namespace mfem_mgis {
+@@ -350,6 +350,17 @@ namespace mfem_mgis {
         * `integrateBatch` (integration on the device)
         */
        std::vector<mfem::Vector> device_inputs;
@@ -622,10 +622,10 @@ index cd4b5b5672..c32cea6a54 100644
    bool
    StandardBehaviourIntegratorCRTPBase<Child>::addStiffnessMatricesByKernels(
 diff --git a/src/AbstractBehaviourIntegrator.cxx b/src/AbstractBehaviourIntegrator.cxx
-index 72bd7fa8d0..2915cc227a 100644
+index a40e038bfd..73f61229fe 100644
 --- a/src/AbstractBehaviourIntegrator.cxx
 +++ b/src/AbstractBehaviourIntegrator.cxx
-@@ -71,6 +71,25 @@ namespace mfem_mgis {
+@@ -72,6 +72,25 @@ namespace mfem_mgis {
          "kernels");
    }  // end of addStiffnessMatricesByKernels
  

@@ -18,6 +18,7 @@
 #include "petscvec.h"
 #include "petscmat.h"
 #include "petscpc.h"
+#include "mfem/linalg/handle.hpp"
 #include "mfem/linalg/vector.hpp"
 #include "mfem/linalg/petsc.hpp"
 #include "MFEMMGIS/MFEMForward.hxx"
@@ -174,6 +175,61 @@ namespace mfem_mgis::internals {
    */
   [[nodiscard]] std::unique_ptr<mfem::PetscParMatrix> makeHostMatrix(
       MPI_Comm c, const mfem::Operator& op);
+  /*!
+   * \brief matrix of PETSc whose products are right on the GPU. With the
+   * memory of the GPU of MFEM managed by Umpire, the products of
+   * `mfem::PetscParMatrix` (MFEM 4.10) give vectors of the host to a matrix
+   * of the GPU, and their results are lost. The tangent operators in the
+   * format of PETSc are of this type, whatever the solver which multiplies by
+   * them.
+   */
+  struct PETScMatrix final : public mfem::PetscParMatrix {
+    /*!
+     * \brief constructor
+     * \param[in] m: matrix
+     * \param[in] ref: if true, the matrix is referenced, otherwise its
+     * ownership is taken
+     */
+    PETScMatrix(Mat m, const bool ref);
+    //! \return the memory where the products are made
+    mfem::MemoryClass GetMemoryClass() const override;
+    void Mult(const mfem::Vector& x, mfem::Vector& y) const override;
+    void MultTranspose(const mfem::Vector& x, mfem::Vector& y) const override;
+    void AddMult(const mfem::Vector& x,
+                 mfem::Vector& y,
+                 const real a = 1) const override;
+    void AddMultTranspose(const mfem::Vector& x,
+                          mfem::Vector& y,
+                          const real a = 1) const override;
+    //! \brief destructor
+    ~PETScMatrix() override;
+  };  // end of struct PETScMatrix
+
+  /*!
+   * \brief replace the matrix of PETSc of a handle, built by MFEM, by a
+   * `PETScMatrix` which references it. The matrices of other types are not
+   * modified.
+   * \param[in, out] h: handle
+   */
+  void usePETScMatrix(mfem::OperatorHandle& h);
+  /*!
+   * \return a copy of a matrix of PETSc, in the same format
+   * (`mfem::PetscParMatrix` has no copy constructor in MFEM 4.10: the one of
+   * the compiler shares the matrix without counting it, and the matrix is
+   * destroyed twice)
+   * \param[in] a: matrix
+   */
+  [[nodiscard]] std::unique_ptr<mfem::PetscParMatrix> copyMatrix(
+      const mfem::PetscParMatrix& a);
+  /*!
+   * \return if a linear solver is a Krylov solver of PETSc which uses a
+   * matrix of PETSc without copy: a `PETScLinearSolver` whose preconditioner,
+   * if any, is also one of PETSc (the other ones are given the operator, and
+   * may require a matrix of hypre), or a `mfem::PetscLinearSolver` built by
+   * the program
+   * \param[in] s: linear solver
+   */
+  [[nodiscard]] bool usesPETScMatrices(const mfem::Solver& s) noexcept;
   /*!
    * \return if the solvers and the preconditioners of PETSc compute on the
    * GPU: MFEM computes on a GPU with CUDA (or HIP), PETSc is built with CUDA

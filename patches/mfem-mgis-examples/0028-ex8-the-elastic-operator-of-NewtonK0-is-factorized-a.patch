@@ -1,4 +1,4 @@
-From ff399e095978e97cfe75ee7ee52c07f0225d2604 Mon Sep 17 00:00:00 2001
+From 56050cd20824495f8c0d2642a9725b2cbd5d05db Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 17:25:29 +0200
 Subject: [PATCH] ex8: the elastic operator of NewtonK0 is factorized at each

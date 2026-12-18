@@ -1,5 +1,5 @@
 /*!
- * \file   mfront/include/MFront/GenericParallel/ArcaneBackendExecutionPolicy.hxx
+ * \file mfront/include/MFront/GenericParallel/ArcaneBackendExecutionPolicy.hxx
  * \brief  This file declares the execution policy of the `arcane` backend
  * of the `generic-parallel` interfaces, which holds a queue of the
  * accelerator API of Arccore.

@@ -1,4 +1,4 @@
-From c1f1142a38cc5bbe1c8308f6c467044578a4f7f3 Mon Sep 17 00:00:00 2001
+From aa816b535541a6742837a2a18e56fab84e41582b Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:50 +0100
 Subject: [PATCH] generic-parallel: OpenACC backend
@@ -73,10 +73,10 @@ index 000000000..995c221ca
 +  linker_flags: "-acc=multicore"
 +}
 diff --git a/mfront/include/CMakeLists.txt b/mfront/include/CMakeLists.txt
-index d84d63061..dc18496f3 100644
+index dc9b2dffd..797954727 100644
 --- a/mfront/include/CMakeLists.txt
 +++ b/mfront/include/CMakeLists.txt
-@@ -176,6 +176,12 @@ install_mfront_header(MFront/GenericParallel RAJA.hxx)
+@@ -180,6 +180,12 @@ install_mfront_header(MFront/GenericParallel RAJA.hxx)
  install_mfront_header(MFront/GenericParallel OpenMPBackendExecutionPolicy.hxx)
  install_mfront_header(MFront/GenericParallel OpenMPBackend.hxx)
  install_mfront_header(MFront/GenericParallel OpenMP.hxx)
@@ -549,11 +549,11 @@ index 000000000..74beef20b
 +
 +#endif /* LIB_MFRONT_GENERICPARALLELBEHAVIOUR_OPENACC_HXX */
 diff --git a/mfront/src/CMakeLists.txt b/mfront/src/CMakeLists.txt
-index f50dfe7ec..b2dae481a 100644
+index 574633687..24be579c2 100644
 --- a/mfront/src/CMakeLists.txt
 +++ b/mfront/src/CMakeLists.txt
-@@ -240,6 +240,7 @@ set(TFELMFront_SOURCES
-     GenericParallel/BackendFactory.cxx
+@@ -242,6 +242,7 @@ set(TFELMFront_SOURCES
+     GenericParallel/ArcaneBackend.cxx
      GenericParallel/GPUBackend.cxx
      GenericParallel/KokkosBackend.cxx
 +    GenericParallel/OpenACCBackend.cxx

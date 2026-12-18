@@ -125,6 +125,11 @@ computes, with the serial node of Tpetra on the host, except FROSch (see
   restarted GMRES of MFEM does not converge
   ([measurements](../results/ex8-muelu-2026-10-16/README.md)). When the
   tangent operator may not be positive definite, use MINRES with MueLu.
+- GAMG of PETSc with several processes on an NVIDIA GPU can block for ever:
+  cuSPARSE does not return from a product of matrices (CUDA 13.0, PETSc
+  3.26, [analysis](../results/cusparse-spgemm-nan-2026-12-19/README.md)).
+  The options `matptap_backend_cpu` and `matmatmult_backend_cpu` of PETSc
+  avoid it; the resolutions stay on the GPU.
 
 ### Scalar problems (heat transfer)
 

@@ -1,4 +1,4 @@
-From 19b723c3e20de195a1146cea20ce0247f5855169 Mon Sep 17 00:00:00 2001
+From 9fb643d9e2aad528a2062e47a6ae9129fbe16017 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 16 Oct 2026 11:15:50 +0200
 Subject: [PATCH] Solvers of Trilinos: eighth review
@@ -129,10 +129,10 @@ index f56a586ea9..3da12b290c 100644
  :code:`RELAXATION`, :code:`smoother: params` to :code:`{relaxation: type =
  Jacobi, relaxation: sweeps = 2, relaxation: damping factor = 0.6}`), for 12
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index 7501df4c0e..a14e7c9787 100644
+index 443a2c6bbb..c22719ddbb 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
-@@ -289,7 +289,8 @@ The option :cxx:`Method` selects :math:`\mathbb{S}`:
+@@ -293,7 +293,8 @@ The option :cxx:`Method` selects :math:`\mathbb{S}`:
  The linear solver of the elastic operator (option
  :cxx:`ElasticOperatorLinearSolver`) is one of the linear solvers of the
  problems (see :doc:`glossary`), for instance :cxx:`HypreBoomerAMG` for one

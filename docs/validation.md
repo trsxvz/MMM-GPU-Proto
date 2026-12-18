@@ -286,6 +286,19 @@ series of TFEL, fixed (test of the material properties of
 `openmp-host-gcc`, two stress criteria and `DDIF2Base` of the official
 master refused in device code); see [JOURNAL.md](../JOURNAL.md), 20 and
 21/11/2026.
+After the rebase of 18/12 of all the repositories on the official branches
+(TFEL `d99e3b759`, MGIS `b7bc2da8`, mfem-mgis `0db1852b8d`): 7990 tests of
+TFEL, 67 of MGIS in double, 81 in float and 124 with all its bindings, 487
+of mfem-mgis in double (116 of them on the GPU, each one run three times)
+and 342 in float, 25 of the examples, 27 of mm-opera-hpc and 190 cases, all green; `-O3` matrix: the 22
+configurations of the behaviours and the 21 of the material properties pass
+(`results/generic-parallel-tests-2026-12-18-rebase-O3.txt`); compilation
+sweeps with nvcc and clang: 608 OK each. This validation found defects which
+the rebase brought and older ones, all fixed; see
+[JOURNAL.md](../JOURNAL.md), 18/12/2026. `PETScSolversTestP-gpu` blocked at
+random, as on 21/11: cuSPARSE never returns from a product of PETSc. The
+test now makes these products on the host (patch 0333,
+[analysis](../results/cusparse-spgemm-nan-2026-12-19/README.md)).
 
 The tracked sweeps in `results/compile-sweep-*-2026-10-06.tsv` give
 the state of the morning of 06/10: 504 OK, 36 blocking user codes, 1 call
@@ -336,7 +349,7 @@ for the tests: after a change of MFront, `ctest` alone loads the old
 libraries (refused by MGIS when the version of the functions changed).
 
 The build `build/mgis-full` adds HDF5 and the C, Fortran and
-Python bindings (96 tests), including the tests of the layout in each binding
+Python bindings (124 tests on 18/12/2026), including the tests of the layout in each binding
 (`LayoutTest`: layout of the manager, invalid layout refused in C,
 blocks of the tangent in Fortran in both layouts, strides of the
 numpy arrays and strided arrays refused in Python). The script `scripts/check-mgis-gpu-headers.sh` compiles the
@@ -658,6 +671,47 @@ choice of Eisenstat and Walker, with the Newton solver, and on the raw mesh
 whose integration failures move the estimates (139 moved estimates and 21
 failed resolutions in 5 s simulated). The suite on a GPU was run afterwards
 (next paragraph).
+
+The convergence criteria of the official mfem-mgis are checked by its
+tests (`ConvergenceCriteriaTest`, `AdditionalConvergenceCriterionTest` and
+`ElementaryResidualConvergenceCriterionTest`). The prototype runs them
+again with each of its non linear solvers, chosen by the variable
+`MFEM_MGIS_NON_LINEAR_SOLVER_OVERRIDE`: Newton with a line search, the
+methods of the fixed point with and without line search, KINSOL, SNES with
+a line search and with a trust region (patches 0328, 0329 and 0332 of
+18/12/2026). These checks are added:
+
+- an additional criterion changes the macroscopic gradients during the
+  resolution, refuses the convergence, then accepts it: the unknowns must be
+  those of the problem changed before the resolution. The change is made at
+  the initial estimate, then before and after the convergence of the
+  residual. The test fails with the library of before the patch 0329;
+- an additional criterion which changes nothing asks for eight iterations,
+  more than the convergence of the residual needs, with the default
+  criterion and with a criterion given by the user: the resolution must go
+  on at the floor of the rounding errors;
+- `KINSOLSolverTest` compresses a hyperelastic cube by 60 % with a tangent
+  operator updated every five iterations (`MaximumSetupCalls`): the steps
+  which do not decrease the residual must lead to a new tangent operator;
+- the problem alternates between two close ones, whose residuals may have the
+  same norm;
+- `KINSOLSolverTest`: Anderson's acceleration with only one iteration
+  allowed, and large compressions with a tolerance of 0.2 and an additional
+  criterion at 1e-9, the solution being the one of the Newton solver;
+- `SNESSolverTest`: line search `cp` with displacements of 1e-14, whose
+  resolution must not be stopped by the absolute tolerance of PETSc; `GMRES`
+  of PETSc and trust region, both with the linear solver of PETSc of the
+  problem: they use the products by the tangent operator and by its
+  transpose, on the GPU if PETSc computes on it (patch 0332);
+- `PETScTangentOperatorTest` (patch 0332): each non linear solver is run with
+  the tangent operator in the formats of hypre and of PETSc, in both
+  numberings of the unknowns. The solution and the number of iterations
+  (within one) must be the same. The prediction, the adaptive tolerance, the
+  fixed point on the elastic operator and `NewtonK0` are included, with
+  linear solvers of PETSc, MFEM and hypre;
+- `ReferenceElementaryResidualNormTest` compares the reference norms of the
+  `ElementaryResidual` criterion with an independent computation, for each
+  layout of the data.
 
 The prediction by linear extrapolation (strategy
 `LINEAR_EXTRAPOLATION_PREDICTION`, patch 0292 of 14/11/2026) is validated by

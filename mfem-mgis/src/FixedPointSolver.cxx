@@ -31,6 +31,7 @@
 #include "MFEMMGIS/LinearSystemNumbering.hxx"
 #include "MFEMMGIS/NonLinearEvolutionProblemImplementation.hxx"
 #include "MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx"
+#include "PETScSupport.hxx"
 
 namespace mfem_mgis {
 
@@ -69,7 +70,7 @@ namespace mfem_mgis {
     // tangent operator in the format of PETSc (see `TangentOperatorFormat`)
     if (const auto* const m = dynamic_cast<const mfem::PetscParMatrix*>(a);
         m != nullptr) {
-      return std::make_unique<mfem::PetscParMatrix>(*m);
+      return internals::copyMatrix(*m);
     }
 #endif /* MFEM_MGIS_HAVE_PETSC */
     raise(
@@ -591,6 +592,22 @@ namespace mfem_mgis {
     }
   }  // end of getElasticPredictionLinearSolver
 
+  void FixedPointSolver::setLinearSolver(LinearSolver& s) noexcept {
+    // another linear solver may refuse the format of the kept elastic operator
+    if ((&s != this->prec) &&
+        (this->elastic_operator_linear_solver.linear_solver == nullptr)) {
+      this->elastic_operator.reset();
+    }
+    NonLinearSolverBase::setLinearSolver(s);
+  }  // end of setLinearSolver
+
+  const LinearSolver* FixedPointSolver::getTangentOperatorLinearSolver()
+      const noexcept {
+    return this->method == Method::MODIFIED_NEWTON
+               ? nullptr
+               : this->elastic_operator_linear_solver.linear_solver.get();
+  }  // end of getTangentOperatorLinearSolver
+
   bool FixedPointSolver::integrate(const mfem::Vector& u,
                                    const IntegrationType it) const {
     auto profiler =
@@ -751,12 +768,13 @@ namespace mfem_mgis {
       return this->Norm(r);
     };
     auto norm = update_residual(x);
-    if (!this->reference_residual_norm.has_value()) {
-      this->reference_residual_norm = norm;
+    if (!isValid(this->global_residual_reference_norm)) {
+      this->global_residual_reference_norm = norm;
     }
-    this->initial_norm = *(this->reference_residual_norm);
-    const auto goal = std::max(
-        this->rel_tol * (*(this->reference_residual_norm)), this->abs_tol);
+    this->initial_norm = *(this->global_residual_reference_norm);
+    // scale of the residual at convergence, given to the acceleration (the
+    // convergence is checked by the convergence criteria)
+    const auto goal = this->getResidualNormGoal();
     // iteration at which the history of the acceleration starts: the
     // acceleration is initialized at the beginning of the resolution, and
     // each time its history is discarded
@@ -880,26 +898,66 @@ namespace mfem_mgis {
       }
       if (shall_print) {
         log << "Fixed point iteration " << std::setw(2) << it
-            << " : ||r|| = " << norm
-            << ", ||r||/||r_0|| = " << norm / (*(this->reference_residual_norm))
-            << '\n';
+            << " : ||r|| = " << norm << ", ||r||/||r_0|| = "
+            << norm / (*(this->global_residual_reference_norm)) << '\n';
       }
       this->Monitor(static_cast<int>(it), norm, r, x);
       // with a criterion on the correction, the correction is computed
       // before the iterations stop
-      const auto residual_converged = norm <= goal;
+      const auto residual_converged = this->checkConvergence(r, norm, x, it);
       if (residual_converged && (!correction_criterion)) {
         this->converged = true;
         break;
+      }
+      // if true, the residual is accepted, and the convergence only refused
+      // by an additional criterion
+      auto refused = this->isConvergenceRefused();
+      if (this->mayResidualBeOutdated() &&
+          (refused || this->line_search.isEnabled() ||
+           (this->maximum_number_of_residual_increases != 0))) {
+        // an additional criterion which is not satisfied may have changed the
+        // problem. The residual is evaluated again at the current estimate if
+        // it was accepted, or if it is compared to the next ones (line
+        // search, detection of the divergence). If it changed, the previous
+        // norm and the history of the acceleration, which are the ones of
+        // another problem, are discarded. The pairs of the `LBFGS` method are
+        // kept: each one only describes the tangent operator. In the other
+        // cases, the residual is not evaluated twice: after a change of the
+        // problem, one pair or one difference of the acceleration mixes the
+        // two problems, which may only slow down the iterations. The vector of
+        // the correction is available
+        c = r;
+        if (!this->integrate(x, it_type)) {
+          break;
+        }
+        const auto new_norm = update_residual(x);
+        c -= r;
+        if (this->hasResidualChanged(this->Norm(c), norm)) {
+          refused = false;
+          previous_norm = new_norm;
+          residual_increases = 0;
+          if (this->acceleration != nullptr) {
+            initialize_acceleration(it);
+          }
+          if (this->method == Method::LBFGS) {
+            this->lbfgs->setEstimate(x, r);
+          }
+        }
+        norm = new_norm;
+        if (!std::isfinite(norm)) {
+          continue;
+        }
       }
       if ((!residual_converged) &&
           (it >= static_cast<size_type>(this->max_iter))) {
         break;
       }
       if (this->maximum_number_of_residual_increases != 0) {
-        // detection of the divergence
-        residual_increases =
-            ((it != 0) && (norm > previous_norm)) ? residual_increases + 1 : 0;
+        // detection of the divergence. A residual accepted by the convergence
+        // criteria may increase because of the rounding errors
+        residual_increases = ((it != 0) && (!refused) && (norm > previous_norm))
+                                 ? residual_increases + 1
+                                 : 0;
         previous_norm = norm;
         if (residual_increases >= this->maximum_number_of_residual_increases) {
           const auto msg =
@@ -1076,6 +1134,20 @@ namespace mfem_mgis {
                 << " reductions of the step\n";
           }
           add_iteration_information(norm, true, &ls_information);
+          if (refused) {
+            // the residual is accepted, no step decreases it and an
+            // additional criterion refuses the convergence: the next
+            // iteration is made at the same estimate
+            if (!this->integrate(x, it_type)) {
+              break;
+            }
+            norm = update_residual(x);
+            if (this->method == Method::LBFGS) {
+              this->lbfgs->setEstimate(x, r);
+            }
+            ++it;
+            continue;
+          }
           break;
         }
         if (ls.reductions != 0) {

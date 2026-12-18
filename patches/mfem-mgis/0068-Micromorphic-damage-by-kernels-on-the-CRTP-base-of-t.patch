@@ -1,4 +1,4 @@
-From 28746799ff526b170bb7d5dec4b1a144fc204f85 Mon Sep 17 00:00:00 2001
+From 0a14ef98aded560ef91552bee7e187298326ddb6 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 08:35:04 +0200
 Subject: [PATCH] Micromorphic damage by kernels, on the CRTP base of the
@@ -2358,7 +2358,7 @@ index 6ffa55066a..d22a433948 100644
        or_die;
    auto c = Context{};
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 9a14d2f2d3..767a70292a 100644
+index 1be88f54b6..1d0742b252 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -74,6 +74,7 @@ if(MFEM_MGIS_HAVE_TFEL)
@@ -2369,7 +2369,7 @@ index 9a14d2f2d3..767a70292a 100644
      UO2Shrinkage_RAPHAEL2008
      FailingIsotropicLinearElasticity
      OrthotropicSaintVenantKirchhoffElasticity)
-@@ -791,7 +792,9 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -879,7 +880,9 @@ if(MFEM_MGIS_HAVE_TFEL)
                       OrthotropicSaintVenantKirchhoffElasticity
                       StationaryNonLinearHeatTransfer
                       OrthotropicStationaryNonLinearHeatTransfer
@@ -2380,7 +2380,7 @@ index 9a14d2f2d3..767a70292a 100644
      list(APPEND batch_integration_test_behaviours
           "${CMAKE_CURRENT_SOURCE_DIR}/${_behaviour}.mfront")
    endforeach()
-@@ -913,6 +916,42 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1001,6 +1004,42 @@ if(MFEM_MGIS_HAVE_TFEL)
                           PROPERTIES ENVIRONMENT OMP_NUM_THREADS=1)
    endif()
  

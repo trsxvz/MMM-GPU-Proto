@@ -1,4 +1,4 @@
-From 66b2d719640b492dcb4c818b020d440352b8ecd5 Mon Sep 17 00:00:00 2001
+From 569090c5cbbf93a09c8608023e84e5d2c00dad6e Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 9 Nov 2026 23:02:44 +0100
 Subject: [PATCH] StridedSpan: values of a point with a stride, results of the
@@ -12,7 +12,7 @@ algorithms assigning the values of a point can't silently rebind a view.
 
 The functions and evaluators of mgis::function may return a strided
 span. The tensor and quantity views and modifiers map it without copy
-with tfel::math::StridedCoalescedView (MGIS/Function/TFEL/MapValues.hxx),
+with tfel::math::StridedView (MGIS/Function/TFEL/MapValues.hxx),
 and assign_value copies values to and from strided spans. A function
 type can then serve both layouts with a single implementation: the
 results are identical to the bit (StridedSpanTest).
@@ -42,7 +42,7 @@ results are identical to the bit (StridedSpanTest).
  create mode 100644 tests/StridedSpanTest.cxx
 
 diff --git a/docs/web/functions.md b/docs/web/functions.md
-index 70f83c79..d8815de6 100644
+index a15ca954..e73c7f94 100644
 --- a/docs/web/functions.md
 +++ b/docs/web/functions.md
 @@ -354,6 +354,21 @@ objects of `TFEL/Math`) and for scalar values (`real`, `real&` or
@@ -57,7 +57,7 @@ index 70f83c79..d8815de6 100644
 +function type then serves both layouts. A strided span has no `data`
 +method, so that it is never mapped as contiguous values: the tensor and
 +quantity views and modifiers map it with a view having a stride
-+(`tfel::math::StridedCoalescedView`), without copy, and the results are
++(`tfel::math::StridedView`), without copy, and the results are
 +identical to the bit to the ones obtained from contiguous values. The
 +fixed-size views described below require contiguous values. A strided
 +span is not assignable: the algorithms assigning the values of a point
@@ -68,18 +68,18 @@ index 70f83c79..d8815de6 100644
  
  The `view` function has a template overload taking the a size as
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index 74dffaf2..a30267fc 100644
+index f6cba651..f0c818d0 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
-@@ -9,6 +9,7 @@ mgis_header(MGIS MemoryLocation.hxx)
+@@ -9,6 +9,7 @@ mgis_header(MGIS Config.hxx)
+ mgis_header(MGIS MemoryLocation.hxx)
  mgis_header(MGIS BatchExecutionPolicy.hxx)
- mgis_header(MGIS BackendExecutionPolicy.h)
  mgis_header(MGIS FieldView.hxx)
 +mgis_header(MGIS StridedSpan.hxx)
  mgis_header(MGIS FieldView.ixx)
  mgis_header(MGIS FieldOperations.hxx)
  mgis_header(MGIS LogStream.hxx)
-@@ -151,6 +152,7 @@ if(enable-mgis-function)
+@@ -153,6 +154,7 @@ if(enable-mgis-function)
    if(MGIS_HAVE_TFEL)
      mgis_header(MGIS/Function/TFEL General.hxx)
      mgis_header(MGIS/Function/TFEL DataView.hxx)
@@ -293,7 +293,7 @@ index f4b3a68d..3a5ec4a8 100644
      /*!
 diff --git a/include/MGIS/Function/TFEL/MapValues.hxx b/include/MGIS/Function/TFEL/MapValues.hxx
 new file mode 100644
-index 00000000..736100ee
+index 00000000..6b3bedea
 --- /dev/null
 +++ b/include/MGIS/Function/TFEL/MapValues.hxx
 @@ -0,0 +1,63 @@
@@ -315,7 +315,7 @@ index 00000000..736100ee
 +
 +#include <type_traits>
 +#include "TFEL/Math/Array/View.hxx"
-+#include "TFEL/Math/Array/StridedCoalescedView.hxx"
++#include "TFEL/Math/Array/StridedView.hxx"
 +#include "MGIS/StridedSpan.hxx"
 +#include "MGIS/Function/EvaluatorConcept.hxx"
 +
@@ -324,7 +324,7 @@ index 00000000..736100ee
 +  /*!
 +   * \return a view of a mathematical object of `TFEL/Math` on the values
 +   * returned by a function or an evaluator, without copy: a view with a
-+   * stride (`tfel::math::StridedCoalescedView`) for a strided span, a view on
++   * stride (`tfel::math::StridedView`) for a strided span, a view on
 +   * contiguous values (`tfel::math::map`) otherwise
 +   *
 +   * \tparam MathObjectType: type of the mathematical object, possibly
@@ -335,8 +335,8 @@ index 00000000..736100ee
 +  template <typename MathObjectType, typename ResultType>
 +  [[nodiscard]] constexpr auto mapValues(ResultType&& r) {
 +    if constexpr (isStridedSpan<std::decay_t<ResultType>>) {
-+      return ::tfel::math::StridedCoalescedView<MathObjectType>(
-+          r.getPointer(), r.getStride());
++      return ::tfel::math::StridedView<MathObjectType>(r.getPointer(),
++                                                       r.getStride());
 +    } else {
 +      return ::tfel::math::map<MathObjectType>(getDataPointer(r));
 +    }
@@ -1255,10 +1255,10 @@ index 00000000..23bbf5af
 +
 +#endif /* LIB_MGIS_STRIDEDSPAN_HXX */
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 67f21951..90d14962 100644
+index 517d6cdb..a7ba3604 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -634,6 +634,9 @@ if(MGIS_HAVE_TFEL)
+@@ -654,6 +654,9 @@ if(MGIS_HAVE_TFEL)
      add_tfel_test(MechanicalEvaluatorsTest MechanicalEvaluatorsTest.cxx)
      add_function_test_flags(MechanicalEvaluatorsTest)
  

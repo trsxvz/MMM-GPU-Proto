@@ -1,4 +1,4 @@
-From 6f945701ce6b8b7c84684db670a5c5b1f934bf8c Mon Sep 17 00:00:00 2001
+From b32cdd42086673fe335fe321b0898cada12b97c6 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 23:44:01 +0200
 Subject: [PATCH] Polycrystal: AmgX as linear solver of the elastic operator of

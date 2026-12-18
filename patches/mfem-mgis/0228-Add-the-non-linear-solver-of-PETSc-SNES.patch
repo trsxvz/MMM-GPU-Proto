@@ -1,4 +1,4 @@
-From 17b69fb009b43658135bf0b350d05e3087ede692 Mon Sep 17 00:00:00 2001
+From ccffc0a8a392a08d489514fb39397ea103decbc2 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 13:27:34 +0200
 Subject: [PATCH] Add the non linear solver of PETSc (SNES)
@@ -39,15 +39,15 @@ of the integration and of the linear solver, the invalid options and the
 sequential problems are checked.
 ---
  docs/source/user_guide/glossary.rst           |   4 +-
- .../user_guide/nonlinear_algorithms.rst       |  76 +++
+ .../user_guide/nonlinear_algorithms.rst       |  83 ++-
  .../release_notes/release_notes-1.1.0.rst     |  11 +
  src/CMakeLists.txt                            |   1 +
  src/NonLinearSolverFactory.cxx                |   8 +
- src/PETScSNESSolver.cxx                       | 583 ++++++++++++++++++
- src/PETScSNESSolver.hxx                       | 120 ++++
+ src/PETScSNESSolver.cxx                       | 622 ++++++++++++++++++
+ src/PETScSNESSolver.hxx                       | 119 ++++
  tests/CMakeLists.txt                          |  12 +
- tests/SNESSolverTest.cxx                      | 435 +++++++++++++
- 9 files changed, 1248 insertions(+), 2 deletions(-)
+ tests/SNESSolverTest.cxx                      | 435 ++++++++++++
+ 9 files changed, 1290 insertions(+), 5 deletions(-)
  create mode 100644 src/PETScSNESSolver.cxx
  create mode 100644 src/PETScSNESSolver.hxx
  create mode 100644 tests/SNESSolverTest.cxx
@@ -68,14 +68,13 @@ index d97dce543d..5c6c688323 100644
  | BehaviourIntegration                | PointByPoint or Batch [string]                              |
  +-------------------------------------+-------------------------------------------------------------+
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index 3071534bd8..6c1c95b543 100644
+index 2fb7c7990a..1b1bb8ea52 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
-@@ -427,3 +427,79 @@ makes the 8 iterations of the Newton solver, the tangent operator updated
- every three iterations 14 iterations, Picard's method 59 iterations,
+@@ -430,6 +430,82 @@ every three iterations 14 iterations, Picard's method 59 iterations,
  reduced to 32 by Anderson's acceleration and to 17 by an update of the
  tangent operator every five iterations.
-+
+ 
 +Solver of PETSc (SNES)
 +======================
 +
@@ -132,17 +131,17 @@ index 3071534bd8..6c1c95b543 100644
 +the solution returned by SNES when their last integration was made
 +elsewhere.
 +
-+SNES stops when the euclidean norm of the residual is lower than
-+:math:`\max\left(\varepsilon_{r}\,r_{\mathrm{ref}},\varepsilon_{a}\right)`,
-+:math:`r_{\mathrm{ref}}` being the reference norm of the residual (the
-+norm of the residual of the prediction, if any, or of the initial
-+residual), as the Newton solver of mfem-mgis; the other criteria of SNES
-+(length of the step, divergence) are not used. The resolution is stopped
++SNES stops when the convergence criteria, shared by all the nonlinear
++solvers, are satisfied (see `Convergence criteria`_), by default on the
++euclidean norm of the residual, as the Newton solver of mfem-mgis; the
++criteria of SNES (length of the step, divergence) are not used. The resolution is stopped
 +when the residual stagnates (three iterations without a decrease of more
 +than 10 %) below the option :cxx:`StagnationRelativeTolerance`
 +(:math:`10^{4}` times the machine epsilon by default) times the reference
-+norm, and is then accepted. The other options are the ones of the
-+iterative solvers (:cxx:`RelativeTolerance`, :cxx:`AbsoluteTolerance`,
++norm, and is then accepted; as for the Newton solver, this rule only
++completes the default convergence criterion with a non null tolerance. The
++other options are the ones of the iterative solvers
++(:cxx:`RelativeTolerance`, :cxx:`AbsoluteTolerance`,
 +:cxx:`MaximumNumberOfIterations`, strictly positive, :cxx:`VerbosityLevel`,
 +which prints each iteration).
 +
@@ -151,11 +150,36 @@ index 3071534bd8..6c1c95b543 100644
 +with or without line search, and its trust region method, make the 9
 +iterations of the Newton solver of mfem-mgis, with the same norms of the
 +residual.
++
+ Convergence criteria
+ ====================
+ 
+@@ -438,8 +514,8 @@ using a convergence criterion, which is evaluated at each iteration
+ from the residual :math:`r = \ets{\mathbb{F}_{e}}-\ets{\mathbb{F}_{i}}`.
+ 
+ The same criteria are used by all the nonlinear solvers (:cxx:`Newton`,
+-:cxx:`FixedPoint` and :cxx:`KINSOL`). By default, they check that the L2 norm of the
+-residual does not exceed the greater between the product of the
++:cxx:`FixedPoint`, :cxx:`KINSOL` and :cxx:`SNES`). By default, they check
++that the L2 norm of the residual does not exceed the greater between the product of the
+ relative tolerance by the norm of the reference residual and the
+ absolute tolerance:
+ 
+@@ -714,7 +790,8 @@ third iteration is reached:
+    The additional convergence criteria are only supported by the built-in
+    non linear solvers. Registering a criterion fails when PETSc is used,
+    since :cxx:`mfem::PetscNonlinearSolver` does not derive from
+-   :cxx:`AbstractNonLinearSolver`. Registered criteria remain registered
++   :cxx:`AbstractNonLinearSolver` (this restriction concerns the global mode
++   selected by :cxx:`setPETSc`, not the :cxx:`SNES` solver). Registered criteria remain registered
+    for the lifetime of the non linear solver.
+ 
+ .. note::
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index ff6191852f..2b17b4d8ef 100644
+index ec1741b9dd..f984a99799 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -216,6 +216,17 @@ The :cxx:`KINSOL` nonlinear solver uses KINSOL (:code:`SUNDIALS`) when
+@@ -261,6 +261,17 @@ The :cxx:`KINSOL` nonlinear solver uses KINSOL (:code:`SUNDIALS`) when
  search, modified Newton method, Picard's method with Anderson's
  acceleration. See :doc:`../nonlinear_algorithms`.
  
@@ -174,10 +198,10 @@ index ff6191852f..2b17b4d8ef 100644
  ----------------------------------------------------------------
  
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index cd947d6413..1aa8566b44 100644
+index 541550fdb8..0101efed28 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -79,6 +79,7 @@ list(APPEND MFEMMGIS_SOURCES
+@@ -83,6 +83,7 @@ list(APPEND MFEMMGIS_SOURCES
    SecantAccelerationAlgorithms.cxx
    FixedPointSolver.cxx
    KINSOLSolver.cxx
@@ -213,10 +237,10 @@ index d7f1b19e0c..143bf3a137 100644
    bool NonLinearSolverFactory::add(
 diff --git a/src/PETScSNESSolver.cxx b/src/PETScSNESSolver.cxx
 new file mode 100644
-index 0000000000..a3a326ea40
+index 0000000000..145f17ab22
 --- /dev/null
 +++ b/src/PETScSNESSolver.cxx
-@@ -0,0 +1,583 @@
+@@ -0,0 +1,622 @@
 +/*!
 + * \file   src/PETScSNESSolver.cxx
 + * \brief  This file implements the `PETScSNESSolver` class
@@ -308,15 +332,13 @@ index 0000000000..a3a326ea40
 +          identity(s.Height()) {}
 +    /*!
 +     * \brief create the SNES of MFEM, with the options of PETSc
-+     * \param[in] t: tolerance on the norm of the residual
 +     * \param[in] u0: initial guess
 +     * \param[in] r0: residual at the initial guess, given to SNES at its
 +     * first evaluation of the residual, instead of integrating the
 +     * behaviours again
 +     * \param[in] norm: norm of the residual at the initial guess
 +     */
-+    void initialize(const real t,
-+                    const mfem::Vector& u0,
++    void initialize(const mfem::Vector& u0,
 +                    const mfem::Vector& r0,
 +                    const real norm) {
 +      const auto& s = this->solver;
@@ -349,7 +371,6 @@ index 0000000000..a3a326ea40
 +      // default by the debug builds of PETSc
 +      check(SNESSetCheckJacobianDomainError(*(this->snes), PETSC_TRUE),
 +            "SNESSetCheckJacobianDomainError");
-+      this->tolerance = t;
 +      this->initial_unknowns = u0;
 +      this->initial_residual = r0;
 +      this->initial_residual_available = true;
@@ -495,6 +516,11 @@ index 0000000000..a3a326ea40
 +    mutable int number_of_evaluations = 0;
 +    //! \brief number of updates of the tangent operator
 +    mutable int number_of_setups = 0;
++    /*!
++     * \brief if true, the resolution has converged at the last convergence
++     * test (convergence criteria satisfied, or stagnation)
++     */
++    bool converged = false;
 +    //! \brief if true, the stagnation of the residual stopped SNES
 +    bool stagnated = false;
 +    //! \brief norm of the residual given to the last convergence test
@@ -513,10 +539,32 @@ index 0000000000..a3a326ea40
 +      }
 +    }  // end of check
 +    /*!
++     * \return true if the resolution has converged at the current iterate of
++     * SNES (see `NonLinearSolverBase::checkConvergence`)
++     * \param[in] snes: SNES
++     * \param[in] norm: norm of the residual
++     * \param[in] it: iteration number
++     * \param[in] stagnation: if true, the stagnation of the residual is
++     * accepted
++     */
++    [[nodiscard]] bool checkCurrentIterate(SNES snes,
++                                           const real norm,
++                                           const PetscInt it,
++                                           const bool stagnation) const {
++      auto u = Vec{};
++      auto r = Vec{};
++      check(SNESGetSolution(snes, &u), "SNESGetSolution");
++      check(SNESGetFunction(snes, &r, nullptr, nullptr), "SNESGetFunction");
++      const auto pu = mfem::PetscParVector(u, true);
++      const auto pr = mfem::PetscParVector(r, true);
++      return this->solver.checkConvergence(
++          pr, norm, pu, static_cast<size_type>(it), stagnation);
++    }  // end of checkCurrentIterate
++    /*!
 +     * \brief convergence test of SNES (see `PETScSNESSolver`)
 +     * \return 0
 +     */
-+    static PetscErrorCode checkConvergence(SNES,
++    static PetscErrorCode checkConvergence(SNES snes,
 +                                           PetscInt it,
 +                                           PetscReal,
 +                                           PetscReal,
@@ -535,7 +583,7 @@ index 0000000000..a3a326ea40
 +        if (s.shallPrint()) {
 +          s.getLogStream() << "SNES, iteration " << std::setw(2) << it
 +                           << " : ||r|| = " << norm << ", ||r||/||r_0|| = "
-+                           << norm / (*(s.reference_residual_norm)) << '\n';
++                           << norm / (*(s.global_residual_reference_norm)) << '\n';
 +        }
 +      } catch (...) {
 +      }
@@ -543,8 +591,9 @@ index 0000000000..a3a326ea40
 +        *reason = SNES_DIVERGED_FNORM_NAN;
 +        return 0;
 +      }
-+      if (norm <= i.tolerance) {
-+        *reason = SNES_CONVERGED_FNORM_ABS;
++      if (it == 0) {
++        // the criteria are checked at the initial guess before the
++        // resolution (see `PETScSNESSolver::Mult`)
 +        return 0;
 +      }
 +      // stagnation of the residual at the floor of the rounding errors:
@@ -557,10 +606,17 @@ index 0000000000..a3a326ea40
 +      } else {
 +        ++(i.iterations_without_decrease);
 +      }
-+      if ((i.iterations_without_decrease >= 3) &&
-+          (norm <=
-+           s.stagnation_relative_tolerance * (*(s.reference_residual_norm)))) {
-+        i.stagnated = true;
++      const auto stagnation =
++          (i.iterations_without_decrease >= 3) &&
++          s.isStagnationAllowed(norm, s.stagnation_relative_tolerance);
++      try {
++        i.converged = i.checkCurrentIterate(snes, norm, it, stagnation);
++      } catch (...) {
++        *reason = SNES_DIVERGED_FUNCTION_DOMAIN;
++        return 0;
++      }
++      if (i.converged) {
++        i.stagnated = stagnation && (norm > s.getResidualNormGoal());
 +        *reason = SNES_CONVERGED_FNORM_ABS;
 +        return 0;
 +      }
@@ -582,8 +638,6 @@ index 0000000000..a3a326ea40
 +    mutable mfem::IdentityOperator identity;
 +    //! \brief SNES of MFEM
 +    std::unique_ptr<mfem::PetscNonlinearSolver> snes;
-+    //! \brief tolerance on the norm of the residual
-+    real tolerance = 0;
 +    //! \brief initial guess
 +    mfem::Vector initial_unknowns;
 +    //! \brief residual at the initial guess
@@ -658,19 +712,16 @@ index 0000000000..a3a326ea40
 +      return;
 +    }
 +    const auto norm = this->Norm(r);
-+    if (!this->reference_residual_norm.has_value()) {
-+      this->reference_residual_norm = norm;
++    if (!isValid(this->global_residual_reference_norm)) {
++      this->global_residual_reference_norm = norm;
 +    }
-+    this->initial_norm = *(this->reference_residual_norm);
++    this->initial_norm = *(this->global_residual_reference_norm);
 +    if (shall_print) {
 +      log << "SNES, initial residual : ||r|| = " << norm
-+          << ", ||r||/||r_0|| = " << norm / (*(this->reference_residual_norm))
-+          << '\n';
++          << ", ||r||/||r_0|| = "
++          << norm / (*(this->global_residual_reference_norm)) << '\n';
 +    }
-+    const auto tolerance =
-+        std::max(this->rel_tol * (*(this->reference_residual_norm)),
-+                 static_cast<real>(this->abs_tol));
-+    if (norm <= tolerance) {
++    if (this->checkConvergence(r, norm, x, 0)) {
 +      this->converged = 1;
 +      this->final_norm = norm;
 +      return;
@@ -682,7 +733,7 @@ index 0000000000..a3a326ea40
 +    const auto solved = this->callAndHandleFailures([&] {
 +      i = std::make_unique<PETScSNESSolverImplementation>(*this,
 +                                                          this->GetComm());
-+      i->initialize(tolerance, x, r, norm);
++      i->initialize(x, r, norm);
 +      reason = i->solve(x, iterations);
 +      return true;
 +    });
@@ -713,18 +764,27 @@ index 0000000000..a3a326ea40
 +      // its norm is the last one given to the convergence test
 +      this->final_norm = i->last_norm;
 +    }
-+    const auto stagnation =
-+        this->final_norm <= this->stagnation_relative_tolerance *
-+                                (*(this->reference_residual_norm));
-+    this->converged =
-+        (reason > 0) || (this->final_norm <= tolerance) || stagnation;
++    // the criteria were checked at the solution by the convergence test of
++    // SNES, unless the solution is not the last iterate tested. A resolution
++    // stopped by SNES for another reason (failure of the line search) is
++    // accepted if the residual is lower than the floor of the rounding errors
++    const auto stagnation = this->isStagnationAllowed(
++        this->final_norm, this->stagnation_relative_tolerance);
++    this->converged = i->converged && evaluated_at_solution;
++    if ((!this->converged) && (stagnation || (!evaluated_at_solution))) {
++      if (evaluated_at_solution) {
++        this->computeResidual(r, x);
++      }
++      this->converged = this->checkConvergence(r, this->final_norm, x,
++                                               this->final_iter, stagnation);
++    }
 +    if (shall_print) {
 +      log << "SNES : " << SNESConvergedReasons[reason] << " after "
 +          << iterations << " iterations (" << i->number_of_setups
 +          << " updates of the tangent operator"
 +          << (i->stagnated ? ", stagnation of the residual" : "")
-+          << "), ||r|| = " << this->final_norm << " (tolerance " << tolerance
-+          << ")" << (this->converged ? "" : ", not converged") << "\n\n";
++          << "), ||r|| = " << this->final_norm
++          << (this->converged ? "" : ", not converged") << "\n\n";
 +    }
 +  }  // end of Mult
 +
@@ -767,6 +827,9 @@ index 0000000000..a3a326ea40
 +            "solver of the problem (option LinearSolver set to 'Problem')");
 +      }
 +    }
++    if (!this->checkStagnationOption(ctx, params)) {
++      return false;
++    }
 +    const auto ostagnation = get_if<double>(
 +        ctx, params, "StagnationRelativeTolerance",
 +        static_cast<double>(this->stagnation_relative_tolerance));
@@ -802,10 +865,10 @@ index 0000000000..a3a326ea40
 +#endif /* defined(MFEM_USE_MPI) && defined(MFEM_USE_PETSC) */
 diff --git a/src/PETScSNESSolver.hxx b/src/PETScSNESSolver.hxx
 new file mode 100644
-index 0000000000..10133a4197
+index 0000000000..a1c6565a8f
 --- /dev/null
 +++ b/src/PETScSNESSolver.hxx
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,119 @@
 +/*!
 + * \file   src/PETScSNESSolver.hxx
 + * \brief  This file declares the `PETScSNESSolver` class, the non linear
@@ -857,14 +920,13 @@ index 0000000000..10133a4197
 +   * linear solver of the problem stops the resolution, unless the option
 +   * `DiscardLinearSolverFailure` is true.
 +   *
-+   * SNES stops when the euclidean norm of the residual is lower than
-+   * `max(RelativeTolerance * r_ref, AbsoluteTolerance)`, `r_ref` being the
-+   * reference norm of the residual (the norm of the residual of the
-+   * prediction, if any, or of the initial residual), as the Newton solver.
-+   * The resolution is stopped and accepted when the residual stagnates
-+   * (three iterations without a decrease of more than 10 %) below
-+   * `StagnationRelativeTolerance` times the reference norm. The other
-+   * criteria of SNES (length of the step, divergence) are not used.
++   * SNES stops when the convergence criteria, shared by all the non linear
++   * solvers (see `NonLinearSolverBase::checkConvergence`), are satisfied at
++   * the iterate it accepted. The resolution is stopped and accepted when the
++   * residual stagnates (three iterations without a decrease of more than
++   * 10 %) below `StagnationRelativeTolerance` times the reference norm (see
++   * `NonLinearSolverBase::isStagnationAllowed`). The other criteria of SNES
++   * (length of the step, divergence) are not used.
 +   *
 +   * The behaviours are integrated again at the solution returned by SNES if
 +   * their last integration was made elsewhere (a trial point of the line
@@ -927,10 +989,10 @@ index 0000000000..10133a4197
 +
 +#endif /* LIB_MFEM_MGIS_PETSCSNESSOLVER_HXX */
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 9abf6b1bc5..a5e7815df5 100644
+index 60fa542477..2cb0ff4554 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1197,6 +1197,18 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1285,6 +1285,18 @@ if(MFEM_MGIS_HAVE_TFEL)
      endif()
    endif()
  

@@ -1,4 +1,4 @@
-From 1b8ddd5ccf244b8d2def2c2aa8c55dac2fbf7d86 Mon Sep 17 00:00:00 2001
+From 36675d73af8163440b028e734e03897e2b96e081 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 12 Oct 2026 05:13:06 +0200
 Subject: [PATCH] MUMPSSolver: ReuseAnalysis parameter
@@ -65,7 +65,7 @@ index f88988a66d..39c47c0303 100644
  
  UMFPack Solver
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index cd149b761d..a9ee439f19 100644
+index 524731721c..e2e7d03d1f 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
 @@ -11,6 +11,7 @@
@@ -74,9 +74,9 @@ index cd149b761d..a9ee439f19 100644
  #include <optional>
 +#include <tuple>
  #include <utility>
+ #include <cstdlib>
  #include <algorithm>
- #include "mfem/linalg/solvers.hpp"
-@@ -125,6 +126,102 @@ namespace mfem_mgis::internals {
+@@ -127,6 +128,102 @@ namespace mfem_mgis::internals {
      }
    };  // end of struct ReusableHypreParaSails
  
@@ -179,7 +179,7 @@ index cd149b761d..a9ee439f19 100644
  }  // end of namespace mfem_mgis::internals
  
  #endif /* MFEM_USE_MPI */
-@@ -1214,10 +1311,21 @@ namespace mfem_mgis {
+@@ -1216,10 +1313,21 @@ namespace mfem_mgis {
                const Parameters& params) -> LinearSolverHandler {
        if (!checkParameters(
                ctx, params,
@@ -204,10 +204,10 @@ index cd149b761d..a9ee439f19 100644
        if (isInvalid(osymmetric)) {
          return {};
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index a0c9912b7c..7423708efc 100644
+index 0fa2cadaa2..69c3ccc8e7 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1210,6 +1210,20 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1298,6 +1298,20 @@ if(MFEM_MGIS_HAVE_TFEL)
      add_test_executable(HypreParaSailsTest)
      add_test(NAME HypreParaSailsTest COMMAND HypreParaSailsTest)
      add_test(NAME HypreParaSailsTestP COMMAND mpirun -n 2 ./HypreParaSailsTest)

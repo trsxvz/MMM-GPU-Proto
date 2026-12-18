@@ -322,6 +322,15 @@ namespace mfem_mgis::internals {
     return m;
   }  // end of makeHostMatrix
 
+  std::unique_ptr<mfem::PetscParMatrix> copyMatrix(
+      const mfem::PetscParMatrix& a) {
+    auto m = Mat{};
+    if (MatDuplicate(static_cast<Mat>(a), MAT_COPY_VALUES, &m) != 0) {
+      mgis::raise("copyMatrix: MatDuplicate failed");
+    }
+    return std::make_unique<PETScMatrix>(m, false);
+  }  // end of copyMatrix
+
   bool usePETScOnDevice() noexcept {
 #if defined(MFEM_USE_CUDA) && defined(PETSC_HAVE_CUDA)
     const auto device = mfem::Device::Allows(mfem::Backend::CUDA_MASK);
@@ -718,6 +727,112 @@ namespace mfem_mgis::internals {
       }
     }
   }  // end of attach
+
+  //! \return if a matrix of PETSc is in the AIJ format of the GPU
+  [[nodiscard]] static bool isDeviceMatrix(const Mat a) {
+    auto r = PetscBool{};
+    if (PetscObjectTypeCompareAny(reinterpret_cast<PetscObject>(a), &r,
+                                  MATSEQAIJCUSPARSE, MATMPIAIJCUSPARSE,
+                                  MATSEQAIJHIPSPARSE, MATMPIAIJHIPSPARSE,
+                                  "") != 0) {
+      mgis::raise("isDeviceMatrix: PetscObjectTypeCompareAny failed");
+    }
+    return r == PETSC_TRUE;
+  }  // end of isDeviceMatrix
+
+  /*!
+   * \brief product by a matrix of PETSc of the GPU, or by its transpose, the
+   * vectors of PETSc being the arrays of the GPU of the vectors of MFEM (see
+   * `createDeviceVector`)
+   * \param[in] a: matrix
+   * \param[in] x: vector
+   * \param[out] y: result
+   * \param[in] transpose: if true, product by the transposed matrix
+   */
+  static void multiplyOnDevice(const Mat a,
+                               const mfem::Vector& x,
+                               mfem::Vector& y,
+                               const bool transpose) {
+    auto c = MPI_Comm{};
+    if (PetscObjectGetComm(reinterpret_cast<PetscObject>(a), &c) != 0) {
+      mgis::raise("multiplyOnDevice: PetscObjectGetComm failed");
+    }
+    auto vx = PETScVector{};
+    auto vy = PETScVector{};
+    createDeviceVector(vx, c, x.Read(), x.Size());
+    createDeviceVector(vy, c, y.Write(), y.Size());
+    // PETSc and MFEM compute in their own streams
+    MFEM_DEVICE_SYNC;
+    if ((VecLockReadPush(vx.v) != 0) ||
+        ((transpose ? MatMultTranspose(a, vx.v, vy.v)
+                    : MatMult(a, vx.v, vy.v)) != 0) ||
+        (VecLockReadPop(vx.v) != 0)) {
+      mgis::raise("multiplyOnDevice: the product by the matrix failed");
+    }
+    synchronizeDeviceVector(vy.v);
+    auto dctx = PetscDeviceContext{};
+    if ((PetscDeviceContextGetCurrentContext(&dctx) != 0) ||
+        (PetscDeviceContextSynchronize(dctx) != 0)) {
+      mgis::raise(
+          "multiplyOnDevice: the context of PETSc can't be synchronized");
+    }
+  }  // end of multiplyOnDevice
+
+  PETScMatrix::PETScMatrix(Mat m, const bool ref)
+      : mfem::PetscParMatrix(m, ref) {}  // end of PETScMatrix
+
+  mfem::MemoryClass PETScMatrix::GetMemoryClass() const {
+    return isDeviceMatrix(static_cast<Mat>(*this))
+               ? mfem::Device::GetDeviceMemoryClass()
+               : mfem::PetscParMatrix::GetMemoryClass();
+  }  // end of GetMemoryClass
+
+  void PETScMatrix::Mult(const mfem::Vector& x, mfem::Vector& y) const {
+    const auto a = static_cast<Mat>(*this);
+    if (isDeviceMatrix(a)) {
+      multiplyOnDevice(a, x, y, false);
+    } else {
+      mfem::PetscParMatrix::Mult(x, y);
+    }
+  }  // end of Mult
+
+  void PETScMatrix::MultTranspose(const mfem::Vector& x,
+                                  mfem::Vector& y) const {
+    const auto a = static_cast<Mat>(*this);
+    if (isDeviceMatrix(a)) {
+      multiplyOnDevice(a, x, y, true);
+    } else {
+      mfem::PetscParMatrix::MultTranspose(x, y);
+    }
+  }  // end of MultTranspose
+
+  void PETScMatrix::AddMult(const mfem::Vector& x,
+                            mfem::Vector& y,
+                            const real a) const {
+    auto z = mfem::Vector(y.Size());
+    z.UseDevice(true);
+    this->Mult(x, z);
+    y.Add(a, z);
+  }  // end of AddMult
+
+  void PETScMatrix::AddMultTranspose(const mfem::Vector& x,
+                                     mfem::Vector& y,
+                                     const real a) const {
+    auto z = mfem::Vector(y.Size());
+    z.UseDevice(true);
+    this->MultTranspose(x, z);
+    y.Add(a, z);
+  }  // end of AddMultTranspose
+
+  PETScMatrix::~PETScMatrix() = default;
+
+  void usePETScMatrix(mfem::OperatorHandle& h) {
+    const auto* const a = dynamic_cast<const mfem::PetscParMatrix*>(h.Ptr());
+    if ((a == nullptr) || (dynamic_cast<const PETScMatrix*>(a) != nullptr)) {
+      return;
+    }
+    h.Reset(new PETScMatrix(static_cast<Mat>(*a), true), true);
+  }  // end of usePETScMatrix
 
 }  // end of namespace mfem_mgis::internals
 

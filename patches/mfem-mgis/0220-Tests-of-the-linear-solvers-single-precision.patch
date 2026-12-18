@@ -1,4 +1,4 @@
-From aa0f75c2350b15de1c8487ccb09897b00aed1c56 Mon Sep 17 00:00:00 2001
+From b0cbdeea64d77ae063f6598b8ba71418e014a5ac Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 12:15:54 +0200
 Subject: [PATCH] Tests of the linear solvers: single precision
@@ -15,10 +15,10 @@ which is not the one of the system.
  2 files changed, 41 insertions(+), 23 deletions(-)
 
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 26cfa4a70c..cdc9b04580 100644
+index de02da5c4f..c8838c0671 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1640,31 +1640,43 @@ endif(MFEM_USE_MPI)
+@@ -1728,31 +1728,43 @@ endif(MFEM_USE_MPI)
  # preconditioner registered in the factories (generic test, see the test)
  add_test_executable(LinearSolverFactoriesTest)
  add_test(NAME LinearSolverFactoriesTest COMMAND LinearSolverFactoriesTest)

@@ -1,0 +1,99 @@
+From 2ccc804adae2eab9bf30b42ba28a9388d4f491e4 Mon Sep 17 00:00:00 2001
+From: t <tristan75015@gmail.com>
+Date: Fri, 9 Oct 2026 01:05:35 +0200
+Subject: [PATCH] Tests of the rotations and evaluations on views: other cases
+
+- rotations of the thermodynamic forces in plane strain, rotation
+  matrices given by views in plane strain.
+- refusals of the rotations of the thermodynamic forces and of the
+  tangent operator blocks, with and without policies.
+- evaluations on views of material properties without bounds and with
+  results which are not finite, in shared memory, and without point with
+  the policies.
+---
+ tests/GenericParallelIntegrateTest.cxx | 55 ++++++++++++++++++++++++++
+ 1 file changed, 55 insertions(+)
+
+diff --git a/tests/GenericParallelIntegrateTest.cxx b/tests/GenericParallelIntegrateTest.cxx
+index 6eac51ba..0821b1f4 100644
+--- a/tests/GenericParallelIntegrateTest.cxx
++++ b/tests/GenericParallelIntegrateTest.cxx
+@@ -1455,6 +1455,10 @@ static void testRotationsOnViews(const std::string& library,
+   const auto r2d_per_point =
+       RotationMatrix2D(axes, mgis::StorageMode::EXTERNAL_STORAGE);
+   const auto rotations2D = std::tuple{
++      std::pair{std::string{"uniform matrix"},
++                std::pair{std::cref(uniform), std::cref(uniform_view)}},
++      std::pair{std::string{"matrices per point, component by component"},
++                std::pair{std::cref(per_point), std::cref(soa_view)}},
+       std::pair{std::string{"in-plane axes"},
+                 std::pair{std::cref(r2d), std::cref(r2d)}},
+       std::pair{std::string{"in-plane axes per point"},
+@@ -1483,6 +1487,10 @@ static void testRotationsOnViews(const std::string& library,
+           testRotationOnViews("rotateTangentOperatorBlocks, plane strain", b2,
+                               n, getTangentOperatorArraySize(b2), rotate_blocks,
+                               r...);
++          testRotationOnViews(
++              "rotateThermodynamicForces, plane strain", b2, n,
++              getArraySize(b2.thermodynamic_forces, b2.hypothesis),
++              rotate_forces, r...);
+         },
+         rotations2D);
+     // no point
+@@ -1541,6 +1549,53 @@ static void testRotationsOnViews(const std::string& library,
+     check(throws([&] { rotateGradients(gv, b, r2d); },
+                  "a 2D rotation matrix can't be used"),
+           name + ": a 2D rotation must be refused in 3D");
++    // refusals for the thermodynamic forces and the tangent operator blocks
++    auto tf = std::vector<real>(tfsize * n);
++    const auto tfv =
++        mgis::makePointByPointFieldView(std::span(tf), n, tfsize, tfsize);
++    check(throws(
++              [&] {
++                rotateThermodynamicForces(
++                    mgis::makePointByPointFieldView(std::span(tf), n,
++                                                    tfsize - 1, tfsize),
++                    b, per_point_view);
++              },
++              "invalid number of components of the thermodynamic forces"),
++          name + ": invalid thermodynamic forces must be refused");
++    auto K = std::vector<real>(Ksize * n);
++    check(throws(
++              [&] {
++                rotateTangentOperatorBlocks(
++                    mgis::makeUniformFieldView(std::span(K.data(), Ksize), n),
++                    b, per_point_view);
++              },
++              "the rotated values overlap"),
++          name + ": overlapping tangent operator blocks must be refused");
++    if (isGenericParallelBehaviour(b)) {
++      // refusals with policies
++      check(throws(
++                [&] {
++                  rotateThermodynamicForces(
++                      BatchExecutionPolicy{}, tfv, b,
++                      mgis::makePointByPointFieldView(
++                          per_point.first(9 * (n - 1)), n - 1, 9, 9));
++                },
++                "invalid number of points of the rotation matrices"),
++            name + ": invalid rotation matrices must be refused (policy)");
++      check(throws(
++                [&] {
++                  static_cast<void>(rotateTangentOperatorBlocks(
++                      AsynchronousBatchExecutionPolicy{},
++                      mgis::makePointByPointFieldView(std::span(K), n,
++                                                      Ksize - 1, Ksize),
++                      b, r3d));
++                },
++                "invalid number of components of the tangent operator "
++                "blocks"),
++            name +
++                ": invalid tangent operator blocks must be refused "
++                "(asynchronous policy)");
++    }
+     check(throws(
+               [&] {
+                 rotateGradients(gv, b, per_point_view,
+-- 
+2.43.0
+

@@ -1,4 +1,4 @@
-From c9c0dec7cdebf54c69295337259b9955224bc51f Mon Sep 17 00:00:00 2001
+From ff2b9af14e6f1a24904be676c51a25d26ceac526 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 22:00:44 +0200
 Subject: [PATCH] Tests in float: linear solvers, geometry, execution settings
@@ -112,10 +112,10 @@ index 3f2fc630c5..17b53c25c8 100644
    // three iterations with the safeguard of the first choice, η^((1+√5)/2)
    // (Eisenstat and Walker), which does not depend on gamma
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 89f75e5538..6eda26826d 100644
+index a42cf1e88b..7febd72ad5 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1222,19 +1222,18 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1310,19 +1310,18 @@ if(MFEM_MGIS_HAVE_TFEL)
    endif()
    # IntegrationRuleOrderTest executable: order of the integration rules
    # of the behaviour integrators given by the user, point by point and by
@@ -147,7 +147,7 @@ index 89f75e5538..6eda26826d 100644
    # ExecutionSettingsTest executable: execution settings (option
    # --execution and locations of the phases in the mixed mode), uniaxial
    # tension computed where the settings place each phase, refusal of the
-@@ -1397,10 +1396,15 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1485,10 +1484,15 @@ if(MFEM_MGIS_HAVE_TFEL)
      endif()
      # HypreParaSailsTest executable: ParaSails preconditioner given a new
      # operator after the destruction of the previous one, refused when hypre

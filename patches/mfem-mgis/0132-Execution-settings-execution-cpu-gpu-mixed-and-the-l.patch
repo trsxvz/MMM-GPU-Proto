@@ -1,4 +1,4 @@
-From 5fb1aba2e04f20beaf9b94bb3ba058f1bff807a9 Mon Sep 17 00:00:00 2001
+From a2b8e85e4329fddc7a02da38ad22ab5e2bece5ae Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 12:52:25 +0200
 Subject: [PATCH] Execution settings: --execution cpu|gpu|mixed and the
@@ -62,10 +62,10 @@ are detected. CPU suite 195/195.
  create mode 100644 tests/ExecutionSettingsTest.cxx
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 537e48b085..3b5a360204 100644
+index d654d81bfa..3a994ee8bd 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -25,6 +25,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -78,6 +78,11 @@ for a detailed description of this version.
  - `IntegrationRuleOrder` parameter, to choose the order of the integration
    rules of the behaviour integrators (8 points instead of 27 on the
    hexahedra of order 1 with the order 3).
@@ -145,7 +145,7 @@ index a223c0c35d..229b9de1cf 100644
  -----------------------
  
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index 1911e05de2..e37e84cadb 100644
+index 604d94c5b8..54d712410b 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
 @@ -3,6 +3,7 @@ mfem_mgis_header(MFEMMGIS MFEMForward.hxx)
@@ -273,7 +273,7 @@ index 8f901dd3a5..25401ba19b 100644
    MFEM_MGIS_EXPORT [[nodiscard]] size_type
    getNumberOfPostProcessingsComputationsByKernels() noexcept;
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index d9e0614f3b..5819824535 100644
+index af1eefaf42..b036e8d456 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -26,6 +26,7 @@ list(APPEND MFEMMGIS_SOURCES
@@ -881,10 +881,10 @@ index 0000000000..d7f1339a46
 +
 +#endif /* LIB_MFEM_MGIS_SRC_EXECUTIONSETTINGS_HXX */
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index 0102b1f42b..e0d72f77a5 100644
+index 6793180481..fa08d759e0 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -35,6 +35,7 @@
+@@ -37,6 +37,7 @@
  #include "AmgXSolvers.hxx"
  #include "MUMPSSolvers.hxx"
  #include "CuDSSSolvers.hxx"
@@ -892,7 +892,7 @@ index 0102b1f42b..e0d72f77a5 100644
  
  #ifdef MFEM_USE_MPI
  
-@@ -662,6 +663,10 @@ namespace mfem_mgis {
+@@ -664,6 +665,10 @@ namespace mfem_mgis {
      if (isInvalid(oname)) {
        return {};
      }
@@ -903,7 +903,7 @@ index 0102b1f42b..e0d72f77a5 100644
      if (*oname == "None") {
        if (contains(pr, "Options")) {
          return ctx.registerErrorMessage(
-@@ -1430,6 +1435,9 @@ namespace mfem_mgis {
+@@ -1451,6 +1456,9 @@ namespace mfem_mgis {
        }
        return ctx.registerErrorMessage(msg);
      }
@@ -913,7 +913,7 @@ index 0102b1f42b..e0d72f77a5 100644
      const auto& g = pg->second;
      LinearSolverHandler s;
      try {
-@@ -1489,6 +1497,9 @@ namespace mfem_mgis {
+@@ -1510,6 +1518,9 @@ namespace mfem_mgis {
        }
        return ctx.registerErrorMessage(msg);
      }
@@ -946,7 +946,7 @@ index 1edf68382a..dcd5ec84e4 100644
                             params);
      if (isInvalid(bi)) {
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index af9a7638f8..d38fc7d129 100644
+index ec22f232ca..9e3e754646 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -24,6 +24,7 @@
@@ -1076,10 +1076,10 @@ index 0c641cde52..fdf73ce70a 100644
    [[nodiscard]] bool usePostProcessingsKernels(attributes::MayThrow);
    /*!
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 4565b1fa52..7bd501c98d 100644
+index a63a5ddb51..bdae00598d 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1228,6 +1228,94 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1316,6 +1316,94 @@ if(MFEM_MGIS_HAVE_TFEL)
                 COMMAND IntegrationRuleOrderTest --device debug
                         ${integration_rule_order_test_arguments})
      endif()

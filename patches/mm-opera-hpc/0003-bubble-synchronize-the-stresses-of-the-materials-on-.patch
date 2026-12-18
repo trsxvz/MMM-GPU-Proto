@@ -1,4 +1,4 @@
-From 94753378cb100cd4ad90ccd51de988ec59f83756 Mon Sep 17 00:00:00 2001
+From ad6cd0cbdf8ddb84aff8f9debfff3b201ad974f2 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 16:33:19 +0200
 Subject: [PATCH] bubble: synchronize the stresses of the materials on the host

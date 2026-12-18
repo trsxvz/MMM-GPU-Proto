@@ -1,4 +1,4 @@
-From 57ad261009ac5d17440a478a2f84f7e81741aade Mon Sep 17 00:00:00 2001
+From 6cadf8c397ed6ea436943e9efd4bb547f42b1f93 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 16 Oct 2026 06:37:00 +0200
 Subject: [PATCH] MueLu: reuse of the hierarchy

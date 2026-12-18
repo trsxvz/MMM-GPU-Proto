@@ -1,4 +1,4 @@
-From fe82f659c9764a1dd452cac79c5ddd201c62653d Mon Sep 17 00:00:00 2001
+From fb93b4df5097e7882aee556ff400b98aeb3a8f7e Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 14:32:39 +0200
 Subject: [PATCH] Execution settings: finite elements by kernels on the host
@@ -57,10 +57,10 @@ index 45155849ac..6072ccd2b7 100644
    configuration of the device (for instance :code:`ceed-cuda`), refused if
    it contradicts the mode (a GPU with :code:`cpu`, no GPU with
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index 8b067f78c4..402e11699b 100644
+index 5ce1840c78..4803d15b2c 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -405,17 +405,31 @@ namespace mfem_mgis {
+@@ -426,17 +426,31 @@ namespace mfem_mgis {
      PredictionPolicy prediction_policy;
      //! \brief modelling hypothesis
      const Hypothesis hypothesis;
@@ -171,7 +171,7 @@ index 2542ed8f6f..6668b96645 100644
     * \return the default choice of the computation of the post-processings:
     * `Kernels` if they are computed on the GPU, `ElementByElement` otherwise
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 88789f1136..507c12d8c0 100644
+index 8d2998a4be..c80a192454 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -231,6 +231,17 @@ namespace mfem_mgis {
@@ -233,10 +233,10 @@ index 88789f1136..507c12d8c0 100644
        if (this->initialization_phase) {
          if (!this->dirichlet_boundary_conditions.empty()) {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 387376a773..4d2273e40e 100644
+index 7348a8dbc8..9084eca541 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1244,6 +1244,8 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1332,6 +1332,8 @@ if(MFEM_MGIS_HAVE_TFEL)
        add_dependencies(build-tests ExecutionSettingsBehaviours)
        set(execution_settings_test_arguments
            --mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh

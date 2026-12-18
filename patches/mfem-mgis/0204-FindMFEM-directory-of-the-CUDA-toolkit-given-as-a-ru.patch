@@ -1,4 +1,4 @@
-From 0a2bacb1217879058191d9f1a826a1ff01cd9468 Mon Sep 17 00:00:00 2001
+From 6b6b8c2c94db689e949ee2cb90706a312147a04e Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 07:57:24 +0200
 Subject: [PATCH] FindMFEM: directory of the CUDA toolkit given as a run path

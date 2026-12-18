@@ -1,4 +1,4 @@
-From 73a5423c3ce522183be071cfb5b4867c65cd5020 Mon Sep 17 00:00:00 2001
+From 0dff804d359dbbcc057c62fc35eb71e3d58601e1 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 24 Nov 2026 15:44:49 +0100
 Subject: [PATCH] generic-parallel: RAJA backend
@@ -11,14 +11,14 @@ raja-host).
  .../configuration-files/config-raja-host.json |  20 ++
  mfront/configuration-files/config-raja.json   |  20 ++
  mfront/include/CMakeLists.txt                 |   6 +
- .../include/MFront/GenericParallel/RAJA.hxx   | 270 ++++++++++++++++++
+ .../include/MFront/GenericParallel/RAJA.hxx   | 281 ++++++++++++++++++
  .../MFront/GenericParallel/RAJABackend.hxx    |  70 +++++
  .../RAJABackendExecutionPolicy.hxx            | 104 +++++++
- .../GenericParallel/RAJAExecutionPolicy.hxx   | 185 ++++++++++++
+ .../GenericParallel/RAJAExecutionPolicy.hxx   | 190 ++++++++++++
  .../MFront/GenericParallelBehaviour/RAJA.hxx  |  70 +++++
  mfront/src/CMakeLists.txt                     |   1 +
  mfront/src/GenericParallel/RAJABackend.cxx    |  67 +++++
- 10 files changed, 813 insertions(+)
+ 10 files changed, 829 insertions(+)
  create mode 100644 mfront/configuration-files/config-raja-host.json
  create mode 100644 mfront/configuration-files/config-raja.json
  create mode 100644 mfront/include/MFront/GenericParallel/RAJA.hxx
@@ -81,13 +81,13 @@ index 000000000..d59e1ceab
 +  linker_flags: "@TFEL_RAJA_LINKER_FLAGS@"
 +}
 diff --git a/mfront/include/CMakeLists.txt b/mfront/include/CMakeLists.txt
-index 73b81a09a..9e7aaa7cf 100644
+index 80fce1f6a..c0ed389e5 100644
 --- a/mfront/include/CMakeLists.txt
 +++ b/mfront/include/CMakeLists.txt
-@@ -166,6 +166,12 @@ install_mfront_header(MFront/GenericParallel KokkosBackendExecutionPolicy.hxx)
- install_mfront_header(MFront/GenericParallel KokkosBackend.hxx)
+@@ -170,6 +170,12 @@ install_mfront_header(MFront/GenericParallelBehaviour ModelIntegrator.hxx)
+ install_mfront_header(MFront/GenericParallelBehaviour SYCL.hxx)
+ # Kokkos backend, behaviours and models
  install_mfront_header(MFront/GenericParallelBehaviour Kokkos.hxx)
- install_mfront_header(MFront/GenericParallel Kokkos.hxx)
 +# RAJA backend
 +install_mfront_header(MFront/GenericParallel RAJAExecutionPolicy.hxx)
 +install_mfront_header(MFront/GenericParallel RAJABackendExecutionPolicy.hxx)
@@ -99,10 +99,10 @@ index 73b81a09a..9e7aaa7cf 100644
  install_mfront_header(MFront GenericModelInterface.hxx)
 diff --git a/mfront/include/MFront/GenericParallel/RAJA.hxx b/mfront/include/MFront/GenericParallel/RAJA.hxx
 new file mode 100644
-index 000000000..d49ea5796
+index 000000000..ddb07a0d4
 --- /dev/null
 +++ b/mfront/include/MFront/GenericParallel/RAJA.hxx
-@@ -0,0 +1,270 @@
+@@ -0,0 +1,281 @@
 +/*!
 + * \file   mfront/include/MFront/GenericParallel/RAJA.hxx
 + * \brief  This file declares the primitive of the `raja` backend of the
@@ -228,13 +228,21 @@ index 000000000..d49ea5796
 +
 +    /*!
 +     * \return the pool of blocks holding the statistics of the synchronous
-+     * computations with the resources of the given type (see
-+     * `StatisticsBlock`), by device, shared by all the functions of the
-+     * library. The blocks are kept until the end of the process.
++     * computations of a function of the generated library with the resources
++     * of the given type (see `StatisticsBlock`). The blocks are identified by
++     * the device of the resource (see `getDevice`).
 +     * \tparam Statistics: statistics updated by the devices
++     * \tparam PointFunction: function applied at the points, which is
++     * specific to a generated function
 +     * \tparam Resource: resource of camp
++     *
++     * As for the `cuda`, `hip` and `kokkos` backends, each generated
++     * function, and thus each generated library, has its own pool: a pool
++     * shared by several libraries through the dynamic linker would be
++     * destroyed when the library which initialized it is unloaded, even if
++     * another library still uses it.
 +     */
-+    template <typename Statistics, typename Resource>
++    template <typename Statistics, typename PointFunction, typename Resource>
 +    auto& getStatisticsBlocks() noexcept {
 +      using Pool = StatusBlockPool<StatisticsBlock<Statistics>, int>;
 +      static auto pool = Pool{};
@@ -293,8 +301,8 @@ index 000000000..d49ea5796
 +    if (p.error != nullptr) {
 +      return report(s, -5, p.error);
 +    }
-+    const auto error = ensureStackSize<ExecutionPolicy>(
-+        f, p.common_options.preserve_stack_size);
++    const auto error = ensureStackSize<Update, ExecutionPolicy>(
++        p.common_options.preserve_stack_size);
 +    if (!error.empty()) {
 +      return report(s, -7, error);
 +    }
@@ -324,19 +332,22 @@ index 000000000..d49ea5796
 +      resource.wait();
 +    } else {
 +      const auto block =
-+          internals::getStatisticsBlocks<Statistics, ResourceType>().acquire(
-+              getDevice(resource), [&resource] {
++          internals::getStatisticsBlocks<Statistics, PointFunction,
++                                         ResourceType>()
++              .acquire(getDevice(resource), [&resource] {
 +                return internals::allocateStatisticsBlock<Statistics>(resource);
 +              });
 +      auto* const b = block.get();
 +      if (b == nullptr) {
 +        return report(s, -7, "unable to allocate the statistics of the batch");
 +      }
-+      // reset, after an event or at the first use, by a copy performed
-+      // before the computations, whose source is kept until the wait
-+      const auto neutral = getNeutralStatistics(statistics);
 +      if (!b->neutral) {
++        // reset, after an event or at the first use. The copy is completed
++        // before the kernels are launched: its source would not outlive an
++        // exception thrown by their launch
++        const auto neutral = getNeutralStatistics(statistics);
 +        resource.memcpy(b->device, &neutral, sizeof(neutral));
++        resource.wait();
 +      }
 +      b->neutral = false;
 +      b->events = 0;
@@ -561,10 +572,10 @@ index 000000000..b4faa5e70
 +#endif /* LIB_MFRONT_GENERICPARALLEL_RAJABACKENDEXECUTIONPOLICY_HXX */
 diff --git a/mfront/include/MFront/GenericParallel/RAJAExecutionPolicy.hxx b/mfront/include/MFront/GenericParallel/RAJAExecutionPolicy.hxx
 new file mode 100644
-index 000000000..aba717d07
+index 000000000..a054a8c8b
 --- /dev/null
 +++ b/mfront/include/MFront/GenericParallel/RAJAExecutionPolicy.hxx
-@@ -0,0 +1,185 @@
+@@ -0,0 +1,190 @@
 +/*!
 + * \file   mfront/include/MFront/GenericParallel/RAJAExecutionPolicy.hxx
 + * \brief  This file declares the default execution policies of the raja
@@ -709,31 +720,36 @@ index 000000000..aba717d07
 +
 +  /*!
 +   * \brief kernel which is never launched: its attributes give the stack
-+   * size required to apply a function at one point. RAJA does not increase
-+   * the stack size of the threads, which is too small by default for some
-+   * behaviours.
++   * size required by the kernel of RAJA applying a function object at the
++   * points of a range (see `RAJA::forall`).
++   *
++   * RAJA does not increase the stack size of the threads, which may be too
++   * small by default (see `gpu::ensureStackSize`), and gives no access to
++   * its kernels. As them, this kernel takes the function object by value
++   * and applies it at an index computed from the coordinates of the thread.
++   *
++   * \tparam Function: function object applied at one point by the loop
 +   */
 +  template <typename Function>
 +  __global__ void stackSizeProbe(const Function f) {
-+    f(0);
++    f(blockDim.x * blockIdx.x + threadIdx.x);
 +  }  // end of stackSizeProbe
 +
 +#endif /* defined(RAJA_CUDA_ACTIVE) || defined(RAJA_HIP_ACTIVE) */
 +
 +  /*!
 +   * \brief increase the stack size of the threads of the device if the
-+   * given function, applied at one point with the given execution policy,
-+   * requires it. Nothing is done if the execution policy is not one of CUDA
-+   * or HIP.
++   * given function object, applied at the points of a range with the given
++   * execution policy, requires it (see `stackSizeProbe`). Nothing is done if
++   * the execution policy is not one of CUDA or HIP.
 +   * \return an error message, empty on success
++   * \tparam Function: function object applied at one point by the loop
 +   * \tparam ExecutionPolicy: execution policy
-+   * \param[in] f: function applied at one point
 +   * \param[in] preserve: if true, the stack size is not modified, and an
 +   * error is returned if it is too small
 +   */
-+  template <typename ExecutionPolicy, typename Function>
-+  std::string ensureStackSize(const Function& f, const bool preserve) {
-+    static_cast<void>(f);
++  template <typename Function, typename ExecutionPolicy>
++  std::string ensureStackSize(const bool preserve) {
 +    static_cast<void>(preserve);
 +#if defined(RAJA_CUDA_ACTIVE) || defined(RAJA_HIP_ACTIVE)
 +    if constexpr (RAJA::type_traits::is_device_exec_policy<
@@ -827,10 +843,10 @@ index 000000000..2e3391016
 +
 +#endif /* LIB_MFRONT_GENERICPARALLELBEHAVIOUR_RAJA_HXX */
 diff --git a/mfront/src/CMakeLists.txt b/mfront/src/CMakeLists.txt
-index 742dbb569..856f0d479 100644
+index 117313edb..2194f8308 100644
 --- a/mfront/src/CMakeLists.txt
 +++ b/mfront/src/CMakeLists.txt
-@@ -241,6 +241,7 @@ set(TFELMFront_SOURCES
+@@ -243,6 +243,7 @@ set(TFELMFront_SOURCES
      GenericParallel/GPUBackend.cxx
      GenericParallel/KokkosBackend.cxx
      GenericParallel/ParallelSTLBackend.cxx

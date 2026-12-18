@@ -1,4 +1,4 @@
-From 4a0c1f67c562ddc2da891553af3e9e0819f56ada Mon Sep 17 00:00:00 2001
+From 2e59f9e8253e65df67ea8a010c0eb92b77b20b0b Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 02:04:36 +0200
 Subject: [PATCH] Fixed point solver with acceleration algorithms (FixedPoint)
@@ -32,20 +32,20 @@ acceleration is bounded by 3 mu / (3 mu + H); invalid options are refused.
  include/CMakeLists.txt                        |   2 +
  .../AccelerationAlgorithm.hxx                 | 116 +++++
  .../NonLinearSolvers/FixedPointSolver.hxx     | 132 ++++++
- .../NonLinearSolvers/NonLinearSolverBase.hxx  |  11 +-
+ .../NonLinearSolvers/NonLinearSolverBase.hxx  |  58 ++-
  src/AccelerationAlgorithm.cxx                 |  73 +++
  src/AccelerationAlgorithms.hxx                |  35 ++
  src/AndersonAccelerationAlgorithm.cxx         | 162 +++++++
  src/CMakeLists.txt                            |   4 +
  src/Cast3MAccelerationAlgorithm.cxx           | 125 ++++++
- src/FixedPointSolver.cxx                      | 416 ++++++++++++++++++
+ src/FixedPointSolver.cxx                      | 418 ++++++++++++++++++
  src/LinearSolverFactory.cxx                   |  20 +
- src/NewtonSolver.cxx                          |  31 +-
- src/NonLinearSolverBase.cxx                   |  28 ++
+ src/NewtonSolver.cxx                          |  75 +---
+ src/NonLinearSolverBase.cxx                   |  82 ++++
  src/NonLinearSolverFactory.cxx                |   5 +
  tests/CMakeLists.txt                          |  17 +
  tests/FixedPointSolverTest.cxx                | 289 ++++++++++++
- 16 files changed, 1436 insertions(+), 30 deletions(-)
+ 16 files changed, 1540 insertions(+), 73 deletions(-)
  create mode 100644 include/MFEMMGIS/NonLinearSolvers/AccelerationAlgorithm.hxx
  create mode 100644 include/MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx
  create mode 100644 src/AccelerationAlgorithm.cxx
@@ -56,13 +56,13 @@ acceleration is bounded by 3 mu / (3 mu + H); invalid options are refused.
  create mode 100644 tests/FixedPointSolverTest.cxx
 
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index 9aca38c69f..8a28d9db2c 100644
+index 06eb0da62a..5450f43806 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
-@@ -127,6 +127,8 @@ mfem_mgis_header(MFEMMGIS/NonLinearSolvers AbstractNonLinearSolver.hxx)
- mfem_mgis_header(MFEMMGIS/NonLinearSolvers NonLinearSolverBase.hxx)
- mfem_mgis_header(MFEMMGIS/NonLinearSolvers NonLinearSolverFactory.hxx)
- mfem_mgis_header(MFEMMGIS/NonLinearSolvers NewtonSolver.hxx)
+@@ -132,6 +132,8 @@ mfem_mgis_header(MFEMMGIS/NonLinearSolvers ElementaryResidualConvergenceCriterio
+ mfem_mgis_header(MFEMMGIS/NonLinearSolvers L2ConvergenceCriterion.hxx)
+ mfem_mgis_header(MFEMMGIS/NonLinearSolvers NonLinearSolverConvergenceCriterionFactory.hxx)
+ mfem_mgis_header(MFEMMGIS/NonLinearSolvers NonLinearSolverConvergenceCriterionFactory.ixx)
 +mfem_mgis_header(MFEMMGIS/NonLinearSolvers AccelerationAlgorithm.hxx)
 +mfem_mgis_header(MFEMMGIS/NonLinearSolvers FixedPointSolver.hxx)
  mfem_mgis_header(MFEMMGIS/Utilities DataFileUtilities.hxx)
@@ -329,7 +329,7 @@ index 0000000000..4ce480d87b
 +
 +#endif /* LIB_MFEM_MGIS_NONLINEARSOLVERS_FIXEDPOINTSOLVER_HXX */
 diff --git a/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx b/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
-index 56c126f226..ea4d188b1f 100644
+index 57aa420cb6..0678f4e16e 100644
 --- a/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
 +++ b/include/MFEMMGIS/NonLinearSolvers/NonLinearSolverBase.hxx
 @@ -8,6 +8,7 @@
@@ -340,7 +340,7 @@ index 56c126f226..ea4d188b1f 100644
  #include "mfem/linalg/solvers.hpp"
  #include "MFEMMGIS/Config.hxx"
  #include "MFEMMGIS/NonLinearSolvers/AbstractNonLinearSolver.hxx"
-@@ -81,7 +82,15 @@ namespace mfem_mgis {
+@@ -127,7 +128,60 @@ namespace mfem_mgis {
       * \param[in] u: new unknown estimate
       * \return true on success
       */
@@ -354,9 +354,63 @@ index 56c126f226..ea4d188b1f 100644
 +    [[nodiscard]] bool shallPrint() const noexcept;
 +    //! \return the log stream of the execution context, if any
 +    [[nodiscard]] std::ostream &getLogStream() const noexcept;
++    /*!
++     * \return the execution context, or a context owned by the solver if none
++     * was given (see `setContext`)
++     */
++    [[nodiscard]] Context &getExecutionContext() const;
++    /*!
++     * \return the state of the resolution given to the convergence criteria.
++     * The reference value for the norm of the residual must be set.
++     * \param[in] r: residual
++     * \param[in] u: current estimate of the unknowns
++     * \param[in] it: current iteration number
++     */
++    [[nodiscard]] AbstractNonLinearSolverConvergenceCriterion::CheckArguments
++    getConvergenceCheckArguments(const mfem::Vector &r,
++                                 const mfem::Vector &u,
++                                 const size_type it) const;
++    /*!
++     * \return true if the convergence criteria given by the
++     * `ConvergenceCriterion` or `ConvergenceCriteria` parameters are all
++     * satisfied (by default, the `L2` criterion built from the tolerances of
++     * the solver). The additional criteria are not checked.
++     * \param[in] s: state of the resolution
++     * \param[in] norm: norm of the residual
++     */
++    [[nodiscard]] bool areConvergenceCriteriaSatisfied(
++        const AbstractNonLinearSolverConvergenceCriterion::CheckArguments &s,
++        const real norm) const;
++    /*!
++     * \return true if the iterations have converged: the convergence criteria
++     * (see `areConvergenceCriteriaSatisfied`) and the additional ones (see
++     * `addAdditionalConvergenceCriterion`) are all satisfied.
++     *
++     * \note this method is shared by all the non linear solvers. It shall be
++     * called once per iteration, each criterion being checked whatever the
++     * results of the other ones, since a criterion may change some values as
++     * a side effect.
++     * \param[in] r: residual
++     * \param[in] norm: norm of the residual
++     * \param[in] u: current estimate of the unknowns
++     * \param[in] it: current iteration number
++     */
++    [[nodiscard]] bool checkConvergence(const mfem::Vector &r,
++                                        const real norm,
++                                        const mfem::Vector &u,
++                                        const size_type it) const;
      /*!
       * \brief actions performed when a new estimate of the unknowns is
       * available
+@@ -208,6 +262,8 @@ namespace mfem_mgis {
+         convergence_criterion_generator;
+     //! \brief pointer to an execution context
+     Context *ctx_ptr = nullptr;
++    //! \brief context used if none was given (see `getExecutionContext`)
++    mutable std::unique_ptr<Context> fallback_context;
+     /*!
+      * \brief boolean stating if failure of the linear solver must not be
+      * checked
 diff --git a/src/AccelerationAlgorithm.cxx b/src/AccelerationAlgorithm.cxx
 new file mode 100644
 index 0000000000..b896bd5323
@@ -646,12 +700,12 @@ index 0000000000..4060ac3533
 +
 +}  // end of namespace mfem_mgis::internals
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 431ddff84a..25d58b4b81 100644
+index 971fafbfe5..f5a52e615c 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -54,6 +54,10 @@ list(APPEND MFEMMGIS_SOURCES
-   NonLinearSolverBase.cxx
+@@ -58,6 +58,10 @@ list(APPEND MFEMMGIS_SOURCES
    NonLinearSolverFactory.cxx
+   NonLinearSolverConvergenceCriterionFactory.cxx
    NewtonSolver.cxx
 +  AccelerationAlgorithm.cxx
 +  AndersonAccelerationAlgorithm.cxx
@@ -793,10 +847,10 @@ index 0000000000..298f384498
 +}  // end of namespace mfem_mgis::internals
 diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
 new file mode 100644
-index 0000000000..3bf93a00fb
+index 0000000000..47f34e35ce
 --- /dev/null
 +++ b/src/FixedPointSolver.cxx
-@@ -0,0 +1,416 @@
+@@ -0,0 +1,418 @@
 +/*!
 + * \file   src/FixedPointSolver.cxx
 + * \brief  This file implements the `FixedPointSolver` class
@@ -1128,12 +1182,15 @@ index 0000000000..3bf93a00fb
 +      return this->Norm(r);
 +    };
 +    auto norm = update_residual(x);
-+    if (!this->reference_residual_norm.has_value()) {
-+      this->reference_residual_norm = norm;
++    if (!isValid(this->global_residual_reference_norm)) {
++      this->global_residual_reference_norm = norm;
 +    }
-+    this->initial_norm = *(this->reference_residual_norm);
-+    const auto goal = std::max(
-+        this->rel_tol * (*(this->reference_residual_norm)), this->abs_tol);
++    this->initial_norm = *(this->global_residual_reference_norm);
++    // scale of the residual at convergence, given to the acceleration (the
++    // convergence is checked by the convergence criteria)
++    const auto goal =
++        std::max(this->rel_tol * (*(this->global_residual_reference_norm)),
++                 this->abs_tol);
 +    if (this->acceleration != nullptr) {
 +      this->acceleration->initialize(
 +          static_cast<size_type>(n),
@@ -1145,12 +1202,11 @@ index 0000000000..3bf93a00fb
 +    while (true) {
 +      if (shall_print) {
 +        log << "Fixed point iteration " << std::setw(2) << it
-+            << " : ||r|| = " << norm
-+            << ", ||r||/||r_0|| = " << norm / (*(this->reference_residual_norm))
-+            << '\n';
++            << " : ||r|| = " << norm << ", ||r||/||r_0|| = "
++            << norm / (*(this->global_residual_reference_norm)) << '\n';
 +      }
 +      this->Monitor(static_cast<int>(it), norm, r, x);
-+      if (norm <= goal) {
++      if (this->checkConvergence(r, norm, x, it)) {
 +        this->converged = true;
 +        break;
 +      }
@@ -1214,10 +1270,10 @@ index 0000000000..3bf93a00fb
 +
 +}  // end of namespace mfem_mgis
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index aad535287a..c2cc35a84f 100644
+index 1f7c49a219..abfafd557c 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -585,6 +585,25 @@ namespace mfem_mgis {
+@@ -587,6 +587,25 @@ namespace mfem_mgis {
  
  #ifdef MFEM_USE_MPI
  
@@ -1243,7 +1299,7 @@ index aad535287a..c2cc35a84f 100644
    [[nodiscard]] static std::function<LinearSolverHandler(
        Context&, FiniteElementSpace<true>&, const Parameters&)>
    buildHyprePCGSolverGenerator() {
-@@ -933,6 +952,7 @@ namespace mfem_mgis {
+@@ -954,6 +973,7 @@ namespace mfem_mgis {
        check(f.add(ctx, "MUMPSSolver", buildMUMPSSolverGenerator()));
  #endif
        check(f.add(ctx, "HyprePCG", buildHyprePCGSolverGenerator()));
@@ -1252,10 +1308,26 @@ index aad535287a..c2cc35a84f 100644
        check(f.add(ctx, "HypreFGMRES", buildHypreFGMRESSolverGenerator()));
      }
 diff --git a/src/NewtonSolver.cxx b/src/NewtonSolver.cxx
-index b561ba948e..061f98c6d9 100644
+index a1b6a7737e..dad875044b 100644
 --- a/src/NewtonSolver.cxx
 +++ b/src/NewtonSolver.cxx
-@@ -64,35 +64,8 @@ namespace mfem_mgis {
+@@ -7,7 +7,6 @@
+ 
+ #include <array>
+ #include <iomanip>
+-#include <memory>
+ #include <tuple>
+ #include <utility>
+ #include "MFEMMGIS/Parameters.hxx"
+@@ -17,7 +16,6 @@
+ #include "MFEMMGIS/Profiler.hxx"
+ #include "MFEMMGIS/IntegrationType.hxx"
+ #include "MFEMMGIS/Utilities/SolverUtilities.hxx"
+-#include "MFEMMGIS/NonLinearSolvers/AbstractNonLinearSolverConvergenceCriterion.hxx"
+ #include "MFEMMGIS/NonLinearSolvers/NewtonSolver.hxx"
+ 
+ namespace mfem_mgis {
+@@ -66,35 +64,8 @@ namespace mfem_mgis {
        }
        this->iterations_information.push_back(iteration);
      };
@@ -1293,14 +1365,132 @@ index b561ba948e..061f98c6d9 100644
  
      mfem::Vector r;  // residual vector
      mfem::Vector c;  // opposite of the Newton's correction
+@@ -127,16 +98,6 @@ namespace mfem_mgis {
+     this->initial_norm = *(this->global_residual_reference_norm);
+     auto previous_norms =
+         std::array<real, 2u>{this->initial_norm, this->initial_norm};
+-
+-    const auto norm_goal =
+-        std::max(rel_tol * (*(this->global_residual_reference_norm)), abs_tol);
+-    // the convergence criteria require an execution context. `Mult` may be
+-    // called without one (see `setContext`), so a fallback context is created
+-    // when needed
+-    auto fallback_ctx = std::unique_ptr<Context>{};
+-    if (this->ctx_ptr == nullptr) {
+-      fallback_ctx = std::make_unique<Context>();
+-    }
+     auto it = size_type{};
+ 
+     this->converged = 0;
+@@ -154,37 +115,7 @@ namespace mfem_mgis {
+       }
+       this->Monitor(it, norm, r, x);
+       //
+-      auto is_converged = false;
+-      const AbstractNonLinearSolverConvergenceCriterion::CheckArguments args{
+-          .r = r,
+-          .reference_residual_norm = *(this->global_residual_reference_norm),
+-          .iter = it,
+-          .max_iter = this->max_iter,
+-          .u = x};
+-      if (!this->convergence_criteria.empty()) {
+-        auto &criterion_ctx =
+-            this->ctx_ptr != nullptr ? *(this->ctx_ptr) : *(fallback_ctx);
+-        // isSatisfied must be called for each criterion, in case it
+-        // manipulates some values as a side effect
+-        is_converged = true;
+-        for (const auto& criterion : this->convergence_criteria) {
+-          const auto satisfied = criterion->isSatisfied(criterion_ctx, args);
+-          is_converged = is_converged && satisfied;
+-        }
+-      } else {
+-        // safety net: the default L2 criterion built from the tolerances of
+-        // the solver is created by setSolverParameters, but the solver may be
+-        // used without this method being called
+-        is_converged = norm <= norm_goal;
+-      }
+-      //
+-      auto &additional_criterion_ctx =
+-          this->ctx_ptr != nullptr ? *(this->ctx_ptr) : *(fallback_ctx);
+-      this->converged =
+-          this->processAdditionalConvergenceCriterionIsSatisfied(
+-              additional_criterion_ctx, is_converged, args)
+-              ? 1
+-              : 0;
++      this->converged = this->checkConvergence(r, norm, x, it);
+       if (this->converged) {
+         break;
+       }
 diff --git a/src/NonLinearSolverBase.cxx b/src/NonLinearSolverBase.cxx
-index 48d77fd8ca..24fbbcd29a 100644
+index 885a822b44..00d769386d 100644
 --- a/src/NonLinearSolverBase.cxx
 +++ b/src/NonLinearSolverBase.cxx
-@@ -178,6 +178,34 @@ namespace mfem_mgis {
-     return true;
-   }  // end of processNewUnknownsEstimate
+@@ -6,7 +6,9 @@
+  */
  
+ #include <array>
++#include <memory>
+ #include <iomanip>
++#include <algorithm>
+ #include <utility>
+ #include "MGIS/Raise.hxx"
+ #include "MGIS/Profiling.hxx"
+@@ -364,6 +366,86 @@ namespace mfem_mgis {
+     }
+   }  // end of processAdditionalConvergenceCriterionPrepareStep
+ 
++  bool NonLinearSolverBase::areConvergenceCriteriaSatisfied(
++      const AbstractNonLinearSolverConvergenceCriterion::CheckArguments &s,
++      const real norm) const {
++    if (this->convergence_criteria.empty()) {
++      // safety net: the default L2 criterion built from the tolerances of
++      // the solver is created by setSolverParameters, but the solver may be
++      // used without this method being called
++      return norm <= std::max(this->rel_tol * s.reference_residual_norm,
++                              this->abs_tol);
++    }
++    auto &ctx = this->getExecutionContext();
++    // isSatisfied must be called for each criterion, in case it
++    // manipulates some values as a side effect
++    auto satisfied = true;
++    for (const auto &criterion : this->convergence_criteria) {
++      const auto b = criterion->isSatisfied(ctx, s);
++      satisfied = satisfied && b;
++    }
++    return satisfied;
++  }  // end of areConvergenceCriteriaSatisfied
++
++  AbstractNonLinearSolverConvergenceCriterion::CheckArguments
++  NonLinearSolverBase::getConvergenceCheckArguments(const mfem::Vector &r,
++                                                    const mfem::Vector &u,
++                                                    const size_type it) const {
++    return {.r = r,
++            .reference_residual_norm = *(this->global_residual_reference_norm),
++            .iter = static_cast<int>(it),
++            .max_iter = this->max_iter,
++            .u = u};
++  }  // end of getConvergenceCheckArguments
++
++  bool NonLinearSolverBase::checkConvergence(const mfem::Vector &r,
++                                             const real norm,
++                                             const mfem::Vector &u,
++                                             const size_type it) const {
++    const auto args = this->getConvergenceCheckArguments(r, u, it);
++    return this->processAdditionalConvergenceCriterionIsSatisfied(
++        this->getExecutionContext(),
++        this->areConvergenceCriteriaSatisfied(args, norm), args);
++  }  // end of checkConvergence
++
++  Context &NonLinearSolverBase::getExecutionContext() const {
++    if (this->ctx_ptr != nullptr) {
++      return *(this->ctx_ptr);
++    }
++    if (this->fallback_context == nullptr) {
++      this->fallback_context = std::make_unique<Context>();
++    }
++    return *(this->fallback_context);
++  }  // end of getExecutionContext
++
 +  bool NonLinearSolverBase::shallPrint() const noexcept {
 +    if (this->print_level >= 0) {
 +#ifdef MFEM_USE_MPI
@@ -1356,10 +1546,10 @@ index 3c88090d56..ad6b73d56b 100644
  
    bool NonLinearSolverFactory::add(
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 98810b7131..2281f2cca4 100644
+index 114d774dbf..a235e695e3 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -871,6 +871,23 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -959,6 +959,23 @@ if(MFEM_MGIS_HAVE_TFEL)
      endif()
    endif()
  

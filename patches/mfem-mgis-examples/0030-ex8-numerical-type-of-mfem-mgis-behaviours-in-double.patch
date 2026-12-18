@@ -1,4 +1,4 @@
-From 849adc3f80cf739383051d27f66156bbd67fc6f8 Mon Sep 17 00:00:00 2001
+From efb242b25f618d56df3314830ca0eca22311dffe Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 21:08:29 +0200
 Subject: [PATCH] ex8: numerical type of mfem-mgis, behaviours in double for

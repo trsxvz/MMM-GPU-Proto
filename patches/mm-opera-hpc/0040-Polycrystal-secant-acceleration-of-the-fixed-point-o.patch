@@ -1,4 +1,4 @@
-From c8abb646269694ba17a4df6d3c33c42eac7a27ec Mon Sep 17 00:00:00 2001
+From fb540f9f0edb530d244328b0f75529dd702540ff Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 13 Nov 2026 02:07:34 +0100
 Subject: [PATCH] Polycrystal: secant acceleration of the fixed point on the

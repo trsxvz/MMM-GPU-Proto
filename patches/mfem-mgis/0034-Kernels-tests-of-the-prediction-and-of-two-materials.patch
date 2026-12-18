@@ -1,4 +1,4 @@
-From 7be694cdc56930c4dc9d44ed03ddc457e80f4ac2 Mon Sep 17 00:00:00 2001
+From 1e819e2c76b3ca017f00d3702ca5e61ef3319902 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 23:22:04 +0200
 Subject: [PATCH] Kernels: tests of the prediction and of two materials, review
@@ -402,10 +402,10 @@ index dab84d21f0..9f6084c49b 100644
        reference.gradients_kernels = false;
        reference.inner_forces_kernels = false;
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index fa221c94f5..1f96654f62 100644
+index ef742e361b..26dd0d9594 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -781,6 +781,7 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -869,6 +869,7 @@ if(MFEM_MGIS_HAVE_TFEL)
    set(batch_integration_test_libraries)
    set(batch_integration_test_behaviours)
    foreach(_behaviour IsotropicLinearHardeningPlasticity
@@ -413,7 +413,7 @@ index fa221c94f5..1f96654f62 100644
                       FailingIsotropicLinearElasticity
                       OrthotropicElasticity
                       OrthotropicSaintVenantKirchhoffElasticity)
-@@ -830,6 +831,7 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -918,6 +919,7 @@ if(MFEM_MGIS_HAVE_TFEL)
        --mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh
        --mesh-2d ${CMAKE_CURRENT_SOURCE_DIR}/bar.msh
        --square-mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube2d.msh
@@ -421,7 +421,7 @@ index fa221c94f5..1f96654f62 100644
        --library $<TARGET_FILE:BehaviourTest>)
    add_test(NAME BatchIntegrationTest
             COMMAND BatchIntegrationTest ${batch_integration_test_arguments}
-@@ -999,3 +1001,12 @@ install(
+@@ -1087,3 +1089,12 @@ install(
    FILES ex3CMakeLists.txt
    DESTINATION ${EX3_DIR}
    RENAME CMakeLists.txt)

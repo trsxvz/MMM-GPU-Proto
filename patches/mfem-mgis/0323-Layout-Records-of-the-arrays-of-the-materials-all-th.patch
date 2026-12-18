@@ -1,4 +1,4 @@
-From 3349b9bce52866746eb4e84da175fcca78a7a795 Mon Sep 17 00:00:00 2001
+From eeb752e3b2d831f99fc9b11ce46fd3f3c63b99fd Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 4 Dec 2026 00:56:05 +0100
 Subject: [PATCH] Layout Records of the arrays of the materials: all the arrays
@@ -50,10 +50,10 @@ same results to the bit by batches, point by point on the host).
  11 files changed, 851 insertions(+), 53 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 6a8514a..a7841fa 100644
+index bb45c03136..f9ff7d07d3 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -54,6 +54,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -107,6 +107,18 @@ for a detailed description of this version.
    elements, by default the layout of the gradients of the materials, with
    the same results (`MeshPointsDataLayoutSpecification`,
    `MultiMaterialNonLinearIntegrator::setMeshPointsDataLayout`).
@@ -73,7 +73,7 @@ index 6a8514a..a7841fa 100644
    (default given by the environment variable `MFEM_MGIS_GRADIENTS_KERNELS`):
    `Fused` computes the derivatives of the unknowns in the kernels of the
 diff --git a/docs/source/user_guide/batch_computations.rst b/docs/source/user_guide/batch_computations.rst
-index 2ab0711..8b9edfb 100644
+index 2ab07117db..8b9edfbbd2 100644
 --- a/docs/source/user_guide/batch_computations.rst
 +++ b/docs/source/user_guide/batch_computations.rst
 @@ -77,7 +77,8 @@ suite, with the batch path:
@@ -127,7 +127,7 @@ index 2ab0711..8b9edfb 100644
  (the stride between two points point by point, between two components
  component by component), set to NaN: any code reading the arrays without
 diff --git a/include/MFEMMGIS/MaterialArrays.hxx b/include/MFEMMGIS/MaterialArrays.hxx
-index 51c2cc6..5798e7b 100644
+index 51c2cc62bc..5798e7b6bc 100644
 --- a/include/MFEMMGIS/MaterialArrays.hxx
 +++ b/include/MFEMMGIS/MaterialArrays.hxx
 @@ -21,6 +21,70 @@
@@ -299,7 +299,7 @@ index 51c2cc6..5798e7b 100644
      MaterialArrays(const MaterialArrays&) = delete;
      //! \brief move constructor (disabled)
 diff --git a/include/MFEMMGIS/QuadratureDataLayout.hxx b/include/MFEMMGIS/QuadratureDataLayout.hxx
-index 6d47b8d..2d2ec2f 100644
+index 6d47b8d9d1..2d2ec2f5bf 100644
 --- a/include/MFEMMGIS/QuadratureDataLayout.hxx
 +++ b/include/MFEMMGIS/QuadratureDataLayout.hxx
 @@ -33,12 +33,22 @@ namespace mfem_mgis {
@@ -347,10 +347,10 @@ index 6d47b8d..2d2ec2f 100644
     * default), for instance to run a whole test suite or an application with
     * the component by component layout, or with padded arrays (whose unused
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index e9a608d..3517dfe 100644
+index 1fa2b5f249..c868c8b07c 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -762,15 +762,24 @@ namespace mfem_mgis {
+@@ -768,15 +768,24 @@ namespace mfem_mgis {
      error_msg[0] = '\0';
      // offsets of the point in the arrays, stored point by point (see
      // `checkPointByPointIntegrationSupport`): the stride between two points
@@ -382,7 +382,7 @@ index e9a608d..3517dfe 100644
      // Fill vector `v` with material properties or external state variables.
      // Evaluators are used to deal with both uniform or spatially
      // variable quantities.
-@@ -1157,10 +1166,10 @@ namespace mfem_mgis {
+@@ -1163,10 +1172,10 @@ namespace mfem_mgis {
              std::pair{&(st->stored_energies), StateArrayKind::STORED_ENERGIES},
              std::pair{&(st->dissipated_energies),
                        StateArrayKind::DISSIPATED_ENERGIES}}) {
@@ -395,7 +395,7 @@ index e9a608d..3517dfe 100644
        }
        std::fill(st->material_properties.begin(), st->material_properties.end(),
                  mgis::FieldView<const real>{});
-@@ -1308,16 +1317,17 @@ namespace mfem_mgis {
+@@ -1314,16 +1323,17 @@ namespace mfem_mgis {
              mgis::makeFieldView(s, this->layout.thermodynamic_forces, np, nc),
              *(data.geometry), data.kind);
        }
@@ -420,7 +420,7 @@ index e9a608d..3517dfe 100644
      } catch (std::exception& e) {
        return ctx.registerErrorMessage(std::string{"addInnerForcesByKernels: "} +
 diff --git a/src/Material.cxx b/src/Material.cxx
-index 93ffe70..30b1e57 100644
+index 93ffe70552..30b1e57630 100644
 --- a/src/Material.cxx
 +++ b/src/Material.cxx
 @@ -471,10 +471,10 @@ namespace mfem_mgis {
@@ -452,7 +452,7 @@ index 93ffe70..30b1e57 100644
      for (const auto& [view, a] :
           {std::pair{&v.s0.gradients, StateArray::GRADIENTS},
 diff --git a/src/MaterialArrays.cxx b/src/MaterialArrays.cxx
-index 7771b4a..cc453e7 100644
+index 7771b4a039..cc453e78b9 100644
 --- a/src/MaterialArrays.cxx
 +++ b/src/MaterialArrays.cxx
 @@ -14,6 +14,8 @@
@@ -855,7 +855,7 @@ index 7771b4a..cc453e7 100644
    }  // end of write
  
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index fcd190e..65e8a0f 100644
+index 75de408bcd..1de924820e 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -744,7 +744,7 @@ namespace mfem_mgis {
@@ -868,7 +868,7 @@ index fcd190e..65e8a0f 100644
    }  // end of getThermodynamicForcesIntegralsData
  
 diff --git a/src/QuadratureDataLayout.cxx b/src/QuadratureDataLayout.cxx
-index f2c63f9..7762cff 100644
+index f2c63f92e1..7762cffcff 100644
 --- a/src/QuadratureDataLayout.cxx
 +++ b/src/QuadratureDataLayout.cxx
 @@ -9,6 +9,7 @@
@@ -1047,7 +1047,7 @@ index f2c63f9..7762cff 100644
        if (const auto ol = mgis::behaviour::getUniformLayout(l);
            ol.has_value()) {
 diff --git a/tests/BatchIntegrationTest.cxx b/tests/BatchIntegrationTest.cxx
-index ee30e36..a81c3d5 100644
+index ee30e36f28..a81c3d578a 100644
 --- a/tests/BatchIntegrationTest.cxx
 +++ b/tests/BatchIntegrationTest.cxx
 @@ -1046,6 +1046,13 @@ static Results compute(mfem_mgis::Context& ctx,
@@ -1095,7 +1095,7 @@ index ee30e36..a81c3d5 100644
  
  /*!
 diff --git a/tests/MaterialArraysTest.cxx b/tests/MaterialArraysTest.cxx
-index 13c97d1..5209e1e 100644
+index 13c97d175b..5209e1e6b0 100644
 --- a/tests/MaterialArraysTest.cxx
 +++ b/tests/MaterialArraysTest.cxx
 @@ -27,6 +27,8 @@
@@ -1361,5 +1361,5 @@ index 13c97d1..5209e1e 100644
    testStatesUpdatePolicies(ctx, mesh, library);
    testEmptyMaterial(ctx, library);
 -- 
-2.34.1
+2.43.0
 

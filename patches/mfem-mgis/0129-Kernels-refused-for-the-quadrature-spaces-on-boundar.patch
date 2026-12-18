@@ -1,4 +1,4 @@
-From 58b82b0616e9ec5a795e97f70f8a9bb810a22fc9 Mon Sep 17 00:00:00 2001
+From 0cec53d4a5ade67db19cc42a4c5fcceea6668453 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 11:47:19 +0200
 Subject: [PATCH] Kernels refused for the quadrature spaces on boundary
@@ -23,10 +23,10 @@ integrators defined on boundaries.
  5 files changed, 20 insertions(+), 9 deletions(-)
 
 diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-index 43e295645f..ed3fc6830a 100644
+index 4b9742c3eb..ccc81a7758 100644
 --- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
 +++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-@@ -142,6 +142,13 @@ namespace mfem_mgis {
+@@ -150,6 +150,13 @@ namespace mfem_mgis {
        //! \brief geometric data of this rule
        const batch::ElementsGeometry* geometry = nullptr;
      };
@@ -86,10 +86,10 @@ index fe4a9214f3..0e5e357a12 100644
  
    template <typename Child>
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index c46fbf4276..f23df82a61 100644
+index 7739820333..86cf7c2d48 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -1169,6 +1169,16 @@ namespace mfem_mgis {
+@@ -1175,6 +1175,16 @@ namespace mfem_mgis {
      }
    }  // end of copyStatesOnDevice
  

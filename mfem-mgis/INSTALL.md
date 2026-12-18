@@ -15,17 +15,17 @@ spack repo update builtin --branch develop
 The last command selects the `develop` branch of the Spack packages, because
 their releases do not provide `mfem-mgis` yet.
 
-The `@master` version of `mfem-mgis`, its development version, is currently
-recommended, as it includes many fixes:
+The last release (1.1.0) is installed by:
+
+```sh
+spack install mfem-mgis@1.1.0
+```
+
+The `@master` version of `mfem-mgis`, its development version, is installed
+by:
 
 ```sh
 spack install mfem-mgis@master
-```
-
-The last release (1.0.4) is installed by:
-
-```sh
-spack install mfem-mgis
 ```
 
 These commands install the upstream versions of `mfem-mgis`, without the

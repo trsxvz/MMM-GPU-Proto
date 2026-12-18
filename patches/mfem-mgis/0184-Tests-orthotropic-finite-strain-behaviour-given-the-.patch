@@ -1,4 +1,4 @@
-From 734441cc840e0b03ea63c3c7a08b556d75efca9e Mon Sep 17 00:00:00 2001
+From fead3335a904e96feb83351f79d612faa5854310 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 14 Oct 2026 22:51:13 +0200
 Subject: [PATCH] Tests: orthotropic finite strain behaviour given the
@@ -21,7 +21,7 @@ internal state variable).
  create mode 100644 tests/references/OrthotropicSaintVenantKirchhoffElasticity.ref
 
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index ade4fc8fbd..2efdd2f1b9 100644
+index 4e2abb7c4a..6436ead227 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -125,7 +125,9 @@ if(MFEM_MGIS_HAVE_TFEL)

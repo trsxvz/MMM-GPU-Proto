@@ -1,4 +1,4 @@
-From 76d599e80527344696adc219daabbc95ec10818f Mon Sep 17 00:00:00 2001
+From 41a9abdd22be69374190400262a02d864c30b03a Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 2 Dec 2026 03:10:05 +0100
 Subject: [PATCH] Fixed point solver: limited-memory BFGS method (LBFGS)
@@ -64,10 +64,10 @@ residual at the estimate of the iteration; refusals).
  create mode 100644 tests/LimitedMemoryBFGSTest.cxx
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 85af71f..9d33219 100644
+index 53b9fc899d..91eb295f48 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -91,6 +91,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -144,6 +144,11 @@ for a detailed description of this version.
    `CorrectionAbsoluteTolerance` (convergence criterion on the correction);
    entries `Acceleration` and `CorrectionNorm` of the information on the
    iterations
@@ -80,7 +80,7 @@ index 85af71f..9d33219 100644
    solver and of the `NewtonK0` method
  - `LineSearch` option of the Newton solver and of the `NewtonK0` method:
 diff --git a/docs/source/bibliography.bib b/docs/source/bibliography.bib
-index 7a2135e..d3f94b8 100644
+index 7a2135e016..d3f94b859e 100644
 --- a/docs/source/bibliography.bib
 +++ b/docs/source/bibliography.bib
 @@ -214,3 +214,42 @@ The aim of this paper is to give some insights about some innovative features in
@@ -127,7 +127,7 @@ index 7a2135e..d3f94b8 100644
 +	year = {2020}
 +}
 diff --git a/docs/source/user_guide/glossary.rst b/docs/source/user_guide/glossary.rst
-index 8852ca4..48d30a6 100644
+index 8852ca4f70..48d30a62ba 100644
 --- a/docs/source/user_guide/glossary.rst
 +++ b/docs/source/user_guide/glossary.rst
 @@ -923,8 +923,9 @@ at the end of each resolution (the predictions keep it).
@@ -172,10 +172,10 @@ index 8852ca4..48d30a6 100644
  
  .. code-block:: cpp
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index c5b0f58..d453e70 100644
+index 9cd8117b29..e1b5c73a7d 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
-@@ -449,6 +449,12 @@ The option :cxx:`Method` selects :math:`\mathbb{S}`:
+@@ -455,6 +455,12 @@ The option :cxx:`Method` selects :math:`\mathbb{S}`:
    instance :cxx:`HypreBoomerAMG` set up on :math:`\mathbb{K}_{0}` instead
    of a new setup at each iteration. The tangent operator can be applied
    without assembly (see :ref:`mfem_mgis_batch_computations_matrix_free`).
@@ -188,7 +188,7 @@ index c5b0f58..d453e70 100644
  
  The linear solver of the elastic operator (option
  :cxx:`ElasticOperatorLinearSolver`) is one of the linear solvers of the
-@@ -459,9 +465,9 @@ for one V-cycle of MueLu (Trilinos). With the
+@@ -465,9 +471,9 @@ for one V-cycle of MueLu (Trilinos). With the
  problem is used, and set up with :math:`\mathbb{K}_{0}` at each
  resolution. The value :cxx:`None` removes the linear solver of the elastic
  operator (option :cxx:`ElasticOperatorLinearSolver`) or the acceleration
@@ -201,7 +201,7 @@ index c5b0f58..d453e70 100644
  
  The option :cxx:`PredictionLinearSolver` gives the linear solver of the
  elastic prediction of the problem: :cxx:`Problem` (default), the linear
-@@ -497,7 +503,8 @@ one, ten times at most (an accelerated estimate is first replaced by the
+@@ -503,7 +509,8 @@ one, ten times at most (an accelerated estimate is first replaced by the
  plain one if the option :cxx:`AccelerationSafeguardFactor` is given). The
  iterations stop if the norm of the residual is not finite.
  
@@ -211,7 +211,7 @@ index c5b0f58..d453e70 100644
  :cxx:`LineSearch`, see :ref:`mfem_mgis_line_search`): the step is halved
  until the norm of the residual decreases sufficiently, an estimate at which
  the integration of the behaviours fails being a refused trial, and the
-@@ -807,6 +814,101 @@ criterion costs one more linear solve per resolution. The norm of the
+@@ -815,6 +822,101 @@ criterion costs one more linear solve per resolution. The norm of the
  correction of each iteration is given by the entry :cxx:`CorrectionNorm`
  of the information on the iterations.
  
@@ -314,7 +314,7 @@ index c5b0f58..d453e70 100644
  ================
  
 diff --git a/include/MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx b/include/MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx
-index c149045..89aca39 100644
+index 31d614c56e..8c50923a76 100644
 --- a/include/MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx
 +++ b/include/MFEMMGIS/NonLinearSolvers/FixedPointSolver.hxx
 @@ -17,6 +17,7 @@
@@ -353,7 +353,7 @@ index c149045..89aca39 100644
     *
     * Linear solver of `K0` (option `ElasticOperatorLinearSolver`, a linear
     * solver of the factory of the linear solvers, `LinearSolverFactory`, for
-@@ -137,10 +159,11 @@ namespace mfem_mgis {
+@@ -138,10 +160,11 @@ namespace mfem_mgis {
     * tolerance given by `TangentLinearSolver` is restored at the end of each
     * resolution.
     *
@@ -369,7 +369,7 @@ index c149045..89aca39 100644
     * which the integration of the behaviours fails is then a refused trial,
     * and the resolution fails if no step is acceptable: the behaviours are
     * integrated at the last trial, and the time step shall be reverted.
-@@ -171,7 +194,7 @@ namespace mfem_mgis {
+@@ -172,7 +195,7 @@ namespace mfem_mgis {
     */
    struct MFEM_MGIS_EXPORT FixedPointSolver final : NonLinearSolverBase {
      //! \brief methods
@@ -378,7 +378,7 @@ index c149045..89aca39 100644
  #ifdef MFEM_USE_MPI
      /*!
       * \brief constructor
-@@ -306,6 +329,17 @@ namespace mfem_mgis {
+@@ -307,6 +330,17 @@ namespace mfem_mgis {
       * disabled if both tolerances are null.
       */
      real correction_absolute_tolerance = 0;
@@ -398,7 +398,7 @@ index c149045..89aca39 100644
      //! \brief elastic operator
 diff --git a/include/MFEMMGIS/NonLinearSolvers/LimitedMemoryBFGS.hxx b/include/MFEMMGIS/NonLinearSolvers/LimitedMemoryBFGS.hxx
 new file mode 100644
-index 0000000..8bb7412
+index 0000000000..8bb7412093
 --- /dev/null
 +++ b/include/MFEMMGIS/NonLinearSolvers/LimitedMemoryBFGS.hxx
 @@ -0,0 +1,112 @@
@@ -515,10 +515,10 @@ index 0000000..8bb7412
 +
 +#endif /* LIB_MFEMMGIS_NONLINEARSOLVERS_LIMITEDMEMORYBFGS_HXX */
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index f8d0eed..12ea06c 100644
+index 723322b384..971cf0cea3 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -82,6 +82,7 @@ list(APPEND MFEMMGIS_SOURCES
+@@ -86,6 +86,7 @@ list(APPEND MFEMMGIS_SOURCES
    Cast3MAccelerationAlgorithm.cxx
    RelaxationAccelerationAlgorithm.cxx
    SecantAccelerationAlgorithms.cxx
@@ -527,7 +527,7 @@ index f8d0eed..12ea06c 100644
    KINSOLSolver.cxx
    PETScSNESSolver.cxx
 diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
-index 1f319fe..79d9b5c 100644
+index bb5ac588b3..c84b0832e3 100644
 --- a/src/FixedPointSolver.cxx
 +++ b/src/FixedPointSolver.cxx
 @@ -141,6 +141,9 @@ namespace mfem_mgis {
@@ -645,7 +645,7 @@ index 1f319fe..79d9b5c 100644
          (this->elastic_operator_linear_solver.linear_solver != nullptr)) {
        return *(this->elastic_operator_linear_solver.linear_solver);
      }
-@@ -743,12 +788,31 @@ namespace mfem_mgis {
+@@ -744,12 +789,31 @@ namespace mfem_mgis {
        }
        this->iterations_information.push_back(iteration);
      };
@@ -681,7 +681,7 @@ index 1f319fe..79d9b5c 100644
            auto information = Parameters{};
            if (correction_norm.has_value()) {
              information.replaceOrInsert("CorrectionNorm", *correction_norm);
-@@ -757,6 +821,15 @@ namespace mfem_mgis {
+@@ -758,6 +822,15 @@ namespace mfem_mgis {
              information.replaceOrInsert("Acceleration",
                                          *acceleration_information);
            }
@@ -812,7 +812,7 @@ index 1f319fe..79d9b5c 100644
      }
 diff --git a/src/LimitedMemoryBFGS.cxx b/src/LimitedMemoryBFGS.cxx
 new file mode 100644
-index 0000000..60b8071
+index 0000000000..60b8071be8
 --- /dev/null
 +++ b/src/LimitedMemoryBFGS.cxx
 @@ -0,0 +1,108 @@
@@ -925,10 +925,10 @@ index 0000000..60b8071
 +
 +}  // end of namespace mfem_mgis
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 5affc1d..ed6bc69 100644
+index 3369c76faf..9eadc26431 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -2063,6 +2063,16 @@ set_tests_properties(AccelerationAlgorithmsTest
+@@ -2151,6 +2151,16 @@ set_tests_properties(AccelerationAlgorithmsTest
                       AccelerationAlgorithmsTest-debug
                       PROPERTIES FAIL_REGULAR_EXPRESSION "check failed")
  
@@ -946,7 +946,7 @@ index 5affc1d..ed6bc69 100644
  # (MUMPS, cuDSS) reused for a new operator only if its pattern is the same
  # on all processes. A wrong reuse may block the solver: the tests have a
 diff --git a/tests/FixedPointSolverTest.cxx b/tests/FixedPointSolverTest.cxx
-index cd512ef..7f6c392 100644
+index cd512ef26a..7f6c3928be 100644
 --- a/tests/FixedPointSolverTest.cxx
 +++ b/tests/FixedPointSolverTest.cxx
 @@ -19,7 +19,16 @@
@@ -1247,7 +1247,7 @@ index cd512ef..7f6c392 100644
      options.insert(throwing, {{"LineSearch", "Bisection"}});
 diff --git a/tests/LimitedMemoryBFGSTest.cxx b/tests/LimitedMemoryBFGSTest.cxx
 new file mode 100644
-index 0000000..0909668
+index 0000000000..09096687f9
 --- /dev/null
 +++ b/tests/LimitedMemoryBFGSTest.cxx
 @@ -0,0 +1,374 @@
@@ -1626,5 +1626,5 @@ index 0000000..0909668
 +  return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 +}  // end of main
 -- 
-2.34.1
+2.43.0
 

@@ -1,4 +1,4 @@
-From 4fae1da64243338b337ee39dbe4f4c12f074fff3 Mon Sep 17 00:00:00 2001
+From ef15ceb50f2bb1ceb6f9f1a85cf9ba50fbe0bdb9 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 04:23:04 +0200
 Subject: [PATCH] FixedPointSolver: review of the iterative solvers of the
@@ -31,11 +31,11 @@ Subject: [PATCH] FixedPointSolver: review of the iterative solvers of the
  .../NonLinearSolvers/FixedPointSolver.hxx     |   3 +-
  src/AndersonAccelerationAlgorithm.cxx         |   2 +-
  ...onLinearEvolutionProblemImplementation.cxx |  10 +-
- src/NonLinearSolverBase.cxx                   |  16 +-
+ src/NonLinearSolverBase.cxx                   |  61 ++++----
  src/Parameters.cxx                            |  10 +-
  src/SolverUtilities.cxx                       |  41 +++--
  tests/FixedPointSolverTest.cxx                | 143 ++++++++++++++----
- 9 files changed, 173 insertions(+), 57 deletions(-)
+ 9 files changed, 192 insertions(+), 83 deletions(-)
 
 diff --git a/docs/source/user_guide/glossary.rst b/docs/source/user_guide/glossary.rst
 index 4eda64a650..9ec26c0517 100644
@@ -92,7 +92,7 @@ index e89a591264..f4326f58c6 100644
      if ((*oresiduals != "Unknowns") && (*oresiduals != "Forces")) {
        return ctx.registerErrorMessage(name + ": invalid residuals '" +
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 0c8ff90ea9..a536ba5ab3 100644
+index 736b795ce3..c69a5a9019 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -527,12 +527,16 @@ namespace mfem_mgis {
@@ -116,10 +116,10 @@ index 0c8ff90ea9..a536ba5ab3 100644
        auto r = B;
        auto* const rv = r.HostReadWrite();
 diff --git a/src/NonLinearSolverBase.cxx b/src/NonLinearSolverBase.cxx
-index 3dbbc32bdf..c07ea44e3a 100644
+index 00069f5a98..6448552edf 100644
 --- a/src/NonLinearSolverBase.cxx
 +++ b/src/NonLinearSolverBase.cxx
-@@ -77,16 +77,18 @@ namespace mfem_mgis {
+@@ -118,23 +118,19 @@ namespace mfem_mgis {
      if (isInvalid(osubparams)) {
        return false;
      }
@@ -138,13 +138,75 @@ index 3dbbc32bdf..c07ea44e3a 100644
 -        return false;
 -      }
 -      this->discardLinearSolverFailure = *ob;
+-    }
+-    if (contains(params, "ConvergenceCriterion")) {
+-      const auto ocparams =
+-          get<Parameters>(ctx, params, "ConvergenceCriterion");
+-      if (isInvalid(ocparams)) {
+-        return false;
+-      }
+-      const auto ofa = extractFactoryArgument(ctx, *ocparams);
++    // the criteria given by the user, read before being applied too
++    auto criteria = std::vector<
++        std::unique_ptr<AbstractNonLinearSolverConvergenceCriterion>>{};
++    auto add_criterion = [this, &ctx, &criteria](const Parameters &cparams) {
++      const auto ofa = extractFactoryArgument(ctx, cparams);
+       if (isInvalid(ofa)) {
+         return false;
+       }
+@@ -143,9 +139,15 @@ namespace mfem_mgis {
+       if (isInvalid(criterion)) {
+         return false;  // the error message has been registered by the factory
+       }
+-      this->convergence_criteria.clear();
+-      this->convergence_criteria.push_back(std::move(criterion));
+-      this->convergence_criteria_are_user_defined = true;
++      criteria.push_back(std::move(criterion));
++      return true;
++    };
++    if (contains(params, "ConvergenceCriterion")) {
++      const auto ocparams =
++          get<Parameters>(ctx, params, "ConvergenceCriterion");
++      if (isInvalid(ocparams) || (!add_criterion(*ocparams))) {
++        return false;
++      }
+     } else if (contains(params, "ConvergenceCriteria")) {
+       const auto ocparams =
+           get<std::vector<Parameter>>(ctx, params, "ConvergenceCriteria");
+@@ -156,25 +158,18 @@ namespace mfem_mgis {
+         return ctx.registerErrorMessage(
+             "the ConvergenceCriteria parameter must not be empty");
+       }
+-      auto criteria = std::vector<
+-          std::unique_ptr<AbstractNonLinearSolverConvergenceCriterion>>{};
+-      criteria.reserve(ocparams->size());
+-      for (const auto& p : *ocparams) {
++      for (const auto &p : *ocparams) {
+         const auto ocp = get<Parameters>(ctx, p);
+-        if (isInvalid(ocp)) {
++        if (isInvalid(ocp) || (!add_criterion(*ocp))) {
+           return false;
+         }
+-        const auto ofa = extractFactoryArgument(ctx, *ocp);
+-        if (isInvalid(ofa)) {
+-          return false;
+-        }
+-        auto criterion = this->convergence_criterion_generator(ctx, ofa->first,
+-                                                               ofa->second);
+-        if (isInvalid(criterion)) {
+-          return false;  // the error message has been registered by the factory
+-        }
+-        criteria.push_back(std::move(criterion));
+       }
++    }
 +    if (!mfem_mgis::setSolverParameters(ctx, *this, *osubparams)) {
 +      return false;
-     }
++    }
 +    this->discardLinearSolverFailure = *odiscard;
-     return true;
-   }  // end of setSolverParameters
- 
++    if (!criteria.empty()) {
+       this->convergence_criteria = std::move(criteria);
+       this->convergence_criteria_are_user_defined = true;
+     } else if (this->convergence_criteria.empty()) {
 diff --git a/src/Parameters.cxx b/src/Parameters.cxx
 index 6e390b1a6a..7fef8aabde 100644
 --- a/src/Parameters.cxx

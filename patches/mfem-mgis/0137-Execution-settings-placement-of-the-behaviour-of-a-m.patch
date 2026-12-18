@@ -1,4 +1,4 @@
-From d8ac9d99a6bfd2d8b3b757b796feb62848a1b32e Mon Sep 17 00:00:00 2001
+From 49a1d7edcd764e412e00b753d1ab9e9c0edc249f Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 14:59:47 +0200
 Subject: [PATCH] Execution settings: placement of the behaviour of a material
@@ -24,10 +24,10 @@ fail (mutation detected). CPU suite 198/198, GPU variants 20/20.
  6 files changed, 100 insertions(+), 18 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 8d4a20770e..846dbe258f 100644
+index 822d80628e..0d7543bcea 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -29,7 +29,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -82,7 +82,8 @@ for a detailed description of this version.
    mode, `--finite-elements`, `--behaviours`, `--linear-solver-device` and
    `--post-processings` placing each phase on the CPU or on the GPU
    (`getExecutionSettings`); behaviour libraries and linear solvers checked

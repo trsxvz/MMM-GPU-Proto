@@ -1,7 +1,7 @@
 /*!
  * \file   mfront/src/GenericParallel/ArcaneBackend.cxx
- * \brief  This file implements the arcane backend of the `generic-parallel`
- * interfaces
+ * \brief  This file implements the `arcane` backend of the
+ * `generic-parallel` interfaces
  * \date   23/10/2026
  * \copyright Copyright (C) 2006-2025 CEA/DEN, EDF R&D. All rights
  * reserved.
@@ -25,10 +25,10 @@ namespace mfront::generic_parallel {
   std::string ArcaneBackend::getName() const { return "arcane"; }
 
   std::string ArcaneBackend::getSourceFileExtension() const {
-    // C++ source, written with the accelerator API of Arccore, as with the
-    // `kokkos` and `raja` backends: the compiler of the accelerator mode of
-    // Arccore (CUDA, HIP or SYCL) and its flags are given by the `cxx`
-    // compilation options (see the `arcane` configuration)
+    // C++ source, written with the accelerator API of Arccore: the compiler
+    // of the accelerator mode of Arccore (CUDA, HIP or SYCL) and its flags
+    // are given by the `cxx` compilation options (see the `arcane`
+    // configuration)
     return "cxx";
   }  // end of getSourceFileExtension
 

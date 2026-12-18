@@ -66,11 +66,11 @@ jobs:
           fi
           echo "patches/$directory: applied on $base"
         }
-        check tfel https://github.com/thelfer/tfel.git 753cd76da
-        check mgis https://github.com/thelfer/MFrontGenericInterfaceSupport.git 53947f1
-        check mfem-mgis https://github.com/thelfer/mfem-mgis.git a00ef65480
-        check mfem-mgis-examples https://github.com/latug0/mfem-mgis-examples.git 9300394
-        check mm-opera-hpc https://github.com/rprat-pro/mm-opera-hpc.git 4a4f87c
+        check tfel https://github.com/thelfer/tfel.git d99e3b759
+        check mgis https://github.com/thelfer/MFrontGenericInterfaceSupport.git b7bc2da8
+        check mfem-mgis https://github.com/thelfer/mfem-mgis.git 0db1852b8d
+        check mfem-mgis-examples https://github.com/latug0/mfem-mgis-examples.git 61fdc40
+        check mm-opera-hpc https://github.com/rprat-pro/mm-opera-hpc.git cf2476f
 
   cpu:
     runs-on: ubuntu-24.04
@@ -188,7 +188,7 @@ jobs:
         export LD_LIBRARY_PATH=$PWD/install/tfel/lib
         git clone --quiet --filter=blob:none \
           https://github.com/thelfer/MFrontGenericInterfaceSupport.git mgis
-        git -C mgis checkout --quiet 53947f1
+        git -C mgis checkout --quiet b7bc2da8
         git -C mgis -c user.name=ci -c user.email=ci@localhost \
           am --quiet --keep-cr $PWD/patches/mgis/*.patch
         cmake -S mgis -B build/mgis -DCMAKE_BUILD_TYPE=Release \
@@ -366,13 +366,14 @@ jobs:
       with:
         key: cuda
 
-    # CUDA_COMPILER: the compiler that mfront uses for the behaviours of the
-    # cuda backend (tests of MGIS and of mfem-mgis, examples), instead of the
-    # nvcc of the configuration file of TFEL
+    # MFRONT_CUDA_COMPILER: the compiler that mfront uses for the behaviours
+    # of the cuda backend (tests of MGIS and of mfem-mgis, examples), instead
+    # of the nvcc of the configuration file of TFEL and of the options given
+    # with it (the host compiler)
     - name: Settings of ccache
       run: |
         echo "CCACHE_MAXSIZE=3G" >> $GITHUB_ENV
-        echo "CUDA_COMPILER=ccache $CUDA/bin/nvcc" >> $GITHUB_ENV
+        echo "MFRONT_CUDA_COMPILER=ccache $CUDA/bin/nvcc -ccbin $CXX" >> $GITHUB_ENV
 
     - name: Build TFEL
       run: |
@@ -392,7 +393,7 @@ jobs:
         export LD_LIBRARY_PATH=$PWD/install/tfel/lib
         git clone --quiet --filter=blob:none \
           https://github.com/thelfer/MFrontGenericInterfaceSupport.git mgis
-        git -C mgis checkout --quiet 53947f1
+        git -C mgis checkout --quiet b7bc2da8
         git -C mgis -c user.name=ci -c user.email=ci@localhost \
           am --quiet --keep-cr $PWD/patches/mgis/*.patch
         cmake -S mgis -B build/mgis -DCMAKE_BUILD_TYPE=Release \
@@ -606,7 +607,7 @@ jobs:
         export LD_LIBRARY_PATH=$PWD/install/tfel/lib
         git clone --quiet --filter=blob:none \
           https://github.com/thelfer/MFrontGenericInterfaceSupport.git mgis
-        git -C mgis checkout --quiet 53947f1
+        git -C mgis checkout --quiet b7bc2da8
         git -C mgis -c user.name=ci -c user.email=ci@localhost \
           am --quiet --keep-cr $PWD/patches/mgis/*.patch
         cmake -S mgis -B build/mgis -DCMAKE_BUILD_TYPE=Release \

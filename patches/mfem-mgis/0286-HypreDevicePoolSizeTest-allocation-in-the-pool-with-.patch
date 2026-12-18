@@ -1,4 +1,4 @@
-From 30effdc867973dda7d7be78fa1cb2448434f2a05 Mon Sep 17 00:00:00 2001
+From fa3344944ddd61feb7df30ff9d9a9d4c370793bd Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 12 Nov 2026 16:16:41 +0100
 Subject: [PATCH] HypreDevicePoolSizeTest: allocation in the pool with hypre

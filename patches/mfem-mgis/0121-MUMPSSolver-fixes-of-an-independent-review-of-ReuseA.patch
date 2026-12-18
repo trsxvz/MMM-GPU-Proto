@@ -1,4 +1,4 @@
-From 69d3badfaf283e011304709a76f34eb62bae60e9 Mon Sep 17 00:00:00 2001
+From 2d9445a325d3d832c273321cbc9913aab651898f Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 12 Oct 2026 05:41:09 +0200
 Subject: [PATCH] MUMPSSolver: fixes of an independent review of ReuseAnalysis
@@ -87,7 +87,7 @@ index 54c3dfa484..c5965a727c 100644
     * \return the relative tolerance of an iterative linear solver (iterative
     * solvers of MFEM, Krylov solvers of hypre), empty if the solver is not
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 5592cf6a2a..da2d735245 100644
+index 6ae0499cc1..8ae852b960 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -52,6 +52,7 @@ list(APPEND MFEMMGIS_SOURCES
@@ -96,10 +96,10 @@ index 5592cf6a2a..da2d735245 100644
    AmgXSolvers.cxx
 +  MUMPSSolvers.cxx
    AbstractNonLinearSolver.cxx
-   NonLinearSolverBase.cxx
-   NonLinearSolverFactory.cxx
+   AbstractNonLinearSolverConvergenceCriterion.cxx
+   ElementaryResidualConvergenceCriterion.cxx
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index a9ee439f19..f9847a471b 100644
+index e2e7d03d1f..1ac82d4dd4 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
 @@ -11,7 +11,6 @@
@@ -108,17 +108,17 @@ index a9ee439f19..f9847a471b 100644
  #include <optional>
 -#include <tuple>
  #include <utility>
+ #include <cstdlib>
  #include <algorithm>
- #include "mfem/linalg/solvers.hpp"
-@@ -33,6 +32,7 @@
- #include "MFEMMGIS/LinearSolverFactory.hxx"
+@@ -35,6 +34,7 @@
  #include "MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx"
+ #include "MFEMMGIS/MPI.hxx"
  #include "AmgXSolvers.hxx"
 +#include "MUMPSSolvers.hxx"
  
  #ifdef MFEM_USE_MPI
  
-@@ -126,102 +126,6 @@ namespace mfem_mgis::internals {
+@@ -128,102 +128,6 @@ namespace mfem_mgis::internals {
      }
    };  // end of struct ReusableHypreParaSails
  
@@ -221,7 +221,7 @@ index a9ee439f19..f9847a471b 100644
  }  // end of namespace mfem_mgis::internals
  
  #endif /* MFEM_USE_MPI */
-@@ -1322,7 +1226,8 @@ namespace mfem_mgis {
+@@ -1324,7 +1228,8 @@ namespace mfem_mgis {
        }
        auto s = std::unique_ptr<mfem::MUMPSSolver>{};
        if (*oreuse_analysis) {
@@ -492,10 +492,10 @@ index fb137e4b49..48ae740f8c 100644
  
      /*!
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 7423708efc..79905ae101 100644
+index 69c3ccc8e7..9f2144ecd8 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1210,20 +1210,6 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1298,20 +1298,6 @@ if(MFEM_MGIS_HAVE_TFEL)
      add_test_executable(HypreParaSailsTest)
      add_test(NAME HypreParaSailsTest COMMAND HypreParaSailsTest)
      add_test(NAME HypreParaSailsTestP COMMAND mpirun -n 2 ./HypreParaSailsTest)
@@ -516,7 +516,7 @@ index 7423708efc..79905ae101 100644
    endif(MFEM_USE_MPI)
  
  endif(MFEM_MGIS_HAVE_TFEL)
-@@ -1241,6 +1227,25 @@ if(MFEM_USE_MPI)
+@@ -1329,6 +1315,25 @@ if(MFEM_USE_MPI)
                         PROPERTIES ENVIRONMENT OMP_NUM_THREADS=1)
  endif()
  

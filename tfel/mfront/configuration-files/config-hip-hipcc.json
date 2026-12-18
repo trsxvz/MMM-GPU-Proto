@@ -11,7 +11,11 @@ interfaces_options: {
 },
 compilation_options : {
   hip: {
-    compiler: "@TFEL_HIPCC_COMPILER@",
-    compilation_flags: "@TFEL_HIPCC_FLAGS@ -O2 --std=c++@TFEL_CXX_STANDARD@"
+    compiler: "@TFEL_HIPCC_COMPILER@ @TFEL_HIPCC_NVCC_FLAGS@",
+    compilation_flags: "@TFEL_HIPCC_FLAGS@ --std=c++@TFEL_CXX_STANDARD@",
+    optimisation_flags: "-O2"
   }
+},
+linking_options: {
+  linker_flags: "@TFEL_HIPCC_LINKER_FLAGS@"
 }

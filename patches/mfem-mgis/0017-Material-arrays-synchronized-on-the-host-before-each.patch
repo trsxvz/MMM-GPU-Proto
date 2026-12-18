@@ -1,4 +1,4 @@
-From 0b3c123dde0f5f764f9ee5ec7eedef62177640e9 Mon Sep 17 00:00:00 2001
+From 066583dcb81dd11796c04aed1ce5113a6cb9f028 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 14:58:37 +0200
 Subject: [PATCH] Material: arrays synchronized on the host before each access
@@ -24,12 +24,13 @@ without the synchronization in `update`).
  include/MFEMMGIS/Material.hxx                 | 15 +++
  include/MFEMMGIS/MaterialArrays.hxx           |  6 ++
  .../MultiMaterialNonLinearIntegrator.hxx      |  5 +
+ src/BehaviourIntegratorBase.cxx               |  2 +
  src/Material.cxx                              | 10 ++
  src/MaterialArrays.cxx                        | 16 ++++
  src/MultiMaterialNonLinearIntegrator.cxx      | 17 ++++
  ...onLinearEvolutionProblemImplementation.cxx | 20 ++++
  tests/MaterialArraysTest.cxx                  | 95 +++++++++++++++++++
- 8 files changed, 184 insertions(+)
+ 9 files changed, 186 insertions(+)
 
 diff --git a/include/MFEMMGIS/Material.hxx b/include/MFEMMGIS/Material.hxx
 index a8807c2fcd..96fe21ed6a 100644
@@ -90,6 +91,19 @@ index c4b8f02839..c3b68efc50 100644
      /*!
       * \brief set the macroscopic gradients
       * \param[in] g: macroscopic gradients
+diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
+index e14294299d..d1750f2d4a 100644
+--- a/src/BehaviourIntegratorBase.cxx
++++ b/src/BehaviourIntegratorBase.cxx
+@@ -887,6 +887,8 @@ namespace mfem_mgis {
+           "no reference thermodynamic force amplitude has been set");
+       return {};
+     }
++    // the thermodynamic forces are modified, then restored, on the host
++    this->synchronizeOnHost();
+     const auto& ir = this->getIntegrationRule(e, tr);
+     const auto& qspace = this->getPartialQuadratureSpace();
+     const auto stride =
 diff --git a/src/Material.cxx b/src/Material.cxx
 index 7047cefa74..855c40c3a8 100644
 --- a/src/Material.cxx
@@ -238,10 +252,10 @@ index dbc78e3be2..a179f5975e 100644
        for (auto& bi : bis) {
          bi->update();
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 6e21c7f71a..1749871da8 100644
+index babda8e7fa..5629ae768b 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
-@@ -444,6 +444,10 @@ namespace mfem_mgis {
+@@ -455,6 +455,10 @@ namespace mfem_mgis {
    bool
    NonLinearEvolutionProblemImplementation<true>::executeInitialPostProcessings(
        Context& ctx, const real t) noexcept {
@@ -252,7 +266,7 @@ index 6e21c7f71a..1749871da8 100644
      for (auto& p : this->postprocessings) {
        if (!p->hasExecuteInitialPostProcessingAlreadyBeenCalled()) {
          if (!p->executeInitialPostProcessing(ctx, *this, t)) {
-@@ -456,6 +460,10 @@ namespace mfem_mgis {
+@@ -467,6 +471,10 @@ namespace mfem_mgis {
  
    bool NonLinearEvolutionProblemImplementation<true>::executePostProcessings(
        Context& ctx, const real t, const real dt) noexcept {
@@ -263,7 +277,7 @@ index 6e21c7f71a..1749871da8 100644
      auto success = true;
      for (auto& p : this->postprocessings) {
        if (!p->execute(ctx, *this, t, dt)) {
-@@ -491,6 +499,8 @@ namespace mfem_mgis {
+@@ -502,6 +510,8 @@ namespace mfem_mgis {
      if (this->mgis_integrator == nullptr) {
        return true;
      }
@@ -272,7 +286,7 @@ index 6e21c7f71a..1749871da8 100644
      const auto dt = this->mgis_integrator->getTimeIncrement();
      if (odt.has_value()) {
        this->mgis_integrator->setTimeIncrement(*odt);
-@@ -651,6 +661,10 @@ namespace mfem_mgis {
+@@ -673,6 +683,10 @@ namespace mfem_mgis {
    bool
    NonLinearEvolutionProblemImplementation<false>::executeInitialPostProcessings(
        Context& ctx, const real t) noexcept {
@@ -283,7 +297,7 @@ index 6e21c7f71a..1749871da8 100644
      for (auto& p : this->postprocessings) {
        if (!p->hasExecuteInitialPostProcessingAlreadyBeenCalled()) {
          if (!p->executeInitialPostProcessing(ctx, *this, t)) {
-@@ -663,6 +677,10 @@ namespace mfem_mgis {
+@@ -685,6 +699,10 @@ namespace mfem_mgis {
  
    bool NonLinearEvolutionProblemImplementation<false>::executePostProcessings(
        Context& ctx, const real t, const real dt) noexcept {
@@ -294,7 +308,7 @@ index 6e21c7f71a..1749871da8 100644
      auto success = true;
      for (auto& p : this->postprocessings) {
        if (!p->execute(ctx, *this, t, dt)) {
-@@ -720,6 +738,8 @@ namespace mfem_mgis {
+@@ -742,6 +760,8 @@ namespace mfem_mgis {
      if (this->mgis_integrator == nullptr) {
        return true;
      }

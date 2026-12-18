@@ -1,4 +1,4 @@
-From 1e535f20d36f74adba6499dc353b8b91b04f8267 Mon Sep 17 00:00:00 2001
+From 0bca7269d2b8c93c456ed6c9680e3bbfcf30b5d7 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 12:09:10 +0200
 Subject: [PATCH] Documentation: computations by batches and by kernels, fixed
@@ -16,9 +16,9 @@ preconditioners.
 ---
  docs/source/user_guide/batch_computations.rst | 634 ++++++++++++++++++
  docs/source/user_guide/glossary.rst           |  47 +-
- .../user_guide/nonlinear_algorithms.rst       |  87 ++-
+ .../user_guide/nonlinear_algorithms.rst       |  91 ++-
  docs/source/user_guide/user_guide.rst         |   1 +
- 4 files changed, 766 insertions(+), 3 deletions(-)
+ 4 files changed, 768 insertions(+), 5 deletions(-)
  create mode 100644 docs/source/user_guide/batch_computations.rst
 
 diff --git a/docs/source/user_guide/batch_computations.rst b/docs/source/user_guide/batch_computations.rst
@@ -727,17 +727,13 @@ index 98d7ad1253..155ef58149 100644
  -----------------------------------------------------
  
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index 35d4e2f28b..de7d00b2f4 100644
+index aca5ba934d..e58fdeda76 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
-@@ -181,4 +181,89 @@ follows:
-    \mathbb{u}^{(n+1)} = \mathbb{u}^{(n)}+\frac{1}{2}\,\delta\,\mathbb{u}^{(n)}
- 
+@@ -183,6 +183,90 @@ follows:
  This reduction of the amplitude is repeated until an estimation of the
--solution that does not lead to an integration failure is found.
-\ No newline at end of file
-+solution that does not lead to an integration failure is found.
-+
+ solution that does not lead to an integration failure is found.
+ 
 +.. _mfem_mgis_fixed_point_algorithm:
 +
 +Fixed point algorithm
@@ -822,6 +818,35 @@ index 35d4e2f28b..de7d00b2f4 100644
 +                                   {"MaximumNumberOfIterations", 1000}}}}}};
 +   // given to the problem as
 +   // {"NonLinearSolver", mfem_mgis::Parameters{{"FixedPoint", newton_k0}}}
+ Convergence criteria
+ ====================
+ 
+@@ -190,7 +274,8 @@ The nonlinear solvers decide whether the iterations shall be pursued
+ using a convergence criterion, which is evaluated at each iteration
+ from the residual :math:`r = \ets{\mathbb{F}_{e}}-\ets{\mathbb{F}_{i}}`.
+ 
+-By default, the Newton algorithm checks that the L2 norm of the
++The same criteria are used by all the nonlinear solvers (:cxx:`Newton`
++and :cxx:`FixedPoint`). By default, they check that the L2 norm of the
+ residual does not exceed the greater between the product of the
+ relative tolerance by the norm of the reference residual and the
+ absolute tolerance:
+@@ -283,7 +368,7 @@ inequality given above. It accepts the following parameters:
+    :cxx:`setSolverParameters`, a default :cxx:`L2ConvergenceCriterion`
+    is built internally from the :param:`RelativeTolerance` and
+    :param:`AbsoluteTolerance` parameters of the solver, so that the
+-   Newton algorithm performs the check of the L2 norm of the residual
++   nonlinear solvers perform the check of the L2 norm of the residual
+    described above. These two parameters are forwarded to the criterion
+    by the subsequent calls to :cxx:`setSolverParameters`, which shall
+    not configure a criterion, as the :param:`RelativeTolerance` and
+@@ -479,4 +564,4 @@ third iteration is reached:
+    communicator of the finite element space of the problem: the
+    convergence requires that all the processes agree. The side effects
+    of the criteria, e.g. the manipulation of the problem parameters,
+-   are not synchronized and shall be consistent across the processes.
+\ No newline at end of file
++   are not synchronized and shall be consistent across the processes.
 diff --git a/docs/source/user_guide/user_guide.rst b/docs/source/user_guide/user_guide.rst
 index 75ee46ac6a..ed7b0fdc6d 100644
 --- a/docs/source/user_guide/user_guide.rst

@@ -1,4 +1,4 @@
-From 33efb20c9699ee67875d1e3b53673783128cadd5 Mon Sep 17 00:00:00 2001
+From 9b0a4577bfa6d32315fc4f4c8867ebb9f7b4931a Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 17:24:00 +0200
 Subject: [PATCH] NonLinearSolverFactory.ixx installed
@@ -9,7 +9,7 @@ The installed header NonLinearSolvers/NonLinearSolverFactory.hxx includes NonLin
  1 file changed, 1 insertion(+)
 
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index 21e9006359..ca5fa050df 100644
+index f623b2b160..01eed27bb7 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
 @@ -128,6 +128,7 @@ mfem_mgis_header(MFEMMGIS Simulation.hxx)
@@ -18,8 +18,8 @@ index 21e9006359..ca5fa050df 100644
  mfem_mgis_header(MFEMMGIS/NonLinearSolvers NonLinearSolverFactory.hxx)
 +mfem_mgis_header(MFEMMGIS/NonLinearSolvers NonLinearSolverFactory.ixx)
  mfem_mgis_header(MFEMMGIS/NonLinearSolvers NewtonSolver.hxx)
- mfem_mgis_header(MFEMMGIS/NonLinearSolvers AccelerationAlgorithm.hxx)
- mfem_mgis_header(MFEMMGIS/NonLinearSolvers AdaptiveLinearSolverTolerance.hxx)
+ mfem_mgis_header(MFEMMGIS/NonLinearSolvers AbstractNonLinearSolverConvergenceCriterion.hxx)
+ mfem_mgis_header(MFEMMGIS/NonLinearSolvers ElementaryResidualConvergenceCriterion.hxx)
 -- 
 2.43.0
 

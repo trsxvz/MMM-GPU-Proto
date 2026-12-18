@@ -1,4 +1,4 @@
-From a44862c55c13214211fd9e1a75c011e09f7527f6 Mon Sep 17 00:00:00 2001
+From 45d9b13b4ceeb43afcb46007e78d5327e77260d9 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 21 Oct 2026 06:54:20 +0200
 Subject: [PATCH] Test of cuDSS with three processes on the GPU: smaller pools
@@ -14,10 +14,10 @@ GPU. The test sets MFEM_MGIS_HYPRE_DEVICE_POOL_SIZE to 1 GiB.
  1 file changed, 6 insertions(+)
 
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index bae1203c00..eda3901f79 100644
+index 1ca5c5c1b0..a6c5e1a659 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1864,6 +1864,12 @@ if(MFEM_USE_MPI AND MFEM_MGIS_HAVE_CUDSS)
+@@ -1952,6 +1952,12 @@ if(MFEM_USE_MPI AND MFEM_MGIS_HAVE_CUDSS)
                           DirectSolverReuseAnalysisTestP-cudss-cuda-hypre-on-host
                           PROPERTIES RESOURCE_LOCK gpu TIMEOUT 120
                                      ENVIRONMENT OMP_NUM_THREADS=1)

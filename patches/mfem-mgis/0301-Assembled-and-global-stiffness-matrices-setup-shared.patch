@@ -1,4 +1,4 @@
-From 48f9f891921b7ae077caadbf0e9fd897f231d1ca Mon Sep 17 00:00:00 2001
+From 3bfe64042db6984937a9d6e55bb59168400c1bca Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 16 Nov 2026 01:38:51 +0100
 Subject: [PATCH] Assembled and global stiffness matrices: setup shared between
@@ -64,7 +64,7 @@ threads, on the host and on a GPU.
  11 files changed, 608 insertions(+), 247 deletions(-)
 
 diff --git a/docs/source/installation_guide/installation_guide.rst b/docs/source/installation_guide/installation_guide.rst
-index ff6e431cc7..4d110ea888 100644
+index 76ad23e96c..b949231981 100644
 --- a/docs/source/installation_guide/installation_guide.rst
 +++ b/docs/source/installation_guide/installation_guide.rst
 @@ -182,8 +182,9 @@ CMake options
@@ -1106,10 +1106,10 @@ index bd45b271ae..5eaa9d71e1 100644
        std::ignore = registerExceptionInErrorBacktrace(ctx);
      }
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 110ea260e9..ded6aeb9f5 100644
+index 5dd9242cab..562c901d33 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1698,14 +1698,31 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1786,14 +1786,31 @@ if(MFEM_MGIS_HAVE_TFEL)
               COMMAND GradientsKernelsTest --device cuda
                       ${gradients_kernels_test_arguments})
    endif()
@@ -1142,7 +1142,7 @@ index 110ea260e9..ded6aeb9f5 100644
      set(global_stiffness_matrix_test_device "")
      if(enable-gpu-tests)
        if(MFEM_USE_CUDA STREQUAL "YES")
-@@ -1721,12 +1738,22 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1809,12 +1826,22 @@ if(MFEM_MGIS_HAVE_TFEL)
                         ${CMAKE_CURRENT_SOURCE_DIR}/cube-two-materials.mesh)
        set_tests_properties(GlobalStiffnessMatrixTest-np${_np}
                             PROPERTIES ENVIRONMENT OMP_NUM_THREADS=1)

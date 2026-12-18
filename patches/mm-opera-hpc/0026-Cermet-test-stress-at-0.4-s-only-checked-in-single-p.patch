@@ -1,4 +1,4 @@
-From bb260eb65c88342b4c4e9a700f2f46ee256ce927 Mon Sep 17 00:00:00 2001
+From 8cc6d5ec8f526d260a83809c2ea35df3bfed71a4 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 14 Oct 2026 13:12:06 +0200
 Subject: [PATCH] Cermet test: stress at 0.4 s only checked in single precision

@@ -1,4 +1,4 @@
-From d2cf79a67aa60293c48bf646442f31da5c1b523a Mon Sep 17 00:00:00 2001
+From 1d7955f37ca2995574ba2cd3a02261869cf6c2a0 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 9 Nov 2026 22:46:02 +0100
 Subject: [PATCH] Finite strain conversions: same checks for the material data

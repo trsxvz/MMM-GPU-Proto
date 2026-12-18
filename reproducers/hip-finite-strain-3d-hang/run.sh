@@ -35,18 +35,29 @@ hipcc --offload-arch="$ARCH" -O2 -std=c++20 "$R/integrate.cpp" \
   -I"$MGIS/include" -L"$MGIS/lib" -lMFrontGenericInterface \
   -Wl,-rpath,"$MGIS/lib" -o "$W/integrate"
 
-configuration=$TFEL/share/tfel/mfront/configuration-files/config-hip-hipcc.json
 for level in $LEVELS; do
   for example in "ex6 SaintVenantKirchhoffElasticity" \
                  "ex4 IsotropicLinearHardeningPlasticity"; do
     read -r directory behaviour <<< "$example"
     d=$W/$directory-$level
     mkdir -p "$d"
-    # as mfem_mgis_add_behaviours_library of mfem-mgis
-    (cd "$d" && HIP_COMPILER="$ROCM/bin/hipcc" HIP_PLATFORM=amd \
-       HIPFLAGS="-fPIC -$level -std=c++20 --offload-arch=$ARCH" \
+    # as mfem_mgis_add_behaviours_library of mfem-mgis: configuration file
+    # targeting the AMD GPU, whatever the one of TFEL
+    cat > "$d/config-hip.json" << EOF
+interfaces_options: {
+  generic-parallel: {backend: {hip: {number_of_threads_per_block: 64}}}
+},
+compilation_options: {
+  hip: {
+    compiler: "$ROCM/bin/hipcc",
+    compilation_flags: "-fPIC -std=c++20 --offload-arch=$ARCH",
+    optimisation_flags: "-$level"
+  }
+}
+EOF
+    (cd "$d" && HIP_PLATFORM=amd \
        mfront --obuild --interface=generic-parallel \
-       --configuration-file="$configuration" \
+       --configuration-file="$d/config-hip.json" \
        "$P/mfem-mgis-examples/$directory/$behaviour.mfront" > build.log 2>&1) ||
       { tail "$d/build.log"; exit 1; }
     for hypothesis in PlaneStrain Tridimensional; do

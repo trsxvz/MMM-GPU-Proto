@@ -8,8 +8,12 @@
 #ifndef LIB_MFEMMGIS_NONLINEARSOLVERS_ABSTRACTNONLINEARSOLVER_HXX
 #define LIB_MFEMMGIS_NONLINEARSOLVERS_ABSTRACTNONLINEARSOLVER_HXX
 
+#include <functional>
+#include <memory>
+#include <vector>
 #include "mfem/linalg/solvers.hpp"
 #include "MFEMMGIS/Config.hxx"
+#include "MFEMMGIS/NonLinearSolvers/AbstractNonLinearSolverConvergenceCriterion.hxx"
 #include "MFEMMGIS/Parameters.hxx"
 
 namespace mfem_mgis {
@@ -59,15 +63,70 @@ namespace mfem_mgis {
     virtual void addNewUnknownsEstimateActions(
         std::function<bool(const mfem::Vector&)> a) noexcept = 0;
     /*!
-     * \brief set the reference value for the norm of the residual.
+     * \brief register an additional convergence criterion
+     *
+     * The registered criteria are checked at each iteration of the non
+     * linear solver, in addition to the criterion configured through the
+     * `ConvergenceCriterion` parameter, and can prevent its convergence,
+     * see `AbstractNonLinearSolverConvergenceCriterion`.
+     *
+     * \param[in] criterion: additional convergence criterion
+     */
+    virtual void addAdditionalConvergenceCriterion(
+        std::shared_ptr<AbstractNonLinearSolverConvergenceCriterion> criterion)
+        noexcept = 0;
+    /*!
+     * \brief check the registered additional convergence criteria
+     *
+     * \param[in, out] ctx: execution context
+     * \param[in] base_converged: convergence state provided by the criterion
+     * configured through the `ConvergenceCriterion` parameter, or by the
+     * default convergence check
+     * \param[in] s: parameters passed to the
+     * `AbstractNonLinearSolverConvergenceCriterion::isSatisfied` method
+     * \return the conjunction of `base_converged` and the results of all
+     * the registered additional convergence criteria
+     *
+     * \note in parallel, the combination of the results is synchronized over
+     * the communicator of the finite element space of the problem, so that
+     * the same convergence state is returned on all processes, since the
+     * solver decides from it whether to iterate again.
+     */
+    [[nodiscard]] virtual bool
+    processAdditionalConvergenceCriterionIsSatisfied(
+        Context& ctx, const bool base_converged,
+        const AbstractNonLinearSolverConvergenceCriterion::CheckArguments& s)
+        const noexcept = 0;
+    /*!
+     * \brief call the `afterPrediction` method of the registered criteria
+     *
+     * \param[in, out] ctx: execution context
+     *
+     * \note called once the non-linear solver has computed a prediction,
+     * see `NonLinearEvolutionProblemImplementationBase::solve`
+     */
+    virtual void processAdditionalConvergenceCriterionAfterPrediction(
+        Context& ctx) noexcept = 0;
+    /*!
+     * \brief call the `prepareStep` method of the registered criteria
+     *
+     * \param[in, out] ctx: execution context
+     *
+     * \note called when the non-linear solver is setting up, see
+     * `NonLinearEvolutionProblemImplementationBase::setup`
+     */
+    virtual void processAdditionalConvergenceCriterionPrepareStep(
+        Context& ctx) noexcept = 0;
+    /*!
+     * \brief set the global reference value for the norm of the residual.
      * \param[in, out] ctx: execution context
      * \param[in] v: value of the reference residual
      * \return true on success
      */
-    [[nodiscard]] virtual bool setReferenceResidualNorm(
+    [[nodiscard]] virtual bool setGlobalResidualReferenceNorm(
         Context& ctx, const real v) noexcept = 0;
-    //! \brief unset the reference residual norm
-    virtual void unsetReferenceResidualNorm() noexcept = 0;
+    //! \brief unset the global reference residual norm
+    virtual void unsetGlobalResidualReferenceNorm() noexcept = 0;
     //! \return the initial norm of the residual
     [[nodiscard]] virtual real GetInitialNorm() const noexcept = 0;
     /*!
@@ -93,6 +152,14 @@ namespace mfem_mgis {
      */
     [[nodiscard]] virtual LinearSolver*
     getElasticPredictionLinearSolver() noexcept;
+    /*!
+     * \return the linear solver of the non linear solver which is given the
+     * tangent operator (or the elastic operator) instead of the linear solver
+     * of the problem, or a null pointer (default). The format of the tangent
+     * operator must suit it (see `TangentOperatorFormat`).
+     */
+    [[nodiscard]] virtual const LinearSolver* getTangentOperatorLinearSolver()
+        const noexcept;
     //! \brief destructor
     virtual ~AbstractNonLinearSolver() noexcept;
   };  // end of AbstractNonLinearSolver

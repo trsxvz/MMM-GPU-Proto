@@ -1,4 +1,4 @@
-From 711788862763d3fe5d85c4b4a6be3721ad96b99e Mon Sep 17 00:00:00 2001
+From 755d9ab3a4b91244a1160cade9ec85198b9adb08 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 05:34:07 +0200
 Subject: [PATCH] Test and document the new solvers of hypre, SuperLU_DIST and
@@ -245,10 +245,10 @@ index 673417916e..98ae18f344 100644
  
  Linear solvers and preconditioners of Ginkgo
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index df9cf6b55d..11a84b4d24 100644
+index 0c9c70074a..c08159ac12 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -164,6 +164,31 @@ Each entry is described by a configuration of Ginkgo, completed by its
+@@ -209,6 +209,31 @@ Each entry is described by a configuration of Ginkgo, completed by its
  :cxx:`GinkgoPreconditioner` entries accept any configuration of Ginkgo.
  See :ref:`ginkgo_linear_solvers`.
  
@@ -281,10 +281,10 @@ index df9cf6b55d..11a84b4d24 100644
  --------------------------
  
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 7a8cbb46bf..e44dbecb72 100644
+index 4e1e49a3ae..c14b7aea82 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1649,6 +1649,28 @@ if(MFEM_USE_GINKGO STREQUAL "YES")
+@@ -1737,6 +1737,28 @@ if(MFEM_USE_GINKGO STREQUAL "YES")
    endif()
  endif()
  

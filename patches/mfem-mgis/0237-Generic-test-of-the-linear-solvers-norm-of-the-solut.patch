@@ -1,4 +1,4 @@
-From 0d474b226177d807e2e5e2eb8d0393dc651e98da Mon Sep 17 00:00:00 2001
+From a66e3b1308e67971d17b72fc3b6e6c58b621ba58 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 20:49:46 +0200
 Subject: [PATCH] Generic test of the linear solvers: norm of the solution on

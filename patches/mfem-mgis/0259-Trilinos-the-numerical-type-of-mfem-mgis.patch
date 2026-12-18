@@ -1,4 +1,4 @@
-From 32fa86f2fe74081992a83f54d6314c3676dd2dc9 Mon Sep 17 00:00:00 2001
+From b2a6757b909dc11d83374e186a50f388122a1489 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 16 Oct 2026 16:14:19 +0200
 Subject: [PATCH] Trilinos: the numerical type of mfem-mgis
@@ -82,7 +82,7 @@ index 8de036d4b8..28ca7f6c2b 100644
  message(STATUS "mfem-mgis numerical type: ${MFEM_MGIS_REAL_TYPE}")
  # numerical type given to mfront by mfem_mgis_add_behaviours_library, and
 diff --git a/docs/source/installation_guide/installation_guide.rst b/docs/source/installation_guide/installation_guide.rst
-index 7b6772e053..fea9a6efb5 100644
+index 4c8a11873d..dca222251b 100644
 --- a/docs/source/installation_guide/installation_guide.rst
 +++ b/docs/source/installation_guide/installation_guide.rst
 @@ -340,8 +340,9 @@ of ``FROSch`` are available in parallel (see
@@ -129,10 +129,10 @@ index b1809159a8..6f8993154d 100644
  - :cxx:`BelosSolver`: a Krylov solver of Belos, selected by the
    :cxx:`Solver` option (:cxx:`GMRES` by default, :cxx:`CG`,
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index d847bc0d93..6bf6fb693f 100644
+index 97e8d6ff9a..5b588f2be9 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -179,8 +179,10 @@ preconditioners of Ifpack2 (:cxx:`Ifpack2`), the smoothed aggregation
+@@ -224,8 +224,10 @@ preconditioners of Ifpack2 (:cxx:`Ifpack2`), the smoothed aggregation
  algebraic multigrid of MueLu (:cxx:`MueLu`, with the rigid body modes as
  near null space in mechanics) and the two level Schwarz preconditioner of
  FROSch (:cxx:`FROSch`) are available in parallel when mfem-mgis is
@@ -146,10 +146,10 @@ index d847bc0d93..6bf6fb693f 100644
  
  Linear solvers and preconditioners of Ginkgo
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 788352cbca..1cd4ae3a79 100644
+index 5af43577b9..7c13016cc5 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -316,6 +316,12 @@ if(MFEM_MGIS_HAVE_TRILINOS)
+@@ -320,6 +320,12 @@ if(MFEM_MGIS_HAVE_TRILINOS)
            ARCHIVE DESTINATION lib${LIB_SUFFIX})
    target_link_libraries(MFEMMGIS PRIVATE MFEMMGISTrilinos)
    target_compile_definitions(MFEMMGIS PRIVATE MFEM_MGIS_HAVE_TRILINOS)

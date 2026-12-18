@@ -1,4 +1,4 @@
-From 915bf8c9b019a92b2a3d9b96a2aa60efa151c875 Mon Sep 17 00:00:00 2001
+From 0afcc4fdace5c72039377f4d7582be3d30822e88 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 14 Oct 2026 17:41:50 +0200
 Subject: [PATCH] CMake: GSMG in the list of the solvers of hypre checked in

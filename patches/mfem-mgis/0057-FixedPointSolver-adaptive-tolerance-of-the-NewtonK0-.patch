@@ -1,4 +1,4 @@
-From 1280e5625049a9534e35d63516dda13817ad1eea Mon Sep 17 00:00:00 2001
+From 6121eb95fff3a7a6f6bfa7299f36daca4ed19cfd Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 04:29:15 +0200
 Subject: [PATCH] FixedPointSolver: adaptive tolerance of the NewtonK0 method
@@ -121,7 +121,7 @@ index b347cdccdb..abfd1b47c3 100644
        ~AdaptiveLinearSolverToleranceUpdater() noexcept {
      std::ignore =
 diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
-index 4fe49eead7..05e2bffed3 100644
+index 8b2cb98d4a..a30a91c3b6 100644
 --- a/src/FixedPointSolver.cxx
 +++ b/src/FixedPointSolver.cxx
 @@ -128,13 +128,15 @@ namespace mfem_mgis {
@@ -203,7 +203,7 @@ index 4fe49eead7..05e2bffed3 100644
          return true;
        }
        if (!this->integrate(
-@@ -587,9 +616,14 @@ namespace mfem_mgis {
+@@ -588,9 +617,14 @@ namespace mfem_mgis {
      // scale of the variations of the unknowns at convergence, estimated
      // from the first correction (see `AccelerationAlgorithm::execute`)
      auto unknowns_scale = real{};
@@ -220,7 +220,7 @@ index 4fe49eead7..05e2bffed3 100644
        auto iteration = Parameters{};
        iteration.replaceOrInsert("Norm", nr);
        const auto ls_iterations = getNumberOfIterationsAtConvergence(solver);
-@@ -597,6 +631,12 @@ namespace mfem_mgis {
+@@ -598,6 +632,12 @@ namespace mfem_mgis {
          auto ls = Parameters{};
          ls.replaceOrInsert("NumberOfIterations", ls_iterations.value());
          ls.replaceOrInsert("HasConverged", ls_cv);
@@ -308,7 +308,7 @@ index 4fe49eead7..05e2bffed3 100644
          break;
        }
 diff --git a/src/NewtonSolver.cxx b/src/NewtonSolver.cxx
-index cf130840e8..129b904064 100644
+index b3d3eac849..3f2e6e2734 100644
 --- a/src/NewtonSolver.cxx
 +++ b/src/NewtonSolver.cxx
 @@ -55,9 +55,12 @@ namespace mfem_mgis {
@@ -336,7 +336,7 @@ index cf130840e8..129b904064 100644
          iteration.replaceOrInsert("LinearSolver", ls);
        }
        this->iterations_information.push_back(iteration);
-@@ -166,7 +172,11 @@ namespace mfem_mgis {
+@@ -163,7 +169,11 @@ namespace mfem_mgis {
        }
        auto* const t =
            adaptive_tolerance.has_value() ? &(*adaptive_tolerance) : nullptr;

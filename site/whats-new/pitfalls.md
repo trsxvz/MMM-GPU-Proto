@@ -91,6 +91,10 @@ against deliberately wrong code revealed them.
     copy;
   - an internal error "Computed goto control expression must be a 32-bit
     integer": the tensor view is written without `switch`.
+- **Pointers passed by reference (`-acc=gpu` and `-mp=gpu`).** Symptom: wrong values or
+  illegal address at `-O2` and `-O3`, when an object of the kernel stores a
+  pointer to one of its own arrays and passes it by reference. Workaround:
+  pointer passed by value in the arrays of views.
 - **Global and static variables.** `-stdpar=gpu` forbids them in GPU
   code (explicit error): `getConstantObject` returns a copy.
 - **Environment.** `-mp=gpu -gpu=mem:managed` does not link
@@ -119,6 +123,11 @@ against deliberately wrong code revealed them.
   CUDA 13.0. Workaround: the CUDA 12.9 of the HPC SDK, chosen by the
   CMake variable `TFEL_CLANG_CUDA_PATH`, with its libraries after those
   of CUDA 13 in `LD_LIBRARY_PATH`.
+- **Operations on the warps.** `ptxas` of CUDA 12.8 to 13.0 runs
+  `vote.sync` and `shfl.sync` before all the threads of the warp arrive,
+  in the large kernels compiled by clang: the statistics reduced by warp
+  lost 162 failures out of 99855. Workaround: each thread updates the
+  statistics with atomic operations, only when it has an event to report.
 - **hipcc on the NVIDIA platform** calls nvcc and defines neither
   `__HIP__` nor `__HIPCC__`, so the code silently took the CUDA path.
   Workaround: include `hip/hip_runtime.h` first. hipcc also does not give
@@ -126,9 +135,13 @@ against deliberately wrong code revealed them.
   instead of those of HIP 7.2. Workaround: the HIP include directory is
   added to the hipcc options when it is not an implicit directory of the
   C++ compiler.
-- **MFront and `HIP_COMPILER`.** MFront reads this variable to choose the
-  HIP compiler; `HIP_COMPILER=nvcc`, meant for hipcc, made it call nvcc.
-  Workaround: variable removed from the environment.
+- **MFront and the compilers of the environment.** MFront used to read
+  `CC`, `CXX`, `CUDA_COMPILER` and `HIP_COMPILER`, which other tools also
+  define; `HIP_COMPILER=nvcc`, meant for hipcc, made it call nvcc. It now
+  only reads `MFRONT_C_COMPILER`, `MFRONT_CXX_COMPILER`,
+  `MFRONT_CUDA_COMPILER` and `MFRONT_HIP_COMPILER`. `MFRONT_CUDA_FLAGS` and
+  `MFRONT_HIP_FLAGS` replace the optimisation flags of the configuration
+  file, not its other flags.
 - **AdaptiveCpp.** Its generic compiler is single pass, like nvc++:
   `TFEL_DEVICE_CODE` is defined in the whole translation unit. Virtual
   functions require RTTI, absent from device code ("Unresolved extern

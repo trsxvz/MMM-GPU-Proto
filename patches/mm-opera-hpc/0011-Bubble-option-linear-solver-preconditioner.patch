@@ -1,4 +1,4 @@
-From a55325c6fa7276da22b0a9de72127fba806fd44d Mon Sep 17 00:00:00 2001
+From 32e1f920a958a4af2a8d44f04a5464e2215214ec Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 18:54:49 +0200
 Subject: [PATCH] Bubble: option --linear-solver-preconditioner

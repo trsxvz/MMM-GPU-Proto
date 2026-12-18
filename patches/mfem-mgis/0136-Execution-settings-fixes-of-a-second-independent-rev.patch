@@ -1,4 +1,4 @@
-From e44cfcc961ec1cc8fea83b4e2b82e6a8e8fabcab Mon Sep 17 00:00:00 2001
+From 0620078b1a9c6ff88a1bdbbb2bc0f46b7cf24e95 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 14:53:35 +0200
 Subject: [PATCH] Execution settings: fixes of a second independent review
@@ -211,10 +211,10 @@ index 652453d31c..1092af2f76 100644
     */
    struct ExecutionSettings {
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index 402e11699b..2177356937 100644
+index 4803d15b2c..9d7ceb0d8f 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -406,14 +406,22 @@ namespace mfem_mgis {
+@@ -427,14 +427,22 @@ namespace mfem_mgis {
      //! \brief modelling hypothesis
      const Hypothesis hypothesis;
      /*!
@@ -317,10 +317,10 @@ index 6668b96645..fd1a046f07 100644
     * \return the default choice of the computation of the post-processings:
     * `Kernels` if they are computed on the GPU, `ElementByElement` otherwise
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index d63b055725..f96c4eb8ed 100644
+index 3f27df4890..395baad6af 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -673,6 +673,9 @@ namespace mfem_mgis {
+@@ -675,6 +675,9 @@ namespace mfem_mgis {
            "setLinearSolverPreconditioner: no options expected for "
            "preconditioner 'None'");
      }
@@ -331,7 +331,7 @@ index d63b055725..f96c4eb8ed 100644
    }  // end of isNoPreconditioner
  
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index 507c12d8c0..b6ff8a51d5 100644
+index c80a192454..2cc634e217 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
 @@ -219,6 +219,11 @@ namespace mfem_mgis {
@@ -385,10 +385,10 @@ index 507c12d8c0..b6ff8a51d5 100644
        if (this->initialization_phase) {
          if (!this->dirichlet_boundary_conditions.empty()) {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 4d2273e40e..5bf77c1b77 100644
+index 9084eca541..fcefd002fa 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1238,9 +1238,14 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1326,9 +1326,14 @@ if(MFEM_MGIS_HAVE_TFEL)
        # behaviour libraries for the CPU and, if MFEM uses a GPU, for the
        # GPU, chosen by getBehavioursLibrary
        include(${PROJECT_SOURCE_DIR}/cmake/modules/MFEMMGISBehaviours.cmake)
@@ -404,7 +404,7 @@ index 4d2273e40e..5bf77c1b77 100644
        add_dependencies(build-tests ExecutionSettingsBehaviours)
        set(execution_settings_test_arguments
            --mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh
-@@ -1293,6 +1298,12 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1381,6 +1386,12 @@ if(MFEM_MGIS_HAVE_TFEL)
        add_execution_settings_refusal_test(
          cpu-device "the device 'cuda' uses a GPU, which contradicts"
          --execution cpu --device cuda)

@@ -75,8 +75,12 @@ list(APPEND MFEMMGIS_SOURCES
   MUMPSSolvers.cxx
   CuDSSSolvers.cxx
   AbstractNonLinearSolver.cxx
+  AbstractNonLinearSolverConvergenceCriterion.cxx
+  ElementaryResidualConvergenceCriterion.cxx
+  L2ConvergenceCriterion.cxx
   NonLinearSolverBase.cxx
   NonLinearSolverFactory.cxx
+  NonLinearSolverConvergenceCriterionFactory.cxx
   NewtonSolver.cxx
   AccelerationAlgorithm.cxx
   AndersonAccelerationAlgorithm.cxx

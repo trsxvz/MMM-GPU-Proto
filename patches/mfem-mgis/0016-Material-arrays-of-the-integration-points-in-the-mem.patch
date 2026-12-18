@@ -1,4 +1,4 @@
-From bd075f33b1fd60c7575c999f79c508dd2e66b676 Mon Sep 17 00:00:00 2001
+From 9d4e73f38c5b92bf4562a7e63c6a3c6b182cfde7 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 14:47:05 +0200
 Subject: [PATCH] Material: arrays of the integration points in the memory of
@@ -38,7 +38,7 @@ nothing).
  create mode 100644 tests/MaterialArraysTest.cxx
 
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index 8a1fa53155..804b2ce5b4 100644
+index fe94c68546..2a672e329c 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
 @@ -31,6 +31,7 @@ mfem_mgis_header(MFEMMGIS RotationMatrix.hxx)
@@ -193,7 +193,7 @@ index 0000000000..6775ef0480
 +
 +#endif /* LIB_MFEM_MGIS_MATERIALARRAYS_HXX */
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index b694a9e3e5..f5ff6818de 100644
+index db86123985..59bfcb30c8 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -22,6 +22,7 @@ list(APPEND MFEMMGIS_SOURCES
@@ -355,10 +355,10 @@ index 0000000000..63fd02b930
 +
 +}  // end of namespace mfem_mgis
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 154e1298db..51acd79bd9 100644
+index a6429b5993..7c24f16d3c 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -770,6 +770,27 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -858,6 +858,27 @@ if(MFEM_MGIS_HAVE_TFEL)
          "$<TARGET_FILE:BehaviourTest>")
    endif()
  

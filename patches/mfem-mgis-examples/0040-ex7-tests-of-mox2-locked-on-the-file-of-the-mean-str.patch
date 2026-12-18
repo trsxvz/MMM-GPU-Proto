@@ -1,4 +1,4 @@
-From 99d721430c635701c49c5b11449faa3ddee4f719 Mon Sep 17 00:00:00 2001
+From d99ee84630c38d7e33152ba6ec305b30b7bc65e5 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 2 Dec 2026 18:31:32 +0100
 Subject: [PATCH] ex7: tests of mox2 locked on the file of the mean stresses
@@ -15,7 +15,7 @@ other). The lock is now declared for `mox2` in all cases.
  1 file changed, 3 insertions(+), 2 deletions(-)
 
 diff --git a/ex7/CMakeLists.txt b/ex7/CMakeLists.txt
-index d1f801b4..2690b967 100755
+index d1f801b..2690b96 100755
 --- a/ex7/CMakeLists.txt
 +++ b/ex7/CMakeLists.txt
 @@ -78,6 +78,8 @@ set(mox2_test_options --no-post-processing --order 2 --mesh mesh/OneSphere.msh
@@ -38,5 +38,5 @@ index d1f801b4..2690b967 100755
  
  # the same computation on a GPU, and with the behaviours integrated on the
 -- 
-2.34.1
+2.43.0
 

@@ -1,4 +1,4 @@
-From b95ecf2b6cc8e668936a89c53b3de03765e894e1 Mon Sep 17 00:00:00 2001
+From 5ee527f33867a760e98d83450cc72504fb9032b7 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 20:54:09 +0200
 Subject: [PATCH] Tests compiled with the float numerical type
@@ -76,10 +76,10 @@ index 3fc5cabb9f..a302ea09ab 100644
      d = std::max(d, std::abs(a[i] - b[i]));
      m = std::max(m, std::abs(a[i]));
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 1ae26b8d0a..63477fe951 100644
+index c642354a9c..b7c9fd3a19 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -903,6 +903,7 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -991,6 +991,7 @@ if(MFEM_MGIS_HAVE_TFEL)
        add_custom_command(
          OUTPUT "${_library}" "${_uo2_library}"
          COMMAND "${MFRONT}" --obuild --interface=generic-parallel

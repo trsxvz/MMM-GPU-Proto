@@ -101,4 +101,6 @@ TFEL_OPTIONS=(-DCMAKE_CXX_COMPILER=g++-14 -DCMAKE_C_COMPILER=gcc-14
   -DTFEL_CLANGXX_COMPILER="$CLANGXX"
   -DTFEL_ICPX_COMPILER=/opt/intel/oneapi/compiler/2026.1/bin/icpx
   -DTFEL_CLANG_CUDA_PATH=/home/t/Bureau/spack-mmm-externals/cuda-12.9.1
-  -DCUDAToolkit_ROOT=$CUDA_TOOLKIT)
+  -DCUDAToolkit_ROOT=$CUDA_TOOLKIT
+  # GPU architecture of the generated code: the one of the machine
+  -DCMAKE_CUDA_ARCHITECTURES=native)

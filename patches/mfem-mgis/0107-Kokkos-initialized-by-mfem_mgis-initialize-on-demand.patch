@@ -1,4 +1,4 @@
-From ce1e25c1f1b78cb192ad795d2394d2d7e856755e Mon Sep 17 00:00:00 2001
+From 712d2f842837a7499b3e602c44bcc102a77691eb Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 18:16:24 +0200
 Subject: [PATCH] Kokkos initialized by mfem_mgis::initialize on demand
@@ -81,7 +81,7 @@ index 34cb71893c..6d972ce74e 100644
  find_package (MFrontGenericInterface REQUIRED PATH_SUFFIXES share/mgis/cmake)
  # the arrays of the materials are given to MGIS with their location and
 diff --git a/docs/source/installation_guide/installation_guide.rst b/docs/source/installation_guide/installation_guide.rst
-index 1e46718efe..b89fb6553e 100644
+index f3d52a3f4f..e70bb492e3 100644
 --- a/docs/source/installation_guide/installation_guide.rst
 +++ b/docs/source/installation_guide/installation_guide.rst
 @@ -141,6 +141,36 @@ or later is then required. ``MFEM`` compiled with ``HIP`` is not
@@ -194,10 +194,10 @@ index 15f08a43cb..b45e9c255c 100644
    //! \return the output stream
    MFEM_MGIS_EXPORT std::ostream& getOutputStream();
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index cad17d35ce..d2a4337c56 100644
+index 133cc3f0c3..212d174660 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -205,6 +205,29 @@ if(MFEM_MGIS_HAVE_AMGX)
+@@ -209,6 +209,29 @@ if(MFEM_MGIS_HAVE_AMGX)
                   AMGX::amgxsh ${_libraries})
    endforeach(_property)
  endif()
@@ -510,10 +510,10 @@ index 4387b4f5cd..5c08151342 100644
  # before mfem-mgis, the description of MFEM is the one used to build
  # mfem-mgis
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 633355edfa..2191012004 100644
+index 06559089d2..f1638754b0 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1049,6 +1049,30 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1137,6 +1137,30 @@ if(MFEM_MGIS_HAVE_TFEL)
                 COMMAND MaterialArraysTest --device cuda
                         ${material_arrays_test_arguments}
                         ${material_arrays_test_cuda_library})
@@ -544,7 +544,7 @@ index 633355edfa..2191012004 100644
      endif()
    endif()
  
-@@ -1279,6 +1303,54 @@ add_test(NAME DeviceOptionTest-debug
+@@ -1367,6 +1391,54 @@ add_test(NAME DeviceOptionTest-debug
           COMMAND DeviceOptionTest --device debug --expected debug)
  add_test(NAME DeviceOptionTest-debug-short
           COMMAND DeviceOptionTest -dev debug --expected debug)

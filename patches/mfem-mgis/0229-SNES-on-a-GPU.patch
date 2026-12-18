@@ -1,4 +1,4 @@
-From a2b4d6722c3cbc117f1f3298d56cd9fce85df5a5 Mon Sep 17 00:00:00 2001
+From 785ffd99246044167754ab2059396b59f03c617c Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 13:40:45 +0200
 Subject: [PATCH] SNES on a GPU
@@ -29,10 +29,10 @@ solver on a GPU.
  4 files changed, 246 insertions(+), 25 deletions(-)
 
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index 6c1c95b543..ca972dc0ff 100644
+index 1b1bb8ea52..b9f9953007 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
-@@ -476,7 +476,16 @@ systems:
+@@ -478,7 +478,16 @@ systems:
  - :cxx:`PETSc`: the tangent operator, which must then be assembled, is
    converted to the AIJ format of :code:`PETSc` at each update, and the
    Krylov solver and the preconditioner are the ones of :code:`PETSc` given
@@ -51,7 +51,7 @@ index 6c1c95b543..ca972dc0ff 100644
  When the integration of the behaviours fails at a new estimate, the failure
  is reported to SNES as a domain error: the backtracking line search reduces
 diff --git a/src/PETScSNESSolver.cxx b/src/PETScSNESSolver.cxx
-index a3a326ea40..2e0fe424e1 100644
+index 145f17ab22..c416db35ee 100644
 --- a/src/PETScSNESSolver.cxx
 +++ b/src/PETScSNESSolver.cxx
 @@ -18,6 +18,7 @@
@@ -133,8 +133,8 @@ index a3a326ea40..2e0fe424e1 100644
 +          tangent_operator(s.Height()) {}
      /*!
       * \brief create the SNES of MFEM, with the options of PETSc
-      * \param[in] t: tolerance on the norm of the residual
-@@ -145,9 +195,37 @@ namespace mfem_mgis::internals {
+      * \param[in] u0: initial guess
+@@ -142,9 +192,37 @@ namespace mfem_mgis::internals {
       */
      SNESConvergedReason solve(mfem::Vector& x, int& iterations) {
        this->options.markAsUsed();
@@ -175,7 +175,7 @@ index a3a326ea40..2e0fe424e1 100644
        auto reason = SNESConvergedReason{};
        auto n = PetscInt{};
        check(SNESGetConvergedReason(*(this->snes), &reason),
-@@ -165,20 +243,25 @@ namespace mfem_mgis::internals {
+@@ -162,20 +240,25 @@ namespace mfem_mgis::internals {
       * \param[in] u: unknowns
       * \param[out] r: residual
       */
@@ -203,7 +203,7 @@ index a3a326ea40..2e0fe424e1 100644
          const auto success = s.callAndHandleFailures([&s, &u, &r] {
            if (!s.processNewUnknownsEstimate(u)) {
              return false;
-@@ -188,6 +271,7 @@ namespace mfem_mgis::internals {
+@@ -185,6 +268,7 @@ namespace mfem_mgis::internals {
          });
          ++(this->number_of_evaluations);
          if (success) {
@@ -211,7 +211,7 @@ index a3a326ea40..2e0fe424e1 100644
            this->last_evaluation_succeeded = true;
            return;
          }
-@@ -199,7 +283,8 @@ namespace mfem_mgis::internals {
+@@ -196,7 +280,8 @@ namespace mfem_mgis::internals {
        } catch (...) {
        }
        std::ignore = SNESSetFunctionDomainError(*(this->snes));
@@ -221,7 +221,7 @@ index a3a326ea40..2e0fe424e1 100644
      }  // end of Mult
      /*!
       * \brief compute the tangent operator, called by SNES, and give it to
-@@ -207,8 +292,14 @@ namespace mfem_mgis::internals {
+@@ -204,8 +289,14 @@ namespace mfem_mgis::internals {
       * SNES as a domain error, the identity being returned.
       * \param[in] u: unknowns
       */
@@ -237,7 +237,7 @@ index a3a326ea40..2e0fe424e1 100644
          const auto& s = this->solver;
          auto* j = static_cast<mfem::Operator*>(nullptr);
          const auto success = s.callAndHandleFailures([&s, &u, &j] {
-@@ -226,7 +317,11 @@ namespace mfem_mgis::internals {
+@@ -223,7 +314,11 @@ namespace mfem_mgis::internals {
          });
          ++(this->number_of_setups);
          if (success) {
@@ -250,7 +250,7 @@ index a3a326ea40..2e0fe424e1 100644
          }
        } catch (...) {
        }
-@@ -266,6 +361,31 @@ namespace mfem_mgis::internals {
+@@ -263,6 +358,31 @@ namespace mfem_mgis::internals {
                      this->communicator);
        return n;
      }  // end of getMaximumNorm
@@ -282,7 +282,7 @@ index a3a326ea40..2e0fe424e1 100644
      //! \brief non linear solver
      const PETScSNESSolver& solver;
      //! \brief unknowns of the last evaluation of the residual
-@@ -361,6 +481,9 @@ namespace mfem_mgis::internals {
+@@ -393,6 +513,9 @@ namespace mfem_mgis::internals {
      ProblemLinearSolverFactory factory;
      //! \brief operator returned when the tangent operator can't be computed
      mutable mfem::IdentityOperator identity;
@@ -291,8 +291,8 @@ index a3a326ea40..2e0fe424e1 100644
 +
      //! \brief SNES of MFEM
      std::unique_ptr<mfem::PetscNonlinearSolver> snes;
-     //! \brief tolerance on the norm of the residual
-@@ -371,6 +494,12 @@ namespace mfem_mgis::internals {
+     //! \brief initial guess
+@@ -401,6 +524,12 @@ namespace mfem_mgis::internals {
      mfem::Vector initial_residual;
      //! \brief if true, the initial residual is given to SNES
      mutable bool initial_residual_available = false;
@@ -305,7 +305,7 @@ index a3a326ea40..2e0fe424e1 100644
      /*!
       * \brief norm of the residual at the beginning of the current window of
       * iterations without a decrease of more than 10 % (detection of a
-@@ -381,19 +510,52 @@ namespace mfem_mgis::internals {
+@@ -411,19 +540,52 @@ namespace mfem_mgis::internals {
      int iterations_without_decrease = 0;
    };  // end of struct PETScSNESSolverImplementation
  
@@ -360,7 +360,7 @@ index a3a326ea40..2e0fe424e1 100644
        clearHypreErrors();
        failed = (!success) || ((!s.isLinearSolverFailureDiscarded()) &&
                                (!hasConverged(*(s.prec))));
-@@ -526,6 +688,14 @@ namespace mfem_mgis::internals {
+@@ -562,6 +724,14 @@ namespace mfem_mgis::internals {
                                          "' (expected 'Problem' or 'PETSc')");
        }
        new_petsc_linear_solver = *ov == "PETSc";
@@ -376,10 +376,10 @@ index a3a326ea40..2e0fe424e1 100644
      auto new_options = this->options;
      if (contains(params, "Options")) {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index a5e7815df5..10ce2d5f78 100644
+index 2cb0ff4554..528e47931d 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1207,6 +1207,22 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -1295,6 +1295,22 @@ if(MFEM_MGIS_HAVE_TFEL)
                       --library $<TARGET_FILE:BehaviourTest>)
      set_tests_properties(SNESSolverTestP PROPERTIES
        ENVIRONMENT OMP_NUM_THREADS=1 FAIL_REGULAR_EXPRESSION "check failed")

@@ -1,4 +1,4 @@
-From 8d13a424cd3553120804d66233e704e655193348 Mon Sep 17 00:00:00 2001
+From 1dd5b029a0ff868d97f682a1f3902ef2f78d443a Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 21:31:47 +0200
 Subject: [PATCH] Kernels: tangent operator assembled directly in the sparse
@@ -52,10 +52,10 @@ MFEM and checks the detection of entries outside of the pattern.
  15 files changed, 818 insertions(+), 105 deletions(-)
 
 diff --git a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-index 50d45bcf07..f17f4f3c0b 100644
+index e8ab2afa2d..d0802bfd48 100644
 --- a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
 +++ b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-@@ -189,6 +189,20 @@ namespace mfem_mgis {
+@@ -190,6 +190,20 @@ namespace mfem_mgis {
       */
      [[nodiscard]] virtual bool addStiffnessMatricesByKernels(
          Context&, mfem::Vector&, const batch::ElementsGeometrySet&) noexcept;
@@ -211,10 +211,10 @@ index 15c7cea333..2221776333 100644
       * \brief computes the geometric data of the integration rules of the
       * behaviour integrators which are not computed yet (see
 diff --git a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-index 04cdbd6880..d4f5a8a7e0 100644
+index 9d77ff3569..88e9848321 100644
 --- a/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
 +++ b/include/MFEMMGIS/NonLinearEvolutionProblemImplementationBase.hxx
-@@ -330,6 +330,11 @@ namespace mfem_mgis {
+@@ -351,6 +351,11 @@ namespace mfem_mgis {
       * kernels
       */
      const bool tangent_operator_kernels;
@@ -298,10 +298,10 @@ index 1099cd277e..46739c8c28 100644
  
    template <typename Child>
 diff --git a/src/AbstractBehaviourIntegrator.cxx b/src/AbstractBehaviourIntegrator.cxx
-index e51e0cec42..6594b132a0 100644
+index 54cf35de6a..d99afef7b7 100644
 --- a/src/AbstractBehaviourIntegrator.cxx
 +++ b/src/AbstractBehaviourIntegrator.cxx
-@@ -67,6 +67,16 @@ namespace mfem_mgis {
+@@ -68,6 +68,16 @@ namespace mfem_mgis {
          "kernels");
    }  // end of addStiffnessMatricesByKernels
  
@@ -957,7 +957,7 @@ index 36e229633b..b117c1dc6b 100644
        const mfem::FiniteElement& e,
        mfem::ElementTransformation& tr,
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index e196b8d7a1..0bff23e114 100644
+index fff0c87a13..9d4177c12d 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -6,6 +6,8 @@
@@ -1107,7 +1107,7 @@ index e196b8d7a1..0bff23e114 100644
  #ifdef MFEM_USE_MPI
  
    NonLinearEvolutionProblemImplementation<true>::
-@@ -470,9 +543,6 @@ namespace mfem_mgis {
+@@ -481,9 +554,6 @@ namespace mfem_mgis {
  
    void NonLinearEvolutionProblemImplementation<true>::Mult(
        const mfem::Vector& u, mfem::Vector& r) const {
@@ -1117,7 +1117,7 @@ index e196b8d7a1..0bff23e114 100644
      if ((!this->inner_forces_kernels) || (this->mgis_integrator == nullptr)) {
        mfem_mgis::NonlinearForm<true>::Mult(u, r);
        return;
-@@ -481,28 +551,65 @@ namespace mfem_mgis {
+@@ -492,28 +562,65 @@ namespace mfem_mgis {
      // gives null contributions to the residual assembled by MFEM: the
      // assembly of MFEM is skipped if the form has no other integrator
      const auto only_mfem_mgis =
@@ -1194,7 +1194,7 @@ index e196b8d7a1..0bff23e114 100644
      return mfem_mgis::NonlinearForm<true>::GetGradient(u);
    }  // end of GetGradient
  
-@@ -767,37 +874,64 @@ namespace mfem_mgis {
+@@ -789,37 +896,64 @@ namespace mfem_mgis {
  
    void NonLinearEvolutionProblemImplementation<false>::Mult(
        const mfem::Vector& u, mfem::Vector& r) const {

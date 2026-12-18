@@ -1,4 +1,4 @@
-From 8f390c17149b9b9e93422a760aa8e0c9d1fcf440 Mon Sep 17 00:00:00 2001
+From b6b76c0195742771c547e12350ba66e64a0d7730 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 2 Dec 2026 05:35:36 +0100
 Subject: [PATCH] Explicit dynamics: central difference scheme with a lumped
@@ -102,10 +102,10 @@ tests, by batches, with the kernels, in the layouts and on a GPU.
  create mode 100644 tests/CentralDifferenceTimeIntegratorTest.cxx
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 9d33219f..7471142c 100644
+index 91eb295f48..19d3c01a87 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -142,6 +142,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -195,6 +195,19 @@ for a detailed description of this version.
    forces to the host, the same at each computation
    (`addThermodynamicForcesIntegralsByGroupsByKernels`,
    `batch::makePointsGroups`, `batch::addWeightedSumsByGroups`)
@@ -127,7 +127,7 @@ index 9d33219f..7471142c 100644
  
 diff --git a/docs/source/user_guide/explicit_dynamics.rst b/docs/source/user_guide/explicit_dynamics.rst
 new file mode 100644
-index 00000000..5b2f97d8
+index 0000000000..5b2f97d808
 --- /dev/null
 +++ b/docs/source/user_guide/explicit_dynamics.rst
 @@ -0,0 +1,113 @@
@@ -245,7 +245,7 @@ index 00000000..5b2f97d8
 +becomes negative, the accelerations are not resolved by the time
 +increment, as an unstable time step gives.
 diff --git a/docs/source/user_guide/user_guide.rst b/docs/source/user_guide/user_guide.rst
-index 59fa51f7..d09118e0 100644
+index 59fa51f7da..d09118e03a 100644
 --- a/docs/source/user_guide/user_guide.rst
 +++ b/docs/source/user_guide/user_guide.rst
 @@ -17,6 +17,7 @@ User guide
@@ -257,10 +257,10 @@ index 59fa51f7..d09118e0 100644
     glossary.rst
     help.rst
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index 6b80864c..667ea8c7 100644
+index 66594e9cd0..c64114ce50 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
-@@ -157,6 +157,9 @@ mfem_mgis_header(MFEMMGIS/PostProcessing CurvesPostProcessing.hxx)
+@@ -162,6 +162,9 @@ mfem_mgis_header(MFEMMGIS/PostProcessing CurvesPostProcessing.hxx)
  mfem_mgis_header(MFEMMGIS/PostProcessing PointsSetCurves.hxx)
  mfem_mgis_header(MFEMMGIS/PostProcessing PointsSetCurvesWriter.hxx)
  mfem_mgis_header(MFEMMGIS/PostProcessing PointsSetCurvesPostProcessing.hxx)
@@ -272,7 +272,7 @@ index 6b80864c..667ea8c7 100644
    mfem_mgis_header(MFEMMGIS MechanicalPostProcessings.hxx)
 diff --git a/include/MFEMMGIS/CentralDifferenceTimeIntegrator.hxx b/include/MFEMMGIS/CentralDifferenceTimeIntegrator.hxx
 new file mode 100644
-index 00000000..856e0cbd
+index 0000000000..856e0cbd0c
 --- /dev/null
 +++ b/include/MFEMMGIS/CentralDifferenceTimeIntegrator.hxx
 @@ -0,0 +1,232 @@
@@ -510,7 +510,7 @@ index 00000000..856e0cbd
 +#endif /* LIB_MFEM_MGIS_CENTRALDIFFERENCETIMEINTEGRATOR_HXX */
 diff --git a/include/MFEMMGIS/CriticalTimeStep.hxx b/include/MFEMMGIS/CriticalTimeStep.hxx
 new file mode 100644
-index 00000000..e1b87600
+index 0000000000..e1b87600b1
 --- /dev/null
 +++ b/include/MFEMMGIS/CriticalTimeStep.hxx
 @@ -0,0 +1,50 @@
@@ -566,7 +566,7 @@ index 00000000..e1b87600
 +#endif /* LIB_MFEM_MGIS_CRITICALTIMESTEP_HXX */
 diff --git a/include/MFEMMGIS/LumpedMassMatrix.hxx b/include/MFEMMGIS/LumpedMassMatrix.hxx
 new file mode 100644
-index 00000000..04a0ddb9
+index 0000000000..04a0ddb9d8
 --- /dev/null
 +++ b/include/MFEMMGIS/LumpedMassMatrix.hxx
 @@ -0,0 +1,55 @@
@@ -626,10 +626,10 @@ index 00000000..04a0ddb9
 +
 +#endif /* LIB_MFEM_MGIS_LUMPEDMASSMATRIX_HXX */
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 12ea06c8..3e2eeb77 100644
+index 971cf0cea3..6a629f65d9 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -154,6 +154,9 @@ list(APPEND MFEMMGIS_SOURCES
+@@ -158,6 +158,9 @@ list(APPEND MFEMMGIS_SOURCES
    PointsSetCurves.cxx
    PointsSetCurvesWriter.cxx
    PointsSetCurvesPostProcessing.cxx
@@ -639,7 +639,7 @@ index 12ea06c8..3e2eeb77 100644
  )
  
  if(MGIS_HAVE_TFEL)
-@@ -190,7 +193,8 @@ set(MFEMMGIS_DEVICE_SOURCES
+@@ -194,7 +197,8 @@ set(MFEMMGIS_DEVICE_SOURCES
    Batch/FaltusKernels.cxx
    Batch/ElementsGeometryKernels.cxx
    Batch/GlobalStiffnessMatrixKernels.cxx
@@ -651,7 +651,7 @@ index 12ea06c8..3e2eeb77 100644
  if(MFEM_MGIS_HAVE_AMGX)
 diff --git a/src/CentralDifferenceTimeIntegrator.cxx b/src/CentralDifferenceTimeIntegrator.cxx
 new file mode 100644
-index 00000000..9559d193
+index 0000000000..9559d193a4
 --- /dev/null
 +++ b/src/CentralDifferenceTimeIntegrator.cxx
 @@ -0,0 +1,211 @@
@@ -868,7 +868,7 @@ index 00000000..9559d193
 +}  // end of namespace mfem_mgis
 diff --git a/src/CriticalTimeStep.cxx b/src/CriticalTimeStep.cxx
 new file mode 100644
-index 00000000..c71fd5ae
+index 0000000000..c71fd5ae4e
 --- /dev/null
 +++ b/src/CriticalTimeStep.cxx
 @@ -0,0 +1,128 @@
@@ -1002,7 +1002,7 @@ index 00000000..c71fd5ae
 +}  // end of namespace mfem_mgis
 diff --git a/src/ExplicitDynamicsKernels.cxx b/src/ExplicitDynamicsKernels.cxx
 new file mode 100644
-index 00000000..f69ce61b
+index 0000000000..f69ce61b51
 --- /dev/null
 +++ b/src/ExplicitDynamicsKernels.cxx
 @@ -0,0 +1,139 @@
@@ -1147,7 +1147,7 @@ index 00000000..f69ce61b
 +}  // end of namespace mfem_mgis::internals
 diff --git a/src/ExplicitDynamicsKernels.hxx b/src/ExplicitDynamicsKernels.hxx
 new file mode 100644
-index 00000000..12b7f805
+index 0000000000..12b7f80542
 --- /dev/null
 +++ b/src/ExplicitDynamicsKernels.hxx
 @@ -0,0 +1,144 @@
@@ -1297,7 +1297,7 @@ index 00000000..12b7f805
 +#endif /* LIB_MFEM_MGIS_SRC_EXPLICITDYNAMICSKERNELS_HXX */
 diff --git a/src/LumpedMassMatrix.cxx b/src/LumpedMassMatrix.cxx
 new file mode 100644
-index 00000000..f1ca34e6
+index 0000000000..f1ca34e60a
 --- /dev/null
 +++ b/src/LumpedMassMatrix.cxx
 @@ -0,0 +1,160 @@
@@ -1462,10 +1462,10 @@ index 00000000..f1ca34e6
 +
 +}  // end of namespace mfem_mgis
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index ed6bc694..a5ef2c3f 100644
+index 9eadc26431..58c6692ac0 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -731,6 +731,32 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -819,6 +819,32 @@ if(MFEM_MGIS_HAVE_TFEL)
               COMMAND WeightedSumsTest --device cuda)
    endif()
  
@@ -1500,7 +1500,7 @@ index ed6bc694..a5ef2c3f 100644
  
 diff --git a/tests/CentralDifferenceTimeIntegratorTest.cxx b/tests/CentralDifferenceTimeIntegratorTest.cxx
 new file mode 100644
-index 00000000..f4e48c90
+index 0000000000..f4e48c90df
 --- /dev/null
 +++ b/tests/CentralDifferenceTimeIntegratorTest.cxx
 @@ -0,0 +1,418 @@
@@ -1923,5 +1923,5 @@ index 00000000..f4e48c90
 +  return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 +}  // end of main
 -- 
-2.34.1
+2.43.0
 

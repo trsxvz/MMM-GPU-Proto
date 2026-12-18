@@ -1,4 +1,4 @@
-From f2a6f223cf9bc5a61a323cd380f940449fee9a97 Mon Sep 17 00:00:00 2001
+From 7348f8210ff367ba12ea7b8ff5d449c1e93ed669 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 14 Oct 2026 07:58:36 +0200
 Subject: [PATCH] Stiffness kernels compiled without contraction in single
@@ -153,10 +153,10 @@ index b47b4be686..1fd3342358 100644
   */
  
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index d32a9c458c..076621cc96 100644
+index 91c48b30a8..90bf2e65aa 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -188,6 +188,21 @@ list(APPEND MFEMMGIS_SOURCES
+@@ -192,6 +192,21 @@ list(APPEND MFEMMGIS_SOURCES
  
  mfem_mgis_library(MFEMMGIS ${MFEMMGIS_SOURCES})
  mfem_mgis_compile_as_device_code(MFEMMGIS ${MFEMMGIS_DEVICE_SOURCES})

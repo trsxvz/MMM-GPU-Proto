@@ -1,4 +1,4 @@
-From 41492b1282d5af19b2d7a47dcc1b0a93498782ba Mon Sep 17 00:00:00 2001
+From 27b037c2e795c8e5f0910d7ff169c0286bf8b0d5 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 13:27:05 +0200
 Subject: [PATCH] Tests of the linear solvers: remarks of the review
@@ -17,10 +17,10 @@ MUMPS.
  3 files changed, 8 insertions(+), 6 deletions(-)
 
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index cce18d3d26..9abf6b1bc5 100644
+index 5e1f5ed86c..60fa542477 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1875,7 +1875,7 @@ if(MFEM_USE_MPI)
+@@ -1963,7 +1963,7 @@ if(MFEM_USE_MPI)
  endif(MFEM_USE_MPI)
  
  # SparseDirectSolversTest executable: direct solvers of MUMPS, SuperLU_DIST

@@ -1,4 +1,4 @@
-From acc3ecb7661f5eee86d5daf7546d64dbbdf07d09 Mon Sep 17 00:00:00 2001
+From 305ba598a406d4482b063b621b1d61017ebd8816 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 18 Nov 2026 17:44:10 +0100
 Subject: [PATCH] ParaviewExportResults: other fields written with the
@@ -43,10 +43,10 @@ stage of the unknowns; a field defined on another mesh is refused.
  5 files changed, 210 insertions(+), 25 deletions(-)
 
 diff --git a/docs/source/user_guide/post_processings/general_post_processings.rst b/docs/source/user_guide/post_processings/general_post_processings.rst
-index 27d9cc39a7..a934e25018 100644
+index 30a1a02b51..a31e5810c8 100644
 --- a/docs/source/user_guide/post_processings/general_post_processings.rst
 +++ b/docs/source/user_guide/post_processings/general_post_processings.rst
-@@ -119,6 +119,29 @@ It is also possible to extract only portions of the mesh by defining either the
+@@ -121,6 +121,29 @@ It is also possible to extract only portions of the mesh by defining either the
  The time spent writing the files is given by the profiling section
  ``ParaviewExportResults::Save``.
  
@@ -77,7 +77,7 @@ index 27d9cc39a7..a934e25018 100644
  ==========================================
  
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index 52face33a0..6b80864c3a 100644
+index 590816a1be..66594e9cd0 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
 @@ -88,6 +88,8 @@ mfem_mgis_header(MFEMMGIS GridFunctionInterpolator.hxx)
@@ -189,10 +189,10 @@ index c50e596a31..db95b266ed 100644
      size_type cycle;
      /*!
 diff --git a/include/MFEMMGIS/ParaviewExportResults.ixx b/include/MFEMMGIS/ParaviewExportResults.ixx
-index d9ea6469b3..914696c309 100644
+index 1a4fd7c867..f3e7531d06 100644
 --- a/include/MFEMMGIS/ParaviewExportResults.ixx
 +++ b/include/MFEMMGIS/ParaviewExportResults.ixx
-@@ -80,7 +80,6 @@ namespace mfem_mgis {
+@@ -83,7 +83,6 @@ namespace mfem_mgis {
      auto or_raise = ctx.getThrowingFailureHandler();
      //
      this->result.SetSpace(&pb.getFiniteElementSpace());
@@ -200,7 +200,7 @@ index d9ea6469b3..914696c309 100644
  
      /** Default, the mesh is the entire mesh */
      Mesh<parallel>& pmesh = pb.getMesh();
-@@ -189,6 +188,16 @@ namespace mfem_mgis {
+@@ -196,6 +195,16 @@ namespace mfem_mgis {
      }
    }  // end of ParaviewExportResults
  
@@ -217,7 +217,7 @@ index d9ea6469b3..914696c309 100644
    template <bool parallel>
    bool ParaviewExportResults<parallel>::executeInitialPostProcessing(
        mgis::Context& ctx,
-@@ -197,31 +206,34 @@ namespace mfem_mgis {
+@@ -204,31 +213,34 @@ namespace mfem_mgis {
      if (!this->shallExecuteInitialPostProcessing) {
        return true;
      }
@@ -262,7 +262,7 @@ index d9ea6469b3..914696c309 100644
      if (submesh.get() != nullptr) {
        /** Transfer data from global mesh to submesh */
        this->submesh.get()->Transfer(this->result, this->result_sm.get()[0]);
-@@ -229,13 +241,41 @@ namespace mfem_mgis {
+@@ -236,13 +248,41 @@ namespace mfem_mgis {
      } else {
        static_cast<void>(this->result.HostRead());
      }

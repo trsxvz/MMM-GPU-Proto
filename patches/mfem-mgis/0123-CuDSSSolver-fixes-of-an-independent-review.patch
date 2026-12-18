@@ -1,4 +1,4 @@
-From efd7d47ab385103838556e499f119f7b04b6d950 Mon Sep 17 00:00:00 2001
+From 9d5a6c019ba3fc94e55a2bf3cae5d9e58f8615aa Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Mon, 12 Oct 2026 06:55:09 +0200
 Subject: [PATCH] CuDSSSolver: fixes of an independent review
@@ -784,10 +784,10 @@ index 3ff3b03253..478a46930c 100644
  }  // end of namespace mfem_mgis::internals
  
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index ea9663d3af..0102b1f42b 100644
+index 59d6aeeb83..6793180481 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -1279,6 +1279,17 @@ namespace mfem_mgis {
+@@ -1300,6 +1300,17 @@ namespace mfem_mgis {
              "CuDSSSolver: the cuDSS solver requires a device on a CUDA GPU "
              "(option --device cuda of mfem_mgis::initialize)");
        }
@@ -875,10 +875,10 @@ index 205b71b7ec..db539c9a7f 100644
      auto check_hypre_solver_convergence =
          []<typename SolverType>(const SolverType* ptr) {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 9fb52326ad..1b50ab0474 100644
+index 1d6525ce6d..7acd7d560e 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1239,8 +1239,13 @@ if(MFEM_USE_MPI AND MFEM_USE_MUMPS)
+@@ -1327,8 +1327,13 @@ if(MFEM_USE_MPI AND MFEM_USE_MUMPS)
             COMMAND DirectSolverReuseAnalysisTest)
    add_test(NAME DirectSolverReuseAnalysisTestP
             COMMAND mpirun -n 2 ./DirectSolverReuseAnalysisTest)
@@ -892,7 +892,7 @@ index 9fb52326ad..1b50ab0474 100644
                         PROPERTIES TIMEOUT 120 ENVIRONMENT OMP_NUM_THREADS=1)
    if((MFEM_USE_CUDA STREQUAL "YES") AND enable-gpu-tests)
      add_test(NAME DirectSolverReuseAnalysisTestP-cuda
-@@ -1252,9 +1257,13 @@ if(MFEM_USE_MPI AND MFEM_USE_MUMPS)
+@@ -1340,9 +1345,13 @@ if(MFEM_USE_MPI AND MFEM_USE_MUMPS)
    endif()
  endif()
  if(MFEM_USE_MPI AND MFEM_USE_CUDSS)
@@ -907,7 +907,7 @@ index 9fb52326ad..1b50ab0474 100644
    if((MFEM_USE_CUDA STREQUAL "YES") AND enable-gpu-tests)
      add_test(NAME DirectSolverReuseAnalysisTest-cudss-cuda
               COMMAND DirectSolverReuseAnalysisTest --solver CuDSSSolver
-@@ -1262,8 +1271,22 @@ if(MFEM_USE_MPI AND MFEM_USE_CUDSS)
+@@ -1350,8 +1359,22 @@ if(MFEM_USE_MPI AND MFEM_USE_CUDSS)
      add_test(NAME DirectSolverReuseAnalysisTestP-cudss-cuda
               COMMAND mpirun -n 2 ./DirectSolverReuseAnalysisTest
                       --solver CuDSSSolver --device cuda)

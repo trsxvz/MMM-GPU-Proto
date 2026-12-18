@@ -313,6 +313,16 @@ namespace mfem_mgis {
     this->numbering.toSpaceNumbering(this->y2, y);
   }  // end of Mult
 
+  void NumberedOperator::MultTranspose(const mfem::Vector& x,
+                                       mfem::Vector& y) const {
+    // the change of numbering is orthogonal
+    this->numbering.toNewNumbering(x, this->x2);
+    this->y2.UseDevice(this->x2.UseDevice());
+    this->y2.SetSize(this->matrix.Width());
+    this->matrix.MultTranspose(this->x2, this->y2);
+    this->numbering.toSpaceNumbering(this->y2, y);
+  }  // end of MultTranspose
+
   const mfem::Operator& NumberedOperator::getOperator() const noexcept {
     return this->matrix;
   }  // end of getOperator

@@ -1,4 +1,4 @@
-From 3a74c36b93bb9df792477264a0667b019cacb429 Mon Sep 17 00:00:00 2001
+From f05207e1295f067a9f84e3db0609d32eb3a24301 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 13 Nov 2026 03:57:11 +0100
 Subject: [PATCH] Behaviours for the AMD GPUs: kernels bounded to blocks of 64

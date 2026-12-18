@@ -1,4 +1,4 @@
-From 68949ec50ff65e684dd566921e9d921a75c604ca Mon Sep 17 00:00:00 2001
+From 0bd0e32d7be68558198473fa75391551029c8c2d Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 03:00:07 +0200
 Subject: [PATCH] Elastic prediction solved with the elastic operator of the
@@ -22,10 +22,10 @@ the problem at each time step.
  6 files changed, 187 insertions(+), 10 deletions(-)
 
 diff --git a/include/MFEMMGIS/NonLinearSolvers/AbstractNonLinearSolver.hxx b/include/MFEMMGIS/NonLinearSolvers/AbstractNonLinearSolver.hxx
-index 3e25aba4fd..aef2eede6c 100644
+index a4fe177ba1..a414c6291e 100644
 --- a/include/MFEMMGIS/NonLinearSolvers/AbstractNonLinearSolver.hxx
 +++ b/include/MFEMMGIS/NonLinearSolvers/AbstractNonLinearSolver.hxx
-@@ -84,6 +84,15 @@ namespace mfem_mgis {
+@@ -143,6 +143,15 @@ namespace mfem_mgis {
      //! \return the information collected during the iterations
      virtual std::vector<Parameter> getIterationsInformation()
          const noexcept = 0;
@@ -110,7 +110,7 @@ index 041f8f9f4d..d7c079d793 100644
  
  }  // end of namespace mfem_mgis
 diff --git a/src/FixedPointSolver.cxx b/src/FixedPointSolver.cxx
-index af6206e77c..3961d92a3f 100644
+index f2bdc7ce7e..61635c56a4 100644
 --- a/src/FixedPointSolver.cxx
 +++ b/src/FixedPointSolver.cxx
 @@ -55,6 +55,28 @@ namespace mfem_mgis {
@@ -234,10 +234,10 @@ index af6206e77c..3961d92a3f 100644
                                     const IntegrationType it) const {
      auto profiler =
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index ffbf218396..f69946afbe 100644
+index 3a6f18ea1f..55e8706138 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
-@@ -691,9 +691,16 @@ namespace mfem_mgis {
+@@ -699,9 +699,16 @@ namespace mfem_mgis {
                              .matrix = &(this->prediction_matrix),
                              .inner_forces = &(this->inner_forces_by_kernels)};
      }
@@ -253,10 +253,10 @@ index ffbf218396..f69946afbe 100644
 -        kernels);
 +        ctx, *this, (ls != nullptr) ? *ls : *(this->linear_solver), t, dt,
 +        discardLinearSolverFailure, kernels);
- #pragma message("required ?")
-     this->solver->setLinearSolver(*(this->linear_solver));
-     if (isInvalid(oresult)) {
-@@ -1042,9 +1049,16 @@ namespace mfem_mgis {
+     // defensive test: `this->solver` is null when PETSc is used (see the
+     // constructor), although the prediction is rejected earlier in that case
+     if (this->solver.get() != nullptr) {
+@@ -1061,9 +1068,16 @@ namespace mfem_mgis {
                              .matrix = &(this->prediction_matrix),
                              .inner_forces = &(this->inner_forces_by_kernels)};
      }
@@ -272,9 +272,9 @@ index ffbf218396..f69946afbe 100644
 -        kernels);
 +        ctx, *this, (ls != nullptr) ? *ls : *(this->linear_solver), t, dt,
 +        discardLinearSolverFailure, kernels);
-     this->solver->setLinearSolver(*(this->linear_solver));
-     if (isInvalid(oresult)) {
-       return {};
+     // defensive test: `this->solver` is always set by the constructor
+     if (this->solver.get() != nullptr) {
+       this->solver->setLinearSolver(*(this->linear_solver));
 diff --git a/tests/FixedPointSolverTest.cxx b/tests/FixedPointSolverTest.cxx
 index c2b0d5daa0..b2d7f3b064 100644
 --- a/tests/FixedPointSolverTest.cxx

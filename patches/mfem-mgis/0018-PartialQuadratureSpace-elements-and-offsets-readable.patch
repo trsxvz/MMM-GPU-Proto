@@ -1,4 +1,4 @@
-From 6c8a727b37b2430be052d31991dd733a91524956 Mon Sep 17 00:00:00 2001
+From dfc6e68b29aa2e11062f13f6e9eee236e8e75286 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 15:19:08 +0200
 Subject: [PATCH] PartialQuadratureSpace: elements and offsets readable on the
@@ -263,10 +263,10 @@ index 5d447abefd..261380b1a9 100644
      return this->pimpl->getLocation();
    }  // end of getLocation
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 51acd79bd9..380bfd763b 100644
+index 7c24f16d3c..cba582ebbc 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -778,15 +778,21 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -866,15 +866,21 @@ if(MFEM_MGIS_HAVE_TFEL)
      add_test(NAME MaterialArraysTest
               COMMAND MaterialArraysTest
                       --mesh ${CMAKE_CURRENT_SOURCE_DIR}/cube.mesh

@@ -1,4 +1,4 @@
-From 403709bd10c01c7c4bed45d8a0c2f5c5af2805d2 Mon Sep 17 00:00:00 2001
+From 689e007877bc8d04350b58323e6c635291df553d Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 03:21:13 +0200
 Subject: [PATCH] Kernels: inner forces computed by one thread per element

@@ -1,4 +1,4 @@
-From 806610e2f9a83e374ec183a3697227ab6bdb9fb9 Mon Sep 17 00:00:00 2001
+From 83157f366ea5938d9f894956f1e6ffbcf20fcf33 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 19:08:55 +0200
 Subject: [PATCH] Rigid body modes of PETSc: remarks of the review
@@ -64,10 +64,10 @@ index 41f61595fd..8d16fa8980 100644
  A preconditioner of mfem-mgis may be given by the :cxx:`Preconditioner`
  parameter of :cxx:`PETScLinearSolver`:
 diff --git a/docs/source/user_guide/nonlinear_algorithms.rst b/docs/source/user_guide/nonlinear_algorithms.rst
-index cf927833a0..e0fe5a66b3 100644
+index 484fc7e5bb..eeda34d77c 100644
 --- a/docs/source/user_guide/nonlinear_algorithms.rst
 +++ b/docs/source/user_guide/nonlinear_algorithms.rst
-@@ -485,7 +485,11 @@ systems:
+@@ -487,7 +487,11 @@ systems:
    Krylov solver and the preconditioner are the ones of :code:`PETSc` given
    by the options (:cxx:`ksp_type`, :cxx:`pc_type`, ...). The option
    :cxx:`DiscardLinearSolverFailure` lets SNES go on after a failure of the
@@ -81,10 +81,10 @@ index cf927833a0..e0fe5a66b3 100644
  With a GPU, SNES and the solvers of :code:`PETSc` compute on the host: the
  functions called by :code:`PETSc` copy its vectors from and to the vectors
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index 5bd9ffae66..ffb2cecc21 100644
+index f1c6724e92..256ee83de3 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -146,8 +146,9 @@ parameter, and give access to the Krylov solvers and to most
+@@ -191,8 +191,9 @@ parameter, and give access to the Krylov solvers and to most
  preconditioners of PETSc, among which its algebraic multigrid (GAMG). A preconditioner of
  mfem-mgis can be given to :cxx:`PETScLinearSolver`, and
  :cxx:`PETScPreconditioner` can be used by the Krylov solvers of |MFEM|.
@@ -158,10 +158,10 @@ index 2f98ac9020..1c45167969 100644
      };
    }  // end of buildPETScKrylovSolverGenerator
 diff --git a/src/PETScSNESSolver.cxx b/src/PETScSNESSolver.cxx
-index 5201b424c8..694b719332 100644
+index cf6c455731..fb0839110c 100644
 --- a/src/PETScSNESSolver.cxx
 +++ b/src/PETScSNESSolver.cxx
-@@ -337,17 +337,24 @@ namespace mfem_mgis::internals {
+@@ -335,17 +335,24 @@ namespace mfem_mgis::internals {
          }
          if (success) {
            if (s.petsc_linear_solver) {
@@ -194,7 +194,7 @@ index 5201b424c8..694b719332 100644
              return *(this->petsc_tangent_operator);
            }
            this->tangent_operator.setOperator(*j);
-@@ -538,10 +545,13 @@ namespace mfem_mgis::internals {
+@@ -580,10 +587,13 @@ namespace mfem_mgis::internals {
      mutable TangentOperatorForPETSc tangent_operator;
      /*!
       * \brief tangent operator converted to the AIJ format of PETSc of the
@@ -210,7 +210,7 @@ index 5201b424c8..694b719332 100644
  
      //! \brief SNES of MFEM
      std::unique_ptr<mfem::PetscNonlinearSolver> snes;
-@@ -668,7 +678,7 @@ namespace mfem_mgis::internals {
+@@ -712,7 +722,7 @@ namespace mfem_mgis::internals {
  
    PETScSNESSolver::PETScSNESSolver(
        NonLinearEvolutionProblemImplementation<true>& p)
@@ -219,7 +219,7 @@ index 5201b424c8..694b719332 100644
      initializePETSc();
    }  // end of PETScSNESSolver
  
-@@ -776,7 +786,8 @@ namespace mfem_mgis::internals {
+@@ -833,7 +843,8 @@ namespace mfem_mgis::internals {
    bool PETScSNESSolver::setSolverParameters(Context& ctx,
                                              const Parameters& params) noexcept {
      const auto own = std::vector<std::string>{"LinearSolver", "Options",
@@ -229,7 +229,7 @@ index 5201b424c8..694b719332 100644
      // the options are read and checked before being applied: a refused call
      // leaves the solver unchanged
      auto new_petsc_linear_solver = this->petsc_linear_solver;
-@@ -820,7 +831,9 @@ namespace mfem_mgis::internals {
+@@ -880,7 +891,9 @@ namespace mfem_mgis::internals {
      const auto ostagnation = get_if<double>(
          ctx, params, "StagnationRelativeTolerance",
          static_cast<double>(this->stagnation_relative_tolerance));
@@ -240,7 +240,7 @@ index 5201b424c8..694b719332 100644
        return false;
      }
      if ((*ostagnation < 0) || (*ostagnation >= 1)) {
-@@ -842,6 +855,7 @@ namespace mfem_mgis::internals {
+@@ -902,6 +915,7 @@ namespace mfem_mgis::internals {
      this->petsc_linear_solver = new_petsc_linear_solver;
      this->options = std::move(new_options);
      this->stagnation_relative_tolerance = static_cast<real>(*ostagnation);
@@ -249,10 +249,10 @@ index 5201b424c8..694b719332 100644
    }  // end of setSolverParameters
  
 diff --git a/src/PETScSNESSolver.hxx b/src/PETScSNESSolver.hxx
-index 67683017ab..a45a63b7e6 100644
+index bc31f78ead..b6814ce3d2 100644
 --- a/src/PETScSNESSolver.hxx
 +++ b/src/PETScSNESSolver.hxx
-@@ -70,9 +70,17 @@ namespace mfem_mgis::internals {
+@@ -69,9 +69,17 @@ namespace mfem_mgis::internals {
     * their last integration was made elsewhere (a trial point of the line
     * search), so that the state of the materials matches the solution.
     *
@@ -271,7 +271,7 @@ index 67683017ab..a45a63b7e6 100644
     * (`Problem`, by default, or `PETSc`), `Options` (the options of PETSc,
     * for SNES, its line search and its Krylov solver; the options of the
     * preconditioner, `pc_...`, are refused with the linear solver of the
-@@ -120,6 +128,14 @@ namespace mfem_mgis::internals {
+@@ -119,6 +127,14 @@ namespace mfem_mgis::internals {
       */
      real stagnation_relative_tolerance =
          10000 * std::numeric_limits<real>::epsilon();

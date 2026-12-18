@@ -1,4 +1,4 @@
-From 266b0d2f0a61b2c7eb4478c27dd4fdf2ef4d7b18 Mon Sep 17 00:00:00 2001
+From 4627344b59cac892a4ecb78ab00379d8bcbcc5a7 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Fri, 9 Oct 2026 20:51:27 +0200
 Subject: [PATCH] Kernels: review of the gradients, inner forces and stiffness
@@ -225,7 +225,7 @@ index e5b2300838..36e229633b 100644
            }
          }
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index e6a992a366..e196b8d7a1 100644
+index 10bbace1bb..fff0c87a13 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
 @@ -258,8 +258,9 @@ namespace mfem_mgis {
@@ -264,7 +264,7 @@ index e6a992a366..e196b8d7a1 100644
    }  // end of addInnerForcesComputedByKernels
  
    /*!
-@@ -462,14 +470,28 @@ namespace mfem_mgis {
+@@ -473,14 +481,28 @@ namespace mfem_mgis {
  
    void NonLinearEvolutionProblemImplementation<true>::Mult(
        const mfem::Vector& u, mfem::Vector& r) const {
@@ -299,7 +299,7 @@ index e6a992a366..e196b8d7a1 100644
    }  // end of Mult
  
    mfem::Operator& NonLinearEvolutionProblemImplementation<true>::GetGradient(
-@@ -479,6 +501,8 @@ namespace mfem_mgis {
+@@ -490,6 +512,8 @@ namespace mfem_mgis {
        computeStiffnessMatricesByKernels(*(this->mgis_integrator),
                                          this->getFiniteElementSpace());
      }
@@ -308,7 +308,7 @@ index e6a992a366..e196b8d7a1 100644
      return mfem_mgis::NonlinearForm<true>::GetGradient(u);
    }  // end of GetGradient
  
-@@ -744,12 +768,25 @@ namespace mfem_mgis {
+@@ -766,12 +790,25 @@ namespace mfem_mgis {
    void NonLinearEvolutionProblemImplementation<false>::Mult(
        const mfem::Vector& u, mfem::Vector& r) const {
      // see the parallel version
@@ -339,7 +339,7 @@ index e6a992a366..e196b8d7a1 100644
    }  // end of Mult
  
    mfem::Operator& NonLinearEvolutionProblemImplementation<false>::GetGradient(
-@@ -759,6 +796,8 @@ namespace mfem_mgis {
+@@ -781,6 +818,8 @@ namespace mfem_mgis {
        computeStiffnessMatricesByKernels(*(this->mgis_integrator),
                                          this->getFiniteElementSpace());
      }
@@ -349,10 +349,10 @@ index e6a992a366..e196b8d7a1 100644
    }  // end of GetGradient
  
 diff --git a/src/NonLinearEvolutionProblemImplementationBase.cxx b/src/NonLinearEvolutionProblemImplementationBase.cxx
-index ff0e0daf00..9b7fc104ef 100644
+index 9db86cf762..2b8cf4ac99 100644
 --- a/src/NonLinearEvolutionProblemImplementationBase.cxx
 +++ b/src/NonLinearEvolutionProblemImplementationBase.cxx
-@@ -630,7 +630,17 @@ namespace mfem_mgis {
+@@ -659,7 +659,17 @@ namespace mfem_mgis {
  #endif /* MFEM_USE_PETSC */
      } else {
        this->solver->setContext(ctx);
@@ -363,7 +363,7 @@ index ff0e0daf00..9b7fc104ef 100644
 +        this->solver->Mult(this->u0, this->u1);
 +      } catch (...) {
 +        this->solver->unsetContext();
-+        this->solver->unsetReferenceResidualNorm();
++        this->solver->unsetGlobalResidualReferenceNorm();
 +        std::ignore = registerExceptionInErrorBacktrace(ctx);
 +        output.status = false;
 +        return output;
@@ -400,10 +400,10 @@ index 51b400fdc6..9244a19af3 100644
    }  // end of setImposedValuesIncrements
  
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index d7f4dd0b98..00aa15e9c2 100644
+index a3e20b8db9..91d6ad750f 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -815,13 +815,25 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -903,13 +903,25 @@ if(MFEM_MGIS_HAVE_TFEL)
             "--${_backend}-library" "${_library}")
      endif()
    endforeach()

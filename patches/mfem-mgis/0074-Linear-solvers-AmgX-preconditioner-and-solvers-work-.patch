@@ -1,4 +1,4 @@
-From 43777b3c59e406749893b750572d3b4f918e3cae Mon Sep 17 00:00:00 2001
+From 1830fab6c1051d769a5719d200ac965172d83ba7 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 10:56:04 +0200
 Subject: [PATCH] Linear solvers: AmgX preconditioner and solvers (work in
@@ -368,7 +368,7 @@ index 0000000000..9c1eec954f
 +
 +#endif /* LIB_MFEM_MGIS_SRC_AMGXSOLVERS_HXX */
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index a092f6790e..bf3389c539 100644
+index d3e1e9ce0d..f07e730738 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -50,6 +50,7 @@ list(APPEND MFEMMGIS_SOURCES
@@ -377,21 +377,21 @@ index a092f6790e..bf3389c539 100644
    LinearSolverFactory.cxx
 +  AmgXSolvers.cxx
    AbstractNonLinearSolver.cxx
-   NonLinearSolverBase.cxx
-   NonLinearSolverFactory.cxx
+   AbstractNonLinearSolverConvergenceCriterion.cxx
+   ElementaryResidualConvergenceCriterion.cxx
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index 6320fc7b10..9211226fa5 100644
+index e82cefa952..8130c31d45 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -31,6 +31,7 @@
- #include "MFEMMGIS/Utilities/SolverUtilities.hxx"
+@@ -33,6 +33,7 @@
  #include "MFEMMGIS/LinearSolverFactory.hxx"
  #include "MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx"
+ #include "MFEMMGIS/MPI.hxx"
 +#include "AmgXSolvers.hxx"
  
  #ifdef MFEM_USE_MPI
  
-@@ -710,6 +711,18 @@ namespace mfem_mgis {
+@@ -712,6 +713,18 @@ namespace mfem_mgis {
  #else  /* MFEM_USE_MPI */
        return std::make_unique<ChebyshevSmoother>(*oorder, *oiterations);
  #endif /* MFEM_USE_MPI */
@@ -410,7 +410,7 @@ index 6320fc7b10..9211226fa5 100644
      } else if (*oname == "HypreBoomerAMG") {
        if constexpr (parallel) {
          const auto oparams =
-@@ -1212,6 +1225,34 @@ namespace mfem_mgis {
+@@ -1233,6 +1246,34 @@ namespace mfem_mgis {
                  buildIterativeSolverGenerator<parallel, mfem::MINRESSolver>()));
      check(f.add(ctx, "SLISolver",
                  buildIterativeSolverGenerator<parallel, mfem::SLISolver>()));
@@ -887,10 +887,10 @@ index 0000000000..ce1497065b
 +  return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 +}  // end of main
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index f935f3a778..e411d1913e 100644
+index f64300410b..bfc020a31c 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1104,6 +1104,25 @@ if(MFEM_USE_MPI)
+@@ -1192,6 +1192,25 @@ if(MFEM_USE_MPI)
             COMMAND mpirun -n 2 ./HypreKrylovAbsoluteToleranceTest)
  endif(MFEM_USE_MPI)
  

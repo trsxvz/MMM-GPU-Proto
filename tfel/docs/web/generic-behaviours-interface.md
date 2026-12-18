@@ -271,4 +271,4 @@ perturbation of the numerical jacobian to the machine epsilon (about
 [`generic-parallel` interface](generic-parallel-behaviour-interface.html)
 and by the `generic` and `generic-parallel` interfaces for material
 properties (`MFRONT_GMP_REAL_TYPE` macro). See the release notes of
-version 5.2 for the writing of behaviours usable with `float`.
+version 6.0 for the writing of behaviours usable with `float`.

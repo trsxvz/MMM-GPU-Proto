@@ -1,4 +1,4 @@
-From ad540bb02705f90d542c10802fee32f8701ddc90 Mon Sep 17 00:00:00 2001
+From a6ab324d278917792204c9ee06f4157e0e82786b Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 13 Oct 2026 18:25:40 +0200
 Subject: [PATCH] Output files opened by the main process only, after the

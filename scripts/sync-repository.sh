@@ -17,9 +17,9 @@ repository=${1:?usage: scripts/sync-repository.sh repository}
 # the examples, consistent with this commit of mfem-mgis), main of
 # mm-opera-hpc (rprat-pro/mm-opera-hpc, its reference repository)
 case "$repository" in
-  mfem-mgis) BASE=a00ef65480 ;;
-  mfem-mgis-examples) BASE=9300394 ;;
-  mm-opera-hpc) BASE=4a4f87c ;;
+  mfem-mgis) BASE=0db1852b8d ;;
+  mfem-mgis-examples) BASE=61fdc40 ;;
+  mm-opera-hpc) BASE=cf2476f ;;
   *)
     echo "unknown repository '$repository'" >&2
     exit 1

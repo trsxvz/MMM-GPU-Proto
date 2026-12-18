@@ -1,4 +1,4 @@
-From 7b8a7e9dd88e3659038feace167a541598985503 Mon Sep 17 00:00:00 2001
+From fe710921581b73d2750fd90c72381fb19a0ac60b Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sun, 11 Oct 2026 05:45:38 +0200
 Subject: [PATCH] NonLinearEvolutionProblemImplementation: profiling of the
@@ -12,10 +12,10 @@ post-processing.
  1 file changed, 6 insertions(+)
 
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index a2bd6650a9..7306c6156c 100644
+index a774723df0..b8bad6e5cb 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
-@@ -923,8 +923,10 @@ namespace mfem_mgis {
+@@ -934,8 +934,10 @@ namespace mfem_mgis {
  
    bool NonLinearEvolutionProblemImplementation<true>::executePostProcessings(
        Context& ctx, const real t, const real dt) noexcept {
@@ -26,7 +26,7 @@ index a2bd6650a9..7306c6156c 100644
        try {
          this->mgis_integrator->synchronizeOnHostForReading();
        } catch (...) {
-@@ -933,6 +935,7 @@ namespace mfem_mgis {
+@@ -944,6 +946,7 @@ namespace mfem_mgis {
      }
      auto success = true;
      for (auto& p : this->postprocessings) {
@@ -34,7 +34,7 @@ index a2bd6650a9..7306c6156c 100644
        if (!p->execute(ctx, *this, t, dt)) {
          success = false;
        }
-@@ -1264,8 +1267,10 @@ namespace mfem_mgis {
+@@ -1286,8 +1289,10 @@ namespace mfem_mgis {
  
    bool NonLinearEvolutionProblemImplementation<false>::executePostProcessings(
        Context& ctx, const real t, const real dt) noexcept {
@@ -45,7 +45,7 @@ index a2bd6650a9..7306c6156c 100644
        try {
          this->mgis_integrator->synchronizeOnHostForReading();
        } catch (...) {
-@@ -1274,6 +1279,7 @@ namespace mfem_mgis {
+@@ -1296,6 +1301,7 @@ namespace mfem_mgis {
      }
      auto success = true;
      for (auto& p : this->postprocessings) {

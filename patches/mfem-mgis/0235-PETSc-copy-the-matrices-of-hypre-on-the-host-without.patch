@@ -1,4 +1,4 @@
-From 02fd442229fdb1ef55cb3b3c5f5c6d9e39f21a83 Mon Sep 17 00:00:00 2001
+From a16ace6262fd25cdcc7afdec8900643d167ec056 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 20:23:14 +0200
 Subject: [PATCH] PETSc: copy the matrices of hypre on the host without
@@ -56,10 +56,10 @@ index 8d16fa8980..759ddfb40a 100644
  placed in the vectors of PETSc (whose internal offload mask :code:`MFEM`
  sets) were seen as null by the Krylov solvers of PETSc and by the shell
 diff --git a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-index 98984368f0..e0dff3a4e9 100644
+index ddb12f3d1e..313a66dcb9 100644
 --- a/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
 +++ b/docs/source/user_guide/release_notes/release_notes-1.1.0.rst
-@@ -147,8 +147,9 @@ preconditioners of PETSc, among which its algebraic multigrid (GAMG). A precondi
+@@ -192,8 +192,9 @@ preconditioners of PETSc, among which its algebraic multigrid (GAMG). A precondi
  mfem-mgis can be given to :cxx:`PETScLinearSolver`, and
  :cxx:`PETScPreconditioner` can be used by the Krylov solvers of |MFEM|.
  For the linear elasticity, with the unknowns ordered by vector dimension,
@@ -156,7 +156,7 @@ index 1c45167969..109c56fe9d 100644
      /*!
       * \brief compute the rigid body modes given to the preconditioner of
 diff --git a/src/PETScSNESSolver.cxx b/src/PETScSNESSolver.cxx
-index 694b719332..057465b09f 100644
+index fb0839110c..ac5b84f5c0 100644
 --- a/src/PETScSNESSolver.cxx
 +++ b/src/PETScSNESSolver.cxx
 @@ -19,7 +19,6 @@
@@ -167,7 +167,7 @@ index 694b719332..057465b09f 100644
  #include "mfem/linalg/hypre.hpp"
  #include "mfem/linalg/petsc.hpp"
  #include "MGIS/Raise.hxx"
-@@ -337,19 +336,13 @@ namespace mfem_mgis::internals {
+@@ -335,19 +334,13 @@ namespace mfem_mgis::internals {
          }
          if (success) {
            if (s.petsc_linear_solver) {

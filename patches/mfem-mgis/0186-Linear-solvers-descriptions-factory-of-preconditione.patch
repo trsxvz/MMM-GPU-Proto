@@ -1,4 +1,4 @@
-From 8ac5d2e8181eaf0793f27417d518954e378acb05 Mon Sep 17 00:00:00 2001
+From 03efe2429b56230dfeed14f623eb11cafac42a97 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 03:15:26 +0200
 Subject: [PATCH] Linear solvers: descriptions, factory of preconditioners,
@@ -47,14 +47,14 @@ accepted preconditioners, options and a short text.
  src/ExecutionSettings.cxx                     |   49 +-
  src/ExecutionSettings.hxx                     |    4 +-
  src/HypreLinearSolvers.cxx                    |  760 ++++++++
- src/LinearSolverFactory.cxx                   | 1661 ++---------------
+ src/LinearSolverFactory.cxx                   | 1682 ++---------------
  src/LinearSolverModules.cxx                   |  215 +++
  src/LinearSolverModules.hxx                   |  171 ++
  src/MFEMLinearSolvers.cxx                     |  560 ++++++
- src/MUMPSSolvers.cxx                          |   66 +
+ src/MUMPSSolvers.cxx                          |   96 +
  src/PreconditionerFactory.cxx                 |  125 ++
  src/SolverUtilities.cxx                       |   34 +-
- 20 files changed, 2572 insertions(+), 1586 deletions(-)
+ 20 files changed, 2602 insertions(+), 1607 deletions(-)
  create mode 100644 include/MFEMMGIS/LinearSolverConvergenceReport.hxx
  create mode 100644 include/MFEMMGIS/LinearSolverDescription.hxx
  create mode 100644 include/MFEMMGIS/PreconditionerFactory.hxx
@@ -65,7 +65,7 @@ accepted preconditioners, options and a short text.
  create mode 100644 src/PreconditionerFactory.cxx
 
 diff --git a/include/CMakeLists.txt b/include/CMakeLists.txt
-index ca5fa050df..b004a53114 100644
+index 01eed27bb7..d10754b0e0 100644
 --- a/include/CMakeLists.txt
 +++ b/include/CMakeLists.txt
 @@ -71,6 +71,9 @@ mfem_mgis_header(MFEMMGIS NonLinearEvolutionProblem.hxx)
@@ -623,7 +623,7 @@ index 35f88b906f..8dff031892 100644
      ~AmgXSolver() override;
      // the handles of AmgX are owned by the solver
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 076621cc96..1e7f7c1cb8 100644
+index 90bf2e65aa..98864322af 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -52,6 +52,10 @@ list(APPEND MFEMMGIS_SOURCES
@@ -1633,10 +1633,10 @@ index 0000000000..64116cfdca
 +
 +#endif /* MFEM_USE_MPI */
 diff --git a/src/LinearSolverFactory.cxx b/src/LinearSolverFactory.cxx
-index 6968a1840c..1dd669d672 100644
+index 18cee9a7d0..1dd669d672 100644
 --- a/src/LinearSolverFactory.cxx
 +++ b/src/LinearSolverFactory.cxx
-@@ -1,1479 +1,158 @@
+@@ -1,1500 +1,158 @@
  /*!
   * \file   src/LinearSolverFactory.cxx
 - * \brief  This file implements the `LinearSolverFactory` class
@@ -1654,6 +1654,7 @@ index 6968a1840c..1dd669d672 100644
 -#include <functional>
 -#include <optional>
  #include <utility>
+-#include <cstdlib>
 -#include <algorithm>
 -#include "mfem/linalg/solvers.hpp"
 -#include "mfem/linalg/sparsemat.hpp"
@@ -1676,6 +1677,7 @@ index 6968a1840c..1dd669d672 100644
 -#include "MFEMMGIS/Utilities/SolverUtilities.hxx"
  #include "MFEMMGIS/LinearSolverFactory.hxx"
 -#include "MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx"
+-#include "MFEMMGIS/MPI.hxx"
 -#include "AmgXSolvers.hxx"
 -#include "MUMPSSolvers.hxx"
 -#include "CuDSSSolvers.hxx"
@@ -2737,9 +2739,7 @@ index 6968a1840c..1dd669d672 100644
 -        auto* const hypre_prec =
 -            dynamic_cast<mfem::HypreSolver* const>(prec.get());
 -        if (hypre_prec == nullptr) {
-+        const auto hint = internals::getUnavailableLibraryHint(n);
-+        if (!hint.empty()) {
-           return ctx.registerErrorMessage(
+-          return ctx.registerErrorMessage(
 -              "buildHyprePCGSolverGenerator: only Hypre preconditioners "
 -              "allowed with "
 -              "the HyprePCG linear solver");
@@ -2830,7 +2830,9 @@ index 6968a1840c..1dd669d672 100644
 -        auto* const hypre_prec =
 -            dynamic_cast<mfem::HypreSolver* const>(prec.get());
 -        if (hypre_prec == nullptr) {
--          return ctx.registerErrorMessage(
++        const auto hint = internals::getUnavailableLibraryHint(n);
++        if (!hint.empty()) {
+           return ctx.registerErrorMessage(
 -              "buildHypreGMRESSolverGenerator: only Hypre preconditioners "
 -              "allowed with "
 -              "the HypreGMRES linear solver");
@@ -2998,11 +3000,7 @@ index 6968a1840c..1dd669d672 100644
 -        auto oprec = setLinearSolverParameters<false>(ctx, *s, fespace, params);
 -        if (isInvalid(oprec)) {
 -          return LinearSolverHandler{};
-+        if (*oname != "None") {
-+          return ctx.registerErrorMessage("the linear solver '" +
-+                                          std::string{n} +
-+                                          "' accepts no preconditioner");
-         }
+-        }
 -        return LinearSolverHandler{std::move(s), std::move(*oprec)};
 -      };
 -    }
@@ -3020,7 +3018,7 @@ index 6968a1840c..1dd669d672 100644
 -              std::vector<std::string>{"Symmetric", "PositiveDefinite",
 -                                       "ReuseAnalysis"})) {
 -        return {};
-       }
+-      }
 -      const auto oreuse_analysis =
 -          get_if<bool>(ctx, params, "ReuseAnalysis", false);
 -      if (isInvalid(oreuse_analysis)) {
@@ -3042,6 +3040,25 @@ index 6968a1840c..1dd669d672 100644
 -      if (isInvalid(opositive_definite)) {
 -        return {};
 -      }
+-      {
+-        const auto comm = fespace.GetComm();
+-        const auto nb_mpi_processes = getMPISize(comm);
+-        const auto is_main_process = isMPIMainProcess(comm);
+-        const char* const omp_num_threads = std::getenv("OMP_NUM_THREADS");
+-        if (omp_num_threads != nullptr && nb_mpi_processes > 1 &&
+-            is_main_process) {
+-          char* end = nullptr;
+-          const long nb_omp_threads = std::strtol(omp_num_threads, &end, 10);
+-          if (end != omp_num_threads && nb_omp_threads > 1) {
+-            ctx.warning("The MUMPS solver is used with ", nb_mpi_processes,
+-                        " MPI processes and OMP_NUM_THREADS=", nb_omp_threads,
+-                        ". Using the MUMPS solver with more than one MPI "
+-                        "process and OMP_NUM_THREADS greater than 1 may lead "
+-                        "to an oversubscription of the computational "
+-                        "resources. Consider setting OMP_NUM_THREADS to 1.");
+-          }
+-        }
+-      }
 -      s->SetPrintLevel(1);
 -      if (*osymmetric) {
 -        if (*opositive_definite) {
@@ -3049,7 +3066,11 @@ index 6968a1840c..1dd669d672 100644
 -              mfem::MUMPSSolver::MatType::SYMMETRIC_POSITIVE_DEFINITE);
 -        } else {
 -          s->SetMatrixSymType(mfem::MUMPSSolver::MatType::SYMMETRIC_INDEFINITE);
--        }
++        if (*oname != "None") {
++          return ctx.registerErrorMessage("the linear solver '" +
++                                          std::string{n} +
++                                          "' accepts no preconditioner");
+         }
 -      } else {
 -        s->SetMatrixSymType(mfem::MUMPSSolver::MatType::UNSYMMETRIC);
 -      }
@@ -3072,21 +3093,25 @@ index 6968a1840c..1dd669d672 100644
 -              std::vector<std::string>{"Symmetric", "PositiveDefinite",
 -                                       "ReuseAnalysis"})) {
 -        return {};
--      }
+       }
 -      // cuDSS reads the matrices and the vectors on the GPU
 -      if (!mfem::Device::Allows(mfem::Backend::CUDA_MASK)) {
--        return ctx.registerErrorMessage(
--            "CuDSSSolver: the cuDSS solver requires a device on a CUDA GPU "
--            "(option --device cuda of mfem_mgis::initialize)");
--      }
--      // when hypre computes on the host, MFEM gives cuDSS the arrays of the
--      // matrices stored on the host through a copy between device arrays
--      if ((!isHypreUsingGPU()) &&
--          (!internals::canGPUReadPageableHostMemory())) {
 +      try {
 +        return e.generator(ctx, fespace, params);
 +      } catch (std::exception& ex) {
          return ctx.registerErrorMessage(
+-            "CuDSSSolver: the cuDSS solver requires a device on a CUDA GPU "
+-            "(option --device cuda of mfem_mgis::initialize)");
++            std::string{"LinearSolverFactory<"} +
++            (parallel ? "true" : "false") +
++            ">::generate: error while generating linear solver '" +
++            std::string{n} + "'\n" + ex.what());
+       }
+-      // when hypre computes on the host, MFEM gives cuDSS the arrays of the
+-      // matrices stored on the host through a copy between device arrays
+-      if ((!isHypreUsingGPU()) &&
+-          (!internals::canGPUReadPageableHostMemory())) {
+-        return ctx.registerErrorMessage(
 -            "CuDSSSolver: when hypre computes on the host (option "
 -            "--hypre-on-host of mfem_mgis::initialize, or hypre built "
 -            "without GPU support), the cuDSS solver requires a GPU reading "
@@ -3101,11 +3126,7 @@ index 6968a1840c..1dd669d672 100644
 -      if (isInvalid(osymmetric) || isInvalid(opositive_definite) ||
 -          isInvalid(oreuse_analysis)) {
 -        return {};
-+            std::string{"LinearSolverFactory<"} +
-+            (parallel ? "true" : "false") +
-+            ">::generate: error while generating linear solver '" +
-+            std::string{n} + "'\n" + ex.what());
-       }
+-      }
 -      // as MUMPS, the symmetric modes read the lower triangle of the
 -      // matrices
 -      auto settings = internals::CuDSSSolverSettings{};
@@ -3227,7 +3248,7 @@ index 6968a1840c..1dd669d672 100644
  
  #ifdef MFEM_USE_MPI
  
-@@ -1484,17 +163,16 @@ namespace mfem_mgis {
+@@ -1505,17 +163,16 @@ namespace mfem_mgis {
  
    bool LinearSolverFactory<true>::add(Context& ctx,
                                        std::string_view n,
@@ -3254,7 +3275,7 @@ index 6968a1840c..1dd669d672 100644
    }  // end of add
  
    LinearSolverHandler LinearSolverFactory<true>::generate(
-@@ -1502,37 +180,21 @@ namespace mfem_mgis {
+@@ -1523,37 +180,21 @@ namespace mfem_mgis {
        std::string_view n,
        FiniteElementSpace<true>& fespace,
        const Parameters& params) const {
@@ -3304,7 +3325,7 @@ index 6968a1840c..1dd669d672 100644
    }  // end of LinearSolverFactory
  
    LinearSolverFactory<true>::~LinearSolverFactory() = default;
-@@ -1546,17 +208,16 @@ namespace mfem_mgis {
+@@ -1567,17 +208,16 @@ namespace mfem_mgis {
  
    bool LinearSolverFactory<false>::add(Context& ctx,
                                         std::string_view n,
@@ -3331,7 +3352,7 @@ index 6968a1840c..1dd669d672 100644
    }  // end of add
  
    LinearSolverHandler LinearSolverFactory<false>::generate(
-@@ -1564,37 +225,21 @@ namespace mfem_mgis {
+@@ -1585,37 +225,21 @@ namespace mfem_mgis {
        std::string_view n,
        FiniteElementSpace<false>& fespace,
        const Parameters& params) const {
@@ -4346,26 +4367,55 @@ index 0000000000..13b0628ca3
 +
 +}  // end of namespace mfem_mgis::internals
 diff --git a/src/MUMPSSolvers.cxx b/src/MUMPSSolvers.cxx
-index 47b7fcfc8e..9f2f7a6864 100644
+index 47b7fcfc8e..dde9c5407c 100644
 --- a/src/MUMPSSolvers.cxx
 +++ b/src/MUMPSSolvers.cxx
-@@ -10,6 +10,12 @@
+@@ -10,6 +10,14 @@
  #if defined(MFEM_USE_MPI) && defined(MFEM_USE_MUMPS)
  
  #include <utility>
++#include <cstdlib>
 +#include <memory>
 +#include <string>
 +#include <vector>
 +#include "mfem/fem/pfespace.hpp"
++#include "MFEMMGIS/MPI.hxx"
 +#include "MFEMMGIS/Parameters.hxx"
 +#include "LinearSolverModules.hxx"
  
  namespace mfem_mgis::internals {
  
-@@ -42,6 +48,66 @@ namespace mfem_mgis::internals {
+@@ -42,6 +50,94 @@ namespace mfem_mgis::internals {
      return this->number_of_analyses;
    }  // end of getNumberOfAnalyses
  
++  /*!
++   * \brief warn, on the main process, if MUMPS is used with several processes
++   * and several OpenMP threads
++   * \param[in, out] ctx: execution context
++   * \param[in] comm: communicator
++   */
++  static void warnAboutMUMPSOversubscription(Context& ctx,
++                                             const MPI_Comm comm) {
++    const auto nb_mpi_processes = getMPISize(comm);
++    const auto is_main_process = isMPIMainProcess(comm);
++    const char* const omp_num_threads = std::getenv("OMP_NUM_THREADS");
++    if ((omp_num_threads == nullptr) || (nb_mpi_processes <= 1) ||
++        (!is_main_process)) {
++      return;
++    }
++    char* end = nullptr;
++    const long nb_omp_threads = std::strtol(omp_num_threads, &end, 10);
++    if ((end != omp_num_threads) && (nb_omp_threads > 1)) {
++      ctx.warning("The MUMPS solver is used with ", nb_mpi_processes,
++                  " MPI processes and OMP_NUM_THREADS=", nb_omp_threads,
++                  ". Using the MUMPS solver with more than one MPI "
++                  "process and OMP_NUM_THREADS greater than 1 may lead "
++                  "to an oversubscription of the computational "
++                  "resources. Consider setting OMP_NUM_THREADS to 1.");
++    }
++  }  // end of warnAboutMUMPSOversubscription
++
 +  [[nodiscard]] static std::function<LinearSolverHandler(
 +      Context&, FiniteElementSpace<true>&, const Parameters&)>
 +  buildMUMPSSolverGenerator() {
@@ -4398,6 +4448,7 @@ index 47b7fcfc8e..9f2f7a6864 100644
 +      if (isInvalid(opositive_definite)) {
 +        return {};
 +      }
++      warnAboutMUMPSOversubscription(ctx, fespace.GetComm());
 +      s->SetPrintLevel(1);
 +      if (*osymmetric) {
 +        if (*opositive_definite) {

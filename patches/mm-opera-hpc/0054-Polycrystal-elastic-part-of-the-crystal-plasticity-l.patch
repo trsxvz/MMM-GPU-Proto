@@ -1,4 +1,4 @@
-From fdbc1a1e769a6c2ed829a0c6b7ead5c3ed4b09e8 Mon Sep 17 00:00:00 2001
+From a5af63bcd65de88147b8d3ec734e771288589ce0 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Tue, 1 Dec 2026 19:55:33 +0100
 Subject: [PATCH] Polycrystal: elastic part of the crystal plasticity law
@@ -167,5 +167,5 @@ index 0000000..3be277c
 +  Dt = D;
 +}
 -- 
-2.34.1
+2.43.0
 

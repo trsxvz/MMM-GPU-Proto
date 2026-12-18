@@ -1,4 +1,4 @@
-From bd861f3eebfc6530a7f5144fe6aa8c70b2d6cadd Mon Sep 17 00:00:00 2001
+From b312ffa4f1722c00d0713e63b0c4238dc0fde2cf Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Thu, 15 Oct 2026 06:11:39 +0200
 Subject: [PATCH] Add the reordering, block low-rank and verbosity options of
@@ -13,7 +13,7 @@ errors only, by default, as before).
  1 file changed, 80 insertions(+), 8 deletions(-)
 
 diff --git a/src/MUMPSSolvers.cxx b/src/MUMPSSolvers.cxx
-index 9f2f7a6864..8b6d1dbbed 100644
+index dde9c5407c..203c7fc845 100644
 --- a/src/MUMPSSolvers.cxx
 +++ b/src/MUMPSSolvers.cxx
 @@ -1,7 +1,8 @@
@@ -27,25 +27,27 @@ index 9f2f7a6864..8b6d1dbbed 100644
   * \date   12/10/2026
   */
  
-@@ -9,12 +10,15 @@
+@@ -9,14 +10,17 @@
  
  #if defined(MFEM_USE_MPI) && defined(MFEM_USE_MUMPS)
  
 +#include <array>
  #include <utility>
+ #include <cstdlib>
  #include <memory>
  #include <string>
  #include <vector>
 +#include <algorithm>
  #include "mfem/fem/pfespace.hpp"
+ #include "MFEMMGIS/MPI.hxx"
  #include "MFEMMGIS/Parameters.hxx"
 +#include "MFEMMGIS/AbstractNonLinearEvolutionProblem.hxx"
  #include "LinearSolverModules.hxx"
  
  namespace mfem_mgis::internals {
-@@ -48,15 +52,34 @@ namespace mfem_mgis::internals {
-     return this->number_of_analyses;
-   }  // end of getNumberOfAnalyses
+@@ -77,15 +81,34 @@ namespace mfem_mgis::internals {
+     }
+   }  // end of warnAboutMUMPSOversubscription
  
 +  //! \return the options of the MUMPS solver
 +  [[nodiscard]] static std::vector<std::string> getMUMPSSolverOptions() {
@@ -82,10 +84,10 @@ index 9f2f7a6864..8b6d1dbbed 100644
          return {};
        }
        const auto oreuse_analysis =
-@@ -80,7 +103,56 @@ namespace mfem_mgis::internals {
-       if (isInvalid(opositive_definite)) {
+@@ -110,7 +133,56 @@ namespace mfem_mgis::internals {
          return {};
        }
+       warnAboutMUMPSOversubscription(ctx, fespace.GetComm());
 -      s->SetPrintLevel(1);
 +      // errors only, by default
 +      const auto olvl =
@@ -140,7 +142,7 @@ index 9f2f7a6864..8b6d1dbbed 100644
        if (*osymmetric) {
          if (*opositive_definite) {
            s->SetMatrixSymType(
-@@ -103,7 +175,7 @@ namespace mfem_mgis::internals {
+@@ -133,7 +205,7 @@ namespace mfem_mgis::internals {
                  .kind = LinearSolverKind::DIRECT,
                  .placement = LinearSolverPlacement::HOST,
                  .preconditioners = AcceptedPreconditioners::NONE,

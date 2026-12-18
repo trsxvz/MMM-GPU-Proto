@@ -1,4 +1,4 @@
-From e9f929f813211c324561f4db735e50e284fe3af1 Mon Sep 17 00:00:00 2001
+From cce2151396df13dcf018af0a1d90ef3fa90f6632 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 2 Dec 2026 03:10:04 +0100
 Subject: [PATCH] abort: program stopped without destroying its static objects
@@ -56,10 +56,10 @@ the status 1, without error of HIP. Without the function registered by
  create mode 100644 tests/AbortTest.cxx
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index af0862f..a9f5e28 100644
+index 006fcb9485..52e82d7375 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -195,6 +195,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -251,6 +251,13 @@ for a detailed description of this version.
    of the failed time step
  - with Umpire, the processes of a node allocated the device memory of MFEM
    on the GPU 0, whatever their GPU (MFEM 4.10, mfem/mfem#5696)
@@ -74,7 +74,7 @@ index af0862f..a9f5e28 100644
  ### Removed
  
 diff --git a/include/MFEMMGIS/Config.hxx b/include/MFEMMGIS/Config.hxx
-index 036e2ed..709915b 100644
+index 036e2ed2c5..709915b476 100644
 --- a/include/MFEMMGIS/Config.hxx
 +++ b/include/MFEMMGIS/Config.hxx
 @@ -333,7 +333,11 @@ namespace mfem_mgis {
@@ -91,7 +91,7 @@ index 036e2ed..709915b 100644
     */
    MFEM_MGIS_EXPORT [[noreturn]] void abort(const int error = EXIT_FAILURE);
 diff --git a/src/Config.cxx b/src/Config.cxx
-index 66e260e..4b16c9b 100644
+index 66e260e2e8..4b16c9b297 100644
 --- a/src/Config.cxx
 +++ b/src/Config.cxx
 @@ -9,6 +9,7 @@
@@ -133,7 +133,7 @@ index 66e260e..4b16c9b 100644
    Finalizer::~Finalizer() { this->finalize(); }
 diff --git a/tests/AbortTest.cxx b/tests/AbortTest.cxx
 new file mode 100644
-index 0000000..12687fc
+index 0000000000..12687fc1fc
 --- /dev/null
 +++ b/tests/AbortTest.cxx
 @@ -0,0 +1,54 @@
@@ -192,10 +192,10 @@ index 0000000..12687fc
 +  mfem_mgis::abort(3);
 +}  // end of main
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 34e8cfc..a2c258a 100644
+index ae1ef98658..632bbffb56 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -2027,6 +2027,31 @@ if(MFEM_USE_MPI)
+@@ -2115,6 +2115,31 @@ if(MFEM_USE_MPI)
                         PROPERTIES ENVIRONMENT OMP_NUM_THREADS=1)
  endif()
  
@@ -228,5 +228,5 @@ index 34e8cfc..a2c258a 100644
  # (MUMPS, cuDSS) reused for a new operator only if its pattern is the same
  # on all processes. A wrong reuse may block the solver: the tests have a
 -- 
-2.34.1
+2.43.0
 

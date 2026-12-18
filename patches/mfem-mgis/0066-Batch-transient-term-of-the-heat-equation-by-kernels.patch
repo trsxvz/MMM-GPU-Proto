@@ -1,4 +1,4 @@
-From 12bedf8fe2d1ac53d7b2671ed5cd3fa6e7caec7d Mon Sep 17 00:00:00 2001
+From 3b6927d323a9d16362871e379b6fad3180c37083 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Sat, 10 Oct 2026 07:36:52 +0200
 Subject: [PATCH] Batch: transient term of the heat equation by kernels
@@ -62,10 +62,10 @@ recognition of the behaviours) are detected.
  create mode 100644 tests/HeatStorage.mfront
 
 diff --git a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-index c54d5541f8..4e52b6397e 100644
+index 30e74f11df..202c5c714a 100644
 --- a/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
 +++ b/include/MFEMMGIS/AbstractBehaviourIntegrator.hxx
-@@ -153,8 +153,10 @@ namespace mfem_mgis {
+@@ -154,8 +154,10 @@ namespace mfem_mgis {
       * \return true if the computation of the gradients by kernels requires
       * the values of the unknowns at the integration points (see
       * `batch::UnknownsDerivatives::point_values`), for instance the
@@ -722,11 +722,11 @@ index 87de424085..65e180e1a2 100644
      const real* shape_functions = nullptr;
      //! \brief jacobians of the element transformations (`nq x dim x dim x ne`)
 diff --git a/src/BehaviourIntegratorFactory.cxx b/src/BehaviourIntegratorFactory.cxx
-index 6c88d21b17..5283a79b0e 100644
+index 229b1118fa..9b6bdd239f 100644
 --- a/src/BehaviourIntegratorFactory.cxx
 +++ b/src/BehaviourIntegratorFactory.cxx
-@@ -38,12 +38,39 @@
- namespace mfem_mgis {
+@@ -227,12 +227,39 @@ namespace mfem_mgis {
+   }  // end of generateBehaviourIntegratorWithReferenceAmplitudes
  
    /*!
 -   * \brief declare behaviour integrators valid for all modelling hypotheses
@@ -767,7 +767,7 @@ index 6c88d21b17..5283a79b0e 100644
    }  // end of fillWithDefaultBehaviourIntegrators
  
    [[nodiscard]] static std::unique_ptr<AbstractBehaviourIntegrator>
-@@ -146,17 +173,6 @@ namespace mfem_mgis {
+@@ -373,17 +400,6 @@ namespace mfem_mgis {
                OrthotropicTridimensionalStationaryNonLinearHeatTransferBehaviourIntegrator>(
                fed, m, std::move(b));
          });
@@ -782,9 +782,9 @@ index 6c88d21b17..5283a79b0e 100644
 -          return std::make_unique<TransientHeatTransferBehaviourIntegrator>(
 -              fed, m, std::move(b));
 -        });
-     f.addGenerator(may_abort, "MicromorphicDamage",  //
-                    [](const FiniteElementDiscretization& fed, const size_type m,
-                       std::unique_ptr<const Behaviour> b) {
+     f.addGenerator(
+         may_abort, "MicromorphicDamage",  //
+         [](Context& ctx, const FiniteElementDiscretization& fed,
 diff --git a/src/MultiMaterialNonLinearIntegrator.cxx b/src/MultiMaterialNonLinearIntegrator.cxx
 index 7b9d315e59..d407067e5f 100644
 --- a/src/MultiMaterialNonLinearIntegrator.cxx
@@ -806,7 +806,7 @@ index 7b9d315e59..d407067e5f 100644
        }
      }
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 346511f389..9a14d2f2d3 100644
+index 25fa44ee75..1be88f54b6 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -73,6 +73,7 @@ if(MFEM_MGIS_HAVE_TFEL)
@@ -817,7 +817,7 @@ index 346511f389..9a14d2f2d3 100644
      UO2Shrinkage_RAPHAEL2008
      FailingIsotropicLinearElasticity
      OrthotropicSaintVenantKirchhoffElasticity)
-@@ -789,7 +790,8 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -877,7 +878,8 @@ if(MFEM_MGIS_HAVE_TFEL)
                       OrthotropicElasticity
                       OrthotropicSaintVenantKirchhoffElasticity
                       StationaryNonLinearHeatTransfer
@@ -827,7 +827,7 @@ index 346511f389..9a14d2f2d3 100644
      list(APPEND batch_integration_test_behaviours
           "${CMAKE_CURRENT_SOURCE_DIR}/${_behaviour}.mfront")
    endforeach()
-@@ -889,10 +891,11 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -977,10 +979,11 @@ if(MFEM_MGIS_HAVE_TFEL)
               COMMAND HeatTransferKernelsTest
                       ${heat_transfer_kernels_test_arguments}
                       ${batch_integration_test_libraries})
@@ -841,7 +841,7 @@ index 346511f389..9a14d2f2d3 100644
      if((MFEM_USE_CUDA STREQUAL "YES") AND enable-gpu-tests)
        add_test(NAME HeatTransferKernelsTest-cuda
                 COMMAND HeatTransferKernelsTest --device cuda
-@@ -905,8 +908,7 @@ if(MFEM_MGIS_HAVE_TFEL)
+@@ -993,8 +996,7 @@ if(MFEM_MGIS_HAVE_TFEL)
    if(MFEM_USE_MPI AND MFEM_USE_MUMPS)
      add_test(NAME HeatTransferKernelsTestP
               COMMAND mpirun -n 2 ./HeatTransferKernelsTest --parallel

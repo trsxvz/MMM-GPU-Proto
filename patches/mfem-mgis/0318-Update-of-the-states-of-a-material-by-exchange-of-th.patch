@@ -1,4 +1,4 @@
-From 836a39655770f480dd3f2a0d9997280e6d6a116f Mon Sep 17 00:00:00 2001
+From f2a57818a091a20fdf6015352d3f14216fc5b939 Mon Sep 17 00:00:00 2001
 From: t <tristan75015@gmail.com>
 Date: Wed, 2 Dec 2026 18:14:58 +0100
 Subject: [PATCH] Update of the states of a material by exchange of their
@@ -76,10 +76,10 @@ giving the same states bit for bit).
  13 files changed, 682 insertions(+), 8 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 7471142..ce0405e 100644
+index 19d3c01a87..f4b0f3ac2d 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -155,6 +155,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+@@ -208,6 +208,19 @@ for a detailed description of this version.
    method of Hinton, Rock and Zienkiewicz by a kernel;
    `computeCriticalTimeStep` and `getSmallestEdgeLength` estimate the
    critical time step
@@ -100,7 +100,7 @@ index 7471142..ce0405e 100644
  ### Changed
  
 diff --git a/docs/source/user_guide/batch_computations.rst b/docs/source/user_guide/batch_computations.rst
-index 0cdaa7a..ecc0d7f 100644
+index 0cdaa7a0b2..ecc0d7f4db 100644
 --- a/docs/source/user_guide/batch_computations.rst
 +++ b/docs/source/user_guide/batch_computations.rst
 @@ -1366,6 +1366,30 @@ Limitations
@@ -135,7 +135,7 @@ index 0cdaa7a..ecc0d7f 100644
    searching for the entries in the rows of the matrix, are not used with
    the :code:`CUDA`, :code:`HIP` and :code:`debug` devices of :code:`MFEM`.
 diff --git a/docs/source/user_guide/explicit_dynamics.rst b/docs/source/user_guide/explicit_dynamics.rst
-index 5b2f97d..fc21baf 100644
+index 5b2f97d808..fc21baf454 100644
 --- a/docs/source/user_guide/explicit_dynamics.rst
 +++ b/docs/source/user_guide/explicit_dynamics.rst
 @@ -75,6 +75,20 @@ beginning of the next step:
@@ -160,10 +160,10 @@ index 5b2f97d..fc21baf 100644
  boundary conditions of the problem: their displacements are the imposed
  ones, their velocities and accelerations remain null. The velocities and
 diff --git a/include/MFEMMGIS/BehaviourIntegratorBase.hxx b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-index a305da4..5acd73b 100644
+index 0d3a1ec326..8942b1fd5f 100644
 --- a/include/MFEMMGIS/BehaviourIntegratorBase.hxx
 +++ b/include/MFEMMGIS/BehaviourIntegratorBase.hxx
-@@ -45,9 +45,13 @@ namespace mfem_mgis {
+@@ -47,9 +47,13 @@ namespace mfem_mgis {
       */
      void revert() override;
      /*!
@@ -181,7 +181,7 @@ index a305da4..5acd73b 100644
      void update() override;
      [[nodiscard]] bool hasMaterial() const noexcept override;
 diff --git a/include/MFEMMGIS/Material.hxx b/include/MFEMMGIS/Material.hxx
-index 282c8bb..f89c0fa 100644
+index 282c8bb273..f89c0faed1 100644
 --- a/include/MFEMMGIS/Material.hxx
 +++ b/include/MFEMMGIS/Material.hxx
 @@ -190,6 +190,68 @@ namespace mfem_mgis {
@@ -280,7 +280,7 @@ index 282c8bb..f89c0fa 100644
     * \return true if a behaviour is integrated by batches on the device
     * enabled in MFEM (see `Material::makeDeviceView`): a device is enabled,
 diff --git a/include/MFEMMGIS/MaterialArrays.hxx b/include/MFEMMGIS/MaterialArrays.hxx
-index 0e87898..51c2cc6 100644
+index 0e87898d25..51c2cc62bc 100644
 --- a/include/MFEMMGIS/MaterialArrays.hxx
 +++ b/include/MFEMMGIS/MaterialArrays.hxx
 @@ -78,6 +78,19 @@ namespace mfem_mgis {
@@ -382,7 +382,7 @@ index 0e87898..51c2cc6 100644
      mfem::Vector tangent_operator_blocks;
      //! \brief copy constructor (disabled)
 diff --git a/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx b/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
-index e749347..13e21db 100644
+index e749347e00..13e21dbbdf 100644
 --- a/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
 +++ b/include/MFEMMGIS/MultiMaterialNonLinearIntegrator.hxx
 @@ -545,6 +545,23 @@ namespace mfem_mgis {
@@ -410,10 +410,10 @@ index e749347..13e21db 100644
       * \brief makes the copies of the arrays of the materials on the host
       * valid before an access on the host (see `Material::synchronizeOnHost`)
 diff --git a/src/BehaviourIntegratorBase.cxx b/src/BehaviourIntegratorBase.cxx
-index a4c9434..e9a608d 100644
+index 868ec5e2e1..1fa2b5f249 100644
 --- a/src/BehaviourIntegratorBase.cxx
 +++ b/src/BehaviourIntegratorBase.cxx
-@@ -1133,6 +1133,11 @@ namespace mfem_mgis {
+@@ -1139,6 +1139,11 @@ namespace mfem_mgis {
    void BehaviourIntegratorBase::copyStatesOnDevice(const bool u) {
      using StateArrayKind = mfem_mgis::MaterialArrays::StateArray;
      auto& arrays = this->getArrays();
@@ -425,7 +425,7 @@ index a4c9434..e9a608d 100644
      // view of the arrays on the host, whose views of the states and of the
      // tangent operator blocks are replaced by views of the copies on the
      // device; the material properties and the external state variables are
-@@ -1333,7 +1338,11 @@ namespace mfem_mgis {
+@@ -1339,7 +1344,11 @@ namespace mfem_mgis {
    }  // end of revert
  
    void BehaviourIntegratorBase::update() {
@@ -439,7 +439,7 @@ index a4c9434..e9a608d 100644
      } else {
        this->updateMaterialStates({.zero_tangent_operator_blocks = false});
 diff --git a/src/Material.cxx b/src/Material.cxx
-index 450c3af..93ffe70 100644
+index 450c3af24b..93ffe70552 100644
 --- a/src/Material.cxx
 +++ b/src/Material.cxx
 @@ -10,6 +10,8 @@
@@ -523,7 +523,7 @@ index 450c3af..93ffe70 100644
      return *this;
    }  // end of getArrays
 diff --git a/src/MaterialArrays.cxx b/src/MaterialArrays.cxx
-index b488bcf..7771b4a 100644
+index b488bcf938..7771b4a039 100644
 --- a/src/MaterialArrays.cxx
 +++ b/src/MaterialArrays.cxx
 @@ -236,7 +236,48 @@ namespace mfem_mgis {
@@ -604,7 +604,7 @@ index b488bcf..7771b4a 100644
    }  // end of getMutableArray
  
 diff --git a/src/MultiMaterialNonLinearIntegrator.cxx b/src/MultiMaterialNonLinearIntegrator.cxx
-index 962e61c..2dec83c 100644
+index 962e61c300..2dec83c645 100644
 --- a/src/MultiMaterialNonLinearIntegrator.cxx
 +++ b/src/MultiMaterialNonLinearIntegrator.cxx
 @@ -1331,6 +1331,40 @@ namespace mfem_mgis {
@@ -649,10 +649,10 @@ index 962e61c..2dec83c 100644
      auto ctx = Context{};
      for (auto& bis : this->behaviour_integrators) {
 diff --git a/src/NonLinearEvolutionProblemImplementation.cxx b/src/NonLinearEvolutionProblemImplementation.cxx
-index 44508a7..107d657 100644
+index 61a1eaf84a..e51bbc8c5a 100644
 --- a/src/NonLinearEvolutionProblemImplementation.cxx
 +++ b/src/NonLinearEvolutionProblemImplementation.cxx
-@@ -1187,6 +1187,12 @@ namespace mfem_mgis {
+@@ -1198,6 +1198,12 @@ namespace mfem_mgis {
  
    void NonLinearEvolutionProblemImplementation<true>::Mult(
        const mfem::Vector& u, mfem::Vector& r) const {
@@ -665,7 +665,7 @@ index 44508a7..107d657 100644
      const auto kernels =
          (this->inner_forces_kernels) && (this->mgis_integrator != nullptr);
      if ((!kernels) && (this->residual_boundary_conditions.empty())) {
-@@ -1300,6 +1306,11 @@ namespace mfem_mgis {
+@@ -1311,6 +1317,11 @@ namespace mfem_mgis {
  
    mfem::Operator& NonLinearEvolutionProblemImplementation<true>::GetGradient(
        const mfem::Vector& u) const {
@@ -677,7 +677,7 @@ index 44508a7..107d657 100644
      if (this->appliesTangentOperatorWithoutAssembly()) {
        checkMatrixFreeTangentOperatorSupport(*this, this->mgis_integrator);
        return this->getMatrixFreeTangentOperator(
-@@ -1493,6 +1504,16 @@ namespace mfem_mgis {
+@@ -1504,6 +1515,16 @@ namespace mfem_mgis {
      if (this->mgis_integrator == nullptr) {
        return true;
      }
@@ -694,7 +694,7 @@ index 44508a7..107d657 100644
      // the behaviours are integrated on the host, unless they are all
      // integrated on the device from gradients computed by kernels (or
      // without gradients, for a prediction)
-@@ -1652,6 +1673,12 @@ namespace mfem_mgis {
+@@ -1674,6 +1695,12 @@ namespace mfem_mgis {
  
    void NonLinearEvolutionProblemImplementation<false>::Mult(
        const mfem::Vector& u, mfem::Vector& r) const {
@@ -707,7 +707,7 @@ index 44508a7..107d657 100644
      const auto kernels =
          (this->inner_forces_kernels) && (this->mgis_integrator != nullptr);
      if ((!kernels) && (this->residual_boundary_conditions.empty())) {
-@@ -1733,6 +1760,11 @@ namespace mfem_mgis {
+@@ -1755,6 +1782,11 @@ namespace mfem_mgis {
  
    mfem::Operator& NonLinearEvolutionProblemImplementation<false>::GetGradient(
        const mfem::Vector& u) const {
@@ -719,7 +719,7 @@ index 44508a7..107d657 100644
      if (this->appliesTangentOperatorWithoutAssembly()) {
        checkMatrixFreeTangentOperatorSupport(*this, this->mgis_integrator);
        return this->getMatrixFreeTangentOperator(
-@@ -1924,6 +1956,16 @@ namespace mfem_mgis {
+@@ -1946,6 +1978,16 @@ namespace mfem_mgis {
      if (this->mgis_integrator == nullptr) {
        return true;
      }
@@ -737,7 +737,7 @@ index 44508a7..107d657 100644
      // integrated on the device from gradients computed by kernels (or
      // without gradients, for a prediction)
 diff --git a/tests/MaterialArraysTest.cxx b/tests/MaterialArraysTest.cxx
-index 9889abe..13c97d1 100644
+index 9889abe862..13c97d175b 100644
 --- a/tests/MaterialArraysTest.cxx
 +++ b/tests/MaterialArraysTest.cxx
 @@ -7,7 +7,8 @@
@@ -1059,5 +1059,5 @@ index 9889abe..13c97d1 100644
    testAxialDeformationGradient(ctx, mesh_2d, library);
    testRotation(ctx, qspace, library);
 -- 
-2.34.1
+2.43.0
 
